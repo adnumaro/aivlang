@@ -85,7 +85,6 @@ fn every_part_has_its_text() {
         // Nobody has more than all or less than nothing, and of nothing all is taken by nobody.
         ("progress", r#"html.progress("Taken", 7, 4), html.progress("Taken", -1, 0)"#, r#"<progress aria-label="Taken" value="4" max="4"></progress><progress aria-label="Taken" value="0" max="1"></progress>"#.to_owned()),
         ("svg shape circle rect g", r#"html.svg(18, 16, Alt("Find"), [html.class("a"), html.shape("M3 9h12"), html.g([html.class("x"), html.circle(1, 2.5, 0.25)]), html.rect(-1, 0, 100000, 3.0)])"#, r#"<svg width="18" height="16" viewBox="0 0 18 16" role="img" aria-label="Find" class="a"><path d="M3 9h12"></path><g class="x"><circle cx="1" cy="2.5" r="0.25"></circle></g><rect x="-1" y="0" width="100000" height="3"></rect></svg>"#.to_owned()),
-        ("svg", r#"html.svg(1, 1, Decoration, html.shape("\"><script>"))"#, r#"<svg width="1" height="1" viewBox="0 0 1 1" aria-hidden="true"><path d="&quot;&gt;&lt;script&gt;"></path></svg>"#.to_owned()),
         ("name", r#"html.details(html.summary("a"), [html.name("b & c"), html.name("d"), html.text("e")])"#, r#"<details name="d"><summary>a</summary>e</details>"#.to_owned()),
         ("popover close", r#"html.popover(html.summary([html.id("s"), html.text("a & "), html.strong("b")]), [html.id("d"), html.text("c"), html.close("e")])"#, r#"<button type="button" popovertarget="d" id="s">a &amp; <strong>b</strong></button><div popover="" role="group" aria-label="a &amp; b" id="d">c<button type="button" popovertarget="d" popovertargetaction="hide">e</button></div>"#.to_owned()),
         ("dialog", r#"html.dialog(html.summary("a"), [html.id("d"), html.class("x"), html.close([html.class("y"), html.text("e")])])"#, r#"<button type="button" commandfor="d" command="show-modal" popovertarget="d">a</button><dialog popover="" closedby="any" aria-label="a" class="x" id="d"><button type="button" commandfor="d" command="close" popovertarget="d" popovertargetaction="hide" class="y">e</button></dialog>"#.to_owned()),
@@ -138,6 +137,33 @@ fn every_part_has_its_text() {
         let form = "form button submit choose input textarea number date checkbox select radios checkboxes option hint placeholder autocomplete signed pressed disabled wrong refused done go password sign_in sign_out";
         let form = form.split(' ').any(|own| own == name);
         assert!(other || form || words.contains(&name.as_str()), "{name}");
+    }
+}
+
+/// A path from data has the characters of a path, or it is none. In the source the Kit refuses
+/// any other, in tools/cli/tests/pages.rs.
+#[test]
+fn a_path_from_data_holds_nothing_else() {
+    let good = "M1,2.5 l-3e1+4 AaCcEeHhLlQqSsTtVvZz 09";
+    let bad = ["M1 1\\\"><script>", "M1 1 url(#a)", "M1 1b2", "M1 1/2", "M1\\n1", "M1 1é", "M1 1:2"];
+    let all: Vec<_> = [&[good][..], &bad[..]].concat().iter().map(|text| format!("read(\"{text}\")")).collect();
+    // The Kit does not follow a text out of a list, so these are data for it.
+    let more = "read text = case [text]\n  [one] -> one\n  _ -> \"\"\n";
+    let more = format!("drawn = html.svg(9, 9, Decoration, map([{}], html.shape))\n{more}", all.join(", "));
+    let start = "<svg width=\"9\" height=\"9\" viewBox=\"0 0 9 9\" aria-hidden=\"true\">";
+    let none = "<path></path>".repeat(bad.len());
+    assert_eq!(rendered("drawn", &more), format!("{start}<path d=\"{good}\"></path>{none}</svg>"));
+}
+
+/// Two rows whose menus begin with the same button. Each opens its own.
+#[test]
+fn a_button_opens_the_menu_of_its_own_row() {
+    let more = "row to = html.li(html.popover(html.summary(\"More about \" <> to), [html.sign_out(\"Sign out\"), html.a(html.fragment(to), \"Read it\")]))\n";
+    let text = rendered("html.ul([row(\"a\"), row(\"b\")])", more);
+    let ids: Vec<_> = text.split(" popovertarget=\"").skip(1).map(|rest| rest.split_once('"').unwrap().0).collect();
+    assert_eq!(ids, ["popover::sign-out;@%23a", "popover::sign-out;@%23b"]);
+    for id in ids {
+        assert_eq!(text.matches(&format!(" id=\"{id}\"")).count(), 1, "{text}");
     }
 }
 

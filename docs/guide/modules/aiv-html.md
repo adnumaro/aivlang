@@ -295,7 +295,7 @@ A value that a stylesheet reads. It goes in the list of any element.
 show.part(html.p([html.data("part", "62"), html.text("62 of 100")])) == "<p data-part=\"62\">62 of 100</p>"
 ```
 
-The rule reads it with `attr(data-part type(<number>), 0)` or finds it with `[data-part]`. The name has lowercase letters, digits and `-`, and it stands in the source. Aiv refuses a name that no stylesheet of the page reads. See [Icons, states and values](icons-and-states.md#a-value-for-the-stylesheet).
+The rule reads it with `attr(data-part type(<number>), 0)` or finds it with `[data-part]`. The name has lowercase letters, digits and `-`, and it stands in the source. Names that begin with `aiv` belong to the Kit. Aiv refuses a name that no stylesheet of the page reads. See [Icons, states and values](icons-and-states.md#a-value-for-the-stylesheet).
 
 ### date
 
@@ -739,6 +739,8 @@ If the value at the start is none of them, nothing is chosen. The choices from d
 ### shape
 
 A path in a [drawing](#svg), in [the notation of SVG](https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Attribute/d), as in `html.shape("M3 9h12")`.
+
+It begins with `M` and has letters, numbers, commas and spaces. Aiv refuses any other character in the source. A path from data that has one draws nothing.
 
 ### sign_in
 

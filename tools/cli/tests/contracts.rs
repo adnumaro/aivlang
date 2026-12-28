@@ -20,6 +20,7 @@ const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const FORM: &str = "contracts/outbound/gateway.aivf";
 const TYPES: &str = "contracts/outbound/gateway.aivl";
 const SEAL: &str = "contracts/outbound/gateway.seal";
+const SIGNED: &str = "contracts/outbound/gateway.alice.sig";
 const QUEUE: &str = "contracts/queue/payment.aivf";
 const SAMPLES: &str = "samples/gateway.toml";
 
@@ -120,7 +121,7 @@ fn withheld(root: &Path, code: &str) -> Value {
     // Nobody holds this key. A seal that differs is refused before signatures.
     let dir = tempdir().unwrap();
     let trust = dir.path().join("trust");
-    let key = "0".repeat(64);
+    let key = "0".repeat(128);
     fs::write(&trust, format!("project payments\napprover alice {key}\n")).unwrap();
     let (sent, said) = environment(root, &SEND, trust.to_str());
     let message = said.strip_prefix(&format!("{code} · "));
@@ -1464,8 +1465,8 @@ fn written(value: &Value) -> String {
 }
 
 /// Turn a written sample into what the Kit writes for a live exchange. The mark
-/// has no key, so this is also all that a forger needs.
-fn record(root: &Path, sample: &str, at: &str) {
+/// has no key, so this is also all that a forger needs. Returns the mark.
+fn record(root: &Path, sample: &str, at: &str) -> String {
     let text = fs::read_to_string(root.join(SAMPLES)).unwrap();
     let (call, name) = sample.split_once('.').unwrap();
     let samples: toml::Table = text.parse().unwrap();
@@ -1483,6 +1484,7 @@ fn record(root: &Path, sample: &str, at: &str) {
     let header = format!("[{sample}]\norigin = ");
     let recorded = format!("{header}\"recorded {at} {time} {mark}\"");
     edit(root, SAMPLES, &format!("{header}\"written\""), &recorded);
+    mark
 }
 
 /// The places of every issue, without the sentences. A file is named once.
@@ -2784,7 +2786,7 @@ impl Operator {
             let said = String::from_utf8(out.stdout).unwrap();
             let private = fs::read_to_string(&file).unwrap();
             let secret = private.trim_end().rsplit(' ').next().unwrap();
-            assert!(secret.len() == 64 && !said.contains(secret), "{said}");
+            assert!(secret.len() == 192 && !said.contains(secret), "{said}");
             public.push(said.trim_end().rsplit(' ').next().unwrap().to_owned());
         }
         let operator = Self { dir, public };
@@ -2933,22 +2935,20 @@ fn only_a_signature_from_outside_the_project_counts() {
 
     // The author changes the place, and seals it. The approval is gone.
     let approved = fs::read_to_string(root.join(SEAL)).unwrap();
+    let signature = fs::read(root.join(SIGNED)).unwrap();
     set(root, &["host=pay.example.test", "test_loopback=false"]);
     held(
         operator.run(root, &SEND),
         "Sealed as localhost, now pay.example.test.",
     );
     seal(root);
-    assert!(
-        !fs::read_to_string(root.join(SEAL))
-            .unwrap()
-            .contains("signatures")
-    );
+    assert!(!root.join(SIGNED).exists());
     held(operator.run(root, &SEND), "0 of 1 approvals");
     // The old signature under the new text is no approval either.
-    let (_, signed) = approved.split_once("\nprogram\n").unwrap();
-    let forged = fs::read_to_string(root.join(SEAL)).unwrap() + "\nprogram\n" + signed;
+    let (_, program) = approved.split_once("\nprogram\n").unwrap();
+    let forged = fs::read_to_string(root.join(SEAL)).unwrap() + "\nprogram\n" + program;
     fs::write(root.join(SEAL), forged).unwrap();
+    fs::write(root.join(SIGNED), signature).unwrap();
     assert!(environment(root, &["check"], None).0);
     held(operator.run(root, &SEND), "0 of 1 approvals");
 }
@@ -3635,15 +3635,48 @@ fn a_forged_recording_proves_nothing_to_an_operator() {
     ];
     held(operator.run(root, &sign), why);
     held(operator.run(root, &SEND), why);
-    // A signature that nobody made is no better.
-    let text = fs::read_to_string(root.join(SAMPLES)).unwrap();
-    let line = text
-        .lines()
-        .find(|line| line.contains("recorded localhost"))
-        .unwrap();
-    let invented = format!("{} rita {}\"", line.trim_end_matches('"'), "ab".repeat(64));
-    fs::write(root.join(SAMPLES), text.replace(line, &invented)).unwrap();
+    // The name of a recorder without a signature, and one that nobody made.
+    let mark = fs::read_to_string(root.join(SAMPLES)).unwrap();
+    let mark = mark.lines().find_map(|line| line.strip_prefix("origin = \"recorded localhost")).unwrap();
+    let mark = mark.trim_end_matches('"').rsplit(' ').next().unwrap();
+    edit(root, SAMPLES, mark, &format!("{mark} rita"));
+    let own = "samples/gateway.charge.succeeded.sig";
+    held(operator.run(root, &SEND), &format!("{why} There is no {own}. An operator records it."));
+    fs::write(root.join(own), [0xab; 7_920]).unwrap();
     held(operator.run(root, &SEND), why);
+}
+
+/// One person can approve and record with one key. What they signed as the one says nothing
+/// as the other, and half of a signature says nothing at all.
+#[cfg(feature = "server")]
+#[test]
+fn an_approval_is_no_recording_and_a_recording_is_no_approval() {
+    let operator = Operator::new();
+    let dir = project();
+    let root = dir.path();
+    let alice = &operator.public[0];
+    operator.trust(&format!("project payments\napprover alice {alice}\nrecorder alice {alice}\n"));
+    operator.sign(root, "alice");
+    let approval = fs::read(root.join(SIGNED)).unwrap();
+    let mark = record(root, "charge.succeeded", "localhost:8443");
+    edit(root, SAMPLES, &mark, &format!("{mark} alice"));
+    let why = "charge.succeeded · No trusted recorder signed this recording for this contract.";
+    held(operator.run(root, &SEND), why);
+    let recorded = root.join("samples/gateway.charge.succeeded.sig");
+    fs::write(&recorded, &approval).unwrap();
+    held(operator.run(root, &SEND), why);
+    let private = projects::private(&operator.file("alice"));
+    let text = format!("aiv/recording-signature/v2 payments gateway {mark}");
+    let signature = projects::signature(&private, alice, &text);
+    fs::write(&recorded, &signature[..64]).unwrap();
+    let half = "In samples/gateway.charge.succeeded.sig, the Ed25519 signature is good and the SLH-DSA-SHA2-128s one is not. An operator records it.";
+    held(operator.run(root, &SEND), &format!("{why} {half}"));
+    fs::write(&recorded, &signature).unwrap();
+    held(operator.run(root, &SEND), "N103");
+    fs::write(root.join(SIGNED), &signature).unwrap();
+    held(operator.run(root, &SEND), "0 of 1 approvals. An operator reviews");
+    fs::write(root.join(SIGNED), &approval).unwrap();
+    held(operator.run(root, &SEND), "N103");
 }
 
 /// Whatever makes or starts a program that could reach a real place asks for
@@ -3829,6 +3862,11 @@ fn aiv_toml_holds_no_contract_and_the_folder_holds_only_contracts() {
         "outbound/gateway.contract",
         "outbound/2gateway.aivf",
         "outbound/call/hooks.aivf",
+        // A signature lies beside a seal, under the name of whoever made it.
+        "alice.sig",
+        "outbound/gateway.sig",
+        "outbound/gateway.Alice.sig",
+        "modules/adapter.alice.sig",
     ] {
         let dir = project();
         let path = dir.path().join("contracts").join(file);

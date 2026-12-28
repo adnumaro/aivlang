@@ -20,7 +20,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - `html.group("Days", [...])` names parts that belong together. `html.output` is a text that a screen reader says when it changes. `html.progress("Berths taken", 62, 100)` is an amount. `html.placeholder` is an example in an empty field.
 
-  - `html.data("part", taken)` gives a stylesheet a value, which a rule reads with `attr(data-part type(<number>), 0)` or finds with `[data-part]`.
+  - `html.data("part", taken)` gives a stylesheet a value, which a rule reads with `attr(data-part type(<number>), 0)` or finds with `[data-part]`. The name stands in the source, and names that begin with `aiv` belong to the Kit.
+
+  - `aivk check` refuses a path of `html.shape` with a character that no path has, and points at it. A browser would leave out the rest of the drawing without a word. A path from data with such a character draws nothing.
 
   - `aivk judge` and `aivk walk` read all of these as Chromium does. They refuse an icon alone without words, and a label that leaves out a word that shows.
 
@@ -31,6 +33,34 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - A message about a part in the wrong place reads a row such as `[...] |> html.section` from its last stage. Before, it could blame the first value of another row that was right.
 
 - A line such as `text Lima` of a case finds a text also if a link goes on from it without a space. Before, `aivk judge --tree` printed such a line, and the case with it failed.
+
+## 0.3.0-dev.44
+
+An approval of a contract now has two signatures by two algorithms, and the Kit says when PostgreSQL agreed to a key exchange that a quantum computer could undo later. Both prepare for the day on which somebody has such a computer.
+
+- An approval of a contract has two signatures, one of Ed25519 and one of SLH-DSA-SHA2-128s, and so has a recording that somebody signs. It counts only if both are good. A large quantum computer could forge the first. The second is [a standard](https://csrc.nist.gov/pubs/fips/205/final) that was chosen for that case. So whoever can forge one of the two still cannot approve anything.
+
+- A signature is a file of its own beside what it signs, as `contracts/project.alice.sig`, `contracts/outbound/gateway.alice.sig` or `samples/gateway.charge.paid.sig`. It has 7,920 bytes, and a comparison in git has one line about it. Put it into the repository together with the seal or the recording, because without it the approval does not count. The seal stays text and no longer holds a signature.
+
+- Two people can approve the same contracts in two branches, and git merges both approvals without a conflict.
+
+- `U011` and `U023` name the file that is missing, or which of the two signatures is not good. `U020` names an Erlang/OTP that cannot make the second one. No code is new.
+
+- To sign, and to check an approval, you need an Erlang/OTP with OpenSSL 3.5 or newer. The tests of this repository need it too. Where no trust file is set, nothing changes. `aivk inspect --crypto` says in `signatures` whether yours can do both.
+
+- Signatures of an earlier Kit do not count any more. A project in which nobody has signed anything has nothing to do. In any other one:
+
+  1. Each approver and each recorder makes a new key with `aivk contract key NAME --key FILE`. The operator writes the new public keys into the trust file. One with an earlier key is refused with `U020`.
+  2. An approver reviews and signs again, with `aivk contract seal --key FILE` for the forms and `aivk contract seal SERVICE --key FILE` for each outside service.
+  3. `aivk check` refuses a signed recording of an earlier Kit with `U009`. Record that answer again with `aivk contract record` and `--key`. Where no trust file is set, it is enough to take the last two words out of its `origin`, the name and the signature.
+
+- If a command of the operator gets a classical key exchange with PostgreSQL, it says in one line what a recording could give away later and which setting changes it.
+
+- `aivk audit` names the key exchange of its connection.
+
+- With `AIV_PG_KEY_EXCHANGE=hybrid` a service and the Kit accept only the hybrid key exchange `X25519MLKEM768`. If the server does not have it, a service does not start and a command ends with `P440`. Both say the repair.
+
+- The guide says how to give PostgreSQL a hybrid key exchange, and how the storage key may travel.
 
 ## 0.3.0-dev.43
 

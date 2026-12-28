@@ -1008,6 +1008,49 @@ fn details_dialogs_and_popovers_stay_open() {
     );
 }
 
+/// An icon is no HTML. One that is new after a change, one that has changed and one that stands
+/// in another place are still drawings, so they show.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn an_icon_stays_a_drawing_when_the_page_changes() {
+    let site = changing(|time| {
+        let icon = |id: &str, width: usize| {
+            format!(
+                "<svg id=\"{id}\" width=\"16\" height=\"16\" viewBox=\"0 0 {} 16\" role=\"img\" aria-label=\"{id}\"><g><path d=\"M1 1h{width}\"></path></g>{}</svg>",
+                16 + time,
+                "<circle cx=\"4\" cy=\"4\" r=\"2\"></circle>".repeat(time)
+            )
+        };
+        match time {
+            0 => format!("<p>{}</p><p>{}</p>", icon("kept", 4), icon("moved", 5)),
+            _ => format!(
+                "<p>{}</p><section><div><a href=\"/x\">{}</a></div></section><p>{}</p>",
+                icon("kept", 9),
+                icon("moved", 5),
+                icon("fresh", 6)
+            ),
+        }
+    });
+    let drawn = "[...document.querySelectorAll('svg, svg *')].map(one => [one.nodeName, \
+        one.namespaceURI === 'http://www.w3.org/2000/svg', one.getBBox().width > 0])";
+    let lines = "[...document.querySelectorAll('path')].map(one => [one.closest('svg').id, one.getTotalLength(), \
+        one.closest('svg').viewBox.baseVal.width])";
+    act(
+        &site,
+        |tab| {
+            tab.js("window.kept = document.querySelector('#kept'), window.moved = document.querySelector('#moved')");
+            assert_eq!(tab.js(lines), json!([["kept", 4, 16], ["moved", 5, 16]]));
+        },
+        |tab| {
+            assert_eq!(tab.js(lines), json!([["kept", 9, 17], ["moved", 5, 17], ["fresh", 6, 17]]));
+            let each = ["svg", "g", "path", "circle"].map(|name| json!([name, true, true]));
+            assert_eq!(tab.js(drawn), json!([&each[..], &each[..], &each[..]].concat()));
+            // The script changed the two that were there and put no copy in their place.
+            assert_eq!(tab.js("[kept, moved].map(one => one.isConnected)"), json!([true, true]));
+        },
+    );
+}
+
 /// The dialog or menu from which the person acts is done. One that the answer has open stays.
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]

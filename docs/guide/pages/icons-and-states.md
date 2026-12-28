@@ -27,7 +27,7 @@ glass = 16, 16, Alt("Search"), [html.class("icon"), html.circle(7.0, 7.0, 5.0), 
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Boats</title><link rel="stylesheet" href="/site.css?v=91ea7dae9ddf"></head><body><main><p><a href="https://boats.example/search"><svg width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="Search" class="icon"><circle cx="7" cy="7" r="5"></circle><path d="M11 11l3.5 3.5"></path></svg></a></p></main></body></html>
 ```
 
-`html.shape` is a path in [the notation of SVG](https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Attribute/d), as drawing tools export it. `html.circle` takes the middle and the radius, `html.rect` a corner, the width and the height, and `html.g` gives several shapes one class. A drawing holds nothing else: no text, no address and no script.
+`html.shape` is a path in [the notation of SVG](https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Attribute/d), as drawing tools export it. Aiv refuses a path with a character that no path has, because a browser would leave out the rest of the drawing without a word. `html.circle` takes the middle and the radius, `html.rect` a corner, the width and the height, and `html.g` gives several shapes one class. A drawing holds nothing else: no text, no address and no script.
 
 Its colors and lines come from the stylesheet, because each of them is a property of CSS. `currentColor` is the color of the text around the icon. Without a rule a browser fills each shape with black.
 

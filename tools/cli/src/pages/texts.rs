@@ -35,6 +35,15 @@ impl Text {
             .or(self.parts.last());
         part.map_or(("", 0), |(_, module, at)| (module, *at))
     }
+
+    /// The byte itself in the source, if nothing before it in its literal has a \\.
+    fn byte(&self, at: usize) -> (&str, u32) {
+        let before = self.parts.iter().map(|(end, ..)| *end).filter(|end| *end <= at);
+        let (module, start) = self.place(at);
+        // The literal begins with a quote.
+        let own = at - before.max().unwrap_or_default();
+        (module, start + 1 + own as u32)
+    }
 }
 
 /// Where a text comes from that the source does not write.
@@ -727,6 +736,14 @@ pub(crate) fn classes(app: &Checked, files: &Files) -> Result<(), Diagnostic> {
                 let own = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
                 !name.is_empty() && name.chars().all(own)
             };
+            if value && text.text.starts_with("aiv") {
+                let (module, at) = text.place(0);
+                let why = format!(
+                    "The names that begin with aiv belong to the Kit. Give {} another one.",
+                    aiv_transition::form::quote(&text.text)
+                );
+                return Err(Diagnostic::at("H009", module, at, why));
+            }
             if value && !good(&text.text) {
                 let (module, at) = text.place(0);
                 let why = format!(
@@ -747,6 +764,40 @@ pub(crate) fn classes(app: &Checked, files: &Files) -> Result<(), Diagnostic> {
     }
     Ok(())
 }
+
+/// A path of a drawing that a browser can draw. Another character ends it there, and nobody sees
+/// why a part of the icon is missing.
+pub(crate) fn shapes(app: &Checked) -> Result<(), Diagnostic> {
+    if !uses_html(app) {
+        return Ok(());
+    }
+    let flow = Flow::new(app);
+    for call in flow.calls(&format!("{HTML}.shape")) {
+        let texts = flow.texts(call.module, call.owner, call.arguments[0], &mut BTreeSet::new());
+        // aiv/html checks one that comes from data.
+        for text in texts.into_iter().flatten() {
+            let known = |c: char| PATH.contains(c) || c.is_ascii_digit();
+            let start = text.text.len() - text.text.trim_start_matches(' ').len();
+            let refuse = |at: usize, why: String| {
+                let (module, at) = text.byte(at);
+                Err(Diagnostic::at("H009", module, at, why))
+            };
+            if let Some((at, other)) = text.text.char_indices().find(|(_, c)| !known(*c)) {
+                let other = aiv_transition::form::quote(&other.to_string()).to_string();
+                return refuse(at, format!(
+                    "{other} is no character of a path, so a browser draws nothing from there on. A path has the letters M L H V C S Q T A Z in both cases, numbers, commas and spaces, as in html.shape(\"M3 9h12\")."
+                ));
+            }
+            if !text.text[start..].starts_with(['M', 'm']) {
+                return refuse(start, "This path draws nothing, because a path begins with M and the place where it starts, as in html.shape(\"M3 9h12\").".into());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// What a path has beside digits. `draws` of aiv/html has the same.
+const PATH: &str = "MmZzLlHhVvCcSsQqTtAaeE.,+- ";
 
 /// The stylesheets that the program names for a page. If the address of one comes from data, it
 /// can be any.

@@ -90,7 +90,7 @@ pub fn judge(name: &str, parts: &Parts) -> Judged {
     let Some(lowered) = &judged.lowered else {
         return judged;
     };
-    match evidence::samples(name, parts.samples.as_deref(), &lowered.destination) {
+    match evidence::samples(name, parts, &lowered.destination) {
         Ok(samples) => {
             let misfits = evidence::misfits(name, lowered, &samples);
             if misfits.is_empty() {

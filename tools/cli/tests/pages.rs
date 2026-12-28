@@ -403,6 +403,33 @@ fn a_page_has_the_rules_for_its_own_classes() {
     assert!(plain.starts_with("H009 · The class \"wide\" does nothing, because this page does not load static/site.css, which has a rule for it."), "{plain}");
 }
 
+/// A browser draws a path up to the first character that it does not know, and nobody sees why
+/// the rest is missing.
+#[test]
+fn every_path_can_be_drawn() {
+    let drawing = |path: &str| format!("html.p(html.svg(9, 9, Decoration, {path}))");
+    let says = |path: &str| {
+        let (ok, text) = asked(&["check"], site(&drawing(&format!("html.shape({path})")), "").path());
+        assert!(!ok, "{path}");
+        text
+    };
+    let text = says("\"M1 1 L2 2 k3 3\"");
+    assert!(text.starts_with("H009 · \"k\" is no character of a path, so a browser draws nothing from there on. A path has the letters M L H V C S Q T A Z in both cases, numbers, commas and spaces, as in html.shape(\"M3 9h12\")."), "{text}");
+    // The caret stands under that character.
+    let caret = text.lines().rev().find(|line| line.trim_end().ends_with('^')).unwrap();
+    let line = text.lines().find(|line| line.contains("k3 3")).unwrap();
+    assert_eq!(line.chars().nth(caret.chars().count() - 1), Some('k'), "{text}");
+    assert!(says("\"hello\"").starts_with("H009 · \"o\" is no character of a path"));
+    for none in ["\"\"", "\"  \"", "\"L2 2\"", "\"1 1\""] {
+        assert!(says(none).starts_with("H009 · This path draws nothing, because a path begins with M"), "{none}");
+    }
+    // Through a name and a case, as a class is.
+    let more = "arrow open Bool = case open\n  True -> \"M1 1h2\"\n  False -> \"M1 1w2\"\n";
+    let (ok, text) = asked(&["check"], site(&drawing("html.shape(arrow(True))"), more).path());
+    assert!(!ok && text.starts_with("H009 · \"w\" is no character of a path") && text.contains("False -> \"M1 1w2\""), "{text}");
+    accepted(&["check"], site(&drawing("html.shape(\" m-1.5,2e1Z\")"), "").path());
+}
+
 /// The name of a value is a part of an attribute, so it stands in the source and is plain.
 #[test]
 fn every_value_is_read_by_a_stylesheet() {
@@ -410,6 +437,9 @@ fn every_value_is_read_by_a_stylesheet() {
     assert_eq!(value("\"part\""), "H009 · The value \"part\" does nothing, because static/site.css has no rule that reads it. Write one with attr(data-part) or [data-part] in a rule, or take the value out.");
     for bad in ["\"Part\"", "\"a b\"", "\"\"", "\"x=\\\"\""] {
         assert!(value(bad).ends_with("is no name for a value. A name has lowercase letters, digits and -, as in html.data(\"part\", share)."), "{bad}");
+    }
+    for own in ["\"aiv\"", "\"aiv-x\""] {
+        assert!(value(own).starts_with("H009 · The names that begin with aiv belong to the Kit. Give \"aiv"), "{own}");
     }
     let data = wrong("box([\"a\"])", "box all = case all\n  [] -> html.br\n  [one, ..] -> html.p(html.data(one, \"1\"))\n");
     assert!(data.starts_with("H009 · The name of this value comes from data in box, so nobody can tell whether a stylesheet reads it."), "{data}");

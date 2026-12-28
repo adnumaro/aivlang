@@ -138,16 +138,20 @@ fn enough_listed_keys_have_to_sign_the_same_lines() {
     desk.sign("bob");
     desk.good(&["build"]);
     let file = desk.root().join(SEAL);
-    let signed = fs::read_to_string(&file).unwrap();
+    let sealed = fs::read_to_string(&file).unwrap();
     // Whoever writes the project can write its seal, and that approves nothing.
-    let widened = signed.replace("title=member", "title=editor");
+    let widened = sealed.replace("title=member", "title=editor");
     fs::write(&file, &widened).unwrap();
     desk.refused(&["build"], "This is no seal that this Kit writes");
     projects::fill(desk.root(), "access/task", &["notes=member"]);
+    let signatures = ["alice", "bob"].map(|name| desk.root().join(format!("contracts/project.{name}.sig")));
+    let made = signatures.each_ref().map(|file| fs::read(file).unwrap());
+    // Another text has no signature, and one of before does not fit it.
     desk.good(&["contract", "seal"]);
-    let (_, signatures) = signed.split_once("\nsignatures\n").unwrap();
-    let own = fs::read_to_string(&file).unwrap();
-    fs::write(&file, own + signatures).unwrap();
+    assert!(!signatures.iter().any(|file| file.exists()));
+    for (file, bytes) in signatures.iter().zip(made) {
+        fs::write(file, bytes).unwrap();
+    }
     desk.refused(&["build"], "0 of 2 approvals");
     // Another key than the listed one of that name does not sign.
     let other = desk.keys.path().join("other").to_str().unwrap().to_owned();
@@ -211,7 +215,7 @@ fn forged(root: &Path, rows: &str) {
     let body = format!("\napproved\n{rows}\ntypes\n");
     let digest = Sha256::digest(format!("aiv/project-seal/v1\n{body}"));
     let digest: String = digest.iter().map(|b| format!("{b:02x}")).collect();
-    fs::write(root.join(SEAL), format!("digest {digest}\n{body}\nsignatures\n")).unwrap();
+    fs::write(root.join(SEAL), format!("digest {digest}\n{body}")).unwrap();
 }
 
 /// A form with the values that it starts with still opens an address.
@@ -336,6 +340,10 @@ fn records_move_only_between_two_approved_projects() {
     desk.sign("alice");
     desk.refused(&args, none);
     fs::copy(desk.root().join(SEAL), other.join(SEAL)).unwrap();
+    // The signature is a file of its own, and somebody forgot it.
+    desk.refused(&args, "No signature lies beside it, as contracts/project.NAME.sig. An operator reviews");
+    let signature = "contracts/project.alice.sig";
+    fs::copy(desk.root().join(signature), other.join(signature)).unwrap();
     desk.refused(&args, "P426");
 }
 
@@ -419,7 +427,8 @@ fn a_trust_file_in_a_folder_that_everybody_can_write_is_refused() {
 fn an_older_approval_stays_valid_for_the_older_forms() {
     let desk = Desk::new("tasks", 1);
     desk.sign("alice");
-    let files = ["contracts/access/task.aivf", SEAL].map(|file| desk.root().join(file));
+    let files = ["contracts/access/task.aivf", SEAL, "contracts/project.alice.sig"];
+    let files = files.map(|file| desk.root().join(file));
     let old = files.each_ref().map(|file| fs::read(file).unwrap());
     projects::fill(desk.root(), "access/task", &["effort=owner"]);
     desk.sign("alice");
@@ -474,8 +483,10 @@ fn a_merge_of_two_approvals_waits_for_a_new_one() {
     }
     assert!(!git(&["merge", "-q", "--no-edit", "other"]));
     let said = desk.good(&["form", "--merge"]);
-    let again = "contracts/project.seal · Each branch had its own approval, and neither is of the merged forms. An operator reviews and signs again with aivk contract seal --key FILE.\nMerged. Now git add contracts/project.seal\n";
-    assert_eq!(said, again);
+    let add = "Merged. Now git add contracts/project.alice.sig contracts/project.seal\n";
+    let again = "contracts/project.seal · Each branch had its own approval, and neither is of the merged project. An operator reviews and signs again with aivk contract seal --key FILE.\n";
+    assert_eq!(said, format!("{again}{add}"));
+    assert!(!desk.root().join("contracts/project.alice.sig").exists());
     let text = fs::read_to_string(desk.root().join(SEAL)).unwrap();
     for row in ["  access/task notes=member\n", "  web/tasks list=true\n"] {
         assert!(text.contains(row), "{text}");
@@ -486,7 +497,7 @@ fn a_merge_of_two_approvals_waits_for_a_new_one() {
     assert!(review.contains("\n  + web/tasks list=true\n"), "{review}");
     desk.good(&["build"]);
     // The command again takes no signature away.
-    assert_eq!(desk.good(&["form", "--merge"]), "Merged. Now git add contracts/project.seal\n");
+    assert_eq!(desk.good(&["form", "--merge"]), add);
     desk.good(&["build"]);
     assert!(git(&["add", "-A"]) && git(&["commit", "-qm", "Merged"]));
     assert_eq!(desk.good(&["form", "--merge"]), "No form waits for a merge.\n");
@@ -561,4 +572,217 @@ fn one_key_is_one_approver_of_one_project() {
     let key = trust.lines().find_map(|line| line.strip_prefix("approver alice ")).unwrap();
     fs::write(&file, format!("project shop\napprovals 2\napprover alice {key}\napprover carol {key}\n")).unwrap();
     desk.refused(&["build"], "The trust file is not usable · line 4");
+}
+
+/// Everybody can read the seal and the trust file. The keys are what a forger has besides.
+struct Forger<'a> {
+    desk: &'a Desk,
+    text: String,
+}
+
+impl<'a> Forger<'a> {
+    /// The author wrote the seal, and nobody has signed it.
+    fn new(desk: &'a Desk) -> Self {
+        desk.good(&["contract", "seal"]);
+        let seal = fs::read_to_string(desk.root().join(SEAL)).unwrap();
+        let digest = seal.lines().next().unwrap().strip_prefix("digest ").unwrap();
+        Self { desk, text: format!("aiv/contracts-approval/v1 shop {digest}") }
+    }
+
+    fn public(&self, name: &str) -> String {
+        let trust = fs::read_to_string(self.desk.keys.path().join("trust")).unwrap();
+        let mut lines = trust.lines();
+        let start = format!("approver {name} ");
+        lines.find_map(|line| line.strip_prefix(&start)).unwrap().to_owned()
+    }
+
+    /// What this holder would sign, by a key that can have parts of two holders.
+    fn sign(&self, public: &str, ed25519: &str, slh_dsa: &str) -> Vec<u8> {
+        let [one, two] = [ed25519, slh_dsa].map(|name| projects::private(&self.desk.key(name)));
+        projects::signature(&(one[..64].to_owned() + &two[64..]), public, &self.text)
+    }
+
+    #[track_caller]
+    fn refused(&self, name: &str, signature: &[u8], why: &str) {
+        fs::write(self.desk.root().join(format!("contracts/project.{name}.sig")), signature).unwrap();
+        self.desk.refused(&["build"], &format!("0 of 1 approvals of a key that this environment trusts. {why}"));
+    }
+}
+
+/// A large quantum computer works out the private Ed25519 key of an approver from the public
+/// one in the trust file. Here the forger has it from her file. The other algorithm can fall
+/// too, and then Ed25519 still stands.
+#[test]
+fn one_of_the_two_signatures_approves_nothing() {
+    let desk = Desk::new("tasks", 1);
+    let forger = Forger::new(&desk);
+    let alice = forger.public("alice");
+    let ed25519 = "The one of alice does not count: the Ed25519 signature is good and the SLH-DSA-SHA2-128s one is not. An operator reviews";
+    let slh_dsa = "The one of alice does not count: the SLH-DSA-SHA2-128s signature is good and the Ed25519 one is not. An operator reviews";
+    let computed = forger.sign(&alice, "alice", "bob");
+    forger.refused("alice", &computed, ed25519);
+    forger.refused("alice", &computed[..64], ed25519);
+    let computed = forger.sign(&alice, "bob", "alice");
+    forger.refused("alice", &computed, slh_dsa);
+    forger.refused("alice", &[&[0; 64], &computed[64..]].concat(), slh_dsa);
+    // Without the first one it is no signature at all, and neither is an empty file.
+    forger.refused("alice", &computed[64..], "An operator reviews");
+    forger.refused("alice", &[], "An operator reviews");
+    // With both keys it is hers, so what is refused above is the half and not the format.
+    let whole = forger.sign(&alice, "alice", "alice");
+    assert_eq!(whole.len(), 7_920);
+    fs::write(desk.root().join("contracts/project.alice.sig"), &whole).unwrap();
+    desk.good(&["build"]);
+    forger.refused("alice", &[&whole[..], &[0]].concat(), ed25519);
+}
+
+/// Two approvers signed the same text. What each made does not add up to a third one.
+#[test]
+fn halves_of_two_holders_make_no_signature() {
+    let desk = Desk::new("tasks", 1);
+    let forger = Forger::new(&desk);
+    let [alice, bob] = ["alice", "bob"].map(|name| forger.public(name));
+    desk.sign("alice");
+    desk.sign("bob");
+    let made = ["alice", "bob"].map(|name| {
+        let file = desk.root().join(format!("contracts/project.{name}.sig"));
+        let bytes = fs::read(&file).unwrap();
+        fs::remove_file(file).unwrap();
+        bytes
+    });
+    let mixed = [&made[0][..64], &made[1][64..]].concat();
+    forger.refused("alice", &mixed, "The one of alice does not count: the Ed25519 signature is good");
+    fs::remove_file(desk.root().join("contracts/project.alice.sig")).unwrap();
+    forger.refused("bob", &mixed, "The one of bob does not count: the SLH-DSA-SHA2-128s signature is good");
+    fs::remove_file(desk.root().join("contracts/project.bob.sig")).unwrap();
+    // Somebody gave an operator a public key made of theirs. Each part belongs to its
+    // signature here, and both of these are of another holder.
+    let trust = desk.keys.path().join("trust");
+    let carol = alice[..64].to_owned() + &bob[64..];
+    fs::write(&trust, format!("project shop\napprover carol {carol}\n")).unwrap();
+    forger.refused("carol", &mixed, "An operator reviews");
+    // Beside the two it is no key of its own, and one part of a key is enough for that.
+    for part in [carol, "0".repeat(64) + &alice[64..], alice[..64].to_owned() + &"0".repeat(64)] {
+        let all = format!("project shop\napprover alice {alice}\napprover bob {bob}\napprover carol {part}\n");
+        fs::write(&trust, all).unwrap();
+        desk.refused(&["build"], "The trust file is not usable · line 4");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn an_otp_without_the_second_algorithm_is_named() {
+    let desk = Desk::new("tasks", 1);
+    desk.sign("alice");
+    let path = projects::older_otp(desk.keys.path());
+    let key = desk.key("alice");
+    let new = desk.key("new");
+    for args in [
+        &["build"][..],
+        &["contract", "seal", "--key", &key],
+        &["contract", "key", "carol", "--key", &new],
+    ] {
+        let mut command = Command::new(KIT);
+        command.args(args).current_dir(desk.root()).env("PATH", &path);
+        let out = command.env("AIV_TRUST_FILE", desk.keys.path().join("trust")).output().unwrap();
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert!(!out.status.success() && said.contains("U020 · Erlang/OTP "), "{args:?} {said}");
+        assert!(said.contains(" with OpenSSL ") && said.contains("SLH-DSA-SHA2-128s"), "{said}");
+    }
+    assert!(!Path::new(&new).exists());
+}
+
+fn git(root: &Path, args: &[&str]) -> bool {
+    let mut git = Command::new("git");
+    git.env("GIT_CONFIG_GLOBAL", "/dev/null").env("GIT_CONFIG_SYSTEM", "/dev/null");
+    for role in ["AUTHOR", "COMMITTER"] {
+        git.env(format!("GIT_{role}_NAME"), "a").env(format!("GIT_{role}_EMAIL"), "a@example.test");
+    }
+    git.current_dir(root).args(args).output().unwrap().status.success()
+}
+
+/// Each approver signs in a branch of their own. A signature is a file, so git joins the two.
+#[test]
+fn two_approvals_of_one_text_in_two_branches_add_up() {
+    let desk = Desk::new("tasks", 2);
+    let git = |args: &[&str]| git(desk.root(), args);
+    desk.good(&["contract", "seal"]);
+    assert!(git(&["init", "-q", "-b", "main"]) && git(&["add", "-A"]) && git(&["commit", "-qm", "Start"]));
+    for (branch, name) in [("other", "bob"), ("main", "alice")] {
+        assert!(branch == "main" && git(&["checkout", "-q", "main"]) || git(&["checkout", "-qb", branch]));
+        desk.sign(name);
+        desk.refused(&["build"], "1 of 2 approvals");
+        assert!(git(&["add", "-A"]) && git(&["commit", "-qm", "Approve"]));
+    }
+    assert!(git(&["merge", "-q", "--no-edit", "other"]));
+    desk.good(&["build"]);
+}
+
+/// Two signatures of one text by one approver are two files. Signing again leaves the first.
+/// Two branches that did not know of each other have both, and either is good.
+#[test]
+fn a_second_signature_of_one_text_asks_for_no_third() {
+    let desk = Desk::new("tasks", 1);
+    let git = |args: &[&str]| git(desk.root(), args);
+    let signed = || fs::read(desk.root().join("contracts/project.alice.sig")).unwrap();
+    desk.good(&["contract", "seal"]);
+    assert!(git(&["init", "-q", "-b", "main"]) && git(&["add", "-A"]) && git(&["commit", "-qm", "Start"]));
+    let mut made = Vec::new();
+    for branch in ["other", "main"] {
+        assert!(branch == "main" && git(&["checkout", "-q", "main"]) || git(&["checkout", "-qb", branch]));
+        desk.sign("alice");
+        made.push(signed());
+        desk.sign("alice");
+        assert_eq!(signed(), made[made.len() - 1]);
+        assert!(git(&["add", "-A"]) && git(&["commit", "-qm", "Approve"]));
+    }
+    assert!(made[0][..64] == made[1][..64] && made[0] != made[1]);
+    assert!(!git(&["merge", "-q", "--no-edit", "other"]));
+    let said = desk.good(&["form", "--merge"]);
+    assert_eq!(said, "Merged. Now git add contracts/project.alice.sig contracts/project.seal\n");
+    desk.good(&["build"]);
+}
+
+/// Each branch changed another source and has an approval of its program. Git joins the two
+/// lists of files, and nobody signed the result. It keeps the signature of HEAD.
+#[test]
+fn a_merge_of_two_approved_programs_waits_for_a_new_approval() {
+    let desk = Desk::new("payments", 1);
+    let git = |args: &[&str]| git(desk.root(), args);
+    let key = desk.key("alice");
+    let sign = || {
+        desk.sign("alice");
+        let args = ["contract", "seal", "gateway", "--key", &key];
+        let review = desk.good(&args);
+        let expect = review.trim_end().rsplit(' ').next().unwrap();
+        desk.good(&[&args[..], &["--expect", expect]].concat());
+    };
+    sign();
+    fs::write(desk.root().join(".gitignore"), "/build/\n").unwrap();
+    assert!(git(&["init", "-q", "-b", "main"]) && git(&["add", "-A"]) && git(&["commit", "-qm", "Start"]));
+    for (branch, file) in [("other", "src/adapter.aivl"), ("main", "src/payment.aivl")] {
+        assert!(branch == "main" && git(&["checkout", "-q", "main"]) || git(&["checkout", "-qb", branch]));
+        let text = fs::read_to_string(desk.root().join(file)).unwrap();
+        fs::write(desk.root().join(file), format!("// Another line.\n{text}")).unwrap();
+        sign();
+        desk.good(&["build"]);
+        assert!(git(&["commit", "-qam", "Change"]));
+    }
+    assert!(!git(&["merge", "-q", "--no-edit", "other"]));
+    let seal = desk.root().join("contracts/outbound/gateway.seal");
+    let joined = fs::read_to_string(&seal).unwrap();
+    assert!(!joined.contains("<<<<"), "{joined}");
+    let said = desk.good(&["form", "--merge"]);
+    let add = "Merged. Now git add contracts/outbound/gateway.alice.sig contracts/outbound/gateway.seal\n";
+    let again = "contracts/outbound/gateway.seal · Each branch had its own approval, and neither is of the merged project. An operator reviews and signs again with aivk contract seal gateway --key FILE.\n";
+    assert_eq!(said, format!("{again}{add}"));
+    desk.refused(&["build"], "0 of 1 approvals. No signature lies beside it, as contracts/outbound/gateway.NAME.sig.");
+    sign();
+    // The command again takes no signature away, and what it says to add can be added.
+    assert_eq!(desk.good(&["form", "--merge"]), add);
+    desk.good(&["build"]);
+    let files = add.trim_end().strip_prefix("Merged. Now git add ").unwrap().split(' ');
+    assert!(git(&[&["add"][..], &files.collect::<Vec<_>>()].concat()) && git(&["commit", "-qm", "Merged"]));
+    assert!(git(&["diff", "--quiet", "HEAD"]));
+    desk.good(&["build"]);
 }

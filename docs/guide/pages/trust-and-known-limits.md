@@ -48,6 +48,7 @@ None of this says that a program does what you wanted. A rule can have the right
 ### Pages
 
 - [aiv/html](aiv-html.md) has the elements and attributes that its page describes and no others: no `picture`, `video` or `iframe`, no `target` for a link that opens in another tab, and no `disabled` for a field. A [drawing](icons-and-states.md#an-icon) has paths, circles and rectangles, and no text. Nothing hides a text only from a person who hears the page.
+- The Kit tells a [menu or a dialog](menus-and-dialogs.md) without a form from the others by its links and by a number made of its texts. Somebody who writes a text into a record can look for one with the same number. Then the button of another row opens their text, and never another act or another link.
 - Nobody has opened a [menu or a dialog](menus-and-dialogs.md) in Firefox or Safari. The Kit goes by the data of MDN there. Safari before 26.2 and Firefox before 144 open a dialog, but the page behind it can still be pressed.
 - A visitor who has not signed in cannot send [an act](forms-and-acts.md) that changes something, because every operation of a service belongs to a person.
 - A program has one kind of record that people own, and a page reads only that one. A second form in `contracts/access/` is refused.
@@ -126,6 +127,9 @@ None of this says that a program does what you wanted. A rule can have the right
 
 - The database sees more than the encrypted record: its size, its version, when it is used and the columns that you ask for.
 - Keys arrive in environment variables. There is no connection with a service that keeps keys.
+- A PostgreSQL as it is installed has no [hybrid key exchange](deployment.md#the-connection-to-the-database), and the connection to it stays classical until somebody changes its setting. Somebody who records such a connection could open the recording with a quantum computer. It shows the proof of the password, which rows belong to the same record or person, the roles, the sizes and the times. The records in it stay encrypted.
+- The Kit says that a connection of its own is classical. A service does not, and neither do `aivk dispatch`, `aivk rebalance` and `aivk repartition`, because Erlang does not tell which key exchange a connection got.
+- A browser that offers a hybrid key exchange, such as Chromium 160, gets it from a service with a certificate. Another client gets a classical one, and nothing says so. The same is true for the calls of a program to outside services.
 - `aivk audit` [compares the database with the project](storage-keys-and-audit.md#checking) at one moment. It does not check again whether each stored change was right.
 - Events that a service writes for its operator can be lost. They are not a record of who read what.
 
@@ -140,6 +144,9 @@ None of this says that a program does what you wanted. A rule can have the right
 - The review of a contract shortens a long answer. It says how many values the program does not read, and does not show them. It also cuts long values and long lists that the program reads, and marks each cut. `aivk contract show` prints the whole answer.
 - Restoring an old version of a project together with its signature is accepted. An approval has no end date.
 - After `aivk form --merge` has joined two approvals, an operator reviews and signs the forms of the whole project again. There is no signature for a single form.
+- An approval and a recording have [two signatures by two algorithms](contracts.md#signing), so it is not enough to break one of them. But both parts of a private key lie in one file, and whoever reads that file can approve.
+- Where a trust file is set, the Kit needs an Erlang/OTP with OpenSSL 3.5 or newer. With an older one it answers `U020` with the version that it found, and approves nothing.
+- The signature of a recording has the name of the recording in the name of its file. If you rename the recording in `samples/gateway.toml`, rename the file too.
 - The Kit cannot tell an author from an approver who works under the same account of the computer.
 
 ### Other targets

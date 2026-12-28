@@ -22,6 +22,11 @@ printed_refused = html.expect(printed(html.after_refused(two_tasks, finish, site
 
 /// The pages with these names, with the script of the Kit in each, as the host adds it.
 fn printed<const N: usize>(names: [&str; N]) -> [String; N] {
+    changed(names, ("", ""))
+}
+
+/// The same after this change of the view.
+fn changed<const N: usize>(names: [&str; N], (from, to): (&str, &str)) -> [String; N] {
     let dir = tempfile::tempdir().unwrap();
     let root = &dir.path().join("desk");
     let copy = Command::new("cp")
@@ -31,6 +36,10 @@ fn printed<const N: usize>(names: [&str; N]) -> [String; N] {
     assert!(copy.unwrap().success());
     let view = fs::read_to_string(root.join("src/site.aivl")).unwrap();
     assert!(!view.contains("html.id"), "The Kit writes the ids");
+    assert!(view.contains(from), "{from}");
+    if !from.is_empty() {
+        fs::write(root.join("src/site.aivl"), view.replace(from, to)).unwrap();
+    }
     let cases = root.join("src/cases.aivl");
     fs::write(&cases, fs::read_to_string(&cases).unwrap() + SHOWN).unwrap();
     names.map(|name| {
@@ -174,6 +183,40 @@ fn the_dialog_of_the_desk_stays_with_its_task_and_closes_after_the_act() {
         .filter(|one| one.method == "POST")
         .collect();
     assert!(bodies[1].body.contains("key=Boat") && bodies[2].body.contains("key=Boat"));
+}
+
+/// Every dialog begins with the same act here. The button of the second task still asks about
+/// that one, and not about the first.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn each_button_of_the_desk_opens_the_dialog_of_its_own_task() {
+    let add = "html.button(Add(title: \"Report\", effort: 1, status: Open, notes: Ok(\"\")), \"Add the report\")";
+    let [page] = changed(
+        ["three"],
+        (
+            "[warning, html.close",
+            &format!("[warning, {add}, html.close"),
+        ),
+    );
+    let site = Site::start(move |request| match request.method.as_str() {
+        "GET" => html(page.clone()),
+        _ => see("/desk/"),
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    for (at, task) in ["Barge", "Boat"].into_iter().enumerate() {
+        tab.open(&site.at("/desk/"));
+        let row = format!("document.querySelectorAll('li')[{at}]");
+        tab.js(&format!("{row}.querySelector('button').click(), {row}.querySelector('[popover] > button').click()"));
+        let words = tab.js("document.querySelector('dialog:modal').textContent");
+        let says = format!("nobody can change {task}.");
+        assert!(words.as_str().unwrap().contains(&says), "{words}");
+        tab.js("[...document.querySelectorAll('dialog:modal button')].find(one => one.textContent === 'Finish it').click()");
+        site.wait_for("POST", "/desk/", at + 1);
+    }
+    let sent = site.asked().into_iter().filter(|one| one.method == "POST");
+    let keys: Vec<_> = sent.map(|one| one.body.contains("key=Barge")).collect();
+    assert_eq!(keys, [true, false]);
 }
 
 /// Without the script a refusal is a new page, and nobody has to open the menu again to read it.

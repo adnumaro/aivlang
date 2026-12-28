@@ -19,7 +19,7 @@ menu =
 ```
 
 ```output
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Boats</title></head><body><main><button type="button" popovertarget="popover::172791972091246">More about Lark</button><div popover="" role="group" aria-label="More about Lark" id="popover::172791972091246"><p>Built in 1962.</p><a href="https://boats.example/lark">Its history</a></div></main></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Boats</title></head><body><main><button type="button" popovertarget="popover::172791972091246;@https%3A%2F%2Fboats.example%2Flark">More about Lark</button><div popover="" role="group" aria-label="More about Lark" id="popover::172791972091246;@https%3A%2F%2Fboats.example%2Flark"><p>Built in 1962.</p><a href="https://boats.example/lark">Its history</a></div></main></body></html>
 ```
 
 The Kit writes the button, the name of the list for a screen reader, and an `id` that ties the two together. A second press, a press beside the menu or the Escape key closes it. If the focus was in the menu, it goes back to the button.
@@ -104,7 +104,7 @@ Without a stylesheet a browser puts both in the middle of the window. A popover 
 
 The script of the Kit puts a new version of the page over the open one. What is open stays open, also if other rows come or go. After an act from a menu or a dialog it closes, with everything that it stands in. If the service refuses the act, it stays open with the reason in it.
 
-The Kit makes the `id` from the first form in the list and the values that this form fixes, such as the key of a record. Without a form it comes from the texts and the addresses in the list. If one of these changes, an open one closes. An `html.id` in the list takes its place.
+The Kit makes the `id` from what somebody can do in the list: each form with the values that it fixes, such as the key of a record, and where each link leads. So two buttons open the same one only if both do the same. Without a form the texts of the list count too. If one of these changes, an open one closes. An `html.id` in the list takes its place.
 
 ## Which browsers
 

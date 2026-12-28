@@ -34,7 +34,7 @@ use std::{
     fmt::Write,
     sync::Arc,
 };
-pub(crate) use texts::{addresses, classes, links, meant};
+pub(crate) use texts::{addresses, classes, links, meant, shapes};
 
 const HTML: &str = crate::equations::html::MODULE;
 /// The first word of the addresses that belong to the host.

@@ -35,6 +35,20 @@ Everything changes together or nothing does. If the command is stopped before it
 
 Keep the old key for as long as you keep a backup from before the change, because only the old key opens it.
 
+## How the key travels
+
+Make the key on the computer that uses it. If it has to go to another one, use a connection with a [hybrid key exchange](deployment.md#the-connection-to-the-database), or carry it there without a network. Never let it cross any other connection. Somebody can record that connection today and open it when a quantum computer exists. With the key they then read every record in every copy of the database that they have.
+
+This is how to recognise a hybrid one:
+
+| The key travels with | It is hybrid if |
+|---|---|
+| OpenSSH | `ssh -v` writes `kex: algorithm: mlkem768x25519-sha256` or `kex: algorithm: sntrup761x25519-sha512`. With the option `-o KexAlgorithms=mlkem768x25519-sha256`, `ssh` and `scp` refuse every other key exchange |
+| a browser, into the page of a provider | the developer tools of Chrome show the key exchange `X25519MLKEM768` for the address of that page, in the panel about security |
+| a program that asks a store of secrets | the documentation of the program says so, and the store has it too. It has it if `openssl s_client -connect HOST:443 -groups X25519MLKEM768` connects, with OpenSSL 3.5 or later |
+
+OpenSSH uses a hybrid one by itself since its version 9.0, if both sides know it.
+
 ## Different logins
 
 Two logins of the database keep two kinds of work apart:
@@ -60,6 +74,8 @@ The name after `--postgres` is the *namespace*, the part of the database that be
 ```sh
 aivk audit shop --postgres shop --deep
 ```
+
+The audit also says [which key exchange](deployment.md#the-connection-to-the-database) its own connection to the database has.
 
 The service itself refuses to work if the tables do not have the rules that it expects.
 
