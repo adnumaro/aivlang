@@ -1,0 +1,31 @@
+packages/server/access.hrl
+  s_55ab8401dc7297::t_2d8e0016648a45 171,270,273-274,435
+packages/server/documents.hrl
+  s_55ab8401dc7297::t_84e3a4da93fb6d 144-148,157,229
+packages/server/postgres.hrl
+  s_55ab8401dc7297::t_acf934553d4f71 492-496,506,510-511
+packages/server/related.hrl
+  s_55ab8401dc7297::t_07494a5974bf4e 169,171,173-175,177,186,203
+packages/server/repartition.hrl
+  s_55ab8401dc7297::t_cb91b4c0f30370 163
+packages/server/transfer.hrl
+  s_55ab8401dc7297::t_f6583b0bb19673 50
+tools/cli/tests/access_postgres/related.rs
+  s_55ab8401dc7297::t_ddf7977a0f57b9 745
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "85beceac2076a6f400bf54331622754763423b96",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
