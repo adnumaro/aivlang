@@ -1203,6 +1203,11 @@ fn execute(
             external::report(&app, &mut info);
             app.replies.report(&app, &mut info);
             app.contracts.report(&mut info);
+            let judged = app.pages.is_some().then(|| judge::check(root, &app, true)).transpose()?;
+            if let Some(judged) = &judged {
+                info["ok"] = json!(judged.good);
+                info["judged"] = judged.report.clone();
+            }
             let (notices, record) = record::Record::compare(root, &app);
             if !notices.is_empty() {
                 let notices: Vec<_> = notices.iter().map(|notice| &notice.report).collect();
@@ -1212,8 +1217,17 @@ fn execute(
             if notices.is_empty() || show::intact() {
                 record.write(root, record::CHECKED);
             }
+            if judged.is_some_and(|judged| !judged.good) {
+                std::process::exit(1);
+            }
         }
         Check { .. } => {
+            let judged = app.pages.is_some().then(|| judge::check(root, &app, false)).transpose()?;
+            if let Some(judged) = judged.as_ref().filter(|judged| !judged.good) {
+                // As with `judge`, the findings are already out.
+                show::warn(judged.line.clone());
+                std::process::exit(1);
+            }
             let modules = if n == 1 { "module" } else { "modules" };
             let count = app.effects.len();
             let functions = if count == 1 { "function" } else { "functions" };
@@ -1241,17 +1255,11 @@ fn execute(
                 ]);
             }
             show::say(Shown::join(line));
-            // The judge builds the program first, and a check takes a fraction of that.
-            if let Some(site) = &app.pages {
-                let pages = match site.pages.len() {
-                    1 => "The page is not judged yet. ".into(),
-                    n => shown!["The ", n, " pages are not judged yet. "],
-                };
-                let walk = match cfg!(feature = "server") {
-                    true => ", and aivk walk goes through all of them as each person does",
-                    false => "",
-                };
-                show::say(shown![pages, "aivk judge looks at those that need no request", walk, "."]);
+            if let Some(judged) = judged {
+                show::say(judged.line);
+                if cfg!(feature = "server") && app.service() {
+                    show::say("aivk walk goes through all pages as each person gets them.".into());
+                }
             }
         }
         #[cfg(not(feature = "server"))]

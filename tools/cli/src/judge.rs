@@ -1,6 +1,6 @@
 //! The judge of a page. It works out from the page what a person with a screen reader or a
 //! keyboard gets, and refuses what is wrong with the repair. No browser runs.
-use crate::{Diagnostic, describe, equations::html, project::Checked};
+use crate::{Diagnostic, describe, equations::html, project::Checked, record::Record};
 use aiv_core::{
     ast::{
         TypedExpr, TypedFunction,
@@ -245,21 +245,62 @@ fn tell(
     Ok(report)
 }
 
-/// Judge the pages of a project. The answer says whether all of them are right.
-pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagnostic> {
-    let functions = functions(app);
-    let judged = judged(app, &functions, args.page.as_deref())?;
+/// The pages that were judged, with everything that is wrong on them.
+struct Looked {
+    judged: pages::Judged,
+    names: Vec<String>,
+    found: Vec<Defect>,
+    /// What a screen reader gets from each page, if somebody asked for it.
+    trees: Vec<String>,
+    /// Whether one of these pages has a form that a service offers only to some people.
+    forms: bool,
+    /// The cases that nobody holds.
+    unheld: Vec<(String, Message)>,
+}
+
+impl Looked {
+    /// How many pages and cases were judged and how many pages were not.
+    fn counts(&self) -> Shown {
+        let count = self.names.len() - self.judged.cases() + self.judged.stopped.len();
+        let left: usize = self.judged.left.iter().map(|left| left.pages.len()).sum();
+        let left = match left {
+            0 => "".into(),
+            left => shown![" · ", left, " not judged"],
+        };
+        let cases = match self.judged.cases() {
+            0 => "".into(),
+            1 => " · 1 case".into(),
+            cases => shown![" · ", cases, " cases"],
+        };
+        let pages = if count == 1 { " page" } else { " pages" };
+        shown![count, pages, cases, left]
+    }
+
+    fn left(&self) -> Vec<serde_json::Value> {
+        let left = self.judged.left.iter();
+        left.map(|left| json!({"pages":left.pages, "why":left.why})).collect()
+    }
+
+    fn failed(&self, findings: usize) -> Shown {
+        let what = if findings == 1 { " finding" } else { " findings" };
+        shown![findings, what, " in ", self.counts()]
+    }
+}
+
+fn look(app: &Checked, functions: &Functions, page: Option<&str>, tree: bool) -> Result<Looked, Diagnostic> {
+    let judged = judged(app, functions, page)?;
     let names = judged.names();
     let mut trees = Vec::new();
     let mut forms = false;
     let mut found = Vec::<Defect>::new();
     let mut known = BTreeMap::new();
     let pages = names.len() - judged.cases();
+    let page_named = page.is_some();
     for (at, name) in names.iter().enumerate() {
         let text = judged.tree(at);
         let page = tree::read(&text).ok_or_else(|| unread(name))?;
         if let Some(missing) = judged.missing(at) {
-            found.push(failed_case(&functions, name, &missing));
+            found.push(failed_case(functions, name, &missing));
         }
         for finding in rules::judge(&page, app.pages.as_ref()) {
             let place = finding
@@ -281,7 +322,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             found[at].pages.insert(name.clone());
         }
         // The page of a case shows only if somebody asks for that case.
-        if args.tree && (at < pages || args.page.is_some()) {
+        if tree && (at < pages || page_named) {
             let sends =
                 |node: &tree::Node| node.tag == "form" && node.get("method") == Some("post");
             forms |= app.service() && page.nodes.iter().any(sends);
@@ -299,45 +340,62 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     }
     // One file after the other, as somebody repairs them.
     found.sort_by(|a, b| a.place.cmp(&b.place));
-    let mut unjudged = match &app.pages {
-        None if args.page.is_none() => unjudged(&functions, &names),
-        _ => Vec::new(),
+    let unheld = match page {
+        None => unheld(functions, &names),
+        Some(_) => Vec::new(),
     };
-    if args.page.is_none() {
-        unjudged.extend(unheld(&functions, &names));
-    }
-    if names.is_empty() && judged.stopped.is_empty() {
-        unjudged.push(("".into(), "Nothing of this site was judged.".into()));
-    }
+    Ok(Looked { judged, names, found, trees, forms, unheld })
+}
 
-    let mut report = tell(root, app, &functions, &found, args.json)?;
-    for (name, message) in &unjudged {
-        if !args.json {
+/// Print each finding and each of these, or leave that to a report. All of them come back for one.
+fn report(
+    root: &Path,
+    app: &Checked,
+    functions: &Functions,
+    looked: &Looked,
+    unjudged: &[(String, Message)],
+    quiet: bool,
+) -> Result<Vec<serde_json::Value>, Diagnostic> {
+    let mut report = tell(root, app, functions, &looked.found, quiet)?;
+    for (name, message) in unjudged {
+        if !quiet {
             show::refusal("Y010", message, None);
         }
         report.push(json!({"code":"Y010", "rule":"unjudged", "message":message, "pages":[], "function":name}));
     }
+    Ok(report)
+}
+
+/// Judge the pages of a project. The answer says whether all of them are right.
+pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagnostic> {
+    let functions = functions(app);
+    let looked = look(app, &functions, args.page.as_deref(), args.tree)?;
+    let mut unjudged = match &app.pages {
+        None if args.page.is_none() => unjudged(&functions, &looked.names),
+        _ => Vec::new(),
+    };
+    unjudged.extend(looked.unheld.iter().cloned());
+    if looked.names.is_empty() && looked.judged.stopped.is_empty() {
+        unjudged.push(("".into(), "Nothing of this site was judged.".into()));
+    }
+    let report = report(root, app, &functions, &looked, &unjudged, args.json)?;
     let good = report.is_empty();
     if args.json {
-        let left = judged.left.iter();
-        let left: Vec<_> = left
-            .map(|left| json!({"pages":left.pages, "why":left.why}))
-            .collect();
-        let mut answer = json!({"ok":good, "pages":names, "findings":report, "not_judged":left});
+        let mut answer = json!({"ok":good, "pages":looked.names, "findings":report, "not_judged":looked.left()});
         if args.tree {
-            answer["trees"] = json!(names.iter().zip(&trees).collect::<BTreeMap<_, _>>());
+            answer["trees"] = json!(looked.names.iter().zip(&looked.trees).collect::<BTreeMap<_, _>>());
         }
         show::json(&answer);
         return Ok(good);
     }
-    for tree in &trees {
+    for tree in &looked.trees {
         show::page(&format!("{tree}\n"));
     }
-    if forms {
+    if looked.forms {
         show::say("Nobody asks for a page here, so it has the forms of everybody. aivk walk judges it as each person gets it.".into());
     }
     let say = if good { show::say } else { show::warn };
-    for left in &judged.left {
+    for left in &looked.judged.left {
         let pages = left.pages.iter().map(|page| Name(page).into());
         say(shown![
             Shown::list(pages, ", "),
@@ -346,35 +404,59 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             "."
         ]);
     }
-    let count = pages + judged.stopped.len();
-    let left: usize = judged.left.iter().map(|left| left.pages.len()).sum();
-    let left = match left {
-        0 => "".into(),
-        left => shown![" · ", left, " not judged"],
-    };
-    let cases = match judged.cases() {
-        0 => "".into(),
-        1 => " · 1 case".into(),
-        cases => shown![" · ", cases, " cases"],
-    };
-    let pages = shown![
-        count,
-        if count == 1 { " page" } else { " pages" },
-        cases,
-        left
-    ];
-    if good {
-        show::say(shown!["OK · ", pages]);
-    } else {
-        let count = report.len();
-        show::warn(shown![
-            count,
-            if count == 1 { " finding" } else { " findings" },
-            " in ",
-            pages
-        ]);
+    match good {
+        true => show::say(shown!["OK · ", looked.counts()]),
+        false => show::warn(looked.failed(report.len())),
     }
     Ok(good)
+}
+
+/// The record in `build/` of the pages that the last check found right.
+const JUDGED: &str = ".judged";
+
+/// What the judged pages and the verdict on them are made of: the Kit, the contracts, the source
+/// and what the Kit reads in `static/`. A view that somebody can judge has no effect, so nothing
+/// else decides.
+fn made_of(app: &Checked) -> String {
+    let files = app.statics.as_ref().map(crate::pages::Files::read_from);
+    json!([env!("AIV_KIT_SOURCES"), app.manifest_hash, app.files, files]).to_string()
+}
+
+/// What `aivk check` says about the pages of a site.
+pub(crate) struct Verdict {
+    pub good: bool,
+    /// The last line, for a person.
+    pub line: Shown,
+    /// For a program.
+    pub report: serde_json::Value,
+}
+
+/// Judge the pages of a site for `aivk check`, unless the last check has found the same pages
+/// right. A page that nobody can judge here fails nothing: the line counts it.
+pub(crate) fn check(root: &Path, app: &Checked, json: bool) -> Result<Verdict, Diagnostic> {
+    let made = Record::of(std::iter::once(made_of(app)));
+    if Record::read(root, JUDGED).as_ref() == Some(&made) {
+        return Ok(Verdict {
+            good: true,
+            line: "No page has changed since a check found nothing wrong on them.".into(),
+            report: json!({"ok":true, "unchanged":true}),
+        });
+    }
+    let functions = functions(app);
+    let looked = look(app, &functions, None, false)?;
+    let findings = report(root, app, &functions, &looked, &looked.unheld, json)?;
+    let good = findings.is_empty();
+    if good {
+        made.write(root, JUDGED);
+    }
+    Ok(Verdict {
+        good,
+        line: match good {
+            true => shown!["Judged · ", looked.counts()],
+            false => looked.failed(findings.len()),
+        },
+        report: json!({"ok":good, "pages":looked.names, "findings":findings, "not_judged":looked.left()}),
+    })
 }
 
 /// A case that does not hold, at the line that a person does not hear.
