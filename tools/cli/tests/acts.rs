@@ -126,7 +126,7 @@ done act key _ = case act
 refused act _ _ = case act
   Add(effort:, ..) if effort <= 0 -> html.wrong("effort", "At least one hour.")
   _ -> html.refused("That is not allowed.")
-lost = frame("Nothing here")
+lost = frame([html.h1("Nothing here"), html.a(Home, "The start")])
 say trouble _ = case trouble
   Empty -> "Fill this in."
   NoNumber -> "Write a whole number."
@@ -412,7 +412,7 @@ fn a_form_of_a_record_needs_its_version() {
         assert!(!ok && line.starts_with("H012 · ") && line.contains(says), "{text}");
     }
     // A new record has no version, so any page may offer one.
-    let adding = "html.button(Add(title: \"New\", status: Open, effort: 1, notes: \"\"), \"Add\")";
+    let adding = "html.button(Add(title: \"New\", status: Open, effort: 1, notes: \"-\"), \"Add\")";
     let (ok, text) = asked(&["check"], &service(adding, "").path().join("shop"));
     assert!(ok, "{text}");
 }

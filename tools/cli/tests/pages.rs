@@ -23,7 +23,7 @@ sorted sort = case sort
   HighestPrice -> "price"
 written = [Post("first")]
 lost = frame("Nothing here", [])
-frame title body = Html(lang: "en", title: title, head: html.stylesheet("/site.css"), before: [], main: body, after: [])
+frame title body = Html(lang: "en", title: title, head: html.stylesheet("/site.css"), before: [], main: [html.h1(title), ..body], after: [])
 "#;
 const FORM: [&str; 10] = [
     "view=site.view",
@@ -84,7 +84,7 @@ fn home(body: &str, more: &str) -> String {
     let dir = site(body, more);
     accepted(&["build"], dir.path());
     let text = fs::read_to_string(dir.path().join("build/site/index.html")).unwrap();
-    let (_, rest) = text.split_once("<main>").unwrap();
+    let (_, rest) = text.split_once("<main><h1>Home</h1>").unwrap();
     rest.split_once("</main>").unwrap().0.to_owned()
 }
 
@@ -503,7 +503,7 @@ keep slug =
   slug
 written = [Post("first")]
 lost{lost}
-frame title = Html(lang: "en", title: title, head: [], before: [], main: [], after: [])
+frame title = Html(lang: "en", title: title, head: [], before: [], main: [html.h1(title)], after: [])
 "#
         )
     };
@@ -536,7 +536,7 @@ frame title = Html(lang: "en", title: title, head: [], before: [], main: [], aft
 /// The page for a view that fails has to be there when everything else is not.
 #[test]
 fn the_page_for_a_failure_needs_nothing() {
-    let dir = site("", "sorry = frame(\"Later\", html.h1(\"Later\"))\nlate!Clock =\n  time = clock.now()\n  frame(f\"$time:d\", [])\n");
+    let dir = site("", "sorry = frame(\"Later\", [])\nlate!Clock =\n  time = clock.now()\n  frame(f\"$time:d\", [])\n");
     let root = dir.path();
     projects::fill(root, "modules/site", &["exports+=late,sorry", "imports+=aiv/clock", "grants=Clock"]);
     projects::fill(root, "pages/sitemap", &["failed=site.sorry"]);
