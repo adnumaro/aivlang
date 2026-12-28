@@ -31,7 +31,8 @@ use std::{
     process::{Child, ChildStdin, ChildStdout, Stdio},
 };
 
-/// The pages that each person gets at most, unless `--limit` says another number.
+/// The pages of one kind that each person gets at most, unless `--limit` says another number. With
+/// one number for all of them a page would hide another one as soon as a program has many kinds.
 const LIMIT: usize = 1000;
 /// The pages without an address of their own, as the program knows them.
 const ALONE: [&str; 2] = ["404.html", "failed"];
@@ -40,7 +41,7 @@ const ALONE: [&str; 2] = ["404.html", "failed"];
 pub(crate) struct Args {
     #[arg(default_value = ".")]
     pub path: PathBuf,
-    /// The pages that each person gets at most.
+    /// The pages of one kind that each person gets at most.
     #[arg(long, default_value_t = LIMIT, value_name = "PAGES")]
     limit: usize,
     #[arg(long)]
@@ -658,6 +659,8 @@ struct Tour<'a> {
     /// The addresses at which the view gives this person an Error.
     lost: BTreeSet<String>,
     count: usize,
+    /// The same for each kind of page.
+    kinds: BTreeMap<String, usize>,
     /// Whether the limit left something out.
     cut: bool,
 }
@@ -674,6 +677,7 @@ impl<'a> Tour<'a> {
             seen: Vec::new(),
             lost: BTreeSet::new(),
             count: 0,
+            kinds: BTreeMap::new(),
             cut: false,
         }
     }
@@ -709,8 +713,6 @@ impl<'a> Tour<'a> {
         plan: &Plan,
     ) -> Result<(), Diagnostic> {
         loop {
-            // One page of each kind in turn, so a list without an end takes nothing from the
-            // others.
             let turn: Vec<_> = self
                 .queues
                 .iter_mut()
@@ -720,11 +722,13 @@ impl<'a> Tour<'a> {
                 return Ok(());
             }
             for (kind, address) in turn {
-                if self.count >= plan.limit {
+                if self.kinds.get(&kind).is_some_and(|got| *got >= plan.limit) {
                     self.cut = true;
                     walk.left.entry(kind).or_default().insert(address);
                 } else {
+                    let before = self.count;
                     self.page(program, walk, plan, &address)?;
+                    *self.kinds.entry(kind).or_default() += self.count - before;
                 }
             }
         }
@@ -1108,8 +1112,7 @@ fn gone<'a>(
             .collect();
         let known = |tours: &[Tour]| tours.iter().map(|tour| tour.known.len()).sum::<usize>();
         let before = known(&tours);
-        // Whoever has reached the limit has pages of their own left.
-        for tour in tours.iter_mut().filter(|tour| !tour.cut) {
+        for tour in &mut tours {
             let world = tour.world;
             for (_, all) in got.iter().filter(|(own, _)| *own == world) {
                 for to in all {

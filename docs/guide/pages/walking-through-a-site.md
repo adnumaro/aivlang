@@ -232,15 +232,15 @@ A later version of the Kit can see more than this one. Then a line can come up a
 
 A walk that knows that it left something out never ends with `OK`. The line `Not shown` says what that was.
 
-**A limit.** Each person gets at most 1,000 pages, and as many again in the service to which nobody has added one. The kinds of pages take turns, so a calendar without an end does not use up the pages of the others:
+**A limit.** Each person gets at most 1,000 pages of each kind, and as many again in the service to which nobody has added a record. So a calendar without an end stops there and takes nothing from the other pages. Another limit holds for each kind too:
 
 ```run
 aivk walk shop --limit 12
 ```
 
 ```output
-No finding in 45 pages of 4 kinds · nobody 3 · member 14 · editor 14 · owner 14 · 23 records
-Not shown · 14 more addresses of One past the limit of 12
+No finding in 54 pages of 4 kinds · nobody 3 · member 17 · editor 17 · owner 17 · 23 records
+Not shown · 11 more addresses of One past the limit of 12
 The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
 ```
 

@@ -183,7 +183,7 @@ fn a_limit_is_said_and_never_a_pass() {
     let dir = site("Page = Home | Days(from Int) | About\n", view, &["Home.path=/", "Days.path=/days/", "Days.state=from 1", "About.path=/about/"]);
     let (good, text) = asked(dir.path(), &["walk", "--limit", "30"]);
     assert!(good && !text.contains("OK"), "{text}");
-    assert_eq!(text, "No finding in 30 pages of 3 kinds\nNot shown · 1 more address of Days past the limit of 30\n");
+    assert_eq!(text, "No finding in 32 pages of 3 kinds\nNot shown · 1 more address of Days past the limit of 30\n");
     let report = walked(dir.path(), &["--limit", "30"]);
     assert_eq!((&report["ok"], &report["complete"]), (&json!(true), &json!(false)));
     assert_eq!(report, walked(dir.path(), &["--limit", "30"]));
