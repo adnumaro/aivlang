@@ -774,7 +774,7 @@ fn a_page_that_never_ends_is_a_finding() {
 }
 
 /// A site whose front page has this in its main element, and a page that needs the clock.
-fn site(front: &str) -> TempDir {
+fn clocked(front: &str) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
@@ -798,7 +798,7 @@ fn check(root: &Path, args: &[&str], cache: &Path) -> (bool, String, String) {
 #[test]
 fn a_check_judges_the_pages_of_a_site() {
     let cache = tempfile::tempdir().unwrap();
-    let dir = site("html.p(\"a\")");
+    let dir = clocked("html.p(\"a\")");
     let root = dir.path();
     for _ in 0..2 {
         let (ok, said, why) = check(root, &[], cache.path());
@@ -809,7 +809,7 @@ fn a_check_judges_the_pages_of_a_site() {
     let info: Value = serde_json::from_str(&said).unwrap();
     assert!(!ok && info["ok"] == false && info["judged"]["findings"][0]["code"] == "Y002", "{info:#}");
 
-    let dir = site("html.h1(\"A\")");
+    let dir = clocked("html.h1(\"A\")");
     let (ok, said, why) = check(dir.path(), &[], cache.path());
     assert!(ok && said.starts_with("OK · 2 modules") && said.contains("\nJudged · 1 page\nNow · Not judged, because "), "{said}{why}");
 }
@@ -820,7 +820,7 @@ fn a_check_judges_the_pages_of_a_site() {
 fn a_check_judges_again_what_has_changed() {
     let cache = tempfile::tempdir().unwrap();
     let own = cache.path().join("aivk");
-    let dir = site("html.h1(\"A\")");
+    let dir = clocked("html.h1(\"A\")");
     let root = dir.path();
     let kept = || fs::read_dir(&own).map_or(0, |all| all.count());
     let says = |text: &str| {
