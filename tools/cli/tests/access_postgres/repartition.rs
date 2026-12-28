@@ -240,6 +240,12 @@ fn split_and_rollback_keep_every_receipt_and_fence_both_grants() {
         p.receipt
     );
     assert_eq!(before, history(&mut p.old));
+    // Every number has its row, also the ones that the split and the way back gave to a closed side.
+    for (f, project, last) in [(&p.old, &p.aggregate, 5), (&p.new, &p.documents, 3)] {
+        let said = activations::history(f, project);
+        let closed = said.matches(" · Closed for everybody.\n").count();
+        assert!(said.contains(&format!("\n{last} · ")) && closed == 3 - usize::from(last == 3), "{said}");
+    }
     // The catalog permits the exact restriction, never a lookalike.
     let forged = format!(
         "ALTER TABLE aiv_tx_{}.contract DROP CONSTRAINT aiv_split_fence,

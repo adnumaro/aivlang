@@ -47,17 +47,23 @@ within.field=shop
 name.field=none
 write.by=editor
 public.when=none
+about.whom=nobody
 cost=editor
 name=public
 price=public
 sale=public
 shop=public
 Give each field of the record its lowest reader, as aivk form access/product shop=member. It takes owner | editor | member | public. The owner reads everything.
+product.cost: stays, whoever is erased
+product.name: stays, whoever is erased
+product.price: stays, whoever is erased
+product.sale: stays, whoever is erased
+product.shop: stays, whoever is erased
 ```
 
 `aiv.toml` names no `entry` in a service with such forms, because the name of the form already says where the rule is.
 
-Two lines are new here. `within.field=shop` says that a product lies in the record whose key is in its field `shop`. `write.by=editor` says that an editor may change it, and not its owner alone.
+Three lines are new here. `within.field=shop` says that a product lies in the record whose key is in its field `shop`. `write.by=editor` says that an editor may change it, and not its owner alone. `about.whom=nobody` says that a product is about no person, so it stays when somebody is erased. A cart goes with its customer. [Every kind has such a line](access-and-roles.md#whom-a-record-is-about).
 
 ## A role counts for everything inside
 
@@ -208,7 +214,7 @@ aivk context site shop --types | grep 'store/product\.[a-z]\|store/order\.[a-z]'
 
 A page of the cart asks `product.get` for each line. That is one question to the database and not one for each line: the service has read the cart, so it knows which products it names, and it fetches all of them with the first one.
 
-On one computer that also had the database, a read of a product took about 2 ms, a change 7 ms, an order with five products 9 to 10 ms and a list of 20 products 4 to 5 ms. A read and a list are one question to the database, a change is two, and the order is three. Nobody has measured a large shop or many people at once.
+On one computer that also had the database, a read of a product took about 2 ms, a change 7 ms, an order with five products 9 to 10 ms and a list of 20 products 4 to 5 ms. A read and a list are one question to the database, a change is two, and the order is three. If a record has something [about somebody else](access-and-roles.md#whom-a-record-is-about) than whoever asks, their keys take one question more. Nobody has measured a large shop or many people at once.
 
 ## Acts name their kind
 
@@ -286,7 +292,7 @@ Nobody can create a shop in the service, because it lies in no other record and 
 aivk people own ana shop=main shop --postgres shop
 ```
 
-Ana then stores its first value with the version 0. The source of the pages names the shop as `shop.key("main")`. If a shop with that key is there already, the same command gives it to Ana, and who owned it before has no role in it any more.
+Ana then stores its first value with the version 0. The source of the pages names the shop as `shop.key("main")`. If a shop with that key is there already, the same command gives it to Ana, and who owned it before has no role in it any more. Its values stay. If a field was [about the former owner](access-and-roles.md#whom-a-record-is-about), one more version has it for Ana, and the command says which fields those are. The versions before it stay with the former owner, and so does what lies in the shop until somebody changes it.
 
 These services keep [their people in the database](access-and-roles.md#people-in-the-database).
 
@@ -306,7 +312,7 @@ No command moves records from one type to another. What you leave stays in the d
 
 ## When the forms change
 
-Another `public.when` or `name.field` counts for the records that are there already. `aivk grants` reads the last version of each of them and corrects what the database says about it. No other change of the forms reads the records again.
+Another `public.when` or `name.field` counts for the records that are there already. `aivk grants` reads the last version of each of them and corrects what the database says about it. Another answer to [whom something is about](access-and-roles.md#another-answer) needs a command of its own before that. No other change of the forms reads the records again.
 
 Without `--expect` the command changes nothing. It says what everybody would see, and which number to give:
 

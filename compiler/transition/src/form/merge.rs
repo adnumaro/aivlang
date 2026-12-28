@@ -29,7 +29,7 @@ fn said(sheet: &Sheet, name: &str) -> String {
     if kind.is_place(name) {
         return match sheet.places().get(name) {
             Some(value) => value.clone().unwrap_or(OPEN.into()),
-            None => kind.usual(name).unwrap_or(NOTHING.into()),
+            None => kind.usual(sheet, name).unwrap_or(NOTHING.into()),
         };
     }
     sheet.get(name).unwrap_or(OPEN).into()
@@ -352,6 +352,16 @@ mod tests {
         assert_eq!((new.get("title"), clashes.len()), (None, 1));
         let (_, clashes) = merge(None, &form("access/a", &[]), &access("member"));
         assert_eq!(clashes.len(), 1, "a field that nobody names is for the owner");
+        // A field without a line of its own is about whomever the record is about, on each side.
+        let base = form("access/a", &[("about.whom", "nobody")]);
+        let ours = form("access/a", &[("about.whom", "owner")]);
+        for (theirs, line, left) in [("owner", None, 0), ("above", None, 1)] {
+            let theirs = form("access/a", &[("about.whom", "nobody"), ("phone.about", theirs)]);
+            for sides in [[&ours, &theirs], [&theirs, &ours]] {
+                let (new, clashes) = merge(Some(&base), sides[0], sides[1]);
+                assert_eq!((new.get("about.whom"), new.get("phone.about"), clashes.len()), (Some("owner"), line, left));
+            }
+        }
     }
 
     /// Nobody decides who learns something. The Kit finds it again in the merged program, and until

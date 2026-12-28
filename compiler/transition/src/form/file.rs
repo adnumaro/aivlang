@@ -88,10 +88,16 @@ impl Sheet {
     pub fn set(&mut self, name: &str, value: &str) -> Res<()> {
         let value = self.kind.judge(name, value)?;
         if self.kind.is_place(name) {
-            match self.kind.usual(name).as_ref() == Some(&value) {
+            match self.kind.usual(self, name).as_ref() == Some(&value) {
                 true => self.places.remove(name),
                 false => self.places.insert(name.into(), Some(value)),
             };
+            // What other names say without a value can follow from this one.
+            if self.kind.places.iter().any(|field| field.name == name) {
+                let same = |(own, at): &(&String, &Option<String>)| at.is_some() && self.kind.usual(self, own) == **at;
+                let same: Vec<_> = self.places.iter().filter(same).map(|(own, _)| own.clone()).collect();
+                same.iter().for_each(|own| drop(self.places.remove(own)));
+            }
             return Ok(());
         }
         let owner = self.kind.owner(name);

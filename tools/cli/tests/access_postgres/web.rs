@@ -1,6 +1,8 @@
 //! Exercise the task service through its real loopback listener and PostgreSQL.
 use super::*;
 
+#[path = "activations.rs"]
+mod activations;
 #[path = "acts.rs"]
 mod acts;
 #[path = "collection.rs"]

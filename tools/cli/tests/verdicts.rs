@@ -69,6 +69,7 @@ const COVERED: &[&str] = &[
 const OPERATOR: &[&str] = &[
     "audit PROJECT --postgres pay",
     "grants PROJECT --postgres pay --expect 1 --disable",
+    "grants PROJECT --postgres pay --history",
     "dispatch PROJECT --postgres pay --status",
     "dispatch PROJECT --postgres pay --stage-only",
     "dispatch PROJECT --postgres pay --install aiv_sender",
@@ -246,7 +247,7 @@ fn no_command_accepts_a_tree_that_check_refuses() {
 fn an_option_that_could_go_round_the_comparison_is_known() {
     for (command, known) in [
         ("audit", "active deep help json postgres"),
-        ("grants", "disable expect help leave postgres"),
+        ("grants", "disable expect help history leave postgres"),
         ("inspect", "crypto help json samples web"),
         (
             "dispatch",

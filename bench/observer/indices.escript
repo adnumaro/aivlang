@@ -26,12 +26,14 @@ main([]) ->
 
 %% The random keys of the service, by what each is for. The table `keys` has them, encrypted with the
 %% root key by XAES-256-GCM (https://c2sp.org/XAES-256-GCM), which is CMAC twice and then AES-256-GCM.
-keys(Root, Scope, Shape, <<First:12/binary, Last:12/binary, Rest/binary>>) ->
+%% The row begins with the number of the key that encrypts the rows of people. This service has its
+%% people in a file, and its row looks the same.
+keys(Root, Scope, Shape, <<Number, First:12/binary, Last:12/binary, Rest/binary>>) ->
     Wrapping = mac(Root, [<<"aiv/root/wrap/1">>, Scope]),
     [One, Two] = [crypto:mac(cmac, aes_256_cbc, Wrapping, <<N:16, $X, 0, First/binary>>) || N <- [1, 2]],
     Size = byte_size(Rest) - 16,
     <<Body:Size/binary, Tag:16/binary>> = Rest,
-    Bound = bound([<<"keys">>, Scope, Shape, <<1, 0:128>>]),
+    Bound = bound([<<"keys">>, [Scope, Shape], <<Number:64>>, <<1, 0:128>>]),
     <<Length:32, Text:Length/binary, _/binary>> =
         crypto:crypto_one_time_aead(aes_256_gcm, <<One/binary, Two/binary>>, Last, Body, Bound, Tag, false),
     #{Use => Key || <<Use, _, Long:16, Key:Long/binary>> <= Text}.

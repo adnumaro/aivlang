@@ -67,7 +67,7 @@ The file of a form holds the names of its fields and their values. If a later ve
 | [`collections/NAME`](lists-and-documents.md) | a list inside a record, with its size and who changes it |
 | [`records/NAME`](records.md) | child records that only operations of the program create and change |
 | [`outbound/NAME`](contracts.md) | a service outside the program, with its address and its calls |
-| [`pages/MODULE`](a-site.md#the-address-of-each-page) | the address of each page of a site in `path`, and the fields after the `?` in `state`. `view` names the function that gives the pages, `write` the values of the pages that become files, `missing` the page for a wrong address, `failed` the one for a view that stops and `sign_in` the one for somebody who has to sign in. `img` lists the other sites whose images a page can show |
+| [`pages/MODULE`](a-site.md#the-address-of-each-page) | the address of each page of a site in `path`, and the fields after the `?` in `state`. `view` names the function that gives the pages, `write` the values of the pages that become files, `missing` the page for a wrong address, `failed` the one for a view that stops and `sign_in` the one for somebody who has to sign in. `session_minutes` says how long a browser [stays signed in](pages-of-a-service.md#signing-in-with-a-browser) to a service. `img` lists the other sites whose images a page can show |
 | [`acts/MODULE`](forms-and-acts.md#what-each-act-does) | what the service does for each act of a form, in `does`, and the functions `done`, `refused` and `say` with what a person reads |
 | [`queue/RECORD`](delivery-and-recovery.md) | which call a record asks for in each state |
 | `visible/TABLE` | the columns of a table that SQL can show |

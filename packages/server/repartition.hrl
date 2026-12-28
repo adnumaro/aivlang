@@ -56,13 +56,13 @@ rp_run(Conn, Mode, Old, New, A, B) ->
     rp_stage(copy, fun() -> pg_count(Conn, Into, Frames) end),
     %% Reject both queued operations using a stale epoch and a fresh
     %% activation on the retired side. The fence moves only after readback.
-    NextA = rp_advance(Conn, From, A),
+    NextA = rp_advance(Conn, From, Source, A),
     NextB = case Mode of
         split ->
             rp_freeze(Conn, From),
             B;
         rollback ->
-            Next = rp_advance(Conn, Into, B),
+            Next = rp_advance(Conn, Into, Target, B),
             rp_freeze(Conn, Into),
             pg_query(Conn, <<"ALTER TABLE ONLY ", From/binary,
                              ".contract DROP CONSTRAINT aiv_split_fence">>, []),
@@ -106,11 +106,13 @@ rp_freeze(Conn, Schema) ->
     pg_query(Conn, <<"ALTER TABLE ONLY ", Schema/binary,
                      ".contract ADD CONSTRAINT aiv_split_fence CHECK (grant_digest = ''::text)">>, []).
 
-rp_advance(Conn, Schema, Epoch) ->
+%% Another number for a service that stays closed.
+rp_advance(Conn, Schema, Seal, Epoch) ->
     #{rows := [[Next]]} = pg_query(Conn, <<
         "UPDATE ONLY ", Schema/binary, ".contract SET grant_epoch=grant_epoch+1 "
         "WHERE singleton AND grant_epoch=$1 AND grant_digest='' RETURNING grant_epoch"
     >>, [Epoch]),
+    activation_store(Conn, Schema, Seal, Next, #{<<"digest">> => <<>>}),
     Next.
 
 rp_create(Conn, Ns) ->

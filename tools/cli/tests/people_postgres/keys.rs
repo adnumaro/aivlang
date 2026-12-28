@@ -1,5 +1,6 @@
 //! Another key for a namespace with its people in the database: what is sealed again
 //! after a leak, and what a service, a client and an old copy of a row get after it.
+use super::persons::KEPT;
 use super::rows::waiting;
 use super::service::{App, creation, done, hex, token};
 use crate::projects;
@@ -14,8 +15,6 @@ use std::{
     time::Duration,
 };
 
-const NEXT: &str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
-
 /// Give the project another root key and every row other keys. The command still has to run.
 pub(super) fn renew(app: &mut App) -> (Command, String) {
     let (mut command, key) = another_root(app);
@@ -24,14 +23,18 @@ pub(super) fn renew(app: &mut App) -> (Command, String) {
 }
 
 /// Give the project another root key. The command still has to run.
-fn another_root(app: &mut App) -> (Command, String) {
+pub(super) fn another_root(app: &mut App) -> (Command, String) {
     let root = app.project().to_owned();
     let previous = root.join("previous.toml");
     let config = fs::read_to_string(root.join("aiv.toml")).unwrap();
     let old = config.replace("AIV_TASKS_KEY", "AIV_OLD_TASKS_KEY");
     fs::write(&previous, old).unwrap();
-    projects::edit(&root, "aiv.toml", "\"v1\"", "\"v2\"");
-    let key = std::mem::replace(&mut app.key, NEXT.into());
+    if config.contains("\"v1\"") {
+        projects::edit(&root, "aiv.toml", "\"v1\"", "\"v2\"");
+    }
+    // The other way round it is another key, and twice the first one again.
+    let next = app.key.chars().rev().collect();
+    let key = std::mem::replace(&mut app.key, next);
     let mut command = app.kit("migrate");
     command
         .arg("--from")
@@ -140,8 +143,8 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
     assert!(!ok);
     drop(old);
 
-    // The old key and the row of the keys from before open nothing of today.
-    let swap = "WITH k AS (SELECT * FROM kept_$S.keys) UPDATE $S.keys n SET mark = k.mark, sealed = k.sealed FROM k";
+    // The old key and the table of the keys from before open nothing of today.
+    let swap = "WITH k AS (SELECT * FROM kept_$S.keys) UPDATE $S.keys n SET mark = k.mark, sealed = k.sealed FROM k WHERE k.holder = n.holder";
     app.space.run("CREATE TABLE kept_$S.now AS SELECT * FROM $S.keys");
     app.space.run(swap);
     app.refused(app.kit("audit").env("AIV_TASKS_KEY", &key), "P404", "");
@@ -187,6 +190,9 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
             .0,
         200
     );
+    // Everybody has the number that they had, and another key beside it.
+    let same = "SELECT NOT EXISTS (SELECT holder FROM $S.keys EXCEPT SELECT holder FROM kept_$S.keys) AND NOT EXISTS (SELECT sealed FROM $S.keys INTERSECT SELECT sealed FROM kept_$S.keys)";
+    assert!(app.space.one::<bool>(same));
     // The count is the number of records again, so the limit holds.
     assert_eq!(app.space.one::<i32>("SELECT max(owned) FROM $S.people"), 2);
     for id in ["three", "four", "five"] {
@@ -245,8 +251,8 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
     );
 }
 
-/// Somebody who knew the root leaves. The two services never stop, every token, role and place in
-/// a list stays as it is, and only the new root opens the namespace.
+/// Somebody who knew the root leaves. One row changes, the two services never stop, every person,
+/// token, role and place in a list stays as it is, and only the new root opens the namespace.
 #[test]
 fn another_root_leaves_everything_as_it_is() {
     let mut app = App::new("owner", "5", &["alice", "bob"]);
@@ -257,19 +263,14 @@ fn another_root_leaves_everything_as_it_is() {
     }
     assert_eq!(old.ask("alice", "PUT", &format!("/{one}"), &done("end", "one")).0, 200);
     let next = old.get("bob", "?limit=1")["next"].as_str().unwrap().to_owned();
-    app.space.run("CREATE SCHEMA kept_$S");
-    app.space.run("CREATE TABLE kept_$S.keys AS SELECT * FROM $S.keys");
-    let tables = ["contract", "ledger", "kinds", "records", "people", "tokens", "grants", "grant_history"];
-    for table in tables {
-        app.space.run(&format!("CREATE TABLE kept_$S.{table} AS SELECT ctid AS place, * FROM $S.{table}"));
-    }
+    app.keep();
     let (mut migrate, key) = another_root(&mut app);
     assert_eq!(app.ok(&mut migrate, None)["rows"], 0);
-    for table in tables {
-        let (now, kept) = (format!("$S.{table}"), format!("kept_$S.{table}"));
-        let same = format!("SELECT NOT EXISTS (SELECT ctid, * FROM {now} EXCEPT SELECT * FROM {kept}) AND (SELECT count(*) FROM {now}) = (SELECT count(*) FROM {kept})");
-        assert!(app.space.one::<bool>(&same), "{table}");
+    for table in KEPT {
+        assert_eq!(app.changed(table), i64::from(table == "keys"), "{table}");
     }
+    let own = "SELECT k.sealed <> n.sealed AND k.mark <> n.mark FROM $S.keys n JOIN kept_$S.keys k USING (holder) WHERE substr(holder, 1, 1) = '\\x01'";
+    assert!(app.space.one::<bool>(own));
     // The service with the old root goes on, beside one that starts with the new one.
     let new = app.serve();
     for host in [&old, &new] {
@@ -278,6 +279,13 @@ fn another_root_leaves_everything_as_it_is() {
     }
     assert_eq!(new.ask("alice", "PUT", &format!("/{two}"), &done("end", "two")).0, 200);
     assert_eq!(old.get("alice", &format!("/{two}"))["version"], 2);
+    // Whoever comes in through one of them is there for the other one.
+    for (host, name) in [(&old, "carol"), (&new, "dora")] {
+        host.share("alice", &two, name, "member");
+        for host in [&old, &new] {
+            assert!(host.get("alice", &format!("/{two}/people")).to_string().contains(name), "{name}");
+        }
+    }
     old.share("alice", &two, "bob", "none");
     new.denied("bob", "GET", &format!("/{two}"), &Value::Null);
     app.ok(app.kit("audit").args(["--deep", "--active", "--json"]), None);
@@ -289,7 +297,7 @@ fn another_root_leaves_everything_as_it_is() {
     }
     // Only the one row of the keys from before brings it back. That is the way out if the new key is
     // lost, and also what somebody who writes the tables does. So the refusal of the new key warns.
-    app.space.run("UPDATE $S.keys n SET mark = k.mark, sealed = k.sealed FROM kept_$S.keys k; DROP SCHEMA kept_$S CASCADE");
+    app.space.run("UPDATE $S.keys n SET mark = k.mark, sealed = k.sealed FROM kept_$S.keys k WHERE k.holder = n.holder AND substr(n.holder, 1, 1) = '\\x01'; DROP SCHEMA kept_$S CASCADE");
     app.refused(&mut app.kit("audit"), "P40", "somebody has put older tables in the place of yours");
     app.ok(app.kit("audit").args(["--deep", "--active", "--json"]).env("AIV_TASKS_KEY", &key), None);
 }
@@ -370,10 +378,11 @@ fn a_row_that_does_not_open_is_named_and_removed_and_then_the_key_changes() {
     host.share("alice", &one, "bob", "member");
     let junk = "decode(repeat('ab', 212), 'hex')";
     let id = "decode(repeat('cd', 32), 'hex')";
+    let person = "decode(repeat('cd', 16), 'hex')";
     app.space.run(&format!(
-        "INSERT INTO $S.tokens VALUES ({id}, {id}, {junk});
-         INSERT INTO $S.grants VALUES ({id}, {id}, (SELECT min(kind) FROM $S.kinds), '', 3, 1000, {junk});
-         INSERT INTO $S.grant_history VALUES (now(), {id}, {id}, 1, {id}, {junk});
+        "INSERT INTO $S.tokens VALUES ({id}, {person}, {junk});
+         INSERT INTO $S.grants VALUES ({id}, {person}, (SELECT min(kind) FROM $S.kinds), '', 3, 1000, {junk});
+         INSERT INTO $S.grant_history VALUES (now(), {id}, {person}, 1, {person}, {junk});
          UPDATE $S.grant_history SET at = at - interval '1 second' WHERE role = 1 AND sealed <> {junk};
          INSERT INTO $S.ledger VALUES ({id}, {id}, 1, {junk})"
     ));

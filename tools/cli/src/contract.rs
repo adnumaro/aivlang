@@ -41,7 +41,7 @@ use seal::{Row, Seal};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 #[cfg(feature = "server")]
-pub use {approve::unseen, learns::{Learned, learns}};
+pub use {approve::{between, unseen}, learns::{Learned, learns}};
 pub use merge::merge;
 pub use sheet::{beside, overview, sheet, shown, update, usage};
 use std::{
@@ -740,7 +740,8 @@ impl Contracts {
                 },
             );
         }
-        let approval = approve::judge(&self.root, &self.forms, trust.as_ref())?;
+        let leaves = app.rows.as_ref().map_or(&[][..], |rows| &rows.leaves);
+        let approval = approve::judge(&self.root, &self.forms, leaves, trust.as_ref())?;
         let (approved, unapproved) = match approval {
             Some(Ok(by)) => (by, None),
             Some(Err(why)) => (Vec::new(), Some(why)),
@@ -749,6 +750,8 @@ impl Contracts {
         Ok(Verdict {
             standings,
             approved,
+            #[cfg(feature = "server")]
+            lines: approve::lines(&self.forms, leaves)?,
             unapproved,
             trust: trust.map(|trust| trust.file),
         })
@@ -818,7 +821,10 @@ struct Standing {
 pub struct Verdict {
     standings: BTreeMap<String, Standing>,
     /// The trusted approvers of every other form.
-    approved: Vec<String>,
+    pub approved: Vec<String>,
+    /// What a review shows of those forms.
+    #[cfg(feature = "server")]
+    pub lines: Vec<String>,
     /// Why no approval of those forms holds, where this environment asks for one.
     unapproved: Option<Diagnostic>,
     /// The trust file in force.
@@ -941,7 +947,8 @@ impl Verdict {
 /// read together with its contracts, such as one in Gleam.
 pub fn permitted(root: &Path) -> Result<(), Diagnostic> {
     let trust = Trust::here(root)?;
-    match approve::judge(root, &Forms::read(root)?, trust.as_ref())? {
+    let forms = Forms::read(root)?;
+    match approve::judge(root, &forms, &crate::about::leaves(root, &forms)?, trust.as_ref())? {
         Some(Err(why)) => Err(why),
         _ => Ok(()),
     }

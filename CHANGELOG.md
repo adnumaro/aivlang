@@ -10,6 +10,30 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - `aivk bundle` and `aivk deploy` print the first finding of each kind on the pages that they walk through and how many there are. Their report has all of them in `findings`, and `aivk bundle` has `--json` for it. Only `Y042` stops them: the service itself gives somebody a field that the contracts keep from them. An approval says how many findings there are and their codes, and never stops.
 
+## 0.3.0-dev.49
+
+- **A namespace that an earlier version deployed does not open any more, and no command brings its records over.** The notes say how to begin again.
+
+- **The form of each kind of record in a service with its people in the database says whom a record is about, in `about.whom`.** The answer is `owner`, `nobody`, `itself` for a record that stands for a person without an account, such as a client, `above` for the owner of the record around it, or a field that names such a record. `FIELD.about` says it for one field. `aivk form access/KIND about.whom` lists the answers and what an erasure would take and leave with each. Where nobody but the owner reads a record, the Kit writes the answer itself. No command erases anybody yet.
+
+- What is about a person is encrypted with a key of that person. A version of a record has a piece for each person whom it is about, and one with what is about nobody.
+
+- Whoever signs the forms reads what an erasure would take and what stays, field by field. The approval covers that list.
+
+- If a record names another client, what was about the former one goes, unless the request gives another value.
+
+- With the people in the database, a person is a random number in the tables, and their name stands in one encrypted row. `aivk people rename OLD NEW PROJECT` gives somebody another name, and whoever gets the old one is somebody else. `aivk people add` says what a person has already.
+
+- `aivk people own` hands over what was about the former owner of a record and says which fields that is. The versions from before stay with the former one.
+
+- `aivk migrate PROJECT --postgres NAME --about` encrypts the records again after another answer to `about.whom`, and `aivk grants` says when that is needed.
+
+- `session_minutes` in the form of the pages says how long a browser stays signed in: 12 hours to start, 400 days at most. A shorter time also ends the sessions that are older than it. The review of the forms always shows it, in words.
+
+- `aivk grants --history` says since when somebody could read a field, and who approved it.
+
+- `aivk walk` also shows records as an erasure leaves them.
+
 ## 0.3.0-dev.48
 
 - **A namespace that an earlier version deployed does not open any more, and no command brings its records over.** The service does not start, and `aivk audit` says `P404`. The notes below say how to begin again.

@@ -1,6 +1,6 @@
 //! Services with several kinds of record: the shop, the wiki and the blog of the examples. Who
 //! gets what through JSON and on the pages, and what two people do at once.
-use super::keys::{WAIT, between, renew};
+use super::keys::{WAIT, another_root, between, renew};
 use super::pages::{get, send};
 use super::service::{App, Host};
 use crate::projects::{self, header, sending};
@@ -9,15 +9,15 @@ use std::{collections::BTreeSet, path::Path, thread, time::{Duration, Instant}};
 
 const NONE: Value = Value::Null;
 
-struct Site {
-    app: App,
-    host: Host,
+pub(super) struct Site {
+    pub(super) app: App,
+    pub(super) host: Host,
 }
 
 impl Site {
     /// This example with a record `main` that the operator has started for `owner`, who has
     /// given it a value and lets these two in.
-    fn new(example: &str, first: Value, people: &[&str], change: impl FnOnce(&Path)) -> Self {
+    pub(super) fn new(example: &str, first: Value, people: &[&str], change: impl FnOnce(&Path)) -> Self {
         let kind = example;
         let all = [&["owner", "editor", "member"], people].concat();
         let app = App::of(example, &all, change);
@@ -39,26 +39,26 @@ impl Site {
         assert_eq!((code, &answer["role"]), (200, &json!(role)), "{answer}");
     }
 
-    fn ask(&self, name: &str, method: &str, path: &str, body: &Value) -> (u16, Value) {
+    pub(super) fn ask(&self, name: &str, method: &str, path: &str, body: &Value) -> (u16, Value) {
         self.host.to(name, method, path, body)
     }
 
     /// A change that the service makes, and the key of its record.
     #[track_caller]
-    fn done(&self, name: &str, method: &str, path: &str, body: Value) -> String {
+    pub(super) fn done(&self, name: &str, method: &str, path: &str, body: Value) -> String {
         let (code, answer) = self.ask(name, method, path, &body);
         assert_eq!(code, 200, "{name} {method} {path} {body} {answer}");
         answer["key"].as_str().unwrap().to_owned()
     }
 
     #[track_caller]
-    fn denied(&self, name: &str, method: &str, path: &str, body: Value) {
+    pub(super) fn denied(&self, name: &str, method: &str, path: &str, body: Value) {
         let answer = self.ask(name, method, path, &body);
         assert_eq!(answer, (403, json!({"error":"denied"})), "{name} {method} {path} {body}");
     }
 
     /// What a person reads of a record in JSON, if they get it.
-    fn read(&self, name: &str, path: &str) -> Option<Value> {
+    pub(super) fn read(&self, name: &str, path: &str) -> Option<Value> {
         let (code, answer) = self.ask(name, "GET", path, &NONE);
         match code {
             200 => Some(answer["value"].clone()),
@@ -77,7 +77,7 @@ impl Site {
     }
 
     #[track_caller]
-    fn page(&self, name: &str, path: &str) -> String {
+    pub(super) fn page(&self, name: &str, path: &str) -> String {
         let (code, main) = get(self.host.address(), name, path);
         assert_eq!(code, 200, "{name} {path} {main}");
         main
@@ -92,7 +92,7 @@ impl Site {
     /// Fill in the form for this act on a page and send it: the status, and the next address or
     /// the page that says why not.
     #[track_caller]
-    fn act(&self, name: &str, path: &str, act: &str, typed: &[(&str, &str)]) -> (u16, String) {
+    pub(super) fn act(&self, name: &str, path: &str, act: &str, typed: &[(&str, &str)]) -> (u16, String) {
         self.send(name, path, &sending(&self.page(name, path), act, typed))
     }
 
@@ -102,6 +102,25 @@ impl Site {
             303 => (code, header(&head, "Location").to_owned()),
             _ => (code, main),
         }
+    }
+}
+
+impl Site {
+    /// What `opened.escript` says of this namespace, with the functions of the service itself.
+    pub(super) fn opened(&self, what: &[&str]) -> String {
+        let build = self.app.project().join("build");
+        let mut kit = std::process::Command::new(env!("CARGO_BIN_EXE_aivk"));
+        kit.arg("build").arg(self.app.project()).env("ERL_FLAGS", "+S 1:1 +A 1 -env ERL_COMPILER_OPTIONS [debug_info]");
+        let built = kit.output().unwrap();
+        assert!(built.status.success(), "{built:?}");
+        let program = std::fs::read_dir(build).unwrap().map(|file| file.unwrap().path());
+        let program = program.into_iter().find(|path| path.extension().is_some_and(|end| end == "escript")).unwrap();
+        let mut open = aivlang::beam_command("escript", &["AIV_TASKS_KEY", "AIV_ADMIN_DATABASE_URL"]);
+        open.arg("tests/fixtures/opened.escript").arg(program).arg(&self.app.space.ns).args(what);
+        open.env("AIV_TASKS_KEY", &self.app.key).env("AIV_ADMIN_DATABASE_URL", self.app.space.url("deploy"));
+        let out = open.output().unwrap();
+        assert!(out.status.success(), "{what:?} {out:?}");
+        String::from_utf8(out.stdout).unwrap()
     }
 }
 
@@ -579,7 +598,7 @@ fn a_changed_column_that_chooses_rows_gives_nothing_and_is_named() {
 fn what_a_writer_of_the_tables_can_still_do() {
     let (mut site, [open, draft, public, hidden]) = blog_with_a_draft();
     let at = |list: &str, key: &str| format!("/{list}/{key}");
-    let mut keep = |site: &mut Site, name: &str| site.app.space.run(&format!("CREATE SCHEMA {name}_$S; CREATE TABLE {name}_$S.records AS SELECT * FROM $S.records; CREATE TABLE {name}_$S.grants AS SELECT * FROM $S.grants; CREATE TABLE {name}_$S.ledger AS SELECT * FROM $S.ledger"));
+    let keep = |site: &mut Site, name: &str| site.app.space.run(&format!("CREATE SCHEMA {name}_$S; CREATE TABLE {name}_$S.records AS SELECT * FROM $S.records; CREATE TABLE {name}_$S.grants AS SELECT * FROM $S.grants; CREATE TABLE {name}_$S.ledger AS SELECT * FROM $S.ledger"));
     let row = "entity_key = (SELECT entity_key FROM $S.records WHERE shown AND octet_length(name) = 32)";
     keep(&mut site, "first");
 
@@ -680,7 +699,7 @@ fn a_copy_of_the_database_shows_places_and_no_words() {
     // Which ones lie in one, and that this one is of another kind.
     assert_eq!(site.app.space.one::<i64>("SELECT count(*) FROM $S.records r JOIN $S.records p ON p.entity_key = r.parent AND p.kind <> r.kind"), 3);
     assert_eq!(site.app.space.one::<i64>("SELECT count(*) FROM $S.kinds"), 3);
-    for table in ["contract", "kinds", "records", "people", "tokens", "grants", "grant_history", "ledger"] {
+    for table in ["contract", "kinds", "records", "people", "tokens", "grants", "grant_history", "activations", "ledger"] {
         let all: String = site.app.space.one(&format!("SELECT string_agg(t::text, ' ') FROM $S.{table} t"));
         for word in ["comment", "status", "Published", "Notebook", "beginning", "Heading", "Sentence", "Remarkable", "second", "editor", &start, &said] {
             let digits: String = word.bytes().map(|byte| format!("{byte:02x}")).collect();
@@ -689,6 +708,50 @@ fn a_copy_of_the_database_shows_places_and_no_words() {
             assert!(!all.contains(word) || (table, word) == ("kinds", "editor"), "{table} {word}");
         }
     }
+}
+
+/// The service opens every seal that it has, and one table alone has the name of a person: `keys`.
+/// So an erasure has one place to go to, and another name as well.
+#[test]
+fn no_other_table_has_the_name_of_a_person_not_even_sealed() {
+    let name = "zebulon.quartermaine";
+    let site = Site::new("blog", json!({"name":"Notebook"}), &[name, "ana"], |_| {});
+    // Whatever writes a name today: a record of theirs, a role given and taken away, a record that
+    // an operator starts for them, a token, a session, and a name that nobody has yet.
+    let post = site.done("editor", "POST", "/posts", json!({"id":"a","value":{"blog":"main","slug":"start","title":"Hello","body":"Text","status":"Published"}}));
+    site.done(name, "POST", "/comments", json!({"id":"b","value":{"post":post,"text":"Nice"}}));
+    for role in ["member", "none", "editor"] {
+        site.share("/blogs/main", name, role);
+    }
+    site.share("/blogs/main", "yolanda.pemberton", "member");
+    let own = &mut site.app.command(&["people", "own", name, "blog=theirs"]);
+    assert_eq!(site.app.ok(own, None)["ok"], true);
+    site.done(name, "PUT", "/blogs/theirs", json!({"id":"c","version":0,"value":{"name":"Diary"}}));
+    site.app.add(name, "second");
+    let form = format!("token={}&Back=%2F", super::service::token(name));
+    let kind = "Content-Type: application/x-www-form-urlencoded\r\nSec-Fetch-Site: same-origin\r\n";
+    let (code, _, main) = projects::ask(site.host.address(), "", "POST", "/aiv/session", kind, &form);
+    assert_eq!(code, 303, "{main}");
+
+    let texts = site.opened(&[]);
+    let hex = |word: &str| word.bytes().map(|byte| format!("{byte:02x}")).collect::<String>();
+    let tables = |word: &str| -> BTreeSet<String> {
+        let found = |text: &str| text.contains(&hex(word)) || text.contains(&hex(&hex(word)));
+        texts.lines().map(|line| line.split_once(' ').unwrap()).filter(|(_, text)| found(text)).map(|(table, _)| table.to_owned()).collect()
+    };
+    for person in [name, "yolanda.pemberton", "editor.of.nothing"] {
+        let expected: &[&str] = if person == "editor.of.nothing" { &[] } else { &["keys"] };
+        assert_eq!(tables(person), expected.iter().map(|table| (*table).to_owned()).collect(), "{person}");
+    }
+    let sizes = "SELECT array_agg(DISTINCT octet_length(sealed)) FROM $S.keys";
+    let mut site = site;
+    assert_eq!(site.app.space.one::<Vec<i32>>(sizes), [297]);
+    // The look is a real one: the words of the records are there, each in its own tables.
+    assert_eq!(tables("Nice"), BTreeSet::from(["ledger".to_owned()]));
+    assert_eq!(tables("theirs"), ["records", "grants", "grant_history", "ledger"].map(str::to_owned).into());
+    let seen: BTreeSet<_> = texts.lines().map(|line| line.split(' ').next().unwrap()).collect();
+    assert_eq!(tables("access/blog"), BTreeSet::from(["activations".to_owned()]));
+    assert_eq!(seen, BTreeSet::from(["activations", "contract", "grant_history", "grants", "keys", "kinds", "ledger", "people", "records", "sessions", "tokens"]));
 }
 
 /// Several people with a role change the pages of a wiki, and somebody without one gets nothing.
@@ -836,7 +899,7 @@ fn a_blog_has_drafts_that_visitors_do_not_see_and_comments() {
 
 impl Site {
     /// Another host of the same service, whose first message with these words stops.
-    fn held(&mut self, words: &'static str) -> (Host, super::keys::Between) {
+    pub(super) fn held(&mut self, words: &'static str) -> (Host, super::keys::Between) {
         let way = between(&self.app, words);
         self.app.through = Some(way.port);
         let host = self.app.serve();
@@ -929,8 +992,8 @@ fn whoever_loses_three_times_reads_what_is_there_now() {
 }
 
 /// An operation can store who acts. The same person has another reference in each record, and in
-/// one record whoever acts and whoever created it are the same one, also when every key is
-/// another one after a leak.
+/// one record whoever acts and whoever created it are the same one: with another name, with another
+/// root, and also when every key is another one after a leak. Whoever gets the old name is not.
 #[test]
 fn a_person_has_another_reference_in_each_record() {
     let mut site = shop(&["ana"], |root| {
@@ -951,10 +1014,25 @@ fn a_person_has_another_reference_in_each_record() {
     let named = |site: &Site| orders.each_ref().map(|order| site.read("ana", &format!("/orders/{order}")).unwrap()["by"].clone());
     let by = named(&site);
     assert!(by[0] != by[1] && by.iter().all(|by| by.as_str().unwrap().len() == 64), "{by:?}");
-    let (mut migrate, _) = renew(&mut site.app);
-    site.app.ok(&mut migrate, None);
-    site.host = site.app.serve();
-    assert_eq!(named(&site), by);
+    let rename = &mut site.app.command(&["people", "rename", "ana", "ana.gil"]);
+    assert_eq!(site.app.ok(rename, None)["person"], "ana.gil");
+    site.app.add("ana", "newcomer");
+    for change in [another_root, renew] {
+        let (mut migrate, _) = change(&mut site.app);
+        site.app.ok(&mut migrate, None);
+        site.host = site.app.serve();
+        assert_eq!(named(&site), by);
+    }
+    // The new ana gets none of it, and the same requests make other records for her.
+    for path in orders.iter().map(|order| format!("/orders/{order}")).chain([format!("/carts/{cart}")]) {
+        assert_eq!(site.read("newcomer", &path), None);
+    }
+    site.denied("newcomer", "POST", "/orders", json!({"id":"one","input":{"cart":cart}}));
+    let hers = site.cart("newcomer", &[&green]);
+    let order = site.done("newcomer", "POST", "/orders", json!({"id":"one","input":{"cart":hers}}));
+    assert!(hers != cart && !orders.contains(&order));
+    let who = site.read("newcomer", &format!("/orders/{order}")).unwrap()["by"].clone();
+    assert!(!by.contains(&who), "{who}");
     // The same request is still one, and the same id with another content is refused.
     let put = |count: i32| site.ask("ana", "POST", &format!("/carts/{cart}/put"), &json!({"id":"put0","version":1,"input":{"product":green,"count":count}}));
     assert_eq!((put(2).0, put(3).0), (200, 403));
@@ -962,7 +1040,7 @@ fn a_person_has_another_reference_in_each_record() {
     assert_eq!((order(&cart).1["key"].as_str(), order(&orders[0]).0), (Some(orders[0].as_str()), 403));
     for order in &orders {
         let cancel = |name: &str| site.ask(name, "POST", &format!("/orders/{order}/cancel"), &json!({"id":"cancel","version":1})).0;
-        assert_eq!([cancel("editor"), cancel("ana")], [403, 200]);
+        assert_eq!([cancel("editor"), cancel("newcomer"), cancel("ana")], [403, 403, 200]);
     }
 }
 

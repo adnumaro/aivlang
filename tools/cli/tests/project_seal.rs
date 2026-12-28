@@ -131,6 +131,73 @@ fn a_change_of_authority_shows_as_text_and_waits_for_an_approval() {
     desk.refused(&["build"], "\n  - access/task title=member\n");
 }
 
+/// The time of a session grants something also as the Kit begins it, so whoever signs reads it, and
+/// what it means. A site without a service has no session.
+#[test]
+fn the_review_says_how_long_a_session_lasts() {
+    let desk = Desk::new("desk", 1);
+    let line = |minutes: &str, time: &str| {
+        format!("pages/sitemap session_minutes={minutes} (a person signs in again {time} after they did, however often they come back)\n")
+    };
+    let start = line("720", "12 hours");
+    let review = desk.sign("alice");
+    assert!(review.contains(&format!("\n  + {start}")), "{review}");
+    let text = fs::read_to_string(desk.root().join(SEAL)).unwrap();
+    assert!(text.contains("\n  pages/sitemap session_minutes=720\n"), "{text}");
+    for (minutes, time) in [("1", "1 minute"), ("15", "15 minutes"), ("1500", "1 day and 1 hour"), ("576000", "400 days")] {
+        projects::fill(desk.root(), "pages/sitemap", &[&format!("session_minutes={minutes}")]);
+        let review = desk.good(&["contract", "seal", "--key", &desk.key("alice")]);
+        let lines = format!("changes since your last approval\n  + {}  - {start}", line(minutes, time));
+        assert!(review.contains(&lines), "{review}");
+    }
+    desk.refused(&["build"], &format!("as they were approved:\n  + {}  - {start}", line("576000", "400 days")));
+    for wrong in ["0", "576001", "none", "7.5"] {
+        let why = "session_minutes · This value is not accepted. session_minutes takes 1..576000. 576000 minutes are 400 days, and browsers keep no cookie longer. So this limit is theirs and not one of Aiv.";
+        desk.refused(&["form", "pages/sitemap", &format!("session_minutes={wrong}")], why);
+    }
+    let site = Desk::new("pages", 1).sign("alice");
+    assert!(site.contains("\n  + pages/sitemap view=main.view\n") && !site.contains("session"), "{site}");
+}
+
+/// Whoever signs reads in words what an erasure takes and what it leaves. A new field is such a line
+/// too, although its form says nothing about it.
+#[test]
+fn the_review_says_what_an_erasure_leaves() {
+    let desk = Desk::new("practice", 1);
+    let review = desk.sign("alice");
+    for line in [
+        "access/bill address.about=client",
+        "bill.address: goes when the person for whom its client stands is erased",
+        "bill.phone: goes when its owner is erased",
+        "bill.remark: goes when the owner of the practice around it is erased",
+        "bill.total: stays, whoever is erased",
+        "client: goes whole when the person for whom it stands is erased",
+        "diary: goes whole when its owner is erased",
+        "practice.name: stays, whoever is erased",
+    ] {
+        assert!(review.contains(&format!("\n  + {line}\n")), "{line}\n{review}");
+    }
+    desk.good(&["build"]);
+    // No form changes. The email stays with every bill, and nobody has agreed to that.
+    projects::edit(desk.root(), "src/domain.aivl", "total Int, ", "total Int, email String, ");
+    let why = "U006 · contracts/project.seal · The forms are not as they were approved:\n  + bill.email: stays, whoever is erased\n  Undo what you did not mean.";
+    desk.refused(&["build"], why);
+    projects::fill(desk.root(), "web/diaries", &["owned=none", "update=none"]);
+    projects::fill(desk.root(), "access/diary", &["about.whom=nobody", "write.by=editor"]);
+    // Another form can say whose something is: nobody owns a diary now, and somebody the practice.
+    let lines = "  - opinion: goes whole when the owner of the diary around it is erased\n  + opinion: goes whole when the owner of the practice around it is erased\n";
+    let review = desk.sign("alice");
+    assert!(review.contains(lines) && review.contains("\n  + diary.text: stays, whoever is erased\n"), "{review}");
+    // Nobody signs as long as one of these questions is open.
+    projects::fill(desk.root(), "access/diary", &["about.whom=none"]);
+    desk.refused(&["contract", "seal", "--key", &desk.key("alice")], "U046 · contracts/access/diary.aivf · about.whom · Still open.");
+    let text = fs::read_to_string(desk.root().join(SEAL)).unwrap();
+    assert!(text.contains("\n\nerasure\n  bill.address: goes when"), "{text}");
+    fs::write(desk.root().join(SEAL), text.replace("bill.total: stays, whoever is erased", "bill.total: stays, and that is fine")).unwrap();
+    projects::fill(desk.root(), "access/diary", &["about.whom=nobody"]);
+    desk.refused(&["build"], "This is no seal that this Kit writes");
+}
+
 #[test]
 fn enough_listed_keys_have_to_sign_the_same_lines() {
     let desk = Desk::new("tasks", 2);
@@ -606,6 +673,9 @@ fn a_review_has_who_learns_what_among_its_lines() {
     let (ok, said) = leaks::bundle(root, &desk.keys.path().join("out"), Some(&trust));
     assert!(!ok && said.contains(&why), "{said}");
     assert_eq!(desk.sign("alice").matches(line).count(), 1);
+    // The text that she has signed says this and how long a session lasts.
+    let text = fs::read_to_string(root.join(SEAL)).unwrap();
+    assert!(text.contains(&line[4..]) && text.contains("\n  pages/sitemap session_minutes=720\n"), "{text}");
     let (ok, said) = leaks::bundle(root, &desk.keys.path().join("out"), Some(&trust));
     assert!(ok && !said.contains("learns"), "{said}");
     // Nobody can look at a program that does not check. The line stays, and so does the approval.

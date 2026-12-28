@@ -1,0 +1,7 @@
+Practice(name String, phone Result(String, Nil))
+Client(practice practice.Key, name String)
+Note(client client.Key, text String)
+Bill(practice practice.Key, client client.Key, total Int, phone Result(String, Nil), address Result(String, Nil), remark Result(String, Nil))
+Diary(practice practice.Key, text String)
+Opinion(diary diary.Key, text String)
+Copy(bill bill.Key)

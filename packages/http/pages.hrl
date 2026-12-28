@@ -10,6 +10,7 @@
 %% own_missing(), own_failed() and own_sign_in(Page) are {ok, Html} or none, and Page is the one
 %% that somebody asked for. own_files() is a list
 %% of {Path, Entry, Type}: the path as bytes, the name in the archive and the media type.
+%% own_session_minutes() says how long a browser stays signed in to a service (session.hrl).
 %% A service with pages defines AIV_WEB and AIV_PAGES. For each kind of record own_shape(Kind) is
 %% its type, own_open(Kind) says whether somebody who has not signed in reads a part of it, and
 %% own_shown(Kind) has each field that a view gets, with whether everybody has it who reads the
@@ -568,7 +569,7 @@ page_sign_in(Form, Headers, Origin, Owner) ->
         Session ->
             %% A browser has one session. The one before ends here.
             try session_end(page_cookie(session, Headers, Origin), Owner) catch _:_ -> ok end,
-            page_moved(Form, [page_set_cookie(session, Headers, Origin, Session, <<?SESSION_SECONDS>>)])
+            page_moved(Form, [page_set_cookie(session, Headers, Origin, Session, integer_to_binary(60 * own_session_minutes()))])
     catch _:_ -> page_unavailable({failed, unavailable, <<>>}, Headers, Origin) end.
 
 %% The browser drops every page of the site that it has kept, also those in its memory.
