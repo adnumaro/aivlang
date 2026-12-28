@@ -1,0 +1,23 @@
+tools/cli/tests/pages.rs
+  s_1efe148ed4d180::t_7bc38d0f92f6e2 26,87,506,539
+tools/cli/tests/acts.rs
+  s_1efe148ed4d180::t_7bc38d0f92f6e2 129,415
+tools/cli/tests/lessons.rs
+  s_1efe148ed4d180::t_7bc38d0f92f6e2 116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ed977f7426dfecba2f4bdf6f4b2a63669a06190e",
+  "prompts": {},
+  "sessions": {
+    "s_1efe148ed4d180": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c733ff32-02cd-4ec7-ad12-05370bd3f0fe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
