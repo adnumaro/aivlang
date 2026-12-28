@@ -70,7 +70,7 @@ fn a_page_that_hands_a_field_on_is_told_with_everybody_who_learns_it() {
     button(root, &change("told(found.value.memo)", "found.value.effort"), "Publish the memo");
     button(root, &change("told(found.value.notes)", "found.value.effort"), "Mark as seen");
     button(root, &change("found.value.title", "hours(found.value.notes)"), "Plan it");
-    edit(root, SITE, &format!("one found task.Found = found.value.title, {NOTED} |> frame"), "one found task.Found =\n  notes = found.value.notes\n  whole = found.value.title, [noted(notes), pixel(notes), switched(notes), looked(notes), closing(found), ..open(found)] |> frame\n  Html(..whole, head: shared(notes))");
+    edit(root, SITE, &format!("one found task.Found = found.value.title, {NOTED} |> frame"), "one found task.Found =\n  notes = found.value.notes\n  whole = found.value.title, [noted(notes), pixel(notes), switched(notes), looked(notes), led(notes), closing(found), ..open(found)] |> frame\n  Html(..whole, head: shared(notes))");
     edit(root, SITE, "[rows(page.items), more(page.next), ", "[rows(page.items), more(page.next), tidied(page.items), picked(page.items), ");
     let asked = |name: &str, site: &str, part: &str| format!("\n{name} notes = case html.url(\"https://{site}.example/p?n=\" <> told(notes))\n  Ok(address) -> {part}\n  Error(Nil) -> html.p(\"no address\")\n");
     add(root, SITE, &[
@@ -79,6 +79,7 @@ fn a_page_that_hands_a_field_on_is_told_with_everybody_who_learns_it() {
         &asked("pixel", "pix", "html.img(address, Decoration, [])"),
         &asked("looked", "look", "html.p(html.a(address, \"Look it up\"))"),
         "\nswitched notes = case notes\n  Ok(\"secret\") -> html.img(\"https://two.example/a.png\", Decoration, [])\n  _ -> html.img(\"https://two.example/b.png\", Decoration, [])\n",
+        "\nled notes = case html.url(whose(notes) <> \"/p\")\n  Ok(address) -> html.p(html.a(address, \"Ask them\"))\n  Error(Nil) -> html.p(\"no address\")\nwhose notes = case notes\n  Ok(\"secret\") -> \"https://a.example\"\n  _ -> \"https://b.example\"\n",
         "\nshared notes = case html.url(\"https://card.example/p?n=\" <> told(notes))\n  Ok(address) -> [html.preview(address, Alt(\"The task\"))]\n  Error(Nil) -> []\n",
         "\nclosing found task.Found = case found.value.notes\n  Ok(\"paid\") -> html.button(Finish(key: found.key, status: Done), \"Close it\")\n  _ -> html.p(\"Not paid yet.\")\n",
         "\ntidied items = case items\n  [first, second, ..] -> html.button(Change(key: second.key, title: first.value.title, effort: second.value.effort), \"Tidy up\")\n  _ -> html.p(\"Nothing to tidy up.\")\n",
@@ -91,6 +92,7 @@ fn a_page_that_hands_a_field_on_is_told_with_everybody_who_learns_it() {
         format!("Y040 · {}", site("two", "the address of a picture, for which a browser asks by itself")),
         format!("Y041 · {}", site("card", "the address of its preview, for which a program asks that shows a link to the page")),
         format!("Y041 · {}", site("look", "a link to that site")),
+        "Y041 · Several sites, such as \"https://a.example\", learn notes of a task, which only its owner may read: the page One puts it into a link to them.".into(),
         format!("Y041 · {NOTES}the button \"Close it\" is there only for some values of it."),
         format!("Y041 · {NOTES}the button \"Mark as seen\" writes it into title."),
         format!("Y041 · {NOTES}the button \"Plan it\" writes it into effort."),

@@ -639,7 +639,7 @@ twice_line({{_, Kind, How, To, By, Readers, May, Bit}, Ways}, Runs) ->
         shows -> {offers, [Deed, " is there only for some values of ", It], "decide by something that they may read"};
         differs -> {differs, ["the service gives ", It, " to ", Page], "report it, because no program can do that by itself, and the service is at fault"};
         replaces -> {replaces, "the service stores what they send", "report it, because no program can do that by itself, and the service is at fault"};
-        link -> {link, [Page, " puts ", It, " into a link to that site"], ["leave ", twice_and(Fields), " out of the address"]};
+        link -> {link, [Page, " puts ", It, " into a link to ", case Readers of [_] -> "that site"; _ -> "them" end], ["leave ", twice_and(Fields), " out of the address"]};
         preview -> {link, [Page, " puts ", It, " into the address of its preview, for which a program asks that shows a link to the page"], ["leave ", twice_and(Fields), " out of the address"]};
         _ when How =:= whether; How =:= answer -> {whether, [Decides, "whether ", Deed, " refuses", case {To, By} of {none, _} -> []; {same, _} -> []; {_, {deed, _, <<"create">>}} -> [" ", Changed]; _ -> [" a change of ", Changed] end],
                                                        "decide by something that they may read"};
@@ -669,6 +669,7 @@ twice_spot(#{from := From}) -> element(2, From).
 
 %% These people at the start of a sentence, and the end of its verb.
 twice_people([{site, Host}], _) -> {twice_foreign(Host), "s"};
+twice_people([{site, Host} | _], _) -> {["Several sites, such as ", twice_foreign(Host), ","], ""};
 twice_people(Readers, Kind) ->
     case {lists:member(none, Readers), lists:member(signed_in, Readers)} of
         {true, _} -> {"Everybody", "s"};
@@ -715,13 +716,15 @@ twice_function(Kind, Run) -> hd([Name || {Of, Own, Name} <- twice_runs(), Of =:=
 twice_example([#{field := Field, values := [A, B | _], seen := [Same | _]} | _], replaces, _) ->
     {["With ", Field, " ", twice_show(A), " and with ", twice_show(B), ": ", twice_show(Same)], []};
 twice_example(Flows, _, By) ->
-    Pairs = [{{twice_dull(First) + twice_dull(One), twice_dull(A) + twice_dull(B), iolist_size(json:encode(twice_parts([twice_show(A), twice_show(B), SeenA, SeenB]))), A, B}, Flow, SeenA, SeenB}
-             || #{what := What, values := [A | Others], seen := [First | Seen]} = Flow <- Flows, {B, One} <- lists:zip(Others, Seen), One =/= First,
+    Pairs = [{{twice_dull(First) + twice_dull(One), twice_dull(A) + twice_dull(B), iolist_size(json:encode(twice_parts([twice_show(A), twice_show(B), SeenA, SeenB]))), map_size(Typed), A, B},
+              ["With ", Field, " ", twice_show(A), ": ", SeenA, ". With ", twice_show(B), ": ", SeenB],
+              case {Form, By} of {#{label := <<_, _/binary>> = Label}, {deed, _, _}} -> [" · with the button ", twice_foreign(Label)]; _ -> [] end
+                  ++ [[" · when they type ", Name, " ", twice_show(Value)] || {Name, Value} <- lists:sort(maps:to_list(Typed))]}
+             || #{field := Field, by := Form, typed := Typed, what := What, values := [A | Others], seen := [First | Seen]} <- Flows, {B, One} <- lists:zip(Others, Seen), One =/= First,
                 SeenA <- [twice_result(What, First, One)], SeenB <- [twice_result(What, One, First)]],
-    {{_, _, _, A, B}, #{field := Field, by := Form, typed := Typed}, SeenA, SeenB} = lists:min(Pairs),
-    {["With ", Field, " ", twice_show(A), ": ", SeenA, ". With ", twice_show(B), ": ", SeenB],
-     case {Form, By} of {#{label := <<_, _/binary>> = Label}, {deed, _, _}} -> [" · with the button ", twice_foreign(Label)]; _ -> [] end
-         ++ [[" · when they type ", Name, " ", twice_show(Value)] || {Name, Value} <- lists:sort(maps:to_list(Typed))]}.
+    %% Only what stands in the sentence decides, so every run has the same one.
+    {_, Example, With} = lists:min(Pairs),
+    {Example, With}.
 
 twice_dull(One) when One =:= none; One =:= refused; One =:= <<>>; One =:= []; One =:= null; One =:= done -> 1;
 twice_dull(_) -> 0.
