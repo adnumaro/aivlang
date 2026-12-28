@@ -1,0 +1,20 @@
+tools/cli/tests/twice.rs
+  s_55ab8401dc7297::t_db47214ac4b192 337-338,345-349
+  s_55ab8401dc7297::t_efbee82338c260 350-352
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "94cc81fc2e315768f1a77e1ecf46f97eaf530698",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
