@@ -114,11 +114,14 @@ fn each_change_counts_for_whoever_approves() {
     [0, 2, 2, 2] = Counts(<<"status">>, #{<<"title">> => <<"Two">>}, [0, 1, 1, 1]),
     %% The first version, and the one that goes out, which is the first one for everybody.
     [0, 1, 1, 1] = Counts(<<"status">>, #{}, [0, 0, 0, 0]),
-    [1, 3, 4, 4] = Counts(<<"status">>, #{<<"status">> => <<"Published">>}, [0, 2, 3, 3]).
+    [1, 3, 4, 4] = Counts(<<"status">>, #{<<"status">> => <<"Published">>}, [0, 2, 3, 3]),
+    %% While the forms asked for no approvals the owner made two changes that editors did not see. The
+    %% approvals from before are for none of them.
+    [[0, 1, 1, 3], [0, 1, 3, 3]] = [begin put(field, Field), gate_counts(#{<<"seen">> => [0, 1, 1, 3]}) end || Field <- [<<>>, <<"status">>]].
 gate_counting() -> true.
 gate_policy() -> {<<>>, get(field), 2, #{<<"status">> => member, <<"title">> => public, <<"content">> => owner}}."#;
     let host = [include_str!("../../../packages/server/access.hrl"), include_str!("../../../packages/server/gate.hrl")].concat();
-    holds(&host, &["gate_seen_by", "gate_gives", "gate_shows", "gate_open", "gate_read", "gate_reads", "gate_counted"], main);
+    holds(&host, &["gate_counts", "gate_approving", "gate_seen_by", "gate_gives", "gate_shows", "gate_open", "gate_read", "gate_reads", "gate_counted"], main);
 }
 
 /// What the queue keeps beside the ledger, with the functions of its host: an answer opens in its

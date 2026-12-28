@@ -191,18 +191,21 @@ gate_row(Key,Live) ->
 %% gate_counting/0. Where many people change parts of one record at once, and in what lies beside a
 %% record, each version counts for everybody.
 gate_counts(none) -> [0,0,0,0];
-gate_counts(#{<<"seen">> := Seen}) -> Seen;
+gate_counts(#{<<"seen">> := Seen}) -> gate_approving(Seen);
 gate_counts(#{<<"version">> := V}) -> lists:duplicate(4,V+1).
 
-%% The next version with its counts, for the ledger. Where editors approve what goes out, each change
-%% counts for them as for the owner, also one of a field that they do not read. So an approval is for
-%% one version and no other.
+%% Where editors approve what goes out, they have the number of the owner. So each change is one for
+%% them, also one of a field that they do not read, or from a time when the forms asked for no
+%% approvals, and an approval is for one version and no other.
+gate_approving([Public,Member,_,Owner]=Seen) ->
+    case gate_policy() of {_,<<>>,_,_} -> Seen; _ -> [Public,Member,Owner,Owner] end.
+
+%% The next version with its counts, for the ledger.
 gate_seen_by(#{<<"value">> := Next}=Stored,Previous,Seen) ->
-    {_,Field,_,_} = gate_policy(),
-    Gives = fun(Value) -> fun(Role) -> gate_gives(case Role of editor when Field =/= <<>> -> owner; _ -> Role end,Value) end end,
+    Gives = fun(Value) -> fun(Role) -> gate_gives(Role,Value) end end,
     Before = case Seen of [_,_,_,0] -> fun(_) -> none end; _ -> Gives(Previous) end,
     case gate_counting() of
-        true -> Stored#{<<"seen">> => gate_counted(Seen,Before,Gives(Next))};
+        true -> Stored#{<<"seen">> => gate_approving(gate_counted(Seen,Before,Gives(Next)))};
         false -> Stored
     end.
 
