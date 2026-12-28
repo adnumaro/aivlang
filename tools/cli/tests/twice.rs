@@ -33,6 +33,7 @@ fn operated(root: &Path, seen: &str) {
     add(root, "src/domain.aivl", "\nEdit(title String, effort Int)\n");
     add(root, "src/task.aivl", &format!("\nedit old Task input Edit = Task(..old, title: input.title, effort: input.effort)\nfinish old Task = Task(..old, status: Done)\nseen old Task = {seen}\n"));
     edit(root, SITE, FINISH, "html.button(Finish(found.key), \"Finish this task\"), html.button(Seen(found.key), \"Mark as seen\")]");
+    edit(root, SITE, "Finish(key: found.key, status: Done), \"Finish it\"", "Finish(found.key), \"Finish it\"");
     edit(root, SITE, "  Finish(..) -> html.done(page, \"Finished.\")", "  Finish(..) -> html.done(page, \"Finished.\")\n  Seen(..) -> html.done(page, \"Seen.\")");
     fill(root, "modules/task", &["exports=edit,estimate,finish,main,seen"]);
     fill(root, "web/tasks", &["update=edit task.edit, finish task.finish, seen task.seen"]);
@@ -128,14 +129,32 @@ fn pages_side_by_side_say_what_they_say_one_by_one() {
         let dir = desk();
         let root = dir.path();
         button(root, "Change(key: found.key, title: told(found.value.notes), effort: found.value.effort)", "Mark as seen");
-        edit(root, SITE, FINISH, "finishing(found)]");
-        add(root, SITE, &format!("{TOLD}\nfinishing found task.Found =\n  found.value.effort > 8 -> html.p(\"Too long to finish it here.\")\n  _ -> html.button(Finish(key: found.key, status: Done), \"Finish this task\")\n"));
+        edit(root, SITE, FINISH, "ending(found)]");
+        edit(root, SITE, "html.button(Finish(key: found.key, status: Done), \"Finish it\")", "ending(found)");
+        add(root, SITE, &format!("{TOLD}\nending found task.Found =\n  found.value.effort > 8 -> html.p(\"Too long to finish it here.\")\n  _ -> html.button(Finish(key: found.key, status: Done), \"Finish this task\")\n"));
         report(root, Some(&faulty(&root.join("tools"), faults, "")))
     };
     let beside = walked(&[]);
     assert_eq!(walked(&[("Answer = walk_made(Address, Records, Person),", "Answer = {failed, Address, <<>>, [<<\"time\">>]},")]), beside);
     let found = sentences(&beside);
     assert!(found.len() == 2 && found[0].starts_with("Y018 · No page offers ") && found[1].starts_with("Y041 · "), "{found:?}");
+}
+
+/// A menu and a dialog open without an act, so what somebody presses is the button in them, and
+/// the line has its words and not those of the button that opens them.
+#[test]
+fn a_button_in_a_menu_is_told_with_its_own_words() {
+    let dir = desk();
+    let root = dir.path();
+    let change = |title: &str, effort: &str, words: &str| format!("html.button(Change(key: found.key, title: {title}, effort: {effort}), \"{words}\")");
+    let marked = change("told(found.value.notes)", "found.value.effort", "Mark as seen");
+    let planned = change("found.value.title", "hours(found.value.notes)", "Plan it");
+    edit(root, SITE, "\"Change it\"), finishing(found)]", &format!("\"Change it\"), {marked}, finishing(found)]"));
+    edit(root, SITE, "[warning, html.close(\"Not yet\"), finish]", &format!("[warning, html.close(\"Not yet\"), finish, {planned}]"));
+    add(root, SITE, &format!("{TOLD}\nhours notes = case notes\n  Ok(\"urgent\") -> 1\n  _ -> 8\n"));
+    let mut found = told(root);
+    found.sort();
+    assert_eq!(found, [format!("Y041 · {NOTES}the button \"Mark as seen\" writes it into title."), format!("Y041 · {NOTES}the button \"Plan it\" writes it into effort.")]);
 }
 
 /// A rule tells whoever sees the task that it refuses, and whoever asks what its words say. The
@@ -274,6 +293,17 @@ fn an_honest_program_gets_no_line() {
     edit(root, SITE, "adding title effort _ notes = [", "adding title effort _ notes _ = [");
     fill(root, "access/task", &["finished=member"]);
     assert_eq!(told(root), [""; 0]);
+}
+
+/// Each row of a list has a menu with its own button, and a person picks the row by what it says.
+/// A task that is done leaves the first three that are open, the fourth one comes in, and every
+/// row after it moves up.
+#[test]
+fn a_menu_in_each_row_of_a_list_gets_no_line() {
+    let dir = desk();
+    edit(dir.path(), SITE, "\"Your tasks\", [rows(page.items), ", "soon = page.items |> filter(waiting) filter(early(#)) rows\n  \"Your tasks\", [soon, ");
+    add(dir.path(), SITE, "\nwaiting found task.Found = found.value.status == Open\nearly _ at = at < 3\n");
+    assert_eq!(told(dir.path()), [""; 0]);
 }
 
 /// If no store makes an act possible, the walk knows nothing about it and says so.

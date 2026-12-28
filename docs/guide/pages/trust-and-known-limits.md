@@ -47,7 +47,10 @@ None of this says that a program does what you wanted. A rule can have the right
 
 ### Pages
 
-- [aiv/html](aiv-html.md) has the elements and attributes that its page describes and no others: no `dialog`, `svg`, `picture`, `video` or `iframe`, no `target` for a link that opens in another tab, and no `disabled` for a control or a button.
+- [aiv/html](aiv-html.md) has the elements and attributes that its page describes and no others: no `svg`, `picture`, `video` or `iframe`, no `target` for a link that opens in another tab, and no `disabled` for a control or a button.
+- The Kit tells a [menu or a dialog](menus-and-dialogs.md) without a form from the others by its links and by a number made of its texts. Somebody who writes a text into a record can look for one with the same number. Then the button of another row opens their text, and never another act or another link.
+- Two menus that do the same and say something different have one `id`, and the button of the second opens the first. `aivk walk` names them.
+- Nobody has opened a [menu or a dialog](menus-and-dialogs.md) in Firefox or Safari. The Kit goes by the data of MDN there. Safari before 26.2 and Firefox before 144 open a dialog, but the page behind it can still be pressed.
 - A visitor who has not signed in cannot send [an act](forms-and-acts.md) that changes something, because every operation of a service belongs to a person.
 - A service has either [several kinds of record](several-kinds.md) or lists, documents, a queue or a publication around one kind, and not both. [What this cannot do](several-kinds.md#what-this-cannot-do) has the limits of several kinds.
 - Nobody can delete a record. Nobody can share one from a page either, only through its address in JSON.
@@ -90,8 +93,8 @@ None of this says that a program does what you wanted. A rule can have the right
 - The files of `static` are in memory while a site runs, so 200 MB of images need 200 MB.
 - A view that a server runs has a limit of memory. A table with 9,000 rows of three cells was too much on one computer, and the person sees the page in `failed`.
 - An address or a header of more than 8,192 bytes gets the status 414 or 431, and so does a request with more than 32 headers. If one line has more than 128 KB, the connection ends without an answer.
-- A program cannot change the headers of its pages. A page can load no script, font or stylesheet of another site, and an image only from a site that [the contract lists](serving-a-site.md#images-of-another-site).
-- A site that the contract lists for images learns the address of each image, the name of our site and when somebody opens the page. The program can write anything into the address of an image, also a field that only this person may read. The contract cannot say which fields may stand there.
+- A program cannot change the headers of its pages. A page can load no script, font or stylesheet of another site. It can load an image of another site only if [the contract lists that site](serving-a-site.md#images-of-another-site).
+- A site that the contract lists for images learns the address of each image, the name of our site, the network address of the person and when they open the page. The program can write anything into the address of an image, also a field that only this person may read. The contract cannot say which fields may stand there.
 - `aivk check` refuses an image of another site only if its address stands in the source. If the address comes from data, the image is missing on the page, and nothing tells the operator. [`aivk judge`](judging-a-page.md) and [`aivk walk`](walking-through-a-site.md) name such an image, but only in the pages that they compute.
 - Aiv refuses a stylesheet in which it cannot tell what a rule names, such as `image-set(var(--photo) 1x)` or a text in a function that the Kit does not know.
 - The host of Aiv sends the policy that keeps a browser from an image of another site. A page that `aivk build` writes as a file comes from another host, without that policy. There only the build itself refuses such an image.
@@ -131,6 +134,9 @@ None of this says that a program does what you wanted. A rule can have the right
 
 - The database sees more than the encrypted record: its size, its version, when it is used and the columns that you ask for.
 - Keys arrive in environment variables. There is no connection with a service that keeps keys.
+- A PostgreSQL as it is installed has no [hybrid key exchange](deployment.md#the-connection-to-the-database), and the connection to it stays classical until somebody changes its setting. Somebody who records such a connection could open the recording with a quantum computer. It shows the proof of the password, which rows belong to the same record or person, the roles, the sizes and the times. The records in it stay encrypted.
+- The Kit says that a connection of its own is classical. A service does not, and neither do `aivk dispatch`, `aivk rebalance` and `aivk repartition`, because Erlang does not tell which key exchange a connection got.
+- A browser that offers a hybrid key exchange, such as Chromium 160, gets it from a service with a certificate. Another client gets a classical one, and nothing says so. The same is true for the calls of a program to outside services.
 - `aivk audit` [compares the database with the project](storage-keys-and-audit.md#checking) at one moment. It does not check again whether each stored change was right.
 - Events that a service writes for its operator can be lost. They are not a record of who read what.
 
@@ -145,6 +151,9 @@ None of this says that a program does what you wanted. A rule can have the right
 - The review of a contract shortens a long answer. It says how many values the program does not read, and does not show them. It also cuts long values and long lists that the program reads, and marks each cut. `aivk contract show` prints the whole answer.
 - Restoring an old version of a project together with its signature is accepted. An approval has no end date.
 - After `aivk form --merge` has joined two approvals, an operator reviews and signs the forms of the whole project again. There is no signature for a single form.
+- An approval and a recording have [two signatures by two algorithms](contracts.md#signing), so it is not enough to break one of them. But both parts of a private key lie in one file, and whoever reads that file can approve.
+- Where a trust file is set, the Kit needs an Erlang/OTP with OpenSSL 3.5 or newer. With an older one it answers `U020` with the version that it found, and approves nothing.
+- The signature of a recording has the name of the recording in the name of its file. If you rename the recording in `samples/gateway.toml`, rename the file too.
 - The Kit cannot tell an author from an approver who works under the same account of the computer.
 
 ### Other targets

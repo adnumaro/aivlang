@@ -2,6 +2,8 @@
 //! with its name, and perhaps an address with operations. A service whose people stand in a file
 //! of the operator has one kind and keeps its own checks (access.rs, web.rs). Here is what a
 //! service has whose people and records are rows of the database.
+// A Kit without a server checks these forms and serves none of them.
+#![cfg_attr(not(feature = "server"), allow(dead_code))]
 use crate::{
     Diagnostic,
     operation::InterfaceType as Ty,

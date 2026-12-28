@@ -897,7 +897,7 @@ The functions for a list, `map` and the five others, came in `fd836c36` on 26 De
 
 The mistake had a warning. While the functions were written, the check of a rule had taken three names at one place for one variable. The author gave those names places of their own and wrote that down for others, and did not look for the same mistake in the code of the loops. It is [the fix that closed the case and not the pattern](#the-fix-closed-the-case-and-not-the-pattern).
 
-## Four in several kinds of record
+## Six in several kinds of record
 
 One agent wrote [several kinds of record](evidence.md#several-kinds-of-record) in one service, with tests for every role. The tests passed. Then the agent read its own code once more, as somebody who wants what is not theirs, and found three faults.
 
@@ -916,6 +916,17 @@ These faults were in the host of the service, in Erlang and SQL. The checks of A
 The fourth one, M4, was in Aiv source, in the rules of two examples. `text.matches(next.slug, "[a-z0-9-]{1,80}")` was meant to say which texts can stand in an address. The function looks for its pattern anywhere in the text, so every text with one small letter passed, also `No good`. A test had sent that text and saw it refused, but for another reason: the name was the key of the record, and the host checks a key. When the name and the key became two things, the same test failed.
 
 Aiv could have said it. Without a `$` behind it, the count `{1,80}` limits nothing, because a pattern for `{1}` accepts the same texts. The Kit can find a count at the end of a pattern that changes no answer and ask whether `^` and `$` are missing. Nobody has built that.
+
+The last two were in services with several databases, where the host first has to find out which one has a project.
+
+| Id | What was wrong | Why no test showed it |
+|---|---|---|
+| M5 | `GET /projects/KEY` in JSON was refused for everybody. The new action of that route did not say which project it is about | The usual suites have one database, and there any action is good. The tests with two are apart, in `just shards-check` and `just moves-check`, and the agent had not run them |
+| M6 | Where projects move between databases, somebody without a role did not get a title that everybody may read | No test asked for it. The host looked at the role before it asked the action |
+
+Another agent found M5 with `just moves-check`, in which one line reads a project. `just shards-check` had one such request too, of a person without a role. It expected a refusal, so it passed for the wrong reason. The repair of M5 came with a test in which people with and without a role, and somebody without a token, read every project, before and after it moves. That test found M6.
+
+**What Aiv could do.** An action was a function, or a pair of a key and a function, and nothing but the route for several databases saw the difference. In Aiv these would be two constructors of one type, and the compiler asks for each of them wherever the type is taken apart. The host is Erlang, where the wrong one is found only when a request comes. The answer was a refusal like any other, so nobody could tell a fault from a missing right.
 
 ## Where the defects lived
 
@@ -1045,13 +1056,13 @@ A study of the security of Aiv asked on 27 December 2026 what a program that nob
 
 **Why nothing stopped it.** The policy of the host said that images come from anywhere, because it took an image for something that a page shows. A browser also asks for it, and the question goes out with its address. The check of a stylesheet left out every address with a scheme, because it was there to find files that are missing.
 
-**What stops it now.** The policy of each page allows images of its own site and of those that the contract of the pages lists in `img`. That is the wall, and it holds for an address from data too. Where the contract lists a site, the policy allows it to a stylesheet as well, so there the Kit is the only one that stops a rule. It refuses every address in a stylesheet that is no file of `static`. `aivk check` refuses an image of another site in the source, and `aivk judge` and `aivk walk` name one that comes from data in the pages that they compute. That is help and no wall. A page that `aivk build` writes as a file has no policy, so the build looks at each page that it writes and refuses an image of a site that is not in the list.
+**What stops it now.** The policy of each page allows images of its own site and of those that the contract of the pages lists in `img`. The policy is what stops an image, also one whose address comes from data. Where the contract lists a site, the policy allows it to a stylesheet as well, so there the Kit is the only one that stops a rule. It refuses every address in a stylesheet that is no file of `static`. `aivk check` refuses an image of another site in the source, and `aivk judge` and `aivk walk` name one that comes from data in the pages that they compute. These commands find such an image early. None of them can stop one whose address comes from data. A page that `aivk build` writes as a file has no policy, so the build looks at each page that it writes and refuses an image of a site that is not in the list.
 
 **The first reader of stylesheets was easy to pass.** It looked for the letters `url(`, so `\75rl(`, `image-set("...")` and an `@import` behind a comment went by, and a quote in the wrong place hid the rest of the file. The new one splits a file into the tokens of CSS. We mixed 16,000 stylesheets from such pieces and opened them in the browser of the tests. It asked for 5,704 addresses. The new reader had found each of them, and the old one had missed 3,837. The scripts of this comparison are not in the tree. The reader refuses what it cannot tell, such as `image-set(var(--a) 1x)` or a text in a function that it does not know. Of 293 stylesheets of public packages one had something of that kind.
 
-**The test.** `just page-check` opens a page of a real site, with a second listener as the other site. The image and the rule of a stylesheet reach it on `bed84f5d`, and nothing does now. The image of a listed site is shown.
+**The test.** `just page-check` opens a page of a real site, with a second listener as the other site. With the Kit of `bed84f5d`, which still calls itself 0.3.0-dev.40, the image and the rule of a stylesheet reach it, and now neither does. The Kit refuses such a rule in a file, so the test puts it into the open page. The refusal has its own test in `tools/cli/tests/pages.rs`. The image of a listed site is shown.
 
-**What is still open.** A site in the list learns whatever stands in the address of an image, and the contract cannot say which fields may stand there. A link takes its address along when somebody presses it.
+**What is still open.** A site in the list learns whatever stands in the address of an image, and the contract cannot say which fields may stand there. A link takes its address along when somebody presses it. Some browsers look up the name of the site in a link before somebody presses it, and a program can write data into that name. The host asks them not to, with `X-DNS-Prefetch-Control`, and nobody has tried in a browser whether they obey.
 
 ## A field that a program hands on
 

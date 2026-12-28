@@ -1,6 +1,6 @@
 # PostgreSQL for Aiv
 
-Aiv 0.3.0-dev.41 embeds its PostgreSQL protocol 3.0 client in every generated
+Aiv 0.3.0-dev.45 embeds its PostgreSQL protocol 3.0 client in every generated
 BEAM database service, including collections, publication, documents, rooms
 and sharded deployments. Use the server Kit and OTP 29. A service needs no
 other database library. The Kit uses its [Rust client](src/endpoint.rs) for
@@ -24,10 +24,18 @@ optional libraries the application actually uses.
 
 Supply the restricted login through `AIV_DATABASE_URL`. Keep the separate
 `AIV_ADMIN_DATABASE_URL` out of the service. Without `AIV_PG_CA_FILE`, only
-`127.0.0.1` and `localhost` are accepted over plaintext. For [database TLS](../../docs/research/transport.md),
-use a DNS hostname and an absolute path to trusted PEM roots. OTP requires
-TLS 1.2 or 1.3, verifies the chain and hostname, and refuses a plaintext
-downgrade. Restart after changing trust roots.
+`127.0.0.1` and `localhost` are accepted over plaintext. For [database TLS](../../docs/guide/pages/deployment.md#the-connection-to-the-database),
+use a DNS hostname and an absolute path to trusted PEM roots. Both clients
+verify the chain and hostname and refuse a plaintext downgrade. They offer TLS
+1.3 and 1.2, and the hybrid key exchange `X25519MLKEM768` before the classical
+ones. With `AIV_PG_KEY_EXCHANGE=hybrid` they offer nothing else. Restart after
+changing trust roots.
+
+A server without it answers such an offer with an alert. At the first
+connection of a program the client then writes the variable with the address
+and what to repair to the standard error, and ends with the status 78, which
+the Kit reports as `P440`. A service that has been connected goes on, and its
+requests fail as with any other fault.
 
 [Startup](connect.hrl) requires UTF-8 and [SCRAM-SHA-256](https://www.postgresql.org/docs/19/sasl-authentication.html)
 with server proof verification. Passwords must contain 1–1,024 printable
@@ -60,5 +68,7 @@ Run `just embedded-check` with Docker, OpenSSL and OTP 29. It uses a disposable
 PostgreSQL 19 instance for the [embedded client checks](../../tools/cli/tests/embedded_postgres.rs).
 The [OTP probe](../../tools/cli/tests/fixtures/embedded_postgres.escript)
 exercises parameter round trips, integer overflow, cancelled writes,
-connection loss, wrong credentials, TLS refusal and hostname mismatch.
+connection loss, wrong credentials, TLS refusal and hostname mismatch. The
+same test drives the Kit and a service against a server with and without the
+hybrid key exchange.
 Use `just workspace-check` for offline Kit selection and bundle inspection.

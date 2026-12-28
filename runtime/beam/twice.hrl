@@ -119,9 +119,32 @@ twice_sure(Run, Left) ->
         false -> Ran
     end.
 
-%% The first, the second and so on from one place in the source, as the rows of a list.
+%% The rows of a list have a button each from one place in the source. The records that it is about
+%% tell them apart, and a number if there are several for the same ones.
 twice_count([], _) -> [];
-twice_count([#{place := Place} = Form | Rest], Seen) -> N = maps:get(Place, Seen, 0) + 1, [Form#{nth => N} | twice_count(Rest, Seen#{Place => N})].
+twice_count([#{place := Place, value := Act} = Form | Rest], Seen) ->
+    About = [Key || is_tuple(Act), {key, Key} <- tuple_to_list(Act)],
+    N = maps:get({Place, About}, Seen, 0) + 1,
+    [Form#{nth => {About, N}} | twice_count(Rest, Seen#{{Place, About} => N})].
+
+%% Some page lacks a button of the first one and has another one from the same place. If no page has
+%% two from there, the program has picked the record, and all of them are the same button. Otherwise
+%% the rows of a list have moved, and whoever sees it picks a row by what it says. So the button of
+%% another record says nothing there by coming or going.
+twice_same([First | Others] = Pages, {_, Key}) ->
+    Names = fun(#{forms := Forms}) -> [{Place, Nth} || #{place := Place, nth := Nth} <- Forms] end,
+    Places = fun(All) -> lists:usort([Place || {Place, _} <- All]) end,
+    Own = Names(First),
+    case lists:usort([Place || Page <- Others, One <- [Names(Page)], Place <- Places(One -- Own), lists:member(Place, Places(Own -- One))]) of
+        [] -> Pages;
+        Moved ->
+            All = lists:map(Names, Pages),
+            Rows = [Place || Place <- Moved, lists:any(fun(One) -> length([x || {At, _} <- One, At =:= Place]) > 1 end, All)],
+            [Page#{forms := [case lists:member(Place, Moved -- Rows) of true -> Form#{nth := proplists:get_value(Place, Own)}; false -> Form end
+                             || #{place := Place, nth := Nth} = Form <- Forms,
+                                not lists:member(Place, Rows) orelse lists:member(Key, element(1, Nth)) orelse lists:all(fun(One) -> lists:member({Place, Nth}, One) end, All)]}
+             || #{forms := Forms} = Page <- Pages]
+    end.
 
 twice_form(Act, Place, Open, Label) ->
     {Name, Does, Fields} = own_act(page_tag_of(Act)),
@@ -402,7 +425,7 @@ twice_compare(Stores, Person, {Kind, _} = Name, Fields, Values, Typing, First, D
         Field when is_tuple(Page) -> list_to_tuple([case One =:= Own(hd(Stores), Field) of true -> Own(Store, Field); false -> One end || One <- tuple_to_list(Page)]);
         _ -> Page
     end end end,
-    Pages = [First | [Do(Store, Moves(Store)) || Store <- Others]],
+    Pages = twice_same([First | [Do(Store, Moves(Store)) || Store <- Others]], Name),
     Knows = lists:any(fun(Store) -> lists:any(fun(Field) -> twice_reads(Store, Person, Name, Field) end, Fields) end, Stores),
     Source = #{name => Name, field => hd(Fields), fields => Fields, values => Values, from => From, typed => #{}, to => none, run => make_ref()},
     Blind = twice_blind(Stores, Person, Name, Fields),

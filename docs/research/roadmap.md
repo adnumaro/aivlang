@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.0-dev.41.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.0-dev.45.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 [Review the 0.2 evidence](release.md) before starting a new [autonomous change](#0-3-autonomous-changes). The [workspace split](workspace.md) separates toolchain and application dependencies.
 
@@ -12,7 +12,7 @@ The [freestanding compiler experiment](arm64.md) has its own acceptance tests. C
 |---|---|---|
 | 0.1 | Working compiler and in-memory example | Preserve the baseline on every change |
 | 0.2 | [Independent acceptance](independent.md) and guarded publication | Require the trusted pins and live results on every new candidate |
-| 0.3 | A document service and verified generation for finite predicates | Complete an unseen request and a revision autonomously |
+| 0.3 | A document service and verified generation for finite predicates | Security by default and a base for design, then an audit in which an agent completes an unseen request and a revision |
 | 0.4 | Local protocol checks and executable controls | Justify the added cost and test freshness beyond one invocation |
 | 0.5 | Recoverable delivery to a local inbox | Bound recovery and queue growth under sustained failures |
 | 0.6 | Local HTTP, PostgreSQL, migration and restore experiments | Demonstrate a safe rollout and recovery across deployments |
@@ -103,6 +103,8 @@ The original [publication requirements](specification.md) still govern the test.
 ### Next development builds
 
 Each development build carries one checked piece and the small corrections that belong to the same code. A correction does not wait for a piece that is late. It goes out alone, and the piece takes the next number.
+
+**Before the stable 0.3.0.** The stable version waits for two pieces of work, and then for an audit. The first is security by default. Three parts of it are out: [a page takes images and stylesheets only from its own site](../guide/pages/serving-a-site.md#images-of-another-site), unless the contract lists another site for images; [an approval has two signatures](../guide/pages/contracts.md#signing) by two algorithms; and the Kit says which key exchange it got from PostgreSQL and can insist on a hybrid one. The other parts are: a tool that says who learns a field that they may not read, and its findings in the contract that somebody signs; the final format of an encrypted value; a key for each person, and a record of whose each datum is; the length of a session as a value that the application sets; and erasing a person. A piece is on this list if it changes what is stored or signed, or closes a known hole. The second is a base on which the design of an application is written in Aiv, so that a design from a design tool can come into a program. How that works is under study, and nothing of it is decided. One part that every way needs is out: [menus and dialogs](../guide/pages/menus-and-dialogs.md) that open without a script. A complete audit of the language follows both, and the stable release follows the audit. The [exit test](#existing-evidence-and-open-experiments) of this milestone, in which an agent completes a new requirement and an unannounced change without a person repairing code, is a part of that audit and no condition of its own.
 
 **Lessons that are enough.** An author should work from [the answers of the Kit](#what-an-author-needs-from-the-kit) and leave the documents closed. The lesson on contracts waits until every contract has its form, or it would be written twice. Then run a trial with two groups. The rules of one name the Kit alone, and those of the other also name the documents.
 
@@ -222,7 +224,7 @@ bin/aivk derive examples/review --change "Require 3 approvals."
 
 For an existing operation, use `discover` to find authorized calls, `teach` for missing syntax and `ticket` for a scoped edit. The [impact experiment](impact.md) selected every function with an observed change among 32 candidate signatures in four finite comparisons. It also selected an unreachable case. Keep full verification even when the reading list shrinks. A changed policy requires broader review. Work on a partly broken tree and reliable explanations of missing context remain open.
 
-**Exit test.** Give an agent a new requirement followed by an unannounced change, including the quorum revision and a response to a reopened view. Require a plan, checked implementation, tests, formatted artifact and a report connecting each requirement to an observation. A business clarification is allowed. A manual code repair disqualifies the run. A confidently generated service that contradicts the prose must fail independent acceptance.
+**Exit test.** This test is a part of [the audit before the stable 0.3.0](#next-development-builds). Give an agent a new requirement followed by an unannounced change, including the quorum revision and a response to a reopened view. Require a plan, checked implementation, tests, formatted artifact and a report connecting each requirement to an observation. A business clarification is allowed. A manual code repair disqualifies the run. A confidently generated service that contradicts the prose must fail independent acceptance.
 
 ### Ideas beyond the roadmap
 

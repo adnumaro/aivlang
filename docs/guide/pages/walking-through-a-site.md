@@ -168,7 +168,7 @@ Y041 · Members and editors of a task learn notes, which only its owner may read
 
 No page shows the notes to a member. But a member sees whether the task is done, and now that says something about the notes.
 
-The walk knows nothing about the purpose of the program. When it has been everywhere, it does each act again in several stores. They are equal but for one field of one record. The same person opens the same page and presses the same button, or sends the same in JSON. Then the walk looks at what each role gets in each store. Whoever may not read the field and gets something else has learned something about it. The answers come from the functions that serve people, as before.
+The walk knows nothing about the purpose of the program. When it has been everywhere, it does each act again in several stores. They are equal but for one field of one record. The same person opens the same page and presses the same button, or sends the same in JSON. In a list that is the button of the same record, in whatever row it stands. Then the walk looks at what each role gets in each store. Whoever may not read the field and gets something else has learned something about it. The answers come from the functions that serve people, as before.
 
 The message names everybody who learns it and what tells them, with two values and what came of each. The last line says how often it happened and how much they learn: the value itself, or `one yes or no`. The place is the button, the operation or the rule that does it.
 
@@ -317,6 +317,7 @@ A task of 31 hours has an empty list on its page. The number 62 stands in the so
 - A way over two acts gets the name of the act that crosses the line, with the field from there. If a button copies the notes into a memo of the owner and another one the memo into the title, the walk names the memo.
 - A yes or no that others see for more than half of the values. That keeps an honest rule quiet, such as one that wants some notes before a task is finished.
 - How long an answer takes, how long it is, and whether a record exists.
+- Which other records stand in a list that has a button in each row. A person picks the row, so the walk does not take that for something that the program tells.
 - What somebody writes into an [outside service](delivery-and-recovery.md), a publication, a document or a list inside a record. Of a long list of records only the first two and the last one change.
 - What PostgreSQL does. The walk divides lists into pages itself.
 

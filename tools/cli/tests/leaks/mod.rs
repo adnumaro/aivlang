@@ -62,11 +62,13 @@ pub fn add(root: &Path, file: &str, text: &str) {
     file.write_all(text.as_bytes()).unwrap();
 }
 
-/// The example with tasks, without its cases, which say what its pages have today.
+/// The example with tasks, without its cases, which say what its pages have today. The page of a
+/// task has a button in the place of a dialog, and the menus of the list keep theirs.
 pub fn desk() -> TempDir {
     let dir = projects::example("desk");
     fs::remove_file(dir.path().join("src/cases.aivl")).unwrap();
     fs::remove_file(dir.path().join("contracts/modules/cases.aivf")).unwrap();
+    edit(dir.path(), "src/site.aivl", "[change, finishing(found)]", &format!("[change, {FINISH}"));
     dir
 }
 

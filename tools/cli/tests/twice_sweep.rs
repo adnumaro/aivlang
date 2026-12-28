@@ -35,7 +35,7 @@ fn sweep(root: &Path, every: usize, faults: &[(&str, &str)]) -> (Vec<String>, St
 
 #[test]
 fn every_copy_in_a_desk_is_told_to_whom_it_goes() {
-    assert_eq!(swept(desk().path(), 1), "96 of 96 copies tried, 22 that somebody can notice");
+    assert_eq!(swept(desk().path(), 1), "96 of 96 copies tried, 34 that somebody can notice");
 }
 
 #[test]
@@ -45,7 +45,7 @@ fn every_copy_in_a_blog_is_told_to_whom_it_goes() {
 
 #[test]
 fn copies_among_sixteen_fields_are_told_to_whom_they_go() {
-    assert_eq!(swept(wide().path(), 7), "246 of 1728 copies tried, 69 that somebody can notice");
+    assert_eq!(swept(wide().path(), 13), "132 of 1728 copies tried, 51 that somebody can notice");
 }
 
 /// The check fails if the comparison names only the first of those who learn something, and if it

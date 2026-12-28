@@ -2,7 +2,7 @@
 
 Aiv is an experimental programming language for software that an AI agent writes from the requirements of a person. It has static types and runs on the Erlang virtual machine. Its compiler checks which modules may call each other, and what each function may do besides computing a value, such as printing or writing to a database.
 
-**Aiv 0.3.0-dev.41** is a development build. It changes often, and a new version can refuse a program that an older one accepted. The stable release is [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0).
+**Aiv 0.3.0-dev.45** is a development build. It changes often, and a new version can refuse a program that an older one accepted. The stable release is [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0).
 
 **Not audited.** Aiv has had no security audit. Use it only with data that you can afford to lose. Read [what you trust and the known limits](docs/guide/pages/trust-and-known-limits.md) first.
 
@@ -36,7 +36,7 @@ The research behind the documentation is in the [product book](docs/research/REA
 
 ## Build and run
 
-You need Git, [just](https://just.systems/man/en/installation.html), [stable Rust and Cargo](https://rustup.rs/), [Erlang/OTP 28.4 or newer](https://www.erlang.org/downloads) with `erlc` and `escript` on your path, and a C compiler. On macOS the Apple Command Line Tools have one. Services need OTP 29, and the command that tries them on a disposable database needs Docker. The documentation needs Node.js 22.
+You need Git, [just](https://just.systems/man/en/installation.html), [stable Rust and Cargo](https://rustup.rs/), [Erlang/OTP 28.4 or newer](https://www.erlang.org/downloads) with `erlc` and `escript` on your path, and a C compiler. On macOS the Apple Command Line Tools have one. Services need OTP 29, and the command that tries them on a disposable database needs Docker. The tests, and [the approval of a contract](docs/guide/pages/contracts.md#signing), need an OTP with OpenSSL 3.5 or newer. The documentation needs Node.js 22.
 
 ```sh
 git clone https://github.com/adnumaro/aivlang.git
@@ -112,7 +112,7 @@ unset AIV_ADMIN_DATABASE_URL
 ./bin/aivk serve examples/booking --postgres reservations --port 9186
 ```
 
-The guides on [storage, keys and audit](docs/guide/pages/storage-keys-and-audit.md) and [deployment](docs/guide/pages/deployment.md) explain these commands. A database on another machine also needs [TLS](docs/research/transport.md#connect-to-a-postgresql-host).
+The guides on [storage, keys and audit](docs/guide/pages/storage-keys-and-audit.md) and [deployment](docs/guide/pages/deployment.md) explain these commands. A database on another machine also needs [TLS](docs/guide/pages/deployment.md#the-connection-to-the-database).
 
 ## Inspect and test
 

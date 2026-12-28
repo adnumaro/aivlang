@@ -3,7 +3,7 @@
 //! can change, such as contrast or whether a part shows, is not here.
 use super::tree::{DEPTH, Node, Page, collapsed, quoted};
 use crate::pages::Site;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, hash_map::Entry};
 
 pub(crate) struct Finding<'a> {
     pub code: &'static str,
@@ -13,7 +13,7 @@ pub(crate) struct Finding<'a> {
     pub message: String,
 }
 
-/// The elements that hold what a person typed, opened or plays. aiv/html has `details` and the
+/// The elements that hold what a person typed, opened or plays. aiv/html has the first two and the
 /// last three, and each other one counts from the day on which it has a row in `Page::roles`.
 const STATE: &str = "details dialog video audio input select textarea";
 
@@ -92,6 +92,13 @@ pub(crate) fn judge<'a>(page: &Page<'a>, site: Option<&Site>) -> Vec<Finding<'a>
     }
     judge.found
 }
+
+/// What each button does, by the part that it stands in and its words, and whether somebody has
+/// heard about two of them.
+type Buttons<'a> = HashMap<(usize, String), (Vec<(&'a str, &'a str)>, bool)>;
+
+const EMPTY_SUMMARY: &str =
+    "This html.summary has no text, so nobody hears what it opens. Put html.text into it.";
 
 struct Judge<'p, 'a> {
     page: &'p Page<'a>,
@@ -202,7 +209,8 @@ impl<'a> Judge<'_, 'a> {
             .iter()
             .filter_map(|node| node.get("id"))
             .collect();
-        let mut seen: HashMap<String, (&str, bool)> = HashMap::new();
+        // Nobody has the links of two popovers in one list.
+        let mut seen: HashMap<(usize, String), (&str, bool)> = HashMap::new();
         for at in self.each("a") {
             let page = self.page;
             let to = page.nodes[at].get("href").unwrap_or_default();
@@ -230,8 +238,9 @@ impl<'a> Judge<'_, 'a> {
                 continue;
             }
             // Once for each text, also in a table with a link in each row.
-            match seen.get_mut(&name) {
-                None => drop(seen.insert(name, (to, false))),
+            let key = (page.around(at), name.clone());
+            match seen.get_mut(&key) {
+                None => drop(seen.insert(key, (to, false))),
                 Some((other, said)) if *other != to && !*said => {
                     *said = true;
                     let other = *other;
@@ -245,7 +254,7 @@ impl<'a> Judge<'_, 'a> {
     /// Every form by itself, and the buttons of all of them together.
     fn forms(&mut self) {
         let page = self.page;
-        let mut buttons: HashMap<String, (Vec<(&str, &str)>, bool)> = HashMap::new();
+        let mut buttons = Buttons::new();
         for form in self.each("form") {
             let of = |tag: &'static str| {
                 page.inside(form)
@@ -270,7 +279,9 @@ impl<'a> Judge<'_, 'a> {
             {
                 self.say("Y012", "empty-value", form, format!("The field {name} of this form is empty and has no control, so the form can only be refused. Give {name} a value where the act is written, or a control in the function of the form. If it may be empty, make it a Result(String, Nil)."));
             }
-            let own: Vec<_> = of("button").collect();
+            // One that opens or closes something sends nothing.
+            let sends = |at: &usize| get(*at, "type") != "button";
+            let own: Vec<_> = of("button").filter(sends).collect();
             let chooses = |at: &usize| page.nodes[*at].get("name").is_some();
             if own.is_empty() {
                 self.say("Y012", "no-button", form, "This form has no button, so somebody without a keyboard cannot send it. Put html.submit(\"...\") at its end.".into());
@@ -300,14 +311,86 @@ impl<'a> Judge<'_, 'a> {
                     page.nodes[button].get("name").unwrap_or_default(),
                     page.nodes[button].get("value").unwrap_or_default(),
                 ));
-                match buttons.get_mut(&name) {
-                    None => drop(buttons.insert(name, (asks, false))),
-                    Some((other, said)) if *other != asks && !*said => {
-                        *said = true;
-                        self.say("Y003", "same-button-text", button, format!("Two buttons say {} and ask different things. In a list of buttons nobody can tell them apart. Put in each text what it is about, such as the name of the item.", named(&name)));
-                    }
-                    Some(_) => {}
+                self.told_apart(&mut buttons, button, name, asks, "ask");
+            }
+        }
+        self.boxes(&mut buttons);
+    }
+
+    /// Once for each text, among the buttons that a person can meet in one list.
+    fn told_apart(
+        &mut self,
+        buttons: &mut Buttons<'a>,
+        at: usize,
+        name: String,
+        does: Vec<(&'a str, &'a str)>,
+        verb: &str,
+    ) {
+        match buttons.entry((self.page.around(at), name)) {
+            Entry::Vacant(new) => drop(new.insert((does, false))),
+            Entry::Occupied(mut old) => {
+                let (other, said) = old.get_mut();
+                if *other == does || std::mem::replace(said, true) {
+                    return;
                 }
+                let name = named(&old.key().1);
+                self.say("Y003", "same-button-text", at, format!("Two buttons say {name} and {verb} different things. In a list of buttons nobody can tell them apart. Put in each text what it is about, such as the name of the item."));
+            }
+        }
+    }
+
+    /// The popovers and the dialogs, and the buttons that open and close them.
+    fn boxes(&mut self, buttons: &mut Buttons<'a>) {
+        let page = self.page;
+        let closes = |at: usize| page.nodes[at].get("popovertargetaction").is_some();
+        for button in self.each("button") {
+            if page.nodes[button].get("type") != Some("button") {
+                continue;
+            }
+            let name = page.name(button);
+            if blank(&name) {
+                let (rule, message) = match closes(button) {
+                    true => (
+                        "empty-close",
+                        "This html.close has no text, so nobody hears what it does. Put html.text into it.",
+                    ),
+                    false => ("empty-summary", EMPTY_SUMMARY),
+                };
+                self.say("Y011", rule, button, message.into());
+                continue;
+            }
+            if closes(button) {
+                continue;
+            }
+            // The button stands right before what it opens.
+            let own = page.nodes[button].end;
+            let shown = page.inside(own).filter_map(|at| {
+                let node = &page.nodes[at];
+                match node.tag {
+                    "" => Some(("", node.text)),
+                    "a" => Some(("to", node.get("href")?)),
+                    "input" => Some((node.get("name")?, node.get("value")?)),
+                    _ => None,
+                }
+            });
+            let shown = shown.filter(|(name, _)| !matches!(*name, "Version" | "Once"));
+            self.told_apart(buttons, button, name, shown.collect(), "open");
+        }
+        for at in (0..page.nodes.len()).filter(|at| page.nodes[*at].opens()) {
+            let node = &page.nodes[at];
+            let what = if node.tag == "div" {
+                "popover"
+            } else {
+                node.tag
+            };
+            if page.children(at).next().is_none() {
+                self.say("Y008", "empty-box", at, format!("This html.{what} is empty, so its button opens nothing. Put into its list what it shows, or leave it out when there is nothing."));
+            } else if node.tag == "dialog"
+                && !page
+                    .inside(at)
+                    .any(|own| closes(own) && page.around(own) == at)
+            {
+                self.say("Y012", "no-close", at, "This html.dialog has no html.close, so somebody without a keyboard may not get out of it. Put html.close(\"...\") in its list.".into());
             }
         }
     }
@@ -442,6 +525,16 @@ impl<'a> Judge<'_, 'a> {
             if let Some(id) = node.get("id").filter(|id| !made(id)) {
                 if node.tag == "form" && ids.contains_key(id) {
                     self.say("Y005", "same-form", at, format!("Two forms of this page have the id {}, because they ask the same and nothing around them says which is which. What somebody typed into one could end in the other. Put each into a part with an html.id from its data, as html.li([html.id(task.key), ...]).", quoted(id)));
+                } else if ids.contains_key(id)
+                    && node.opens()
+                    && (id.starts_with("popover:") || id.starts_with("dialog:"))
+                {
+                    let what = if node.tag == "div" {
+                        "popover"
+                    } else {
+                        node.tag
+                    };
+                    self.say("Y005", "same-box", at, format!("Two html.{what} of this page hold the same, so the button of the second one opens the first. Write it once, or put an html.id in the list of each."));
                 } else if let Some(first) = ids.get(id) {
                     let other = page.nodes[*first].tag;
                     self.say("Y005", "same-id", at, format!("html.id({}) stands on two parts, an html.{other} and this html.{}. A link to it finds only the first. Give each its own id, from its data if a list builds them.", quoted(id), node.tag));
@@ -470,7 +563,7 @@ impl<'a> Judge<'_, 'a> {
                 }
                 "table" => self.table(at),
                 "summary" if blank(&page.words(at)) => {
-                    self.say("Y011", "empty-summary", at, "This html.summary has no text, so nobody hears what it opens. Put html.text into it.".into());
+                    self.say("Y011", "empty-summary", at, EMPTY_SUMMARY.into());
                 }
                 _ => {}
             }

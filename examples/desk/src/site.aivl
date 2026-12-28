@@ -15,7 +15,18 @@ rows items = case items
   [] -> html.p("You have no tasks yet.")
   _ -> items |> map(row) html.ul
 
-row found task.Found = [html.a(One(found.key), found.value.title), html.text(stated(found.value.status))] |> html.li
+row found task.Found =
+  menu = html.popover(html.summary("More about " <> found.value.title), choices(found))
+  [html.a(One(found.key), found.value.title), html.text(stated(found.value.status)), menu] |> html.li
+
+choices found task.Found = case found.value.status
+  Open -> [html.a(One(found.key), "Change it"), finishing(found)]
+  Done -> [html.a(One(found.key), "Read it")]
+
+finishing found task.Found =
+  warning = html.p("After that nobody can change " <> found.value.title <> ".")
+  finish = html.button(Finish(key: found.key, status: Done), "Finish it")
+  html.summary("Finish this task"), [warning, html.close("Not yet"), finish] |> html.dialog
 
 stated status = case status
   Open -> ""
@@ -35,7 +46,7 @@ noted notes = case notes
 open found task.Found = case found.value.status
   Open ->
     change = html.form(Change(key: found.key, title: found.value.title, effort: found.value.effort), changing)
-    [change, html.button(Finish(key: found.key, status: Done), "Finish this task")]
+    [change, finishing(found)]
   Done -> [html.p("This task is done, so nobody can change it.")]
 
 adding title effort _ notes = [html.input(title, "Title", []), html.number(effort, "Hours", []), html.textarea(notes, "Notes", []), html.submit("Add")]

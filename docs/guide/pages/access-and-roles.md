@@ -423,7 +423,7 @@ Nothing is signed. To approve exactly this, add --expect …
 
 Before the review, the Kit looks at [who learns a field](walking-through-a-site.md#it-stands-in-the-contracts) that these forms keep from them. If the program hands one on, a line of `learns/` stands among the others. It says who learns it and by what, and Alice signs it with the rest. This program has no such line, and the last lines of the review say that this proves nothing. If the program does not pass `aivk check`, or needs more than a minute for this, the review says that nobody has looked at all of it. The lines of `learns/` then stay as they were.
 
-Alice repeats the command with the option from the last line. `DIGEST` stands for its value. The lines and her signature go into `contracts/project.seal`, which is text and belongs in the repository:
+Alice repeats the command with the option from the last line. `DIGEST` stands for its value. The lines go into `contracts/project.seal`, which is text, and [her signature](contracts.md#signing) into `contracts/project.alice.sig`. Both files belong in the repository:
 
 ```run
 AIV_TRUST_FILE=$PWD/trust.txt aivk contract seal shop --key alice.key --expect DIGEST
