@@ -1,0 +1,20 @@
+tools/cli/tests/people_postgres/kinds.rs
+  s_55ab8401dc7297::t_3314cf39191470 748
+  s_55ab8401dc7297::t_563ce57831bcc5 601
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dbdab4b614594c1f551f627dc919e36eb61b16ae",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
