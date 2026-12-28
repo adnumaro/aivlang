@@ -262,12 +262,59 @@ enum PeopleChange {
         #[command(flatten)]
         db: database::Target,
     },
+    /// Erase somebody, with everything that is about them. Alone it changes nothing, and says what that
+    /// takes and what it leaves.
+    Erase {
+        /// A name, or KIND=KEY for a record that stands for a person. With --due or --from only the
+        /// project stands here.
+        #[arg(value_name = "NAME", required_unless_present_any = ["due", "from"])]
+        name: Option<String>,
+        #[command(flatten)]
+        db: database::Target,
+        /// The digest of what the command has printed. From then on nobody gets anything of theirs.
+        #[arg(long, value_name = "DIGEST")]
+        expect: Option<String>,
+        /// Take them back, as long as the days of erase_days are not over.
+        #[arg(long, conflicts_with = "expect")]
+        undo: bool,
+        /// The name that they get then, if somebody else has theirs by now.
+        #[arg(long = "name", value_name = "NEW", requires = "undo")]
+        called: Option<String>,
+        /// End every erasure whose days are over. A timer runs this.
+        #[arg(long, requires = "list", conflicts_with_all = ["expect", "undo", "from"])]
+        due: bool,
+        /// The list of everybody who is erased. It gets a line for each before anything is destroyed,
+        /// and it has to lie beside the backups.
+        #[arg(long, value_name = "FILE", requires = "due")]
+        list: Option<PathBuf>,
+        /// After a restore: erase everybody again who is in this list, before the service starts.
+        #[arg(long, value_name = "FILE", conflicts_with_all = ["expect", "undo"])]
+        from: Option<PathBuf>,
+    },
+    /// Print the list of everybody who is erased from the tables, for whoever has lost the file.
+    Erased {
+        #[command(flatten)]
+        db: database::Target,
+    },
 }
 
 impl PeopleChange {
     fn db(&self) -> &database::Target {
         match self {
-            Self::Add { db, .. } | Self::Rename { db, .. } | Self::Remove { db, .. } | Self::Own { db, .. } | Self::List { db } => db,
+            Self::Add { db, .. } | Self::Rename { db, .. } | Self::Remove { db, .. } | Self::Own { db, .. } | Self::List { db }
+            | Self::Erase { db, .. } | Self::Erased { db } => db,
+        }
+    }
+
+    /// The project. Without a person it stands in the place of the name.
+    fn place(&self) -> Result<&Path, Diagnostic> {
+        let db = self.db();
+        match self {
+            Self::Erase { name: Some(first), due, from, .. } if *due || from.is_some() => match db.path == Path::new(".") {
+                true => Ok(Path::new(first)),
+                false => Err(Diagnostic::project("P430", "Give the project alone with --due and with --from. They are about everybody whose time is over, or who is in the list.")),
+            },
+            _ => Ok(&db.path),
         }
     }
 }
@@ -579,7 +626,7 @@ enum Action {
         #[arg(long)]
         dry_run: bool,
     },
-    /// List, add, rename or remove the people of a namespace that keeps its people in the database.
+    /// List, add, rename, remove or erase the people of a namespace that keeps its people in the database.
     People {
         #[command(subcommand)]
         change: PeopleChange,
@@ -616,6 +663,9 @@ enum Action {
         /// Require the local identity file to match the enabled grant directory.
         #[arg(long)]
         active: bool,
+        /// Require that everybody in this list is erased, and that it has everybody who is.
+        #[arg(long, value_name = "FILE")]
+        erased: Option<PathBuf>,
         #[arg(long)]
         json: bool,
     },
@@ -971,7 +1021,7 @@ fn execute(
         | Audit { db, .. }
         | Migrate { db, .. }
         | Provision { db } => &db.path,
-        People { change } => &change.db().path,
+        People { change } => change.place()?,
         Judge(args) => &args.path,
         #[cfg(feature = "server")]
         Walk(args) => &args.path,
@@ -1070,7 +1120,7 @@ fn execute(
             | Migrate { .. }
             | Grants { disable: false, history: false, .. }
             | People {
-                change: PeopleChange::Add { .. } | PeopleChange::Remove { .. } | PeopleChange::Own { .. }
+                change: PeopleChange::Add { .. } | PeopleChange::Remove { .. } | PeopleChange::Own { .. } | PeopleChange::Erase { .. }
             }
             | Rebalance { .. }
             | Provision { .. }
@@ -1134,9 +1184,24 @@ fn execute(
             db.own(&app, name, kind, key)?
         }
         #[cfg(feature = "server")]
+        People {
+            change: PeopleChange::Erase { name, db, expect, undo, called, list, from, .. },
+        } => match (name, list, from) {
+            (_, Some(list), _) => db.erase_due(&app, list)?,
+            (_, _, Some(list)) => db.erase_again(&app, list)?,
+            (Some(name), ..) if *undo => db.undo(&app, name, called.as_deref())?,
+            (Some(name), ..) => db.erase(&app, name, expect.as_deref())?,
+            _ => unreachable!("clap asks for one of them"),
+        },
+        #[cfg(feature = "server")]
+        People {
+            change: PeopleChange::Erased { db },
+        } => db.erased(&app)?,
+        #[cfg(feature = "server")]
         People { change } => {
             let own = match change {
-                PeopleChange::List { .. } | PeopleChange::Own { .. } | PeopleChange::Rename { .. } => unreachable!("above"),
+                PeopleChange::List { .. } | PeopleChange::Own { .. } | PeopleChange::Rename { .. }
+                | PeopleChange::Erase { .. } | PeopleChange::Erased { .. } => unreachable!("above"),
                 PeopleChange::Add { name, .. } => {
                     database::People::Add(name, database::token_fingerprint()?)
                 }
@@ -1166,8 +1231,9 @@ fn execute(
             db,
             deep,
             active,
+            erased,
             json,
-        } => db.audit(&app, *deep, *active, *json)?,
+        } => db.audit(&app, *deep, *active, *json, erased.as_deref())?,
         #[cfg(feature = "server")]
         Migrate { db, about: true, .. } => db.answers(&app)?,
         #[cfg(feature = "server")]

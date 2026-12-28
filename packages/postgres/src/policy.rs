@@ -452,6 +452,17 @@ pub fn person(db: &mut Client, plan: &Plan<'_>, name: &[u8]) -> Result<Option<Ke
     kept(db, plan, "name", name)
 }
 
+/// Which of these holders have a row in `keys`. Each is a number in hexadecimal digits.
+pub fn holders(db: &mut Client, plan: &Plan<'_>, all: &[String]) -> Result<Vec<String>, String> {
+    let schema = plan.schema()?;
+    let mut tx = db.build_transaction().read_only(true).start().map_err(failure)?;
+    configure(&mut tx)?;
+    let sql = format!("SELECT encode(k.holder, 'hex') FROM unnest($1::text[]) AS x(holder) JOIN {schema}.{KEPT} k ON k.holder = decode(x.holder, 'hex')");
+    let rows = tx.query(&sql, &[&all]).map_err(failure)?;
+    tx.commit().map_err(failure)?;
+    Ok(rows.iter().map(|row| row.get(0)).collect())
+}
+
 /// A row of `keys`.
 pub struct Kept {
     pub holder: Vec<u8>,
@@ -1043,7 +1054,14 @@ fn say_again(tx: &mut Transaction<'_>, schema: &str, said: &[Said]) -> Result<()
 /// that goes in together with whatever they get.
 pub struct Person {
     pub number: Vec<u8>,
-    pub new: Option<Named>,
+    pub row: Known,
+}
+
+/// The row of a person in `keys`.
+pub enum Known {
+    New(Named),
+    /// The sealed keys as the Kit has read them. Whoever gets something still has the same ones.
+    There(Vec<u8>),
 }
 
 /// The sealed keys of a person, and the keyed digest of the name in them.
@@ -1053,11 +1071,25 @@ pub struct Named {
 }
 
 fn arrive(tx: &mut Transaction<'_>, schema: &str, person: &Person) -> Result<(), String> {
-    let Some(Named { sealed, name }) = &person.new else { return Ok(()) };
-    let sql = people::arrive(schema, [&people::holder("$1::bytea"), "$2::bytea", "$3::bytea"]);
-    match tx.execute(&sql, &[&person.number, sealed, name]).map_err(failure)? {
-        1 => Ok(()),
-        _ => Err("Somebody else has just added this person or changed the key, so nothing has changed here. Run the command again.".into()),
+    let holder = people::holder("$1::bytea");
+    match &person.row {
+        Known::New(Named { sealed, name }) => {
+            let sql = people::arrive(schema, [&holder, "$2::bytea", "$3::bytea"]);
+            match tx.execute(&sql, &[&person.number, sealed, name]).map_err(failure)? {
+                1 => Ok(()),
+                _ => Err("Somebody else has just added this person or changed the key, so nothing has changed here. Run the command again.".into()),
+            }
+        }
+        Known::There(sealed) => same(tx, schema, &holder, &person.number, sealed),
+    }
+}
+
+/// Refuse a change that rests on a row of `keys` which is another one by now.
+fn same(tx: &mut Transaction<'_>, schema: &str, holder: &str, whose: &[u8], sealed: &[u8]) -> Result<(), String> {
+    let sql = format!("SELECT FROM {schema}.{KEPT} WHERE holder = {holder} AND sealed = $2");
+    match tx.query_opt(&sql, &[&whose, &sealed]).map_err(failure)? {
+        Some(_) => Ok(()),
+        None => Err("Somebody whom this is about has just been closed, erased or renamed, so nothing has changed here. Run the command again.".into()),
     }
 }
 
@@ -1081,6 +1113,8 @@ pub struct Start<'a> {
     /// One version more, in which what was about the former owner has the key of this one: its
     /// request and the version itself.
     pub passed: Option<[Vec<u8>; 2]>,
+    /// Whose keys seal that version, each with the row of `keys` as the host has read it.
+    pub keys: Vec<[Vec<u8>; 2]>,
 }
 
 /// Give a record without a parent to a person, and make it if it is not there. It has no value
@@ -1127,6 +1161,9 @@ pub fn own_record(db: &mut Client, plan: &Plan<'_>, start: &Start<'_>) -> Result
         let last = format!("SELECT coalesce(max(revision), 0) FROM {schema}.ledger WHERE entity_key = $1");
         if tx.query_one(&last, &[&start.entity]).map_err(failure)?.get::<_, i64>(0) != seen {
             return Err("Somebody has changed this record at this moment, so nothing has changed here. Run the command again.".into());
+        }
+        for [holder, sealed] in &start.keys {
+            same(&mut tx, &schema, "$1::bytea", holder, sealed)?;
         }
         if let Some([request, frame]) = &start.passed {
             let sql = format!("INSERT INTO {schema}.ledger (request_id, entity_key, revision, frame) VALUES ($1, $2, $3, $4)");
@@ -1177,7 +1214,8 @@ fn change_people<'a>(
 ) -> Result<Transaction<'a>, String> {
     let mut tx = db.transaction().map_err(failure)?;
     configure(&mut tx)?;
-    // Requests go on. Only a deployment waits for this lock.
+    // Every command that changes `keys` waits for the others, and so does a deployment. Requests go on.
+    tx.query_one("SELECT pg_advisory_xact_lock(1095325200, hashtext($1))", &[&plan.namespace]).map_err(failure)?;
     tx.batch_execute(&format!(
         "SET LOCAL synchronous_commit = on; LOCK TABLE ONLY {schema}.contract IN ACCESS SHARE MODE"
     ))

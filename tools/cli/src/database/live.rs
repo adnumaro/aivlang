@@ -3,12 +3,14 @@ use aiv_transition::show::{self, Message, Name, Shown};
 use aiv_transition::shown;
 use super::*;
 use crate::{
-    db_policy::{self, Kept, KindRow, Named, Person, Plan, Wrapped},
+    db_policy::{self, Kept, KindRow, Known, Named, Person, Plan, Wrapped},
     runtime,
 };
 use aiv_postgres::endpoint;
 use postgres::Client;
 use std::{fs, path::Path, process::Stdio, time::Duration};
+
+mod erase;
 
 /// Run only the trusted codec under the local provider. Application source,
 /// environment key references and credentials never enter the probe.
@@ -116,6 +118,8 @@ pub(crate) struct Observation {
     pub people: bool,
     pub split_fenced: bool,
     pub grants: Option<(i64, bool)>,
+    /// Who is closed or erased, in numbers, if the people are rows.
+    pub erasures: Option<erase::Erasures>,
 }
 
 fn url_name(admin: bool) -> &'static str {
@@ -449,6 +453,9 @@ fn about(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>, own: 
         (Some("gone"), _) => {
             return Err(Diagnostic::project("P461", "Nothing was changed. The person whom this record was about is erased, and all of it went with them. So there is nothing to hand over. Start another one, with a key that nobody has used."));
         }
+        (Some("leaving"), _) => {
+            return Err(Diagnostic::project("P461", "Nothing was changed. The person whom this whole record is about is closed, so nobody gets it. Take them back with aivk people erase NAME --undo, or start another record, with a key that nobody has used."));
+        }
         _ => {}
     }
     if let (true, Some(row)) = (told["refused"].is_string(), row) {
@@ -459,15 +466,18 @@ fn about(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>, own: 
     }
     let field = |of: &Value, name: &str| unhex(of[name].as_str()?);
     let named = |new: &Value| Some(Named { sealed: field(new, "sealed")?, name: field(new, "name")? });
-    let new = told.get("new").map(|new| named(new).ok_or_else(bad)).transpose()?;
+    let row = match told.get("new") {
+        Some(new) => Known::New(named(new).ok_or_else(bad)?),
+        None => Known::There(row.ok_or_else(bad)?.keys.sealed.clone()),
+    };
     let number = field(&told, "person").ok_or_else(bad)?;
-    Ok((told, Person { number, new }))
+    Ok((told, Person { number, row }))
 }
 
 /// Run the host and look at each line of its answer as it comes. False if nobody reads what this
 /// command says any more.
-fn each(app: &Checked, program: &Path, args: &[&str], failed: impl Fn() -> Diagnostic, mut visit: impl FnMut(Value)) -> Result<bool> {
-    let mut inputs = vec![&*contract(app)?.0.key_env, "AIV_ADMIN_DATABASE_URL"];
+fn each(app: &Checked, program: &Path, args: &[&str], admin: bool, failed: impl Fn() -> Diagnostic, mut visit: impl FnMut(Value)) -> Result<bool> {
+    let mut inputs = vec![&*contract(app)?.0.key_env, url_name(admin)];
     if !app.shards().is_empty() {
         inputs.push("AIV_SHARD");
     }
@@ -530,6 +540,8 @@ fn started(db: &mut Client, plan: &Plan<'_>, (row, person): &(Value, Person)) ->
     let stands = row["stands"].as_array().into_iter().flatten().map(|one| unhex(one.as_str()?));
     let stands = stands.collect::<Option<Vec<_>>>().and_then(|all| all.try_into().ok()).ok_or_else(bad)?;
     let passed = row.get("frame").map(|_| Ok::<_, Diagnostic>([field("request")?, field("frame")?])).transpose()?;
+    let pair = |one: &Value| Some([unhex(one[0].as_str()?)?, unhex(one[1].as_str()?)?]);
+    let keys = row["keys"].as_array().into_iter().flatten().map(pair).collect::<Option<_>>().ok_or_else(bad)?;
     let start = db_policy::Start {
         entity: &entity,
         kind: row["kind"].as_i64().ok_or_else(bad)?,
@@ -542,6 +554,7 @@ fn started(db: &mut Client, plan: &Plan<'_>, (row, person): &(Value, Person)) ->
         stands,
         seen: row["seen"].as_i64(),
         passed,
+        keys,
     };
     db_policy::own_record(db, plan, &start).map_err(|e| Diagnostic::project("P407", e))
 }
@@ -569,6 +582,8 @@ fn host_input(
                 "P421",
                 "Nothing has changed. The host could not seal the row of this activation. Run audit, which says what is wrong with the key, the login or the tables.",
             )
+        } else if matches!(args[0], "--people-look" | "--people-close" | "--people-undo" | "--people-end") {
+            erase::unconfirmed()
         } else if args[0] == "--record-activate" {
             Diagnostic::project(
                 "P421",
@@ -609,7 +624,10 @@ fn host_input(
         | ["--people-check", _, ..]
         | ["--people-row", _, _]
         | ["--people-name", _, _, _] => (),
-        ["--people-start", _, _, _, _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
+        ["--people-start", _, _, _, _, _]
+        | ["--people-look" | "--people-close", _, _, _, _]
+        | ["--people-undo", _, _, _]
+        | ["--people-end", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--verify", _] => inputs.push("AIV_DATABASE_URL"),
         ["--import-v1" | "--people-kinds" | "--people-answers", _] | ["--people-told" | "--activation", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--migrate", _, previous, _] => inputs.extend(["AIV_ADMIN_DATABASE_URL", *previous]),
@@ -1036,7 +1054,7 @@ impl Target {
                 };
                 report["added"] = json!(1);
                 // Somebody new can have the name of somebody who is there.
-                if who.new.is_none() {
+                if matches!(who.row, Known::There(_)) {
                     report["note"] = json!(format!(
                         "{person} is here already, with {}, {} and {}. If you mean somebody else, take this token away with aivk people remove {person} --one-token, give the first one another name with aivk people rename {person} NEW, and add {person} again.",
                         many(had.records, "own record"), many(had.roles, "other role"), many(had.tokens, "other token")
@@ -1077,7 +1095,9 @@ impl Target {
             }
             let args = ["--people-name", plan.namespace, old, new];
             let (_, who) = about(program, contract(app)?.0, &args, HostInputs::Operator, own, Some(&row), "")?;
-            let named = who.new.ok_or_else(|| Diagnostic::project("P403", "The host did not seal the row of this person."))?;
+            let Known::New(named) = who.row else {
+                return Err(Diagnostic::project("P403", "The host did not seal the row of this person."));
+            };
             if !db_policy::rename(db, plan, &row, &named).map_err(|e| Diagnostic::project("P407", e))? {
                 return Err(people_needed(format!(
                     "Nothing was changed. Something about {old} or {new} has changed at this moment. Run the command again."
@@ -1099,7 +1119,7 @@ impl Target {
                     "The list of people is not complete. Check the key and the deployment login.",
                 )
             };
-            each(app, program, &["--people-list", plan.namespace], failed, |row| show::json(&row))?;
+            each(app, program, &["--people-list", plan.namespace], true, failed, |row| show::json(&row))?;
             Ok(())
         })
     }
@@ -1135,7 +1155,7 @@ impl Target {
             };
             let (mut digest, mut forms, mut lines) = (String::new(), String::new(), Vec::new());
             let failed = || Diagnostic::project("P404", "The history is not complete. Check the key and the deployment login.");
-            let whole = each(app, program, &["--activations", plan.namespace], failed, |row| {
+            let whole = each(app, program, &["--activations", plan.namespace], true, failed, |row| {
                 let text = |name: &str| row[name].as_str().unwrap_or_default().to_owned();
                 let all = |name: &str| row[name].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect::<Vec<_>>();
                 let epoch = row["epoch"].as_i64().unwrap_or_default();
@@ -1429,9 +1449,13 @@ impl Target {
         })
     }
 
-    pub(crate) fn observe(&self, app: &Checked, deep: bool, active: bool) -> Result<Observation> {
+    /// `erased` is the list of everybody who is erased. It has to say the same as the tables.
+    pub(crate) fn observe(&self, app: &Checked, deep: bool, active: bool, erased: Option<&Path>) -> Result<Observation> {
         if active && app.gate.is_none() && app.rows.is_none() {
             return Err(unconfirmed_directory());
+        }
+        if erased.is_some() {
+            with_people(app)?;
         }
         let people = app.rows.is_some();
         self.execute(app, false, |program, plan, own, db| {
@@ -1453,11 +1477,13 @@ impl Target {
                         .transpose()
                 },
             )?;
+            erased.map(|list| erase::compared(app, program, db, plan, list)).transpose()?;
             Ok(Observation {
                 people,
                 history_rows,
                 split_fenced: grants.as_ref().is_some_and(|state| state.split_fenced),
                 grants: grants.map(|state| (state.epoch, state.enabled())),
+                erasures: people.then(|| erase::counted(app, program, plan.namespace)).transpose()?,
             })
         })
     }
@@ -1561,7 +1587,7 @@ impl Target {
         Ok(report)
     }
 
-    pub fn audit(&self, app: &Checked, deep: bool, active: bool, machine: bool) -> Result<()> {
+    pub fn audit(&self, app: &Checked, deep: bool, active: bool, machine: bool, erased: Option<&Path>) -> Result<()> {
         if !app.shards().is_empty() && std::env::var_os("AIV_SHARD").is_none() {
             let mut report = self.observe_cluster(app, deep, active)?;
             if machine {
@@ -1597,7 +1623,8 @@ impl Target {
             history_rows,
             split_fenced,
             grants,
-        } = self.observe(app, deep, active)?;
+            erasures,
+        } = self.observe(app, deep, active, erased)?;
         let (seal, role) = contract(app)?;
         if machine {
             let storage = storage_report(app).expect("checked storage");
@@ -1611,6 +1638,9 @@ impl Target {
             }
             if people {
                 report["people"] = json!("database");
+            }
+            if let Some(all) = erasures {
+                report["erasures"] = json!({"closed":all.closed,"overdue":all.overdue,"unfinished":all.unfinished,"erased":all.erased});
             }
             if split_fenced {
                 report["split_fenced"] = json!(true);
@@ -1658,6 +1688,15 @@ impl Target {
                     true => "The active forms are the ones of this project.".into(),
                     false => "Private identity file matches active grants.".into(),
                 });
+            }
+            if let Some(all) = erasures.filter(|all| all.closed + all.overdue + all.unfinished + all.erased > 0) {
+                show::say(shown!["Erasures · ", all.closed, " closed · ", all.overdue, " overdue · ", all.unfinished, " unfinished · ", all.erased, " erased"]);
+                if all.overdue + all.unfinished > 0 {
+                    show::say("Nobody gets anything of theirs. aivk people erase --due ends whatever is overdue or unfinished.".into());
+                }
+            }
+            if erased.is_some() {
+                show::say("The list and the tables have the same people who are erased.".into());
             }
             if let Some(n) = history_rows {
                 show::say(shown!["Verified ", n, " authenticated frames and revision continuity."]);
@@ -1783,6 +1822,15 @@ impl Target {
             } else {
                 "The new key opens the namespace from now on. No record was touched, and a service that runs goes on. Give it the new key at its next start. This is enough when somebody who knew the old key leaves. It is not if one hand may have the old key and the row of the table keys from before, which is in every copy of the database: these two open the records of today as well. Then run the command again with another new key and --leaked. If you lose the new key, the same two are your way back."
             });
+        }
+        match told["waited"].as_u64() {
+            Some(waited) => report["requests_waited_ms"] = json!(waited),
+            None if leaked => {
+                report["left"] = json!(format!(
+                    "The file of the table keys still has the rows from before, because somebody reads the database for longer, such as a backup. When it has ended, run this with the deployment login: VACUUM (FULL) aiv_tx_{}.keys", self.postgres
+                ));
+            }
+            None => {}
         }
         show::json(&node_report(app, report)?);
         Ok(())

@@ -1,0 +1,452 @@
+%% Erasing somebody from a store that never deletes. Only the commands of an operator come here. What is
+%% about somebody lies under a key of their own (seal.hrl), so the erasure is one row of `keys`: without
+%% the key nobody opens any of it, wherever it lies.
+%%
+%%   close   The row says from when on it ends, and the tokens go. To the service they are nobody. Others
+%%           go on, and what they change keeps what it has about them (people_carried/4).
+%%   undo    Until that moment the row can be again as it was.
+%%   end     After it the row loses the key, the 16 bytes and the name, in one statement. Then a walk over
+%%           the versions seals each one that has a part of theirs again without it, the other tables
+%%           lose their number, and PostgreSQL writes `keys` anew, because its file still has the old rows.
+%%
+%% The row says where this stands if somebody stops the command. As long as it says that parts can be
+%% left, the next run does everything after the statement again, and each step finds what is still there.
+-ifdef(AIV_KINDS).
+
+%% The versions that one transaction seals again, and how large they are together. A change of one of
+%% these records waits for it.
+-define(ERASE_ROWS, 200).
+-define(ERASE_BYTES, 4194304).
+%% The rows that go to PostgreSQL in one statement.
+-define(ERASE_MANY, 10000).
+%% What stands in grant_history in the place of everybody who is erased.
+-define(ERASE_MARK, <<0:128>>).
+
+erase_told(Fun) ->
+    seal_admin(fun() ->
+        json:encode(try Fun() catch
+            throw:{aiv_refused, {Why, More}} -> #{refused => Why, more => More};
+            throw:{aiv_refused, Why} -> #{refused => Why}
+        end)
+    end).
+
+%% The clock of PostgreSQL alone says when it is, because an operator can run these commands anywhere.
+erase_now(Conn) ->
+    #{rows := [[Now]]} = pg_query(Conn, <<"SELECT pg_catalog.floor(extract(epoch FROM pg_catalog.clock_timestamp()))::bigint">>, []),
+    Now.
+
+erase_day(At) ->
+    <<Day:10/binary, _/binary>> = list_to_binary(calendar:system_time_to_rfc3339(At, [{offset, "Z"}])),
+    Day.
+
+erase_from(Day) -> calendar:rfc3339_to_system_time(binary_to_list(<<Day/binary, "T00:00:00Z">>)).
+
+erase_hex(Holder) -> binary:encode_hex(Holder, lowercase).
+
+%% The keys of the namespace, once it is clear that its tables are the ones of the Kit.
+erase_opened(Conn, Ns) ->
+    pg_audit(Conn, Ns),
+    {Schema, Seal} = pg_storage(Conn, Ns),
+    _ = pg_contract(Conn, Schema, Seal, <<"read committed">>),
+    Seal.
+
+%% ---- whom the operator means ----
+
+%% A name, or KIND=KEY for a record that stands for somebody. A name leads only to somebody who is there:
+%% whoever is closed has another digest, and somebody else can have the name by now.
+erase_meant(Conn, Schema, Seal, Whom) ->
+    Found = case binary:split(Whom, <<"=">>) of
+        [Name] -> erase_row(Conn, Schema, Seal, people_index(Seal, Name), Name);
+        [Kind, Key] -> erase_record(Conn, Schema, Seal, Kind, Key)
+    end,
+    Found =/= none orelse throw({aiv_refused, nobody}),
+    Found.
+
+%% The holder with this digest, what the row holds and the row, if it says who that is.
+erase_row(Conn, Schema, #{people := Own}, Index, Says) ->
+    case pg_query(Conn, <<
+        "SELECT holder, sealed FROM ", Schema/binary, ".keys WHERE name=$1 AND pg_catalog.octet_length(name)=32"
+    >>, [Index]) of
+        #{rows := []} -> none;
+        #{rows := [[Holder, Row]]} ->
+            Keys = seal_kept(Own, Holder, Row),
+            Keys =/= closed andalso seal_says(Keys) =:= Says orelse throw({aiv_refused, {lost, people_where(<<"keys">>, [Holder])}}),
+            {Holder, Keys, Row}
+    end.
+
+%% A record of today, or one from before its kind got another type. No form knows that one any more, and
+%% other records can still name it.
+erase_record(Conn, Schema, Seal, Kind, Key) ->
+    Row = fun(Whole) ->
+        Digest = crypto:hash(sha256, Whole),
+        erase_row(Conn, Schema, Seal, people_stands(Seal, Digest), Digest)
+    end,
+    case [Found || Name <- kinds(), Name =:= Kind, Found <- [Row(people_name(kind(Name), Key))], Found =/= none] of
+        [Found] -> Found;
+        [] ->
+            Before = people_walk(Conn, 1000, people_rows(Schema, <<"records">>, <<"records">>), fun(Rows, Names) ->
+                Names ++ [Whole || One <- Rows, {Whole, _} <- [people_line(Seal, One)], {Own, Its} <- [erase_named(Whole)], Own =:= Kind, Its =:= Key]
+            end, []),
+            hd([Found || Whole <- Before, Found <- [Row(Whole)], Found =/= none] ++ [none])
+    end.
+
+%% The kind and the key of a record, from its whole name.
+erase_named(Whole) ->
+    [Tag, Key] = binary:split(Whole, <<0>>),
+    {erase_kind(Tag), Key}.
+
+erase_kind(Tag) -> hd(binary:split(Tag, <<" ">>)).
+
+%% Somebody who is closed, by the name that they had, by their number, or by KIND=KEY.
+erase_closed(Conn, Schema, #{people := Own} = Seal, Whom) ->
+    case binary:match(Whom, <<"=">>) of
+        nomatch ->
+            case people_walk(Conn, 1000, people_rows(Schema, <<"keys">>, <<"keys">>), fun(Rows, All) ->
+                All ++ [{Holder, Keys, Row} || [<<2, _/binary>> = Holder, Row, _] <- Rows, Keys <- [seal_kept(Own, Holder, Row)], Keys =/= closed,
+                        {ends, _} <- [seal_state(Keys)], seal_says(Keys) =:= Whom orelse erase_hex(Holder) =:= Whom]
+            end, []) of
+                [One] -> One;
+                [] -> throw({aiv_refused, nobody});
+                Many -> throw({aiv_refused, {several, [begin {ends, When} = seal_state(Keys), [erase_hex(Holder), erase_day(When)] end || {Holder, Keys, _} <- Many]}})
+            end;
+        _ ->
+            {_, Keys, _} = Found = erase_meant(Conn, Schema, Seal, Whom),
+            case seal_state(Keys) of
+                {ends, _} -> Found;
+                open -> throw({aiv_refused, open});
+                {erased, _, At} -> throw({aiv_refused, {erased, erase_day(At)}})
+            end
+    end.
+
+%% ---- before it ----
+
+%% What an erasure takes and leaves, for whoever decides about it. Nothing changes. `Days` is how long it
+%% can be undone, and `Backups` how long a backup lives, or nothing if nobody has said it.
+erase_look(Name, Whom, Days, Backups) ->
+    erase_told(fun() ->
+        {ok, Told} = activation_open(Name, fun(Conn, Schema, Seal) ->
+            {<<Sort, Person/binary>> = Holder, Keys, _} = erase_meant(Conn, Schema, Seal, list_to_binary(Whom)),
+            case seal_state(Keys) of
+                open -> ok;
+                {ends, When} -> throw({aiv_refused, {ends, erase_day(When)}});
+                {erased, _, At} -> throw({aiv_refused, {erased, erase_day(At)}})
+            end,
+            Ends = erase_now(Conn) + 86400 * list_to_integer(Days),
+            {Kinds, Unread} = erase_takes(Conn, Schema, Seal, Holder),
+            Numbers = #{people_number(Seal, maps:get(tag, kind(Own))) => Own || Own <- kinds()},
+            Count = fun(Sql) -> #{rows := Rows} = pg_query(Conn, Sql, [Person]), Rows end,
+            Has = case Sort of
+                3 -> #{};
+                2 ->
+                    [[Tokens, Roles]] = Count(<<
+                        "SELECT (SELECT pg_catalog.count(*) FROM ", Schema/binary, ".tokens WHERE person=$1), "
+                        "(SELECT pg_catalog.count(*) FROM ", Schema/binary, ".grants WHERE person=$1 AND role<3)"
+                    >>),
+                    Owns = Count(<<"SELECT kind, pg_catalog.count(*) FROM ", Schema/binary, ".grants WHERE person=$1 AND role=3 GROUP BY kind">>),
+                    #{tokens => Tokens, roles => Roles, owns => [[maps:get(Number, Numbers, null), Many] || [Number, Many] <- Owns]}
+            end,
+            Has#{holder => erase_hex(Holder), ends => erase_day(Ends), kinds => Kinds, unread => Unread,
+                 backups => case Backups of [] -> null; _ -> erase_day(Ends + 86400 * list_to_integer(Backups)) end}
+        end),
+        Told
+    end).
+
+%% The parts of a holder, for each type of a record: how many records and versions have one, and which
+%% fields are in it. Only the heads name a holder. One that does not open names nobody, and is counted.
+erase_takes(Conn, Schema, Seal, Holder) ->
+    {All, Unread} = erase_heads(Conn, Schema, Seal, fun
+        (_, closed, {All, Unread}) -> {All, Unread + 1};
+        ([_, Entity | _], {Parts, About}, {All, Unread}) ->
+            case [Names || {[Own], Names, _} <- Parts, Own =:= Holder] of
+                [] -> {All, Unread};
+                [Names] ->
+                    #{<<"kind">> := Tag} = json:decode(About),
+                    {Records, Versions, Fields} = maps:get(Tag, All, {#{}, 0, []}),
+                    {All#{Tag => {Records#{Entity => true}, Versions + 1, lists:umerge(Fields, lists:sort(Names))}}, Unread}
+            end
+    end, {#{}, 0}),
+    Known = [maps:get(tag, kind(Name)) || Name <- kinds()],
+    {[#{kind => erase_kind(Tag), known => lists:member(Tag, Known), records => map_size(Records), versions => Versions, fields => Fields}
+      || Tag := {Records, Versions, Fields} <- maps:iterator(All, ordered)], Unread}.
+
+%% Every version with what its head says, or `closed` for one that does not open. Only heads leave the
+%% database.
+erase_heads(Conn, Schema, Seal, Visit, Acc) ->
+    people_walk(Conn, 1000, <<(pg_page_columns())/binary, " FROM ", Schema/binary, ".ledger AS l">>, fun(Rows, All) ->
+        lists:foldl(fun(Row, Now) -> Visit(Row, try open_head(Seal, 0, Row) catch _:_ -> closed end, Now) end, All, Rows)
+    end, Acc).
+
+%% ---- closing, and back again ----
+
+%% Nobody gets anything of theirs from here on. `Number` is the holder about whom the operator has read.
+erase_close(Name, Whom, Number, Days) ->
+    erase_told(fun() ->
+        pg_migrate(pg_namespace(Name), fun(Conn, Ns, Schema) ->
+            Seal = erase_opened(Conn, Ns),
+            {Holder, Keys, Row} = erase_meant(Conn, Schema, Seal, list_to_binary(Whom)),
+            {seal_state(Keys), erase_hex(Holder)} =:= {open, list_to_binary(Number)} orelse throw({aiv_refused, moved}),
+            Ends = erase_now(Conn) + 86400 * list_to_integer(Days),
+            erase_store(Conn, Schema, Seal, [{Holder, Row, seal_ends(Holder, Keys, Ends)}]),
+            erase_tokens(Conn, Schema, Seal, [Holder]),
+            #{ends => erase_day(Ends)}
+        end)
+    end).
+
+%% Somebody who is closed is again as before, but for the tokens. After the time nobody can be: the list
+%% beside the backups can name them by then, and the next restore would erase them.
+erase_undo(Name, Whom, Called) ->
+    erase_told(fun() ->
+        pg_migrate(pg_namespace(Name), fun(Conn, Ns, Schema) ->
+            Seal = erase_opened(Conn, Ns),
+            {<<Sort, _/binary>> = Holder, Keys, Row} = erase_closed(Conn, Schema, Seal, list_to_binary(Whom)),
+            {ends, When} = seal_state(Keys),
+            When > erase_now(Conn) orelse throw({aiv_refused, {over, erase_day(When)}}),
+            Back = case {Sort, Called} of
+                {2, [_ | _]} -> seal_called(seal_back(Keys), list_to_binary(Called));
+                _ -> seal_back(Keys)
+            end,
+            Sort =:= 2 andalso begin
+                Is = seal_says(Back),
+                match = identifier(Is),
+                #{rows := [[Taken]]} = pg_query(Conn, <<"SELECT EXISTS (SELECT FROM ", Schema/binary, ".keys WHERE name=$1)">>, [people_index(Seal, Is)]),
+                Taken andalso throw({aiv_refused, {taken, Is}})
+            end,
+            erase_store(Conn, Schema, Seal, [{Holder, Row, Back}]),
+            #{back => case Sort of 2 -> seal_says(Back); 3 -> list_to_binary(Whom) end}
+        end)
+    end).
+
+%% Each of these rows of `keys` gets other contents, if it is still the one that this command has read.
+erase_store(Conn, Schema, Seal, Changes) ->
+    erase_each(Changes, fun(Some) ->
+        New = [[Holder, Row | people_held(Seal, Holder, Keys)] || {Holder, Row, Keys} <- Some],
+        Size = length(New),
+        case pg_query(Conn, <<
+            "UPDATE ", Schema/binary, ".keys AS k SET sealed=x.c, name=x.d FROM ROWS FROM ("
+            "unnest($1::bytea[]),unnest($2::bytea[]),unnest($3::bytea[]),unnest($4::bytea[])) AS x(a,b,c,d) WHERE k.holder=x.a AND k.sealed=x.b"
+        >>, [[lists:nth(N, One) || One <- New] || N <- [1, 2, 3, 4]]) of
+            #{num_rows := Size} -> ok;
+            _ -> throw({aiv_refused, moved})
+        end
+    end).
+
+erase_each([], _) -> ok;
+erase_each(All, Fun) ->
+    {Some, Rest} = case length(All) > ?ERASE_MANY of true -> lists:split(?ERASE_MANY, All); false -> {All, []} end,
+    Fun(Some),
+    erase_each(Rest, Fun).
+
+%% Their tokens, and every session of a browser whose token is gone. Nobody can find those later: a
+%% session has the digest of its token, and only the row of the token says whose it is.
+erase_tokens(Conn, Schema, Seal, Holders) ->
+    erase_each(erase_persons(Holders), fun(Some) ->
+        pg_query(Conn, <<"DELETE FROM ", Schema/binary, ".tokens WHERE person=ANY($1::bytea[])">>, [Some])
+    end),
+    #{rows := [[There]]} = pg_query(Conn, <<"SELECT pg_catalog.to_regclass($1) IS NOT NULL">>, [<<Schema/binary, ".sessions">>]),
+    There andalso people_walk(Conn, 1000, <<"id, sealed FROM ", Schema/binary, ".sessions">>, fun(Rows, ok) ->
+        Own = [{Id, crypto:hash(sha256, people_token(Seal, Digest))}
+               || [Id, Sealed] <- Rows, <<_:64, Digest/binary>> <- [seal_row_open(Seal, <<"session">>, [Id], Sealed)]],
+        pg_query(Conn, <<
+            "DELETE FROM ", Schema/binary, ".sessions AS s USING ROWS FROM (unnest($1::bytea[]),unnest($2::bytea[])) AS x(id,token) "
+            "WHERE s.id=x.id AND NOT EXISTS (SELECT FROM ", Schema/binary, ".tokens AS t WHERE t.token=x.token)"
+        >>, [[Id || {Id, _} <- Own], [Token || {_, Token} <- Own]]),
+        ok
+    end, ok),
+    ok.
+
+erase_persons(Holders) -> [Person || <<2, Person/binary>> <- Holders].
+
+%% ---- the end ----
+
+%% A line for everybody who is closed or erased: the holder, where it stands and the day for the list
+%% beside the backups. That is today for somebody who is due. The audit asks with the login of the service.
+erase_list(Name, Env) ->
+    seal_admin(fun() ->
+        {ok, ok} = activation_open(Name, Env, fun(Conn, Schema, #{people := Own}) ->
+            Now = erase_now(Conn),
+            Stands = fun(Holder, Row) ->
+                case seal_kept(Own, Holder, Row) of
+                    closed -> none;
+                    Keys ->
+                        case seal_state(Keys) of
+                            open -> none;
+                            {ends, When} when When > Now -> {closed, When};
+                            {ends, _} -> {due, Now};
+                            {erased, 1, At} -> {left, At};
+                            {erased, 2, At} -> {erased, At}
+                        end
+                end
+            end,
+            people_walk(Conn, 1000, people_rows(Schema, <<"keys">>, <<"keys">>), fun(Rows, ok) ->
+                file:write(standard_io, [[json:encode(#{holder => erase_hex(Holder), state => State, day => erase_day(At)}), $\n]
+                                         || [Holder, Row, _] <- Rows, {State, At} <- [Stands(Holder, Row)]])
+            end, ok)
+        end),
+        <<>>
+    end).
+
+%% The end for the holders in the input, a line for each with the day of the list. With "due" it is for
+%% somebody whose time is over. With "again" the tables come from a backup, and the list says who was erased.
+erase_end(Name, Mode) ->
+    erase_told(fun() ->
+        Given = erase_given(#{}),
+        Ns = pg_namespace(Name),
+        {Seal, Now} = pg_migrate(Ns, fun(Conn, _, Schema) -> erase_keys(Conn, Ns, Schema, Mode, Given) end),
+        maps:merge(Now, erase_rest(Ns, pg_schema(Ns), Seal))
+    end).
+
+erase_given(All) ->
+    case file:read_line(standard_io) of
+        {ok, Line} ->
+            case string:lexemes(string:trim(Line), " ") of
+                [] -> erase_given(All);
+                [Holder, Day] -> erase_given(All#{binary:decode_hex(Holder) => erase_from(Day)})
+            end;
+        eof -> All
+    end.
+
+%% The erasure. Every request has the table `contract` until it ends. So this waits for each one that
+%% has opened a key, and whoever comes later finds another row of `keys` and stores nothing under it.
+erase_keys(Conn, Ns, Schema, Mode, Given) ->
+    #{people := Own} = Seal = erase_opened(Conn, Ns),
+    Now = erase_now(Conn),
+    Rows = erase_rows(Conn, Schema, maps:keys(Given)),
+    Opened = [{Holder, Row, seal_kept(Own, Holder, Row)} || [Holder, Row] <- Rows],
+    Gone = [{Holder, Row, seal_erased(Holder, Keys, 1, map_get(Holder, Given))} || {Holder, Row, Keys} <- Opened, Keys =/= closed,
+            case seal_state(Keys) of {erased, _, _} -> false; {ends, When} -> Mode =:= "again" orelse When =< Now; open -> Mode =:= "again" end],
+    pg_query(Conn, <<"LOCK TABLE ", Schema/binary, ".contract IN ACCESS EXCLUSIVE MODE">>, []),
+    erase_store(Conn, Schema, Seal, Gone),
+    erase_tokens(Conn, Schema, Seal, [Holder || {Holder, _, _} <- Gone]),
+    {Seal, #{erased => length(Gone), missing => map_size(Given) - length(Rows),
+             lost => [people_where(<<"keys">>, [Holder]) || {Holder, _, closed} <- Opened]}}.
+
+erase_rows(Conn, Schema, Holders) ->
+    Ask = fun(Some) -> #{rows := Rows} = pg_query(Conn, <<
+        "SELECT k.holder, k.sealed FROM ", Schema/binary, ".keys AS k WHERE k.holder=ANY($1::bytea[])">>, [Some]), Rows end,
+    lists:append([Ask(Some) || Some <- erase_split(Holders)]).
+
+erase_split([]) -> [];
+erase_split(All) when length(All) =< ?ERASE_MANY -> [All];
+erase_split(All) -> {Some, Rest} = lists:split(?ERASE_MANY, All), [Some | erase_split(Rest)].
+
+%% Everything else of whoever is erased. Nobody can open it any more, so nobody notices a difference
+%% between before this and after it, and it can run again from its beginning.
+erase_rest(Ns, Schema, Seal) ->
+    Pool = pg_connect("AIV_ADMIN_DATABASE_URL"),
+    {ok, All} = pg_transaction(Pool, fun(Conn) -> erase_all(Conn, Schema, Seal) end, [{timeout, infinity}]),
+    case [Holder || Holder := 1 <- All] of
+        [] -> #{versions => 0, unread => [], left => 0, waited => 0};
+        Left ->
+            #{versions := Versions, unread := Unread, still := Still} = erase_versions(Pool, Schema, Seal, All),
+            pg_migrate(Ns, fun(Conn, _, _) ->
+                erase_opened(Conn, Ns),
+                erase_tables(Conn, Schema, Seal, erase_persons(Left))
+            end),
+            %% Before the row says that nothing is left, or a command that stops here would never do it.
+            Waited = pg_compact(Pool, Schema),
+            Done = [Holder || Holder <- Left, not is_map_key(Holder, Still), is_integer(Waited)],
+            pg_migrate(Ns, fun(Conn, _, _) ->
+                #{people := Own} = Now = erase_opened(Conn, Ns),
+                erase_store(Conn, Schema, Now, [begin
+                    Keys = seal_kept(Own, Holder, Row),
+                    {erased, 1, At} = seal_state(Keys),
+                    {Holder, Row, seal_erased(Holder, Keys, 2, At)}
+                end || [Holder, Row] <- erase_rows(Conn, Schema, Done)])
+            end),
+            #{versions => Versions, unread => Unread, left => length(Left) - length(Done), waited => Waited}
+    end.
+
+%% Everybody who is erased, with the state of their row.
+erase_all(Conn, Schema, #{people := Own}) ->
+    {all, All} = people_walk(Conn, 1000, people_rows(Schema, <<"keys">>, <<"keys">>), fun(Rows, {all, Known}) ->
+        {all, maps:merge(Known, #{Holder => State || [Holder, Row, _] <- Rows, Keys <- [seal_kept(Own, Holder, Row)], Keys =/= closed, {erased, State, _} <- [seal_state(Keys)]})}
+    end, {all, #{}}),
+    All.
+
+%% One walk for everybody. A version that does not open is named and stops nothing. If its head says that
+%% it has something of somebody who is erased, that one is in `still`, and the next run tries again.
+erase_versions(Pool, Schema, Seal, All) ->
+    Start = #{versions => 0, unread => [], still => #{}, batch => [], bytes => 0},
+    {ok, Walked} = pg_transaction(Pool, fun(Conn) ->
+        pg_query(Conn, <<"SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY">>, []),
+        erase_heads(Conn, Schema, Seal, fun
+            ([Request | _], closed, State) -> erase_unread(State, Request);
+            ([Request, _, _, Size, _], {Parts, _}, #{batch := Batch, bytes := Bytes} = State) ->
+                case [Holder || {[Holder], _, _} <- Parts, is_map_key(Holder, All)] of
+                    [] -> State;
+                    _ when length(Batch) >= ?ERASE_ROWS; Bytes + Size > ?ERASE_BYTES ->
+                        (erase_batch(Pool, Schema, Seal, All, State))#{batch := [Request], bytes := Size};
+                    _ -> State#{batch := [Request | Batch], bytes := Bytes + Size}
+                end
+        end, Start)
+    end, [{timeout, infinity}]),
+    erase_batch(Pool, Schema, Seal, All, Walked).
+
+erase_unread(#{unread := Unread} = State, Request) when length(Unread) < ?PEOPLE_NAMED ->
+    State#{unread := Unread ++ [people_where(<<"ledger">>, [Request])]};
+erase_unread(State, _) -> State.
+
+erase_batch(_, _, _, _, #{batch := []} = State) -> State;
+erase_batch(Pool, Schema, Seal, All, #{batch := Batch, versions := Versions, still := Still} = State) ->
+    {ok, {Good, Bad}} = pg_transaction(Pool, fun(Conn) ->
+        pg_query(Conn, <<"SET LOCAL lock_timeout = '10s'">>, []),
+        %% If the namespace has got other keys since, nothing would open, and that would look like damage.
+        pg_query(Conn, <<"LOCK TABLE ", Schema/binary, ".contract IN ACCESS SHARE MODE">>, []),
+        _ = pg_contract(Conn, Schema, Seal, <<"read committed">>),
+        erase_again(Conn, Schema, Seal, Batch)
+    end, [{timeout, infinity}]),
+    Named = lists:foldl(fun([Request | _], Now) -> erase_unread(Now, Request) end, State, Bad),
+    Theirs = #{Holder => true || Row <- Bad, Holder <- people_heads([Seal], [Row]), is_map_key(Holder, All)},
+    Named#{versions := Versions + Good, still := maps:merge(Still, Theirs), batch := [], bytes := 0}.
+
+%% These versions without what is about somebody who is erased. What is about anybody else, also about
+%% somebody who is closed, stays under their key.
+erase_again(Conn, Schema, Seal, Requests) ->
+    #{rows := Rows} = pg_query(Conn, <<"SELECT " ?AIV_COLUMNS " FROM ", Schema/binary, ".ledger WHERE request_id=ANY($1::bytea[])">>, [Requests]),
+    %% The locks of the functions that change a record, in the same order. The table `records` goes by the
+    %% last version, and nobody may store another one in between.
+    pg_query(Conn, <<
+        "SELECT pg_catalog.pg_advisory_xact_lock(1095325202, x.n) FROM (SELECT DISTINCT u.n FROM unnest($1::integer[]) AS u(n) ORDER BY u.n) AS x"
+    >>, [[Lock || [_, <<Lock:32/signed, _/binary>> | _] <- Rows]]),
+    Open = people_batch(Conn, Schema, Seal),
+    Keyed = Open(Rows),
+    {Good, Bad} = lists:partition(fun(Row) -> try pg_auth_frame(Keyed, Row) of _ -> true catch _:_ -> false end end, Rows),
+    Good =:= [] orelse begin
+        pg_again(Conn, Schema, {Keyed, Keyed, fun(_, Texts) -> seal_settled(Texts) end}, Good),
+        %% The name and whether everybody may see the record can come from a field that went. A kind without
+        %% a form does not say any more which field is the name, so there it goes in any case.
+        Entities = lists:usort([Entity || [_, Entity | _] <- Good]),
+        people_correct(Conn, Schema, Seal, {records, Entities}),
+        pg_query(Conn, <<
+            "UPDATE ", Schema/binary, ".records AS r SET name='' WHERE r.entity_key=ANY($1::bytea[]) AND r.name<>'' AND r.kind<>ALL($2::bigint[]) "
+            "AND (SELECT l.request_id FROM ", Schema/binary, ".ledger AS l WHERE l.entity_key=r.entity_key ORDER BY l.revision DESC LIMIT 1)=ANY($3::bytea[])"
+        >>, [Entities, [people_number(Seal, maps:get(tag, kind(Name))) || Name <- kinds()], [Request || [Request | _] <- Good]])
+    end,
+    {length(Good), Bad}.
+
+%% Their number goes from every other table. In the history of the roles a mark that everybody shares
+%% takes its place, because what happened stays.
+erase_tables(Conn, Schema, Seal, Persons) ->
+    erase_tokens(Conn, Schema, Seal, [seal_person(Person) || Person <- Persons]),
+    erase_each(Persons, fun(Some) ->
+        [pg_query(Conn, <<"DELETE FROM ", Schema/binary, ".", Table/binary, " WHERE person=ANY($1::bytea[])">>, [Some]) || Table <- [<<"people">>, <<"grants">>]],
+        Gone = maps:from_keys(Some, true),
+        [people_walk(Conn, 1000, {<<"ctid::text, ", (people_columns(<<"grant_history">>))/binary, " FROM ", Schema/binary, ".", Part/binary,
+                                    " WHERE person=ANY($1::bytea[]) OR actor=ANY($1::bytea[])">>, [Some]}, fun(Rows, ok) ->
+            erase_marks(Conn, Schema, Seal, Part, Gone, Rows)
+        end, ok) || Part <- people_parted(Conn, Schema)]
+    end).
+
+erase_marks(Conn, Schema, Seal, Part, Gone, Rows) ->
+    Mark = fun(Person) -> case Gone of #{Person := _} -> ?ERASE_MARK; _ -> Person end end,
+    New = [[Place, Mark(Person), Mark(Actor), case people_open(<<"grant_history">>, Seal, Row) of
+               %% It opens for nobody, before this and after it, and the number goes all the same.
+               invalid -> Sealed;
+               Whole -> seal_row(Seal, <<"history">>, people_change_bound(At, Entity, Mark(Person), Role, Mark(Actor)), Whole)
+           end] || [Place | [_, Entity, Person, Role, Actor, At, Sealed] = Row] <- Rows],
+    pg_query(Conn, <<
+        "UPDATE ", Schema/binary, ".", Part/binary, " AS t SET person=x.b, actor=x.c, sealed=x.d FROM ROWS FROM ("
+        "unnest($1::text[]),unnest($2::bytea[]),unnest($3::bytea[]),unnest($4::bytea[])) AS x(a,b,c,d) WHERE t.ctid=x.a::tid"
+    >>, [[lists:nth(N, One) || One <- New] || N <- [1, 2, 3, 4]]),
+    ok.
+-endif.

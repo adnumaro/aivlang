@@ -11,6 +11,7 @@ pub const CONTACT_STORE: &str = include_str!("../contact_store.hrl");
 pub const DELIVERY: &str = include_str!("../delivery.hrl");
 pub const DISPATCH_POOL: &str = include_str!("../dispatch_pool.hrl");
 pub const DOCUMENTS: &str = include_str!("../documents.hrl");
+pub const ERASE: &str = include_str!("../erase.hrl");
 pub const FOLLOWERS: &str = include_str!("../followers.hrl");
 pub const FOLLOWERS_SCHEMA: &str = include_str!("../followers_schema.hrl");
 pub const GATE: &str = include_str!("../gate.hrl");
@@ -41,6 +42,7 @@ pub const TEMPLATES: &[(&str, &str)] = &[
     ("delivery.hrl", DELIVERY),
     ("dispatch_pool.hrl", DISPATCH_POOL),
     ("documents.hrl", DOCUMENTS),
+    ("erase.hrl", ERASE),
     ("followers.hrl", FOLLOWERS),
     ("followers_schema.hrl", FOLLOWERS_SCHEMA),
     ("gate.hrl", GATE),

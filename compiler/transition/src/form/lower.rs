@@ -5,7 +5,7 @@
 //! checker for a contract, and no person writes the tables. A service outside the
 //! program needs its types and its recordings too, and `aivk` lowers it.
 use super::{
-    ACCESS, ACTS, COLLECTIONS, KINDS, Kind, MODULES, OUTBOUND, PAGES, Problem, QUERIES, QUEUE, RECORDS,
+    ACCESS, ACTS, COLLECTIONS, KINDS, Kind, MODULES, OUTBOUND, PAGES, PEOPLE, Problem, QUERIES, QUEUE, RECORDS,
     NONE, TRANSITIONS, VISIBLE, WEB, WHOM,
     file::{AIVF, Sheet},
     problem, split, store,
@@ -221,6 +221,13 @@ impl Forms {
             ]);
             given(&mut own, sheet, &["refused"]);
             tables.insert("acts".into(), own.into());
+        }
+        if let Some((name, sheet)) = self.only(&PEOPLE, &mut refuse) {
+            if !self.in_rows() {
+                let why = "The people of this program are not in its database, so it erases nobody. Take this form away.";
+                refuse(&PEOPLE, name, problem("U017", 0, "", why));
+            }
+            tables.insert("people".into(), table([("erase_days", number(sheet, "erase_days"))]).into());
         }
         let visible: Table = self
             .of(VISIBLE.folder)

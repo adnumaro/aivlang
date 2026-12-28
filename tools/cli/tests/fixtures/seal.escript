@@ -16,6 +16,7 @@ main([]) ->
     derived(),
     keys(),
     person(),
+    erased(),
     silent(),
     versions(),
     guesses(),
@@ -108,12 +109,12 @@ person() ->
     closed = seal_kept(Seal, Ana, Row),
     closed = seal_kept(Here, Ana, seal_keep(Seal#{scope := [Shop, <<"typed">>]}, Ana, Keys)),
     Longest = seal_somebody(Seal, binary:copy(<<"n">>, 128)),
-    %% The longest name still leaves room for a day, a state and a second key.
-    [297] = lists:usort([byte_size(seal_keep(Here, Ana, Own)) || Own <- [Longest ++ [{7, 1, <<0:64>>}, {8, 1, <<1>>}, {?SEALS, 2, random(32)}]
+    %% The longest name still leaves room for a second key, also if that person is closed.
+    [297] = lists:usort([byte_size(seal_keep(Here, Ana, Own)) || Own <- [seal_ends(Ana, Longest, 1) ++ [{?SEALS, 2, random(32)}]
         | [seal_somebody(Seal, binary:copy(<<"n">>, Size)) || Size <- [1, 3, 64, 127, 128]]]]),
-    %% A row says something that this program does not know, such as that somebody is closed. Then it
+    %% A row says something that this program does not know, such as that somebody has gone away. Then it
     %% takes nothing from it. What a row says from 128 on it may pass over.
-    [closed = seal_kept(Here, Ana, seal_keep(Here, Ana, Keys ++ [{Use, 1, <<"until some day">>}])) || Use <- [0, 7, 127]],
+    [closed = seal_kept(Here, Ana, seal_keep(Here, Ana, Keys ++ [{Use, 1, <<"until some day">>}])) || Use <- [0, 8, 127]],
     [More = seal_kept(Here, Ana, seal_keep(Here, Ana, More)) || Use <- [128, 255], More <- [Keys ++ [{Use, 1, <<"a note">>}]]],
     %% Nobody is somebody without the 16 bytes, and the failure shows no key.
     [closed = seal_who(lists:keydelete(Use, 1, Keys)) || Use <- [?REFERS, ?NAMES]],
@@ -127,6 +128,39 @@ person() ->
     [{?SEALS, 2, Five}, {?REFERS, 1, Two}, {?NAMES, 1, <<"ana">>}] = seal_beside(Renewed, Keys),
     false = Five =:= One,
     closed = seal_kept(Later, Ana, Row).
+
+%% What a row says about somebody who is closed or erased. A second program reads it from these bytes.
+erased() ->
+    #{people := Here} = Seal = seal_keys(<<"shop">>, <<"typed">>, seal_new()),
+    [Ana, Client, Whole] = [seal_person(random(16)), seal_standing(), random(32)],
+    [Person, Record] = [seal_somebody(Seal, <<"ana">>), seal_stands(Seal, Whole)],
+    When = 1799020800,
+    Again = fun(Holder, Keys) -> Row = seal_keep(Here, Holder, Keys), 297 = byte_size(Row), seal_kept(Here, Holder, Row) end,
+    %% Whoever is closed has everything of before, and is as before again without this entry.
+    [{open, {1, Opens}}, {open, {1, _}}] = [{seal_state(Keys), seal_opens(Keys)} || Keys <- [Person, Record]],
+    [begin
+        Closed = Again(Holder, seal_ends(Holder, Keys, When)),
+        {Keys, [{7, 1, <<0, 0, 0, 0, 16#6B, 16#3A, 16#E1, 16#00, More/binary>>}]} = lists:split(length(Keys), Closed),
+        {Random, {ends, When}} = {byte_size(More), seal_state(Closed)},
+        Keys = seal_back(Closed)
+    end || {Holder, Keys, Random} <- [{Ana, Person, 16}, {Client, Record, 0}]],
+    {ends, {1, Opens}} = seal_opens(seal_ends(Ana, Person, When)),
+    %% Whoever is erased has no key, no 16 bytes and no name. A record keeps the digest of its name.
+    [begin
+        [{6, 1, <<State, When:64, Hides:16/binary>>}] = Gone = Again(Ana, seal_erased(Ana, Person, State, When)),
+        {Hides, {erased, State, When}, erased, none, closed} = {seal_hides(Gone), seal_state(Gone), seal_opens(Gone), seal_says(Gone), seal_who(Gone)},
+        [{6, 1, <<State, When:64>>}, {4, 1, Whole}] = Left = Again(Client, seal_erased(Client, Record, State, When)),
+        {none, {erased, State, When}, erased, Whole} = {seal_hides(Left), seal_state(Left), seal_opens(Left), seal_says(Left)}
+    end || State <- [1, 2]],
+    %% Each step has other random bytes, so two copies of the table do not say which one it was.
+    3 = length(lists:usort([seal_hides(Keys) || Keys <- [seal_ends(Ana, Person, When), seal_ends(Ana, Person, When), seal_erased(Ana, Person, 1, When)]])),
+    %% With any other form of one of the two entries, twice or together, the row is closed for this program.
+    Odd = fun(Holder, Entries) -> closed = seal_kept(Here, Holder, seal_keep(Here, Holder, Person ++ Entries)) end,
+    [Odd(Ana, Entries) || Entries <- [[{Use, 1, Text}] || Use <- [?ERASED, ?ENDS], Text <- [<<>>, <<1>>, <<When:64>>, <<1, When:64>>, random(23), random(26)]]
+        ++ [[{?ERASED, 1, <<State, When:64, 0:128>>}] || State <- [0, 3, 255]] ++ [[{Use, 2, Text}] || {Use, Text} <- [{?ERASED, <<1, When:64, 0:128>>}, {?ENDS, <<When:64, 0:128>>}]]
+        ++ [[One, Two] || All <- [[{?ERASED, 1, <<1, When:64, 0:128>>}, {?ENDS, 1, <<When:64, 0:128>>}]], One <- All, Two <- All]],
+    [Odd(Client, [Entry]) || Entry <- [{?ENDS, 1, <<When:64, 0:128>>}, {?ERASED, 1, <<2, When:64, 0:128>>}]],
+    [Odd(seal_service(), [Entry]) || Entry <- [{?ENDS, 1, <<When:64>>}, {?ERASED, 1, <<2, When:64>>}]].
 
 %% Whatever fails while it holds keys shows none of them, neither in its reason nor in its trace.
 silent() ->
@@ -286,6 +320,12 @@ holders() ->
     {[Ana], [<<"address">>, <<"name">>], erased} = lists:nth(2, Rest),
     [About, {[], [<<"address">>, <<"name">>, <<"total">>], _}, {[Bob], [], _}, {[Client], [<<"note">>], _}] = Settled = seal_settled([About | Rest]),
     {#{<<"value">> := Left}, Settled} = open_frame(Gone, 0, seal_frame(Gone, 0, Opened, Settled)),
+    %% Whoever is closed is the same to a reader. Whoever seals the version again keeps their part.
+    Ends = Ours#{holders := Keys#{Ana := {ends, maps:get(Ana, Keys)}}},
+    {#{<<"value">> := Left}, [About | Rest]} = open_frame(Ends, 0, Row),
+    Ours = seal_carries(Ends),
+    {#{<<"value">> := Value}, Texts} = open_frame(Ours, 0, seal_frame(Ours, 0, Opened, seal_settled(Texts))),
+    refused = try seal_frame(Ends, 0, Opened, Texts) of _ -> sealed catch error:_ -> refused end,
     %% Without the key of somebody, with the one of somebody else or with another number of it nothing opens.
     {_, Theirs} = maps:get(Ana, Keys),
     [refused(Ours#{holders := Other}, Row) || Other <- [#{}, maps:remove(Ana, Keys), Keys#{Ana := maps:get(Bob, Keys)}, Keys#{Ana := {1, Theirs}}]],

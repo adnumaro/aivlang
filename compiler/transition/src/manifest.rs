@@ -49,6 +49,25 @@ pub struct Postgres {
     /// Include online ownership fences and the encrypted handoff journal.
     #[serde(default)]
     pub rebalance: bool,
+    /// How many days the last backup lives, as the operator says. Without it nobody knows when the last
+    /// copy of somebody who is erased is gone.
+    pub backup_days: Option<u32>,
+}
+
+/// What the form of the people says.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct People {
+    /// How many days an erasure can be undone.
+    pub erase_days: u32,
+}
+
+/// Without a form the field has the value that a form starts with.
+impl Default for People {
+    fn default() -> Self {
+        let start = |name| crate::form::PEOPLE.about(name).and_then(|field| field.start.parse().ok());
+        Self { erase_days: start("erase_days").expect("a number of the Kit") }
+    }
 }
 
 /// SQL projections require explicit visibility for every named column.
@@ -286,6 +305,7 @@ pub struct Manifest {
     pub kinds: BTreeMap<String, KindForms>,
     pub pages: Option<Pages>,
     pub acts: Option<Acts>,
+    pub people: Option<People>,
     pub encryption: Option<Encryption>,
     pub postgres: Option<Postgres>,
     pub entry: String,
@@ -329,6 +349,7 @@ struct Source {
     kinds: BTreeMap<String, KindForms>,
     pages: Option<Pages>,
     acts: Option<Acts>,
+    people: Option<People>,
     encryption: Option<Encryption>,
     postgres: Option<Postgres>,
     entry: Option<String>,
@@ -510,6 +531,7 @@ impl Source {
             kinds: self.kinds,
             pages: self.pages,
             acts: self.acts,
+            people: self.people,
             encryption: self.encryption,
             postgres: self.postgres,
             entry,
@@ -534,6 +556,7 @@ const MOVED: &[(&str, &str)] = &[
     ("web", "web/NAME"),
     ("pages", "pages/MODULE"),
     ("acts", "acts/MODULE"),
+    ("people", "people/service"),
     ("transitions", "transitions/MODULE"),
 ];
 
@@ -623,7 +646,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             if ["encryption", "postgres", "outbound", "\\"].iter().any(|key| config.contains(key)) {
                 let location = error.span().map(|s| format!(" near byte {}", s.start)).unwrap_or_default();
                 Diagnostic::project("A000", format!(
-                    "Invalid aiv.toml{location}. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material."
+                    "Invalid aiv.toml{location}. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with backup_days, and shards and rebalance for several servers. Never paste key material."
                 ))
             } else {
                 Diagnostic::project("A000", crate::show::Message::framed("aiv.toml · ".into(), &error.to_string()))

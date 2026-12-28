@@ -1,7 +1,8 @@
 //! Whom each field is about: whose key goes over it, what is left of a record when somebody is
 //! erased, and what happens if the owner, the client or the answer of a form is another one. The
-//! project is `fixtures/practice`, where every answer stands for a record and for a field. No command
-//! erases anybody yet, so `opened.escript` writes the row that says so.
+//! project is `fixtures/practice`, where every answer stands for a record and for a field. Here
+//! `opened.escript` writes the row that says that somebody is erased, and nothing more happens. That is
+//! what a request finds between the erasure and the end of `aivk people erase --due` (erase.rs).
 use super::keys::{WAIT, renew};
 use super::kinds::Site;
 use crate::projects;
@@ -12,18 +13,18 @@ const GONE: Value = Value::Null;
 
 /// The practice of `owner`, with a bill of `editor` for the client A, another one for B, notes about
 /// both clients, a diary of `editor` and what the owner thinks of it.
-struct Practice {
-    site: Site,
-    a: String,
-    b: String,
-    bill: String,
-    other: String,
-    note: String,
-    diary: String,
-    opinion: String,
+pub(super) struct Practice {
+    pub(super) site: Site,
+    pub(super) a: String,
+    pub(super) b: String,
+    pub(super) bill: String,
+    pub(super) other: String,
+    pub(super) note: String,
+    pub(super) diary: String,
+    pub(super) opinion: String,
 }
 
-fn practice(people: &[&str]) -> Practice {
+pub(super) fn practice(people: &[&str]) -> Practice {
     let site = Site::new("practice", json!({"name":"Main","phone":"111"}), people, |_| {});
     let make = |name: &str, path: &str, id: &str, value: Value| site.done(name, "POST", path, json!({"id":id,"value":value}));
     let client = |id: &str| make("editor", "/clients", id, json!({"practice":"main","name":format!("Client {id}")}));
@@ -40,7 +41,7 @@ fn practice(people: &[&str]) -> Practice {
 }
 
 impl Practice {
-    fn path(&self, kind: &str) -> String {
+    pub(super) fn path(&self, kind: &str) -> String {
         let key = match kind {
             "clients" => &self.a,
             "bills" => &self.bill,
@@ -52,7 +53,7 @@ impl Practice {
     }
 
     /// What `editor` reads of each record, by the word for it. The staff reads all of them.
-    fn seen(&self, kind: &str) -> Option<Value> {
+    pub(super) fn seen(&self, kind: &str) -> Option<Value> {
         self.site.read("editor", &self.path(kind))
     }
 
@@ -63,7 +64,7 @@ impl Practice {
 
     /// Whose key lies over which fields, for the versions of one record. In the head the parts stand
     /// in the order of the numbers of their holders, which are random, and here by their names.
-    fn parts(&self, key: &str) -> Vec<String> {
+    pub(super) fn parts(&self, key: &str) -> Vec<String> {
         let all = self.site.opened(&["parts"]);
         let own = all.lines().filter(|line| line.split(' ').nth(2) == Some(key));
         let one = |line: &str| {
@@ -76,7 +77,7 @@ impl Practice {
         own.map(one).collect()
     }
 
-    fn run(&mut self, sql: &str) {
+    pub(super) fn run(&mut self, sql: &str) {
         self.site.app.space.run(sql);
     }
 }
