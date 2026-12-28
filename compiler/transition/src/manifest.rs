@@ -90,6 +90,10 @@ pub struct KindForms {
     /// What each of these fields says in a record that everybody may see.
     #[serde(default)]
     pub when: BTreeMap<String, String>,
+    /// About whom a record is, and each field that is about somebody else.
+    pub whom: String,
+    #[serde(default)]
+    pub about: BTreeMap<String, String>,
     pub web: Option<Served>,
 }
 

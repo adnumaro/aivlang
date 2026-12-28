@@ -711,7 +711,8 @@ impl Contracts {
                 },
             );
         }
-        let approval = approve::judge(&self.root, &self.forms, trust.as_ref())?;
+        let leaves = app.rows.as_ref().map_or(&[][..], |rows| &rows.leaves);
+        let approval = approve::judge(&self.root, &self.forms, leaves, trust.as_ref())?;
         let (approved, unapproved) = match approval {
             Some(Ok(by)) => (by, None),
             Some(Err(why)) => (Vec::new(), Some(why)),
@@ -721,7 +722,7 @@ impl Contracts {
             standings,
             approved,
             #[cfg(feature = "server")]
-            lines: approve::lines(&self.forms)?,
+            lines: approve::lines(&self.forms, leaves)?,
             unapproved,
             trust: trust.map(|trust| trust.file),
         })
@@ -917,7 +918,8 @@ impl Verdict {
 /// read together with its contracts, such as one in Gleam.
 pub fn permitted(root: &Path) -> Result<(), Diagnostic> {
     let trust = Trust::here(root)?;
-    match approve::judge(root, &Forms::read(root)?, trust.as_ref())? {
+    let forms = Forms::read(root)?;
+    match approve::judge(root, &forms, &crate::about::leaves(root, &forms)?, trust.as_ref())? {
         Some(Err(why)) => Err(why),
         _ => Ok(()),
     }

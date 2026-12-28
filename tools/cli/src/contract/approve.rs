@@ -8,7 +8,7 @@ use super::{
     seal::hex,
     trust::{self, Key, Role, Trust},
 };
-use crate::{Diagnostic, infra::identifier, runtime::shape_id};
+use crate::{Diagnostic, about, infra::identifier, runtime::shape_id};
 use aiv_transition::{
     form::{self, OUTBOUND, lower::Forms, store},
     show::{self, Message, Name},
@@ -28,6 +28,8 @@ struct Approval {
     rows: Vec<String>,
     /// The declarations beside the forms, each with the form in front.
     types: Vec<String>,
+    /// What an erasure takes and leaves, field by field. A new field of a record is a new line.
+    leaves: Vec<String>,
     signatures: BTreeMap<String, String>,
 }
 
@@ -37,7 +39,7 @@ impl Approval {
     /// value that grants nothing. A new field of the Kit starts with that value, so it
     /// takes no approval away. One that says what it grants has its line from the start, if
     /// the program has people.
-    fn of(forms: &Forms) -> Result<Self, Diagnostic> {
+    fn of(forms: &Forms, leaves: Vec<String>) -> Result<Self, Diagnostic> {
         let mut rows = Vec::new();
         for (whole, sheet) in forms.iter() {
             rows.push(whole.to_owned());
@@ -53,8 +55,14 @@ impl Approval {
         Ok(Self {
             rows,
             types: types.map(|(whole, own)| format!("{whole} {own}")).collect(),
+            leaves,
             signatures: BTreeMap::new(),
         })
+    }
+
+    /// The same for a project as it lies there, which nobody has checked.
+    fn here(root: &Path, forms: &Forms) -> Result<Self, Diagnostic> {
+        Self::of(forms, about::leaves(root, forms)?)
     }
 
     fn body(&self) -> String {
@@ -62,7 +70,8 @@ impl Approval {
             let rows: String = rows.iter().map(|row| format!("  {row}\n")).collect();
             format!("\n{name}\n{rows}")
         };
-        part("approved", &self.rows) + &part("types", &self.types)
+        let leaves = if self.leaves.is_empty() { String::new() } else { part("erasure", &self.leaves) };
+        part("approved", &self.rows) + &part("types", &self.types) + &leaves
     }
 
     fn digest(&self) -> String {
@@ -78,19 +87,22 @@ impl Approval {
     /// Only a text that this Kit writes for values that a form can have. After an edit by
     /// hand it is none, and no line of it can hold a sentence.
     fn read(text: &str) -> Option<Self> {
-        let mut parts = text.split("\n\n").skip(1).map(|part| {
-            let lines = part.lines().skip(1).map(|line| line.strip_prefix("  "));
-            lines.map(|line| line.map(str::to_owned)).collect::<Option<Vec<_>>>()
+        let parts = text.split("\n\n").skip(1).map(|part| {
+            let (name, lines) = part.split_once('\n').unwrap_or((part, ""));
+            let lines = lines.lines().map(|line| line.strip_prefix("  ").map(str::to_owned));
+            Some((name, lines.collect::<Option<Vec<_>>>()?))
         });
-        let mut part = || parts.next()?;
-        let (rows, types) = (part()?, part()?);
-        let signed = part()?.into_iter().map(|line| {
+        let mut parts = parts.collect::<Option<BTreeMap<_, _>>>()?;
+        let (rows, types) = (parts.remove("approved")?, parts.remove("types")?);
+        let leaves = parts.remove("erasure").unwrap_or_default();
+        let signed = parts.remove("signatures")?.into_iter().map(|line| {
             let (name, by) = line.split_once(' ')?;
             Some((name.to_owned(), by.to_owned()))
         });
         let own = Self {
             rows,
             types,
+            leaves,
             signatures: signed.collect::<Option<_>>()?,
         };
         (own.text() == text && own.plain()).then_some(own)
@@ -122,6 +134,8 @@ impl Approval {
         let signed = |(name, by): (&String, &String)| identifier(name) && hex(by, 128);
         ordered(&self.rows)
             && ordered(&self.types)
+            && ordered(&self.leaves)
+            && self.leaves.iter().all(|line| about::is_line(line))
             && self.rows.iter().all(row)
             && self.types.iter().all(declared)
             && self.signatures.iter().all(signed)
@@ -129,7 +143,7 @@ impl Approval {
 
     /// The lines that one of the two has and the other has not, with what the Kit says about one.
     fn changes(&self, before: &Self) -> Vec<String> {
-        let all = |of: &Self| of.rows.iter().chain(&of.types).cloned().collect::<BTreeSet<_>>();
+        let all = |of: &Self| of.rows.iter().chain(&of.types).chain(&of.leaves).cloned().collect::<BTreeSet<_>>();
         let (now, old) = (all(self), all(before));
         let mut lines: Vec<_> = old.difference(&now).map(|row| (row.clone(), '-')).collect();
         lines.extend(now.difference(&old).map(|row| (row.clone(), '+')));
@@ -171,9 +185,10 @@ fn sealed(root: &Path) -> Result<Option<Approval>, Diagnostic> {
 pub fn judge(
     root: &Path,
     forms: &Forms,
+    leaves: &[String],
     trust: Option<&Trust>,
 ) -> Result<Option<Result<Vec<String>, Diagnostic>>, Diagnostic> {
-    let now = Approval::of(forms)?;
+    let now = Approval::of(forms, leaves.to_vec())?;
     let Some(trust) = trust.filter(|_| !(now.rows.is_empty() && now.types.is_empty())) else {
         return Ok(None);
     };
@@ -212,9 +227,9 @@ pub fn judge(
 
 /// What a review shows of these forms, a text for each line.
 #[cfg(feature = "server")]
-pub fn lines(forms: &Forms) -> Result<Vec<String>, Diagnostic> {
-    let own = Approval::of(forms)?;
-    Ok([own.rows, own.types].concat())
+pub fn lines(forms: &Forms, leaves: &[String]) -> Result<Vec<String>, Diagnostic> {
+    let own = Approval::of(forms, leaves.to_vec())?;
+    Ok([own.rows, own.types, own.leaves].concat())
 }
 
 /// The lines that changed between two of them, as a review says it.
@@ -227,7 +242,7 @@ pub fn between(before: &[String], now: &[String]) -> Vec<String> {
 /// The seal of the forms as they are now, without a signature. None if the one that lies
 /// there is of the same forms.
 pub fn unsigned(root: &Path) -> Result<Option<String>, Diagnostic> {
-    let now = Approval::of(&Forms::read(root)?)?;
+    let now = Approval::here(root, &Forms::read(root)?)?;
     let same = sealed(root).ok().flatten().is_some_and(|old| old.digest() == now.digest());
     Ok((!same).then(|| now.text()))
 }
@@ -239,7 +254,7 @@ pub fn seal(root: &Path, key: Option<&Path>, expect: Option<&str>) -> Result<(),
     // Two approvers can sign at the same time, and each adds a signature.
     let held = hold(root)?;
     let forms = Forms::read(root)?;
-    let mut new = Approval::of(&forms)?;
+    let mut new = Approval::here(root, &forms)?;
     let old = sealed(root).ok().flatten();
     // An approval is of one text. Another text loses it.
     if let Some(old) = old.as_ref().filter(|old| old.digest() == new.digest()) {

@@ -29,7 +29,7 @@ fn said(sheet: &Sheet, name: &str) -> String {
     if kind.is_place(name) {
         return match sheet.places().get(name) {
             Some(value) => value.clone().unwrap_or(OPEN.into()),
-            None => kind.usual(name).unwrap_or(NOTHING.into()),
+            None => kind.usual(sheet, name).unwrap_or(NOTHING.into()),
         };
     }
     sheet.get(name).unwrap_or(OPEN).into()

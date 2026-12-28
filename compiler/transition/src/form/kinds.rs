@@ -26,10 +26,14 @@ fn state(text: &str) -> bool {
     matches!(text, "true" | "false") || nominal(text)
 }
 
+/// About whom the records of a kind are.
+pub const WHOM: &str = "about.whom";
+const ABOUT: &str = "Write one of the words, or a field with the key of a record that stands for a person, as client.";
+
 /// Who may read each field of the record that a program decides about.
 pub static ACCESS: Kind = Kind {
     folder: "access",
-    about: "who may read each field of a kind of record, who may change it, and in which record it lies",
+    about: "who may read each field of a kind of record, who may change it, in which record it lies and whom it is about",
     fields: &[
         field(
             "publish.field",
@@ -97,11 +101,39 @@ pub static ACCESS: Kind = Kind {
             "The lowest role that may read this field of the record. The owner reads everything. A field that nobody mentions is for the owner alone. With public, a page shows the field also to somebody who has not signed in.",
             "member",
         ),
+        // A service whose people stand in a file erases nobody, so only another one has this line
+        // (`lower`). It starts without a value, because a wrong nobody never shows.
+        field(WHOM, "owner | nobody | itself | above | field", "", Take::One(own_name), ABOUT).told(
+            "Whom these records are about. When somebody is erased, what is about them goes and everything else stays. owner is who owns the record, above who owns the record around it, and itself a person without an account for whom the record stands, such as a client. A field with the key of such a record names that person. nobody keeps the record.",
+            "owner",
+        ),
+        field("about", "owner | nobody | itself | above | field", "", Take::One(own_name), ABOUT).told(
+            "The same for one field, if it differs from about.whom. The field can go while the record stays, so its type is Result(T, Nil).",
+            "owner",
+        ),
     ],
-    placed: |name| own_name(name).then_some(0),
-    said: |_| Some("owner".into()),
+    placed: |name| match name.split_once('.') {
+        None => own_name(name).then_some(0),
+        Some(("about", "whom")) => Some(1),
+        Some((field, "about")) => own_name(field).then_some(2),
+        _ => None,
+    },
+    said: |sheet, name| match name {
+        // Without a line nobody has said it.
+        WHOM => Some(NONE.into()),
+        name if name.contains('.') => sheet.get(WHOM).map(str::to_owned),
+        _ => Some("owner".into()),
+    },
     fits: |sheet| {
         let given = |name: &str| sheet.get(name) != Some(NONE);
+        // A record that goes with somebody goes whole, so there is one way to say that a part stays.
+        let stays = |(name, at): &(&String, &Option<String>)| name.ends_with(".about") && at.as_deref() == Some("nobody");
+        if let Some((name, _)) = sheet.places().iter().find(stays)
+            && sheet.get(WHOM).is_some()
+        {
+            let why = "The record goes with somebody, and then nothing of it stays. If this field has to stay, give about.whom=nobody and name each field that goes, as address.about=owner.";
+            return vec![problem("U018", 0, name, why)];
+        }
         match (given("publish.field"), given("publish.minimum")) {
             (true, false) => vec![problem("U018", 0, "publish.minimum", "Give the number of approvals with publish.field, or neither of them.")],
             (false, true) => vec![problem("U018", 0, "publish.field", "Name the field that a publication changes with publish.minimum, or give neither of them.")],
