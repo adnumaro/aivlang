@@ -514,6 +514,55 @@ fn a_difference_has_a_name_a_size_and_a_place() {
     assert_eq!(first["pages"][0], "Main");
 }
 
+/// What only the mouse or the keyboard shows.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_control_differs_under_the_mouse_and_the_keyboard() {
+    let dir = folder(BOATS, NOTE);
+    let design = boats(&format!(
+        "{NOTE}a:hover {{ color: #cc0000 }}\na:focus-visible {{ outline: 2px solid #cc0000 }}\n"
+    ));
+    fs::write(dir.path().join("design/Main.html"), design).unwrap();
+    let (report, _) = compared(dir.path(), &["Main=/"]);
+    let said = messages(&report);
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(said[0].starts_with("Y020 With the mouse on it, this has color rgb(204, 0, 0) in the design and no such change on the page."), "{said:?}");
+    assert!(said[1].starts_with("Y020 With the keyboard on it, this has outline-color rgb(204, 0, 0), outline-style solid, outline-width 2px in the design"), "{said:?}");
+    assert_eq!(report["findings"][0]["line"], 6);
+    assert_eq!(
+        report["findings"][0]["pages"],
+        json!(["Main, with the mouse on Show more"])
+    );
+}
+
+/// A drawing in the page and the same one in a file.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_drawing_in_a_file_is_the_drawing_of_the_design() {
+    let dir = folder(
+        "view page = case page\n  Home(..) -> sample\nsample = frame([html.h1(\"Boats\"), sail])\nsail = html.img(\"/sail.svg\", Alt(\"A sail\"), [html.size(40, 40)]) |> html.p\n",
+        "",
+    );
+    let sail = |color: &str| {
+        format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"40\" viewBox=\"0 0 30 30\"><path d=\"M4 26L15 3l9 23z\" fill=\"none\" stroke=\"{color}\" stroke-width=\"1.7\"/></svg>"
+        )
+    };
+    fs::write(dir.path().join("site/static/sail.svg"), sail("#113355")).unwrap();
+    let draw = |color: &str| {
+        let body = format!("<main><h1>Boats</h1><p>{}</p></main>", sail(color));
+        fs::write(dir.path().join("design/Main.html"), html("", &body)).unwrap();
+        compared(dir.path(), &["Main=site.sample"]).0
+    };
+    same(&draw("#113355"));
+    let said = messages(&draw("#553311"));
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].contains("The page has there: The image of 40 × 40."),
+        "{said:?}"
+    );
+}
+
 /// A press that does nothing, a control that is not there, and one that the design has alone.
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]

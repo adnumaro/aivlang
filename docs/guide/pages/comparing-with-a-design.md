@@ -6,7 +6,18 @@ Somebody has drawn how a page should look, and we write that page in Aiv. In thi
 
 ## The first comparison
 
-A design is a folder with one HTML page, one picture or one artboard for each page. Ours is an HTML page from a design tool, with a script that changes a text:
+We have a [site](a-site.md) with one page, which has two states:
+
+```forms
+aivk form modules/sitemap exports=none
+aivk form modules/main exports=view imports=aiv/html,sitemap
+```
+
+```aiv sitemap
+Page = Boats(counted Bool)
+```
+
+Beside it lies the design. That is a folder with one HTML page, one picture or one artboard for each page. Ours is an HTML page from a design tool, with a script that changes a text:
 
 ```text design/Boats.html
 <!doctype html>
@@ -24,16 +35,7 @@ a { color: #0b5f6a }
 </body></html>
 ```
 
-This is the page in Aiv so far:
-
-```forms
-aivk form modules/sitemap exports=none
-aivk form modules/main exports=view imports=aiv/html,sitemap
-```
-
-```aiv sitemap
-Page = Boats(counted Bool)
-```
+This is the stylesheet and the page in Aiv so far:
 
 ```css
 body { margin: 0; font: 16px/1.5 Helvetica, Arial, sans-serif }
@@ -68,7 +70,7 @@ aivk compare design Boats=/ --project shop
 ```output
 pages/sitemap · 8 of 8 filled.
 Y020 · The text "Count the days" at 24,… of the design is not on the page.
-Y020 · The box of 1232 × … at 24,… has padding-top 12px in the design and 10px on the page, padding-bottom 12px in the design and 10px on the page.
+Y020 · The box of 1232 × … at 24,… has padding-bottom 12px in the design and 10px on the page, padding-top 12px in the design and 10px on the page.
   src/main.aivl:5:60 · main.boats · Boats
   |   lark = [html.class("boat"), html.text("Lark "), when] |> html.p
   |                                                            ^
@@ -157,7 +159,7 @@ A PNG, JPEG or WebP is a design too, whatever program it comes from. `Main@600=/
 
 ## What counts as the same
 
-Two pages are the same if every pixel of their pictures has the same color. Before a picture the Kit stops what moves, hides the caret, takes the focus from the control that was pressed last and scrolls to the top. So it does not compare an animation or where the focus goes.
+Two pages are the same if every pixel of their pictures has the same color. Only inside an image or a drawing may a color be off by 8 of 255, because a drawing in a file has slightly other edges than the same one in the page. Before a picture the Kit stops what moves, hides the caret, takes the focus from the control that was pressed last and scrolls to the top. So it does not compare an animation or where the focus goes.
 
 A picture from a file was made by another program, and that draws the edges of letters differently. There a pixel is the same if its color lies between those of its neighbors, up to one pixel of the page away. So a part that is one pixel off is not found with a picture.
 

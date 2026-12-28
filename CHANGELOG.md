@@ -14,6 +14,20 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - `html.name("rent")` in the list of an `html.details` puts it into a group, and a browser keeps at most one of a group open.
 
+- `aivk compare` compares a design with the page written in Aiv. It draws both in Chromium, presses the same things in both and says what differs: `The text "Lark" has font-size 15px in the design and 14px on the page`, with the line of the source that builds it. It also puts the mouse and the keyboard on each control. The new [guide](docs/guide/pages/comparing-with-a-design.md) shows it.
+
+  - A design is a design artifact that an agent has made, a folder with HTML pages, or pictures as PNG, JPEG or WebP. `aivk compare design Main=/ Main@390=/` says which page belongs to which part, and how wide the window is.
+
+  - A page is an address of a site, or an equation that gives a page with sample values, as `aivk judge` has it. So a page of a service needs no database for this. `'Main > Save'=site.saved` names the page after an act.
+
+  - Two pages are the same if every pixel is the same. Only the edges of an image or a drawing may be off by 8 of 255.
+
+  - The script of a design runs in a browser of its own, which gets the files of the folder of the design and nothing else. The output lists what it asked for and did not get. No script of a design comes into a page.
+
+  - A font that a design loads from another site is missing in both pictures, so it is a finding until its files are in `static/`. Then the Kit draws the design with them too.
+
+  - It needs an installed Chromium or Google Chrome and downloads none. The new codes are `Y020` to `Y023`.
+
 - A message about a part in the wrong place reads a row such as `[...] |> html.section` from its last stage. Before, it could blame the first value of another row that was right.
 
 - A line such as `text Lima` of a case finds a text also if a link goes on from it without a space. Before, `aivk judge --tree` printed such a line, and the case with it failed.

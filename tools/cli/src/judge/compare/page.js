@@ -122,9 +122,8 @@ async (ask) => {
 
   // Every part that somebody sees, as the browser has put it.
   if (ask.do === "parts") {
-    const LOOK = ["color", "font-family", "font-size", "font-weight", "font-style", "letter-spacing", "line-height", "text-align", "text-decoration-line", "text-transform"];
+    const LOOK = ["color", "font-family", "font-size", "font-weight", "font-style", "letter-spacing", "line-height", "text-decoration-line", "text-transform"];
     const PAINT = ["background-color", "background-image", "border-top-color", "border-top-width", "border-top-style", "border-right-width", "border-bottom-width", "border-bottom-color", "border-left-width", "border-radius", "box-shadow", "padding-top", "padding-right", "padding-bottom", "padding-left"];
-    const DRAWN = ["fill", "stroke", "stroke-width", "stroke-dasharray"];
     const parts = [];
     for (const e of document.querySelectorAll("body *")) {
       if (parts.length > 6000 || !seen(e)) continue;
@@ -141,15 +140,23 @@ async (ask) => {
         range.setEnd(texts.at(-1), texts.at(-1).length);
         own("text", flat(texts.map((node) => node.data).join("")), range.getBoundingClientRect(), LOOK);
       }
+      // A drawing in the page and one in a file look the same, so each is one image.
       if (e instanceof SVGElement) {
-        if (e.matches("path, circle, rect, line, ellipse, polygon, polyline, use")) own("drawing", e.getAttribute("d") ?? "", e.getBoundingClientRect(), DRAWN);
+        if (e.matches("svg") && !e.parentElement?.closest("svg")) own("image", flat(e.getAttribute("aria-label")), e.getBoundingClientRect(), []);
         continue;
       }
       const clear = /^(rgba\(.*, 0\)|transparent)$/;
       const bordered = ["top", "right", "bottom", "left"].some((side) => css.getPropertyValue(`border-${side}-style`) !== "none" && parseFloat(css.getPropertyValue(`border-${side}-width`)) > 0 && !clear.test(css.getPropertyValue(`border-${side}-color`)));
       const field = e.matches("input, select, textarea, progress");
       if (field || e.matches("img, video, canvas") || bordered || !clear.test(css.backgroundColor) || css.backgroundImage !== "none" || css.boxShadow !== "none")
-        own(field ? "field" : e.matches("img, video, canvas") ? "image" : "box", field ? flat(e.value || e.placeholder) : e.tagName === "IMG" ? e.alt : "", e.getBoundingClientRect(), field ? [...PAINT, ...LOOK] : PAINT);
+        own(field ? "field" : e.matches("img, video, canvas") ? "image" : "box", field ? flat(e.value || e.placeholder) : e.tagName === "IMG" ? e.alt : "", e.getBoundingClientRect(), field ? [...PAINT, ...LOOK] : e.tagName === "IMG" ? [] : PAINT);
+    }
+    // The ring around what the keyboard is on.
+    const ringed = document.activeElement;
+    if (ringed && ringed !== document.body) {
+      const css = getComputedStyle(ringed);
+      const names = css.outlineStyle === "none" ? ["outline-style"] : ["outline-style", "outline-width", "outline-color", "outline-offset"];
+      parts.push({ kind: "ring", text: "", tag: "", place: ringed.closest("[data-aiv-place]")?.dataset.aivPlace, box: box(ringed.getBoundingClientRect()), css: Object.fromEntries(names.map((name) => [name, css.getPropertyValue(name)])) });
     }
     return parts;
   }

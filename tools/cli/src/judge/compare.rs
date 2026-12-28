@@ -28,8 +28,9 @@ use server::{DESIGN, PROJECT, RUNTIME, Server};
 
 const PAGE: &str = include_str!("compare/page.js");
 const PIXELS: &str = include_str!("compare/pixels.js");
-/// A pixel differs if one of its three colors is further away than this, of 255.
-const LEAST: u32 = 0;
+/// How far a color may be off inside a drawing or an image, of 255. In 72 pictures of one design
+/// the edges of its drawings were off by 6 at most, and nothing else was.
+const SOFT: u32 = 8;
 /// What somebody types into a field.
 const TYPED: &str = "Abc 12";
 /// The states of one artboard at most. The rest is counted.
@@ -422,6 +423,8 @@ struct Report {
     boards: Vec<Value>,
     states: usize,
     same: usize,
+    /// The states that differ, with their pixels and the furthest of them.
+    apart: Vec<Value>,
     /// Controls that nobody could compare, by the reason.
     left: BTreeMap<&'static str, BTreeSet<String>>,
 }
@@ -469,6 +472,7 @@ impl Report {
                 self.add(code, rule, message.clone(), place.clone(), &state);
             }
         }
+        self.apart.extend(other.apart);
         self.states += other.states;
         self.same += other.same;
         for (why, controls) in other.left {
@@ -597,8 +601,7 @@ fn finding(one: &Value) -> Option<Message> {
     let text = cut(part["text"].as_str().unwrap_or_default());
     let part_name: Shown = match (part["kind"].as_str().unwrap_or_default(), &*text) {
         ("text", text) => shown!["The text ", Foreign(text)],
-        ("drawing", _) => "The drawing".into(),
-        ("image", _) => "The image".into(),
+        ("image", _) => shown!["The image of ", size(&part["box"])],
         ("field", "") => "The field".into(),
         ("field", text) => shown!["The field with ", Foreign(text)],
         _ => shown!["The box of ", size(&part["box"])],
@@ -644,6 +647,42 @@ fn finding(one: &Value) -> Option<Message> {
                 "."
             ]
             .into()
+        }
+        "touch" => {
+            let list = |of: &Value| -> Vec<String> {
+                let all = of
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str);
+                all.map(cut).collect()
+            };
+            let (design, page) = (list(&one["design"]), list(&one["page"]));
+            let told = |all: &[String]| match all.is_empty() {
+                true => "no such change".into(),
+                false => Shown::list(all.iter().map(|own| Name(own).into()), ", "),
+            };
+            let with = match one["how"].as_str() {
+                Some("mouse") => "With the mouse on it, ",
+                _ => "With the keyboard on it, ",
+            };
+            match design.is_empty() && page.is_empty() {
+                true => shown![
+                    with,
+                    number(&one["pixels"]),
+                    " pixels around this differ, and both sides change the same."
+                ]
+                .into(),
+                false => shown![
+                    with,
+                    "this has ",
+                    told(&design),
+                    " in the design and ",
+                    told(&page),
+                    " on the page."
+                ]
+                .into(),
+            }
         }
         "size" => shown![
             part_name,
@@ -1089,7 +1128,6 @@ impl Bench<'_> {
             &desk.judge,
             [&desk.design, &desk.page],
             [&shot, &own],
-            [0, 0],
             &mut seen.report,
             &state,
         )?;
@@ -1173,26 +1211,26 @@ impl Bench<'_> {
         judge: &Tab,
         tabs: [&Tab; 2],
         shots: [&Shot; 2],
-        from: [i64; 2],
         report: &mut Report,
         state: &str,
     ) -> Result<bool, Failure> {
         if shots[0].picture == shots[1].picture {
             return Ok(true);
         }
-        let mut question = json!({"design":&*shots[0].picture, "page":&*shots[1].picture, "least":LEAST, "from":from});
-        let quick = judge.ask(PIXELS, question.clone())?;
-        if quick["pixels"] == 0 {
+        let question = json!({"design":&*shots[0].picture, "page":&*shots[1].picture, "soft":SOFT,
+            "wanted":ask(tabs[0], json!({"do":"parts"}))?, "given":ask(tabs[1], json!({"do":"parts"}))?});
+        let answer = judge.ask(PIXELS, question)?;
+        if answer["pixels"] == 0 {
             return Ok(true);
         }
-        question["wanted"] = ask(tabs[0], json!({"do":"parts"}))?;
-        question["given"] = ask(tabs[1], json!({"do":"parts"}))?;
-        let answer = judge.ask(PIXELS, question)?;
         self.told(&answer, report, state);
         Ok(false)
     }
 
     fn told(&self, answer: &Value, report: &mut Report, state: &str) {
+        report
+            .apart
+            .push(json!({"state":state, "pixels":answer["pixels"], "most":answer["most"]}));
         let found = answer["found"].as_array().map_or(&[][..], Vec::as_slice);
         for one in found.iter().take(MOST) {
             if let Some(message) = finding(one) {
@@ -1231,7 +1269,13 @@ impl Bench<'_> {
             ("keyboard", "with the keyboard on "),
         ] {
             let mut shots = Vec::new();
+            let mut place = Value::Null;
             let top = (control.middle[1] - 60.0).max(0.0);
+            let away = |tab: &Tab, focus: bool| -> Result<(), Failure> {
+                tab.mouse("mouseMoved", 0.0, 0.0)?;
+                ask(tab, json!({"do":"calm", "focus":focus, "stay":true}))?;
+                Ok(())
+            };
             for tab in tabs {
                 let question = json!({"do":"find", "words":control.words, "x":control.middle[0], "y":control.middle[1], "focus":how == "keyboard"});
                 let found = ask(tab, question)?;
@@ -1241,30 +1285,38 @@ impl Bench<'_> {
                 let at = |at: usize| found["at"][at].as_f64().unwrap_or_default();
                 match how {
                     "mouse" => tab.mouse("mouseMoved", at(0), at(1))?,
-                    _ => tab.mouse("mouseMoved", 0.0, 0.0)?,
+                    _ => away(tab, true)?,
                 }
-                ask(tab, json!({"do":"calm", "focus":true, "stay":true}))?;
-                let picture = tab.strip(top, width, 120)?;
-                shots.push(Shot {
-                    picture: picture.into(),
-                    width,
-                });
+                shots.push(tab.strip(top, width, 120)?);
+                place = found["place"].clone();
             }
-            let state = format!("{state}, {said}{}", cut(&control.called()));
             report.states += 1;
-            let good = self.judge(
-                judge,
-                tabs,
-                [&shots[0], &shots[1]],
-                [0, whole(top)],
-                report,
-                &state,
-            )?;
-            report.same += usize::from(good);
-        }
-        for tab in tabs {
-            tab.mouse("mouseMoved", 0.0, 0.0)?;
-            ask(tab, json!({"do":"calm"}))?;
+            if shots[0] == shots[1] {
+                report.same += 1;
+            } else {
+                let parts = || -> Result<[Value; 2], Failure> {
+                    Ok([
+                        ask(tabs[0], json!({"do":"parts"}))?,
+                        ask(tabs[1], json!({"do":"parts"}))?,
+                    ])
+                };
+                let [wanted, given] = parts()?;
+                away(tabs[0], false)?;
+                away(tabs[1], false)?;
+                let question = json!({"design":shots[0], "page":shots[1], "soft":SOFT, "from":[0, whole(top)],
+                    "wanted":wanted, "given":given, "before":parts()?});
+                let mut answer = judge.ask(PIXELS, question)?;
+                if answer["pixels"] == 0 {
+                    report.same += 1;
+                } else {
+                    answer["found"][0]["place"] = place;
+                    answer["found"][0]["how"] = json!(how);
+                    let state = format!("{state}, {said}{}", cut(&control.called()));
+                    self.told(&answer, report, &state);
+                }
+            }
+            away(tabs[0], false)?;
+            away(tabs[1], false)?;
         }
         Ok(())
     }
@@ -1386,7 +1438,7 @@ impl Bench<'_> {
                 Duration::from_millis(300),
             )?;
             let given = ask(&own, json!({"do":"parts"}))?;
-            let answer = judge.ask(PIXELS, json!({"design":design, "page":&*shot.picture, "least":LEAST, "given":given, "scale":scale, "near":scale}))?;
+            let answer = judge.ask(PIXELS, json!({"design":design, "page":&*shot.picture, "soft":SOFT, "given":given, "scale":scale, "near":scale}))?;
             self.told(&answer, report, name);
             report.states += 1;
             report.same += usize::from(answer["pixels"] == 0);
@@ -1629,7 +1681,7 @@ fn finish(
         .collect();
     if args.json {
         show::json(
-            &json!({"ok":good, "artboards":report.boards, "states":report.states, "same":report.same, "findings":findings,
+            &json!({"ok":good, "artboards":report.boards, "states":report.states, "same":report.same, "different":report.apart, "findings":findings,
             "not_pressed":report.left, "without_a_page":unnamed, "refused":refused, "drawn_by":drawn.map(|sum| format!("{RUNTIME} {sum}"))}),
         );
         return Ok(good);

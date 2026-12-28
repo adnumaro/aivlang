@@ -1,6 +1,6 @@
 // Counts the pixels that differ between two pictures and says which parts are at fault. It runs
 // in an empty tab of the browser that draws the application, so no design has a hand in it.
-async ({ design, page, least, wanted, given, from = [0, 0], scale = 1, near = 0 }) => {
+async ({ design, page, soft, wanted, given, before, from = [0, 0], scale = 1, near = 0 }) => {
   const read = async (text) => {
     const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
     const image = await createImageBitmap(new Blob([bytes]), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
@@ -36,6 +36,16 @@ async ({ design, page, least, wanted, given, from = [0, 0], scale = 1, near = 0 
   };
   const CELL = 8;
   const across = Math.ceil(width / CELL);
+  // A drawing in a file has slightly other edges than the same one in the page. So a pixel inside
+  // an image may be a little off, and any other has to be the same.
+  const slack = new Uint8Array(width * height);
+  for (const part of [...(wanted ?? []), ...(given ?? [])]) {
+    if (part.kind !== "image" && !part.css["background-image"]?.includes("url(")) continue;
+    const [x, y, w, h] = part.box.map((n, i) => (n - (from[i] ?? 0)) * scale);
+    for (let down = Math.max(0, Math.floor(y) - 1); down < Math.min(height, y + h + 1); down++) {
+      slack.fill(soft, down * width + Math.max(0, Math.floor(x) - 1), down * width + Math.max(0, Math.min(width, Math.ceil(x + w) + 1)));
+    }
+  }
   const cells = new Uint32Array(across * Math.ceil(height / CELL));
   const peaks = new Uint8Array(cells.length);
   let pixels = 0;
@@ -46,9 +56,9 @@ async ({ design, page, least, wanted, given, from = [0, 0], scale = 1, near = 0 
       if (x < a.width && x < b.width && y < a.height && y < b.height) {
         const [i, j] = [(y * a.width + x) * 4, (y * b.width + x) * 4];
         apart = Math.max(Math.abs(a.data[i] - b.data[j]), Math.abs(a.data[i + 1] - b.data[j + 1]), Math.abs(a.data[i + 2] - b.data[j + 2]));
-        if (near && apart > least) apart = Math.max(distance(a, b, x, y), distance(b, a, x, y));
+        if (near && apart) apart = Math.max(distance(a, b, x, y), distance(b, a, x, y));
       }
-      if (apart <= least) continue;
+      if (apart <= slack[y * width + x]) continue;
       pixels++;
       most = Math.max(most, apart);
       const cell = Math.floor(y / CELL) * across + Math.floor(x / CELL);
@@ -86,9 +96,37 @@ async ({ design, page, least, wanted, given, from = [0, 0], scale = 1, near = 0 
   const answer = { pixels, most, sizes: [[a.width, a.height], [b.width, b.height]], regions: regions.slice(0, 5), more: Math.max(0, regions.length - 5), found: [] };
   if (!pixels || !given) return answer;
 
+  // What the mouse or the keyboard changes on each side. Only that can be the difference, because
+  // without them both sides were the same.
+  if (before) {
+    const changes = (old, now) => {
+      const all = new Set();
+      now.forEach((part, at) => {
+        const was = part.kind === "ring" ? {} : (old[at]?.css ?? {});
+        for (const [name, value] of Object.entries(part.css)) if (was[name] !== value) all.add(`${name} ${value}`);
+      });
+      return all;
+    };
+    const [there, here] = [changes(before[0], wanted), changes(before[1], given)];
+    const only = (one, two) => [...one].filter((change) => !two.has(change)).slice(0, 4);
+    answer.found = [{ what: "touch", design: only(there, here), page: only(here, there), pixels }];
+    return answer;
+  }
+
   const meets = (one, two) => one[0] < two[0] + two[2] && two[0] < one[0] + one[2] && one[1] < two[1] + two[3] && two[1] < one[1] + one[3];
   const wide = ([x, y, w, h]) => [x - 2, y - 2, w + 4, h + 4];
   const inside = (box) => regions.some((region) => meets(wide(box), region.box));
+  // A wide box lies under everything, so it is at fault only if a fair part of it or of its edge
+  // differs.
+  const guilty = (part) => {
+    if (part.kind !== "box") return inside(part.box);
+    const [x, y, w, h] = wide(part.box).map((n, i) => (n - (from[i] ?? 0)) * scale);
+    let count = 0;
+    for (let row = Math.max(0, Math.floor(y / CELL)); row <= Math.min(cells.length / across - 1, (y + h) / CELL); row++) {
+      for (let column = Math.max(0, Math.floor(x / CELL)); column <= Math.min(across - 1, (x + w) / CELL); column++) count += cells[row * across + column];
+    }
+    return count > Math.min((w * h) / 50, (w + h) / 2);
+  };
   const apart = (one, two) => Math.hypot(one[0] - two[0], one[1] - two[1]) + Math.hypot(one[2] - two[2], one[3] - two[3]);
   const place = ([x, y, w, h], [px, py, pw, ph]) => Math.max(Math.abs(x - px), Math.abs(y - py), Math.abs(x + w - px - pw), Math.abs(y + h - py - ph));
 
@@ -126,18 +164,20 @@ async ({ design, page, least, wanted, given, from = [0, 0], scale = 1, near = 0 
       const both = Math.max(0, w) * Math.max(0, h);
       return both / (one[2] * one[3] + two[2] * two[3] - both);
     };
-    const equal = (one, two) => one.text === two.text && place(one.box, two.box) < 0.6 && Object.keys(one.css).every((name) => one.css[name] === two.css[name]);
+    const equal = (one, two) => (one.text === two.text || one.kind === "image") && place(one.box, two.box) < 0.6 && Object.keys(one.css).every((name) => one.css[name] === two.css[name]);
     let open = wanted.filter((part) => !taken(part, (other) => equal(part, other)));
     pairs.length = 0;
-    open = open.filter((part) => !(part.text && taken(part, (other) => other.text === part.text)));
+    open = open.filter((part) => !(part.text && part.kind !== "image" && taken(part, (other) => other.text === part.text)));
     open = open.filter((part) => part.kind === "text" || !taken(part, (other) => cover(part.box, other.box) > 0.4));
     lone.push(...open.map((part) => ({ what: "gone", part })), ...[...free].map((part) => ({ what: "more", part })));
-    for (const one of lone) if (inside(one.part.box)) found.push({ ...one, box: one.part.box, place: one.what === "more" ? one.part.place : at(one.part.box)?.place });
+    for (const one of lone) if (guilty(one.part)) found.push({ ...one, box: one.part.box, place: one.what === "more" ? one.part.place : at(one.part.box)?.place });
 
     const shifts = new Map();
     for (const [part, other] of pairs) {
-      if (!inside(part.box) && !inside(other.box)) continue;
-      const looks = Object.keys(part.css).filter((name) => part.css[name] !== other.css[name]).map((name) => [name, part.css[name], other.css[name]]);
+      if (!guilty(part) && !guilty(other)) continue;
+      // These two only move things.
+      const still = place(part.box, other.box) < 0.6;
+      const looks = Object.keys(part.css).filter((name) => part.css[name] !== other.css[name] && !(still && /^(padding|line-height)/.test(name))).map((name) => [name, part.css[name], other.css[name]]);
       const [x, y, w, h] = part.box.map((n, i) => Math.round((other.box[i] - n) * 10) / 10);
       if (looks.length) found.push({ what: "look", part, looks, box: other.box, place: other.place });
       else if (Math.abs(w) > 0.5 || Math.abs(h) > 0.5) found.push({ what: "size", part, box: other.box, from: part.box, place: other.place });

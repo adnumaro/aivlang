@@ -28,6 +28,8 @@ Aiv is an experimental language for software written by an agent from product re
 
 **What a page has to contain** · A program says what a page has to contain in [cases](../guide/pages/cases-of-a-page.md), in the words that a person hears, and `aivk judge` holds them. The tree of `aivk judge --tree`, the function `html.heard` and the lines of a case have one notation.
 
+**Whether a page looks like its design** · [`aivk compare`](../guide/pages/comparing-with-a-design.md) draws a design and the page written in Aiv in Chromium, presses the same things in both and names each difference with the line of the source. A design is a design artifact, a folder with HTML pages or a picture. The Kit does not turn a design into Aiv: an agent writes the page and compares until nothing differs.
+
 **Run a service on PostgreSQL**
 
 - Start [a guarded web service](starter.md) with `aivk new workshop --web` and `aivk dev workshop`. The host owns the exact write, encryption, revision checks and retry receipt.
