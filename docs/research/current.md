@@ -4,7 +4,7 @@
 
 **New in this build** · A page shows [only the images of its own site](../guide/pages/serving-a-site.md#images-of-another-site), and those of another site only if the contract of the pages lists it. Before, a program could write a field into the address of an image, and the other site got it when somebody opened the page. `aivk check` refuses such an image in the source and names both repairs, the file in `static` or the site in the contract, and the policy that the host sends stops one whose address comes from data. A stylesheet names only files of `static`. [The record of both leaks](escapes.md#two-leaks-from-a-page) says who learned what and why nothing stopped it.
 
-**Unreleased work** · A program says what a page has to contain in [cases](../guide/pages/cases-of-a-page.md), in the words that a person hears, and `aivk judge` holds them. The tree of `aivk judge --tree`, the function `html.heard` and the lines of a case have one notation.
+**Unreleased work** · A program says what a page has to contain in [cases](../guide/pages/cases-of-a-page.md), in the words that a person hears, and `aivk judge` holds them. The tree of `aivk judge --tree`, the function `html.heard` and the lines of a case have one notation. A page has [menus and dialogs](../guide/pages/menus-and-dialogs.md) without a script, an `id` in the source or an act.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 

@@ -6,6 +6,9 @@ mod browser;
 #[path = "page_script/measure.rs"]
 mod measure;
 #[cfg(feature = "server")]
+#[path = "page_script/overlays.rs"]
+mod overlays;
+#[cfg(feature = "server")]
 #[path = "page_script/other_site.rs"]
 mod other_site;
 #[cfg(feature = "server")]

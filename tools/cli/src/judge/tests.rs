@@ -8,7 +8,7 @@ use std::{collections::BTreeMap, path::Path, sync::OnceLock};
 mod browser;
 
 const FORM: &str = "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/html','aiv/console','aiv/day']\ngrants=['Print']\n";
-const BODY: &str = "Inside(FlowContent, NoCaption, Around(WithLinks, NoForm))";
+const BODY: &str = "Inside(FlowContent, NoCaption, Around(WithLinks(NoBox), NoForm))";
 
 fn equations(names: &[String], case: bool) -> Vec<judged::Equation> {
     let own = |name: &String| judged::Equation {
@@ -193,16 +193,18 @@ fn parts(random: &mut Random, place: &str, depth: usize) -> String {
     }
     for (name, takes) in chosen {
         let inner = takes.as_ref().map(|takes| parts(random, takes, depth - 1));
-        if *name == "details" {
+        if matches!(*name, "details" | "popover" | "dialog") {
             let summary = "Inside(PhrasingContent, NoCaption, Around(InSummary, NoForm))";
             let summary = parts(random, summary, depth - 1);
             let inner = inner.unwrap();
-            list.push(format!("html.details(html.summary({summary}), {inner})"));
+            list.push(format!("html.{name}(html.summary({summary}), {inner})"));
             continue;
         }
         let to = format!("html.fragment({})", literal(random.pick(WORDS)));
         list.push(match (*name, inner) {
-            ("text", _) => format!("html.text({})", literal(random.pick(WORDS))),
+            (name @ ("text" | "name"), _) => {
+                format!("html.{name}({})", literal(random.pick(WORDS)))
+            }
             ("a", Some(inner)) => format!("html.a({to}, {inner})"),
             ("img", Some(inner)) => {
                 let alt = match random.below(3) {
@@ -347,6 +349,93 @@ main(_) ->
     nomatch = binary:match(Lost, <<"value Ada">>),
     {_, _} = binary:match(Host({ok, P:refused({{refused, <<"No.">>}, <<"book">>, <<"book">>, P:pairs(Sent)}, home)}, <<>>), <<"value Ada">>).
 "##;
+
+/// A menu with a link and a dialog, and one with a dialog alone, for each of two rows.
+const BOXES: &str = "view page = case page
+  Home -> Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.h1(\"A\"), row(1), row(2)], after: [])
+row key Int =
+  sure = html.summary(f\"Drop $key:d\"), [html.close(\"Keep it\"), html.form(Drop(key, why: _), dropping)] |> html.dialog
+  menu = html.summary(f\"More about $key:d\"), [html.a(Home, \"Start\"), sure] |> html.popover
+  name = html.summary(f\"Rename $key:d\"), [html.close(\"Close\"), html.form(Name(key, title: _), naming)] |> html.dialog
+  [menu, html.popover(html.summary(f\"Also $key:d\"), name)] |> html.div
+dropping _ why = [html.input(why, \"Why\", []), html.submit(\"Drop it\")]
+naming _ title = [html.input(title, \"Title\", []), html.submit(\"Rename\")]
+done act _ _ = case act
+  Drop(..) -> html.go(Home)
+  Name(..) -> html.go(Home)
+say trouble _ = case trouble
+  Empty -> \"Fill this in.\"
+  NoNumber -> \"Write a number.\"
+  NoDay -> \"Write a day.\"
+  NoChoice -> \"Choose one.\"
+  Stale -> \"Look again.\"
+  SentBefore -> \"Sent before.\"
+  Unknown -> \"Nobody knows.\"
+";
+
+const OFFERS: &str = r##"#!/usr/bin/env escript
+%%! -noinput +fnu
+-mode(compile).
+main(_) ->
+    [begin
+        {ok, M, Beam} = compile:file(File, [binary, report_errors]),
+        {module, M} = code:load_binary(M, "", Beam)
+    end || File <- filelib:wildcard("aiv*.erl")],
+    P = 'aiv@pages',
+    Answer = fun(Offers, Refused) -> 'aiv@html':answer('aivapp@@site':view(home), Offers, fun(_, _, _) -> [] end, <<>>, Refused, <<>>) end,
+    All = Answer(fun(_) -> true end, {error, nil}),
+    Id = <<"dialog::name:2-name">>,
+    {_, _} = binary:match(All, <<"id=\"", Id/binary, "\"">>),
+    Pairs = P:pairs(<<"Act=name+x&key=2&title=Boat">>),
+    Refused = P:refused({{refused, <<"Not now.">>}, <<"name">>, Id, Pairs}, home),
+    ok = file:write_file("answers", lists:join(1, [All, Answer(fun(_) -> false end, {error, nil}), Answer(fun(_) -> true end, {ok, Refused})])).
+"##;
+
+/// Nobody gets a menu or a dialog for what they may not ask, and a form that comes back shows
+/// with everything around it.
+#[test]
+fn the_host_leaves_out_a_dialog_without_its_act_and_opens_the_one_that_was_refused() {
+    let sources = [
+        ("sitemap", "Page = Home\n"),
+        (
+            "asks",
+            "Act = Drop(key Int, why String) | Name(key Int, title String)\n",
+        ),
+        ("site", BOXES),
+    ];
+    let sources = sources.map(|(name, text)| (name.to_owned(), text.to_owned()));
+    let config = ASKED.lines().filter(|line| !line.starts_with("page.Tasks"));
+    let config = config.collect::<Vec<_>>().join("\n");
+    let app = project::check_config(&config, &mut sources.into(), &Default::default()).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    runtime::compile(&app, dir.path()).unwrap();
+    std::fs::write(dir.path().join("asked.escript"), OFFERS).unwrap();
+    runtime::tool(&app, "escript", dir.path(), &["asked.escript".into()]).unwrap();
+    let text = std::fs::read_to_string(dir.path().join("answers")).unwrap();
+    let texts: Vec<_> = text.split('\u{1}').map(str::to_owned).collect();
+    let trees = trees(&texts);
+    let lines = |at: usize| tree::read(&trees[at]).unwrap().lines;
+    let some = lines(0);
+    assert!(
+        some.contains("button Also 2") && some.contains("dialog Drop 1"),
+        "{some}"
+    );
+    let menu = |key: u8| {
+        format!("\n  button More about {key}\n  group More about {key}\n   link Start\n    to /")
+    };
+    let left = format!(" main\n  heading 1 A{}{}", menu(1), menu(2));
+    assert!(lines(1).trim_end().ends_with(&left), "{}", lines(1));
+    // The dialog of the second row and the menu around it, and nothing else.
+    let shown = &texts[2];
+    assert_eq!(shown.matches("<dialog open=\"\"").count(), 1, "{shown}");
+    assert_eq!(shown.matches("<div role=\"group\"").count(), 1, "{shown}");
+    let (_, after) = lines(2).split_once("dialog Rename 2").unwrap();
+    assert!(
+        after.contains("alert\n") && after.contains("value Boat"),
+        "{after}"
+    );
+    assert!(!lines(0).contains("alert"));
+}
 
 #[test]
 fn a_case_gets_the_page_that_the_host_answers() {
@@ -658,7 +747,7 @@ fn their_role(at: &Value) -> String {
         "DescriptionList" => "terms".into(),
         "LineBreak" => "break".into(),
         "Date" => "date".into(),
-        "DisclosureTriangle" => "summary".into(),
+        "DisclosureTriangle" | "DisclosureTriangleGrouped" => "summary".into(),
         "LayoutTable" => "table".into(),
         "LayoutTableRow" => "row".into(),
         "LayoutTableCell" => "cell".into(),
@@ -807,11 +896,15 @@ fn chromium_gives_the_same_tree() {
         let mut own = Lines::default();
         ours(&page, page.find("body").unwrap(), 0, &mut own);
         // What a closed part holds comes once a person opens it, and the judge has it at once.
-        let html = unmarked(text).replace("<details", "<details open=\"\"");
+        let html = unmarked(text)
+            .replace("<details", "<details open=\"\"")
+            .replace("<dialog popover=\"\"", "<dialog open=\"\"")
+            .replace("<div popover=\"\"", "<div popover=\"manual\"");
         tab.call(
             "Page.setDocumentContent",
             json!({"frameId":frame["frameTree"]["frame"]["id"], "html":html}),
         );
+        tab.js("document.querySelectorAll('[popover]').forEach(one => one.showPopover())");
         let reply = tab.call("Accessibility.getFullAXTree", json!({}));
         let all = reply["nodes"].as_array().unwrap();
         let by_id = all
@@ -944,12 +1037,13 @@ fn the_judge_reads_the_page_that_the_program_writes() {
         read(&judged, at, written);
     }
     let every = [
-        "Inside(FlowContent, WithCaption, Around(WithLinks, NoForm))",
-        "InList(Around(WithLinks, NoForm))",
-        "InTerms(Around(WithLinks, NoForm))",
-        "InTable(Around(WithLinks, NoForm))",
-        "InRows(Around(WithLinks, NoForm))",
-        "InRow(Around(WithLinks, NoForm))",
+        "Inside(FlowContent, WithCaption, Around(WithLinks(NoBox), NoForm))",
+        "InList(Around(WithLinks(NoBox), NoForm))",
+        "InTerms(Around(WithLinks(NoBox), NoForm))",
+        "InTable(Around(WithLinks(NoBox), NoForm))",
+        "InRows(Around(WithLinks(NoBox), NoForm))",
+        "InRow(Around(WithLinks(NoBox), NoForm))",
+        "Inside(FlowContent, NoCaption, Around(WithLinks(InBox), NoForm))",
         "InDetails",
     ];
     for (name, _) in every
@@ -957,7 +1051,12 @@ fn the_judge_reads_the_page_that_the_program_writes() {
         .flat_map(|place| fitting(place))
         .filter(|(name, _)| *name != "text" && !ASKS.contains(name))
     {
-        assert!(seen.contains(name), "{name}");
+        let tag = match name {
+            "popover" => "div",
+            "close" => "button",
+            name => name,
+        };
+        assert!(seen.contains(tag), "{name}");
     }
 }
 

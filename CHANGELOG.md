@@ -4,6 +4,18 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- A page has menus and dialogs that open without a script of the program. `html.popover` and `html.dialog` take a `summary` and a list, as `html.details` does. The `summary` is the button, and `html.close("Not yet")` in the list is a button that closes it. The Kit writes the `id` that ties them together, so a menu in each row of a list needs none in the source. Opening one is no act, so the type `Act`, its contract and the service stay as they are. The new [guide](docs/guide/pages/menus-and-dialogs.md) shows both and has the first version of each browser that knows them. `examples/desk` has a menu for each task and asks before it finishes one.
+
+  - What is open stays open when the page changes, also if other rows come or go, and it closes after an act from it. A form that comes back refused shows with the menu and the dialog around it, also in a browser that does not run the script of the Kit. The same holds for a `details` now.
+
+  - A person who may not do an act gets no dialog that only asks it, and no menu without anything else to press.
+
+  - `aivk judge` and `aivk walk` read what a menu or a dialog holds, as if it were open, and so does a case: `button More about Boat`, `group More about Boat` and `dialog Finish this task`. They refuse a dialog without an `html.close`, an empty one, and two buttons with the same words that open different things. Links and buttons with the same words can stand in two menus.
+
+- `html.name("rent")` in the list of an `html.details` puts it into a group, and a browser keeps at most one of a group open.
+
+- A message about a part in the wrong place reads a row such as `[...] |> html.section` from its last stage. Before, it could blame the first value of another row that was right.
+
 - A program can say what a page has to contain. A case is an equation without parameters, as `finish = html.expect(site.one(boat), ["heading 1 Boat", "button Finish this task"])`, and `aivk judge` holds every case and applies its rules to the page of each. The new [guide](docs/guide/pages/cases-of-a-page.md) shows how to write one, `aivk teach --cases` is the lesson, and `examples/desk` and `examples/pages` have cases.
 
   - Each line has a role and a name, as a screen reader announces them. One more space puts a line inside the one above. `text` finds whole words in any part, `item` a part of a list or a table with these words, and `no` says that nobody hears the line. The lines of one part are heard in their order, and a line with `no` holds for the whole part.

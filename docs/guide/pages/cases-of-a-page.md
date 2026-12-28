@@ -62,6 +62,8 @@ One more space at the start puts a line inside the one above, however deep it is
 
 Three words mean more in a case than in the tree. `text free` stands for these whole words in any part, so it finds them in `North, free` and in the name of a button. `item North` is the part of a list or a table, the article, or the term with its description that has these words. So a case does not say which of them the view uses. And `no` in front of a line says that nobody hears it.
 
+What a [`details`, a menu or a dialog](menus-and-dialogs.md) holds has its lines too, as if somebody had opened it. A menu is a `group` with the words of its button, and a dialog is a `dialog` with them, as in `dialog Finish Boat`. Both stand after the button. A line with `no` looks into them too, so `no text done` fails if a closed menu has that word.
+
 The lines of one part are heard in the order in which they stand, and others can stand between them. A line with `no` holds for the whole part, wherever it stands. What a part is, such as `wrong` or `value 3`, has no place in that order. If the order of two things does not matter, write two cases.
 
 ## A case that fails
@@ -113,7 +115,7 @@ sed -n '/^found/,/^shed/p; /^listed/,/^owner/p; /^list_names/p; /^owner_f/p' des
 
 ```output
 Desk, One · Not judged, because the data comes from an effect: Read<task>. …
-OK · 7 pages · 16 cases · 2 not judged
+OK · 7 pages · 18 cases · 2 not judged
 found title status notes = task.Found(key: task.key(title), version: 1, value: task.Shown(title, status, effort: 3, notes))
 boat = found("Boat", Open, Ok("Buy paint"))
 shed = found("Shed", Done, Ok(""))
@@ -121,7 +123,7 @@ listed items next = site.desk(task.Listed(items, next))
 two_tasks = listed([boat, shed], Ok("Shed"))
 owner = site.one(boat)
 list_names_each_task = html.expect(two_tasks, ["page Your tasks", " item Boat", "  link Boat", "  no text done", " item Shed", "  link Shed", "  text done"])
-owner_finishes_a_task = html.expect(owner, ["button Finish this task"])
+owner_finishes_a_task = html.expect(owner, ["button Finish this task", "dialog Finish this task", " text nobody can change Boat", " button Not yet", " button Finish it"])
 ```
 
 The functions that build these pages, `site.desk` and `site.one`, get the tasks [that a view has read](pages-of-a-service.md#a-view-reads-a-record). A case writes the same values, so it needs no service and no database. `boat` is a task as its owner reads it. For a member the notes are `Error(Nil)`.

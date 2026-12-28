@@ -69,6 +69,9 @@ fn every_part_has_its_text() {
         ("img", r#"html.img("/x", Decoration, [html.id("i")])"#, format!(r#"<img src="/x{EMPTY}" alt="" id="i">"#)),
         ("size lazy", r#"html.img("/x", Alt("a"), [html.lazy, html.class("x"), html.size(640, 480)])"#, format!(r#"<img src="/x{EMPTY}" alt="a" width="640" height="480" loading="lazy" class="x">"#)),
         ("details summary", r#"html.details(html.summary([html.id("s"), html.text("a")]), [html.id("d"), html.text("b")])"#, r#"<details id="d"><summary id="s">a</summary>b</details>"#.to_owned()),
+        ("name", r#"html.details(html.summary("a"), [html.name("b & c"), html.name("d"), html.text("e")])"#, r#"<details name="d"><summary>a</summary>e</details>"#.to_owned()),
+        ("popover close", r#"html.popover(html.summary([html.id("s"), html.text("a & "), html.strong("b")]), [html.id("d"), html.text("c"), html.close("e")])"#, r#"<button type="button" popovertarget="d" id="s">a &amp; <strong>b</strong></button><div popover="" role="group" aria-label="a &amp; b" id="d">c<button type="button" popovertarget="d" popovertargetaction="hide">e</button></div>"#.to_owned()),
+        ("dialog", r#"html.dialog(html.summary("a"), [html.id("d"), html.class("x"), html.close([html.class("y"), html.text("e")])])"#, r#"<button type="button" commandfor="d" command="show-modal" popovertarget="d">a</button><dialog popover="" closedby="any" aria-label="a" class="x" id="d"><button type="button" commandfor="d" command="close" popovertarget="d" popovertargetaction="hide" class="y">e</button></dialog>"#.to_owned()),
         ("colspan rowspan", r#"html.table([html.tbody([html.tr([html.th([html.rowspan(2)]), html.td([html.text("a"), html.colspan(3), html.class("x")])])])])"#, r#"<table><tbody><tr><th rowspan="2" scope="row"></th><td colspan="3" class="x">a</td></tr></tbody></table>"#.to_owned()),
         ("nav", r#"html.nav("A & b", [html.id("i"), html.text("a")])"#, r#"<nav aria-label="A &amp; b" id="i">a</nav>"#.to_owned()),
         ("aside", r#"html.aside("Tips", [html.text("a")])"#, r#"<aside aria-label="Tips">a</aside>"#.to_owned()),
@@ -383,8 +386,12 @@ fn a_part_in_the_wrong_place_gets_the_element_that_it_needs() {
         ("html.figure([html.a(\"https://example.org\", [html.figcaption([])])])", "html.a cannot hold html.figcaption. Put html.figcaption in html.figure."),
         ("html.div([html.colspan(2)])", "html.div cannot hold html.colspan. html.colspan goes in html.td or html.th."),
         ("html.p([html.lazy])", "html.p cannot hold html.lazy. html.lazy goes in html.img."),
-        ("html.div([html.summary([]), html.p([])])", "html.div cannot hold html.summary. html.summary goes in html.details, before its list."),
-        ("html.details(html.summary([]), [html.summary([])])", "html.details cannot hold html.summary. html.summary goes in html.details, before its list."),
+        ("html.div([html.summary([]), html.p([])])", "html.div cannot hold html.summary. html.summary goes in html.details, html.dialog or html.popover, before its list."),
+        ("html.details(html.summary([]), [html.summary([])])", "html.details cannot hold html.summary. html.summary goes in html.details, html.dialog or html.popover, before its list."),
+        ("html.dialog(html.p([]), [])", "html.dialog cannot hold html.p. Take html.p out. Here html.dialog takes html.summary."),
+        ("html.close(\"a\")", "html.close goes in html.dialog or html.popover only, however deep, and closes the one around it."),
+        ("html.section([html.div([html.close(\"a\")])])", "html.close goes in html.dialog or html.popover only, however deep, and closes the one around it."),
+        ("html.popover(html.summary(\"a\"), [html.name(\"b\")])", "html.popover cannot hold html.name. html.name goes in html.details."),
         ("html.details([html.summary([]), html.p([])])", "html.details(summary, children) takes 2 values, and this call has 1. For summary write html.summary(children)."),
         ("html.img(\"#a\")", "html.img(src, alt, attributes) takes 3 values, and this call has 1. For src write a page of the program, an address in quotes as \"https://example.org\", or html.fragment(id). For alt write Alt(String) or Decoration."),
         ("html.details(html.p([]), [])", "html.details cannot hold html.p. Take html.p out. Here html.details takes html.summary."),
@@ -712,7 +719,7 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
         kit.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
         let out = kit.wait_with_output().unwrap();
         let text = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
-        for hidden in ["Inside", "InList", "InTerms", "InTable", "InRow", "FlowContent", "PhrasingContent", "WithLinks", "NoLinks", "WithCaption", "NoCaption", "NoContent", "Around", "InForm", "NoForm", "InButton", "InControl", "InSummary", "InCell", "InDetails"] {
+        for hidden in ["Inside", "InList", "InTerms", "InTable", "InRow", "FlowContent", "PhrasingContent", "WithLinks", "NoLinks", "WithCaption", "NoCaption", "NoContent", "Around", "InForm", "NoForm", "InButton", "InControl", "InSummary", "InCell", "InDetails", "InGroup", "InBox", "NoBox"] {
             assert!(!text.contains(hidden), "aivk {args}\n{text}");
         }
         text
@@ -723,7 +730,7 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
             assert!(text.lines().any(|own| own.trim() == *line), "aivk {args}\n{text}");
         }
     };
-    let card = "view.card goes in before, main and after of Html, and in these elements: a, article, aside, blockquote, dd, details, div, figcaption, figure, footer, header, li, nav, section, td, th";
+    let card = "view.card goes in before, main and after of Html, and in these elements: a, article, aside, blockquote, dd, details, dialog, div, figcaption, figure, footer, header, li, nav, popover, section, td, th";
     let word = "view.word goes in before, main and after of Html, and in every element except these: dl, img, ol, table, tbody, tfoot, thead, tr, ul";
     says("describe view.row", &["public view.row(name String) -> Node", "view.row goes in html.ol or html.ul"]);
     says("describe view.page --signature", &["view.page(rows List(Node))->Html", "view.page takes html.li"]);
@@ -736,10 +743,12 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
     says("teach --library=html", &[
         "html.ELEMENT(List(Node))->Node for each element without a line of its own.",
         "One part, or one text, stands without a list, as in html.p(html.br) and html.p(\"a\").",
-        "html.a takes what its own place takes, except these: a, button, details, figcaption, form, sign_in, sign_out",
+        "html.a takes what its own place takes, except these: a, button, details, dialog, figcaption, form, popover, sign_in, sign_out",
         "html.colspan rowspan go in html.td or html.th",
         "html.img takes html.lazy or html.size",
-        "html.summary goes in html.details, before its list",
+        "html.close goes in the list of html.dialog or html.popover",
+        "html.name goes in html.details",
+        "html.summary goes in html.details, html.dialog or html.popover, before its list",
         "html.button(Act,List(Node))->Node",
         "html.number(Field(Int),String,List(Node))->Node",
         "html.done(Page,String)->Done",

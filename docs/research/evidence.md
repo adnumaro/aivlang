@@ -1266,7 +1266,7 @@ A view that nests its elements closes all of them at the end of the row. In vers
 
 **What is known about the mistake.** Nobody has recorded one in a view. The two authors who wrote a site and a service from the guide made none, so the count below shows how often a mistake is possible and not how often it happens. The only recorded mistakes with brackets are older. In [three first drafts per language](benchmarks.md) all six fee programs in Aiv and Gleam failed because they grouped an expression with parentheses, which the language did not have then.
 
-**The count.** A row of a view is one with a call of `aiv/html`. The sources are the example projects, the `aiv` and `built` blocks of the guide and the programs in `bench`. The guide has a new section with five programs, so its second row leaves those out. The [cases of a page](#cases-of-a-page) came later and are not in this table. With them the examples have 116 such rows, and none ends in more than two either.
+**The count.** A row of a view is one with a call of `aiv/html`. The sources are the example projects, the `aiv` and `built` blocks of the guide and the programs in `bench`. The guide has a new section with five programs, so its second row leaves those out. The [cases of a page](#cases-of-a-page) came later and are not in this table. With them and with [menus and dialogs](#menus-and-dialogs) the examples have 123 such rows, and none ends in more than two either.
 
 | Rows of views | How many | End in 3 or more | End in 4 or more | Open 5 or more at once | At most open | All closers |
 |---|---|---|---|---|---|---|
@@ -1707,13 +1707,13 @@ The rules of the judge are the same for every page, so a view that throws its co
 
 The constructors would also take about 40 names, such as `Form`, `Table` and `Article`, from the types of an application. With a line in a string the compiler does not know the roles. So the Kit checks each line that stands in the source, and a line that is built makes its case fail if no page could have it.
 
-**The same view in other words.** `examples/desk` has 16 cases. We wrote its two views again in three other ways: a table with the button before the form, cards with the form before them, and a list of terms. Each has other elements, another order and other names for its functions. The 16 cases hold each time, and nobody changed them. The first draft of the third way had lost the word `done`, and a case found that before the test was finished.
+**The same view in other words.** `examples/desk` has 18 cases. We wrote its two views again in three other ways: a table with the button before the form, cards with the form before them, and a list of terms. Each has other elements, another order and other names for its functions. The first 16 cases held each time, and nobody changed them. Two came with the [menu and the dialog](#menus-and-dialogs) of the example, which the three other ways then got too. The first draft of the third way had lost the word `done`, and a case found that before the test was finished.
 
 **What the rules let through.** Six planted faults passed the rules of the judge, and the cases named each.
 
 | Fault | Cases that fail |
 |---|---|
-| A sentence in the place of the list of tasks | 2 |
+| A sentence in the place of the list of tasks | 4 |
 | A layout that shows only the first of its parts | 8 |
 | No button for a member, who may use it | 1 |
 | Other words for a field that was refused | 1 |
@@ -1743,6 +1743,35 @@ The program of the judge now has the reader, and compiling it took the judge 0.3
 | `aivk check examples/desk` | 0.03 s | 0.04 s |
 
 **Where it stops.** A case calls the function that builds a page, and not the view that chooses it. It has the forms of everybody. It does not know which form a person had before them, so it does not see that a changed `id` loses what they typed. Nothing says that a page has no case, and nothing has shown yet that an author who has not seen the view writes good ones.
+
+## Menus and dialogs
+
+A [menu or a dialog](../guide/pages/menus-and-dialogs.md) opens in the browser, without a script and without an act. This section says what the Kit writes for it, what a browser does with that and where it stops. An AI agent built and checked this on 28 December 2026.
+
+**What a browser does.** The test takes the pages of `examples/desk` from its own views and opens them in Chromium 160. It presses Enter, Tab and Escape as a keyboard does.
+
+| Step | With the script of the Kit | Without it | Without `commandfor` |
+|---|---|---|---|
+| The menu opens, and Tab goes into it | yes | yes | yes |
+| The dialog in the menu opens, and the focus is on its first button | yes | yes | yes |
+| The page behind the dialog is blocked | yes | yes | no |
+| `html.close` and Escape close the dialog, and the menu stays open | yes | yes | yes |
+| The focus goes back to the button of the dialog | yes | yes | no |
+| Escape closes the menu, and the focus goes back to its button | yes | yes | yes |
+
+The last column stands for a browser before the versions in the guide. We took the attributes out of the page that such a browser does not know. No real one has opened it, and neither has Firefox or Safari.
+
+**While the page changes.** The same test opens the dialog of one task, and then a task of somebody else comes in front of it. The dialog stays open and still asks about the first task. After a refusal it stays open with the reason in it, and after the act it closes together with the menu. Without the script the page that comes back shows both open.
+
+**The name of a dialog.** The first try named the dialog by its button, with `aria-labelledby`. While a dialog is open, nothing outside it takes part, and Chromium then gives the dialog no name. So the Kit writes the words of the button into `aria-label`.
+
+**The `id`.** It has to be the same on the next page, or an open dialog closes. It has to be another one for each row, or a dialog that asks about one task stands open for its neighbour. A number in the order of the page fails when a row comes or goes. So the `id` has the first act in the list and the values that its form fixes, as `dialog::Finish:Boat:Done`. A list without an act gets a number made of its texts and addresses. Two lists can get the same number, by chance or because somebody looks for such a text, and then a button opens the wrong text.
+
+**What a person hears.** The tree of the judge is still the one of Chromium: PAGES. The random pages have menus and dialogs in each other, in tables and beside text, and the comparison opens them all. Two rules came out of it. The words in a closed part belong to no name around it, such as the name of a cell, and a word never goes on from a text into a button.
+
+**What it costs.** A page with 20,000 rows took 10 µs for each row with a dialog, and 3 µs for the same row with a `details`. The dialog takes 320 bytes more of HTML, and 29 more after `gzip`.
+
+**Where it stops.** A menu has no movement with the arrow keys, and no menu opens by a right click or when the pointer is over something. Nothing closes a menu after a time. If the texts of a list without an act change while it is open, it closes. A case and the judge read what a closed part holds, so a case cannot say that something shows only after a press.
 
 ## Forms and acts
 
