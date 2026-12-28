@@ -33,13 +33,16 @@ pub fn learns(root: &Path, learned: &Learned) -> Result<Vec<String>, Diagnostic>
     let held = hold(root)?;
     let before = Forms::read(root)?;
     let mut now = before.clone();
+    // Every one first, so that a fault leaves all of them as they are.
+    let sheets = learned.iter().map(|(name, ways)| Ok((name, sheet(ways)?)));
+    let sheets: Vec<_> = sheets.collect::<Result<_, Diagnostic>>()?;
     let old = form::store::names(root, &LEARNS)?.into_iter().map(|(name, _)| name);
     for name in old.filter(|name| !learned.contains_key(name)) {
         fs::remove_file(own(root, &LEARNS.place(&name, FORM))?)?;
         now = now.with(&format!("learns/{name}"), None);
     }
-    for (name, ways) in learned {
-        let (whole, sheet) = (format!("learns/{name}"), sheet(ways)?);
+    for (name, sheet) in sheets {
+        let whole = format!("learns/{name}");
         if before.iter().all(|(own, old)| own != whole || *old != sheet) {
             held.put(&LEARNS.place(name, FORM), file::write(name, &sheet))?;
             now = now.with(&whole, Some(sheet));
