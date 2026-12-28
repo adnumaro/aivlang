@@ -28,7 +28,7 @@ The result is `build/shop/app.escript`. Copy it to the machine that runs the ser
 | the encryption key | the one that `aiv.toml` names | the operator |
 | the directory of people and roles, unless [they are in the database](access-and-roles.md#people-in-the-database) | `AIV_IDENTITY_FILE` | the operator |
 | the certificate authority of the database, if it is on another machine | `AIV_PG_CA_FILE` | the operator |
-| a [weaker key exchange](#the-connection-to-the-database), only if that database has no better one | `AIV_PG_KEY_EXCHANGE` | the operator |
+| only if it should accept nothing but a [hybrid key exchange](#the-connection-to-the-database): the word `hybrid` | `AIV_PG_KEY_EXCHANGE` | the operator |
 
 None of them belongs in the project. The files can be read only by the user that runs the service.
 
@@ -75,23 +75,19 @@ The connection to a database on another machine has to be encrypted as well, and
 
 Somebody can record this connection today and open the recording when a quantum computer exists. The records in it stay encrypted with [the key](storage-keys-and-audit.md#the-key) of the service. Everything else has only the protection of the connection: the proof of the password, which rows a request reads and when, and how large they are.
 
-So the service and the Kit accept only one *key exchange*, the step in which both sides agree on the keys of a connection. It is `X25519MLKEM768` over TLS 1.3. It joins a usual key exchange with one that was made against quantum computers, and such a pair is called *hybrid*.
-
-PostgreSQL does not offer it by itself. Put this line into its configuration and reload the server:
+Whether that works depends on the *key exchange*, the step in which both sides agree on the keys of a connection. The service and the Kit offer `X25519MLKEM768` before any other. It joins a usual key exchange, called *classical*, with one that was made against quantum computers, and such a pair is called *hybrid*. PostgreSQL does not have it by itself. Put this line into its configuration and reload the server:
 
 ```text postgresql.conf
 ssl_groups = 'X25519MLKEM768:X25519:prime256v1'
 ```
 
-The last two names are what PostgreSQL offers without the line. They stay for the other programs that use the server. The line needs PostgreSQL 18 and OpenSSL 3.5 or later. If the OpenSSL of the server does not know a name in it, PostgreSQL says so in its log. After a reload it goes on with the settings that it had, and it does not start with such a line.
+The last two names are what PostgreSQL has without the line. They stay for the other programs that use the server. The line needs PostgreSQL 18 and OpenSSL 3.5 or later. The Erlang of the service needs that OpenSSL too, and `crypto:info_lib().` in `erl` shows which one it has. If the OpenSSL of the server does not know a name in it, PostgreSQL says so in its log. After a reload it goes on with the settings that it had, and it does not start with such a line.
 
-Without the line, a service does not start, and a command that connects ends with `P440` and changes nothing. Both say what to do. A service with several databases names the variable with the address of the one that refused. If the line goes away while a service runs, the service refuses requests as with any other fault of its database, and `aivk audit` says why.
+Without the line everything works, with a classical key exchange. A command of the operator that connects, such as `aivk deploy`, says so in one line, with what to do. `aivk audit` also names the key exchange of its connection. The word `none` in that place means that the database is on the same machine and the connection has no encryption.
 
-`aivk audit` names the key exchange of its connection. The word `classical` in its place means that a quantum computer could open a recording, and `none` that the database is on the same machine and the connection has no encryption.
+To accept only the hybrid one, set `AIV_PG_KEY_EXCHANGE=hybrid` in the environment of the service and of each command. On a server without the line a service then does not start, and a command that connects ends with `P440` and changes nothing. Both say what to do. A service with several databases names the variable with the address of the one that refused. If the line goes away while the service runs, it refuses requests as with any other fault of its database, and `aivk audit` says why. The variable has no other value.
 
-Some providers of databases do not let anybody change `ssl_groups`. For such a server the operator can accept the risk, with `AIV_PG_KEY_EXCHANGE=classical` in the environment of the service and of each command. The connection then uses TLS 1.3 or 1.2 and still checks the certificate. If the server has the line above, it stays hybrid. The variable has no other value, and no file of the project can say the same.
-
-Look at the server before you set the variable, with `SHOW ssl_groups` in `psql`. The refusal of a server has no signature. So somebody who can change what travels to the database can send one too, although the server has the line.
+Nobody on the way can take the hybrid key exchange away unnoticed. If somebody changes what a client offers, no connection comes of it.
 
 ## Changing the program
 

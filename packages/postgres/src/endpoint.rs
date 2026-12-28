@@ -13,17 +13,20 @@ use rustls::{
 use std::{error::Error, ffi::OsStr, net::Ipv4Addr, path::PathBuf, sync::Arc, time::Duration};
 use tokio_postgres_rustls::MakeRustlsConnect;
 
-/// What an operator reads when a server does not agree to the only key exchange of these clients.
+/// What an operator reads when a server does not have the only key exchange that they accept.
 /// The client of the services has the same words.
-pub const DISAGREED: &str = "PostgreSQL did not agree to the key exchange X25519MLKEM768 over TLS 1.3. Without it, somebody who records this connection today can read it once a quantum computer exists. In postgresql.conf set ssl_groups = 'X25519MLKEM768:X25519:prime256v1' and reload PostgreSQL. That needs PostgreSQL 18 and OpenSSL 3.5 or later. If the server cannot do it, the operator can accept the risk with AIV_PG_KEY_EXCHANGE=classical in the environment of this command.";
-const VALUE: &str = "AIV_PG_KEY_EXCHANGE can only be classical, for a PostgreSQL without X25519MLKEM768. Correct the value or remove the variable.";
+pub const DISAGREED: &str = "PostgreSQL did not agree to the key exchange X25519MLKEM768 over TLS 1.3, and AIV_PG_KEY_EXCHANGE=hybrid accepts no other. In postgresql.conf set ssl_groups = 'X25519MLKEM768:X25519:prime256v1' and reload PostgreSQL. That needs PostgreSQL 18 and OpenSSL 3.5 or later. Or remove the variable. Then somebody who records this connection today can read it once a quantum computer exists.";
+const VALUE: &str =
+    "AIV_PG_KEY_EXCHANGE can only be hybrid. Correct the value or remove the variable.";
+/// What a command says of a connection that works and that a quantum computer could open.
+pub const CLASSICAL: &str = "The connection to PostgreSQL has a classical key exchange. Somebody who records it today can read it once a quantum computer exists. For a hybrid one set ssl_groups = 'X25519MLKEM768:X25519:prime256v1' in postgresql.conf and reload PostgreSQL. That needs PostgreSQL 18 and OpenSSL 3.5 or later. With AIV_PG_KEY_EXCHANGE=hybrid a command accepts no other.";
 
 /// What the environment of a command says about a connection with TLS.
 #[derive(Debug)]
 pub struct Trust {
     ca: PathBuf,
-    /// The operator allows the key exchanges that a quantum computer breaks.
-    classical: bool,
+    /// The operator accepts no key exchange that a quantum computer breaks.
+    hybrid: bool,
 }
 
 impl Trust {
@@ -36,10 +39,10 @@ impl Trust {
 
     fn new(ca: PathBuf, exchange: Option<&OsStr>) -> Result<Self, &'static str> {
         match exchange {
-            Some(value) if value != "classical" => Err(VALUE),
+            Some(value) if value != "hybrid" => Err(VALUE),
             _ => Ok(Self {
                 ca,
-                classical: exchange.is_some(),
+                hybrid: exchange.is_some(),
             }),
         }
     }
@@ -50,7 +53,7 @@ struct Tls {
     /// It remembers which key exchange the server chose.
     chosen: Arc<ClientSessionMemoryCache>,
     server: ServerName<'static>,
-    classical: bool,
+    hybrid: bool,
 }
 
 pub struct Endpoint {
@@ -69,7 +72,7 @@ impl Endpoint {
         let client = self
             .config
             .connect(tls.connector.clone())
-            .map_err(|error| (!tls.classical && disagreed(&error)).then_some(DISAGREED))?;
+            .map_err(|error| (tls.hybrid && disagreed(&error)).then_some(DISAGREED))?;
         Ok(match tls.chosen.kx_hint(&tls.server) {
             Some(NamedGroup::X25519MLKEM768) => (client, "X25519MLKEM768"),
             _ => (client, "classical"),
@@ -122,11 +125,11 @@ fn tls(host: &str, trust: &Trust) -> Option<Tls> {
     if roots.is_empty() {
         return None;
     }
-    // Whoever records a connection today must not read it with a quantum computer later.
+    // The hybrid key exchange comes first among the ones that rustls offers.
     let mut provider = default_provider();
     let newest = [&rustls::version::TLS13];
     let mut versions = rustls::DEFAULT_VERSIONS;
-    if !trust.classical {
+    if trust.hybrid {
         provider.kx_groups = vec![X25519MLKEM768];
         versions = &newest;
     }
@@ -141,7 +144,7 @@ fn tls(host: &str, trust: &Trust) -> Option<Tls> {
         connector: MakeRustlsConnect::new(config),
         chosen,
         server: ServerName::try_from(host.to_owned()).ok()?,
-        classical: trust.classical,
+        hybrid: trust.hybrid,
     })
 }
 
@@ -244,11 +247,11 @@ mod tests {
     }
 
     #[test]
-    fn only_one_value_allows_another_key_exchange_and_both_clients_say_the_same() {
+    fn only_one_value_insists_and_both_clients_say_the_same() {
         let new = |value: Option<&str>| Trust::new("/ca.pem".into(), value.map(OsStr::new));
-        assert!(!new(None).unwrap().classical);
-        assert!(new(Some("classical")).unwrap().classical);
-        for value in ["", "Classical", "classical ", "hybrid", "X25519"] {
+        assert!(!new(None).unwrap().hybrid);
+        assert!(new(Some("hybrid")).unwrap().hybrid);
+        for value in ["", "Hybrid", "hybrid ", "classical", "X25519"] {
             assert_eq!(new(Some(value)).unwrap_err(), VALUE);
         }
         for words in [DISAGREED, VALUE] {

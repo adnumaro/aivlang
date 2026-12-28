@@ -6,15 +6,16 @@ mod projects;
 use std::{
     fs::{self, File},
     io::{BufRead, BufReader, Read, Write},
-    net::TcpStream,
+    net::{Shutdown, TcpListener, TcpStream},
     os::unix::fs::PermissionsExt,
     path::Path,
     process::{Command, Stdio},
+    sync::atomic::{AtomicUsize, Ordering::Relaxed},
     thread,
     time::{Duration, Instant},
 };
 
-/// The line that an operator adds to the configuration of PostgreSQL.
+/// The value that an operator gives to a setting of PostgreSQL.
 const GROUPS: &str = "X25519MLKEM768:X25519:prime256v1";
 /// What a service says about every other fault of its database.
 const UNAVAILABLE: &str = "Aiv ledger unavailable. Check ownership, integrity and storage.\n";
@@ -153,6 +154,47 @@ fn certificates(dir: &Path) {
     assert!(made.status.success(), "{made:?}");
 }
 
+/// How often a server behind a relay chose X25519.
+static CHOSEN: AtomicUsize = AtomicUsize::new(0);
+
+/// Stand on the way to a server. With `change`, the hybrid group in the hello of a client becomes
+/// one that nobody knows.
+fn relay(server: &str, change: bool) -> String {
+    fn pump(mut from: TcpStream, mut to: TcpStream, change: bool) {
+        let mut bytes = vec![0; 65536];
+        while let Ok(size @ 1..) = from.read(&mut bytes) {
+            let data = &mut bytes[..size];
+            let hello = data[0] == 0x16;
+            for at in 1..size {
+                if hello && change && data[at - 1..=at] == [0x11, 0xec] {
+                    data[at - 1..=at].fill(0x5a);
+                }
+            }
+            // The field of a server with its key, or with the wish for another key of the client.
+            let own = [[0, 0x33, 0, 0x24, 0, 0x1d], [0, 0x33, 0, 2, 0, 0x1d]];
+            if hello && data.windows(6).any(|six| own.iter().any(|own| own == six)) {
+                CHOSEN.fetch_add(1, Relaxed);
+            }
+            if to.write_all(data).is_err() {
+                break;
+            }
+        }
+        let _ = to.shutdown(Shutdown::Both);
+    }
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port().to_string();
+    let server = format!("127.0.0.1:{server}");
+    thread::spawn(move || {
+        for client in listener.incoming() {
+            let (client, server) = (client.unwrap(), TcpStream::connect(&server).unwrap());
+            let ends = (client.try_clone().unwrap(), server.try_clone().unwrap());
+            thread::spawn(move || pump(ends.0, ends.1, change));
+            thread::spawn(move || pump(server, client, false));
+        }
+    });
+    port
+}
+
 impl Drop for Cluster {
     fn drop(&mut self) {
         let _ = Command::new("docker")
@@ -245,12 +287,13 @@ fn scram_parameters_transactions_and_verified_tls() {
     probe("tls");
 }
 
-/// Whoever records the traffic with the database today must not read it with a quantum computer
-/// later. PostgreSQL offers no hybrid key exchange by itself, so both clients refuse it and say
-/// both repairs: the setting of the server, and the variable of an operator who cannot change it.
+/// Whoever records the traffic with the database today should not read it with a quantum computer
+/// later. Both clients agree to the hybrid key exchange wherever the server has it. PostgreSQL does
+/// not have it by itself. Then everything works, a command says once what that means, and only an
+/// operator who insists is refused.
 #[test]
 #[ignore = "requires Docker and disposable PostgreSQL 19"]
-fn both_clients_agree_only_the_hybrid_key_exchange() {
+fn both_clients_prefer_the_hybrid_key_exchange() {
     let dir = projects::example("booking");
     let root = dir.path();
     let db = Cluster::start();
@@ -314,19 +357,24 @@ fn both_clients_agree_only_the_hybrid_key_exchange() {
         (out.status.code(), said)
     };
     let tls = [("AIV_PG_CA_FILE", ours.as_str())];
-    let classical = [tls[0], ("AIV_PG_KEY_EXCHANGE", "classical")];
+    let hybrid = [tls[0], ("AIV_PG_KEY_EXCHANGE", "hybrid")];
     let repaired = |(code, said): (Option<i32>, String), expected: i32| {
         assert_eq!(code, Some(expected), "{said}");
-        for repair in [
-            "ssl_groups = 'X25519MLKEM768:",
-            "AIV_PG_KEY_EXCHANGE=classical",
-        ] {
+        for repair in ["ssl_groups = 'X25519MLKEM768:", "remove the variable"] {
             assert!(said.contains(repair), "{said}");
         }
     };
     let works = |trust: &[(&str, &str)], exchange: &str| {
+        let told = "has a classical key exchange";
+        let (code, said) = run(&port, &["audit"], trust);
+        let times = usize::from(exchange == "classical");
+        assert_eq!(
+            (code, said.matches(told).count()),
+            (Some(0), times),
+            "{said}"
+        );
         let (code, said) = run(&port, &["audit", "--json"], trust);
-        assert_eq!(code, Some(0), "{said}");
+        assert_eq!((code, said.lines().count()), (Some(0), 1), "{said}");
         assert!(
             said.contains(&format!("\"key_exchange\":\"{exchange}\"")),
             "{said}"
@@ -349,11 +397,14 @@ fn both_clients_agree_only_the_hybrid_key_exchange() {
     };
 
     // As PostgreSQL comes.
-    refused(&tls);
-    let (code, said) = run(&port, &["deploy"], &classical);
-    assert_eq!(code, Some(0), "{said}");
-    works(&classical, "classical");
-    for value in ["", "Classical", "X25519"] {
+    refused(&hybrid);
+    let (code, said) = run(&port, &["deploy"], &tls);
+    assert!(
+        code == Some(0) && said.contains("ssl_groups = 'X25519MLKEM768:"),
+        "{said}"
+    );
+    works(&tls, "classical");
+    for value in ["", "Hybrid", "classical"] {
         for args in ["audit", "serve"] {
             let (code, said) = run(&port, &[args], &[tls[0], ("AIV_PG_KEY_EXCHANGE", value)]);
             assert!(
@@ -362,12 +413,23 @@ fn both_clients_agree_only_the_hybrid_key_exchange() {
             );
         }
     }
-    // With the setting, and then the variable takes nothing away.
     db.set("ssl_groups", GROUPS);
     works(&tls, "X25519MLKEM768");
-    works(&classical, "X25519MLKEM768");
+    works(&hybrid, "X25519MLKEM768");
+    // Whoever takes the hybrid group out of a hello gets the server to choose another one. The
+    // client notices it, and no connection comes of it.
+    let (code, said) = run(&relay(&port, false), &["audit", "--json"], &tls);
+    assert!(code == Some(0) && said.contains("X25519MLKEM768"), "{said}");
+    let changed = relay(&port, true);
+    assert_eq!(CHOSEN.swap(0, Relaxed), 0);
+    let (code, said) = run(&changed, &["audit"], &tls);
+    assert!(code == Some(1) && said.contains("P402"), "{said}");
+    assert_ne!(CHOSEN.swap(0, Relaxed), 0);
+    let ended = (Some(74), UNAVAILABLE.to_owned());
+    assert_eq!(run(&changed, &["serve"], &tls), ended);
+    assert_ne!(CHOSEN.load(Relaxed), 0);
     // A service that runs goes on when its server changes its mind, and tells nobody why.
-    let mut service = kit(&port, &["serve"], &tls).spawn().unwrap();
+    let mut service = kit(&port, &["serve"], &hybrid).spawn().unwrap();
     let mut address = String::new();
     BufReader::new(service.stdout.as_mut().unwrap())
         .read_line(&mut address)
@@ -399,7 +461,7 @@ fn both_clients_agree_only_the_hybrid_key_exchange() {
     assert!(said.is_empty(), "{}", String::from_utf8_lossy(&said));
     // Another fault keeps its own answer.
     for (port, ca) in [(port.as_str(), &another), ("1", &ours)] {
-        let trust = [("AIV_PG_CA_FILE", ca.as_str())];
+        let trust = [("AIV_PG_CA_FILE", ca.as_str()), hybrid[1]];
         let (code, said) = run(port, &["audit"], &trust);
         assert!(
             code == Some(1) && said.contains("P402") && !said.contains("ssl_groups"),
@@ -411,8 +473,8 @@ fn both_clients_agree_only_the_hybrid_key_exchange() {
     works(&[], "none");
     // The hybrid group needs TLS 1.3.
     db.set("ssl_max_protocol_version", "TLSv1.2");
-    refused(&tls);
-    works(&classical, "classical");
+    refused(&hybrid);
+    works(&tls, "classical");
 }
 
 /// Each server has a first connection of its own. So the second one can refuse although the first
@@ -461,6 +523,7 @@ fn a_service_with_several_databases_names_the_one_that_refuses() {
             .env("AIV_PRIVATE_TERMS", "none")
             .env("AIV_DOCUMENTS_KEY", "7".repeat(64))
             .env("AIV_PG_CA_FILE", root.join("ca.pem"))
+            .env("AIV_PG_KEY_EXCHANGE", "hybrid")
             .env("AIV_IDENTITY_FILE", &people)
             .env("AIV_SHARD", "east")
             .env("AIV_ADMIN_DATABASE_URL", address(&east, "installer"))

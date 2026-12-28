@@ -131,8 +131,8 @@ fn url_name(admin: bool) -> &'static str {
     }
 }
 
-/// A server that does not agree to the hybrid key exchange, or a wrong value in the variable that
-/// allows another one.
+/// A server without the hybrid key exchange on which the operator insists, or another value in the
+/// variable that says so.
 fn exchange(why: &'static str) -> Diagnostic {
     Diagnostic::project("P440", why)
 }
@@ -166,9 +166,16 @@ fn connected(admin: bool, role: &str) -> Result<(Client, &'static str)> {
     )
 }
 
+/// A classical key exchange is no fault, so a command goes on and says once what it means.
+static TOLD: std::sync::Once = std::sync::Once::new();
+
 fn connect_url(admin: bool, role: &str, url: &str) -> Result<(Client, &'static str)> {
     let trust = endpoint::Trust::from_env().map_err(exchange)?;
-    connect_with_roots(admin, role, url, trust.as_ref())
+    let (client, agreed) = connect_with_roots(admin, role, url, trust.as_ref())?;
+    if agreed == "classical" {
+        TOLD.call_once(|| show::warn(endpoint::CLASSICAL.into()));
+    }
+    Ok((client, agreed))
 }
 
 fn connect_with_roots(
@@ -1173,6 +1180,9 @@ impl Target {
     }
 
     pub fn audit(&self, app: &Checked, deep: bool, active: bool, machine: bool) -> Result<()> {
+        if machine {
+            TOLD.call_once(|| ()); // The report has a field for it.
+        }
         if !app.shards().is_empty() && std::env::var_os("AIV_SHARD").is_none() {
             let mut report = self.observe_cluster(app, deep, active)?;
             if machine {
