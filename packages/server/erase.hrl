@@ -187,7 +187,7 @@ erase_close(Name, Whom, Number, Days) ->
             {seal_state(Keys), erase_hex(Holder)} =:= {open, list_to_binary(Number)} orelse throw({aiv_refused, moved}),
             Ends = erase_now(Conn) + 86400 * list_to_integer(Days),
             erase_store(Conn, Schema, Seal, [{Holder, Row, seal_ends(Holder, Keys, Ends)}]),
-            erase_tokens(Conn, Schema, Seal, [Holder]),
+            erase_tokens(Conn, Schema, Seal, erase_persons([Holder])),
             #{ends => erase_day(Ends)}
         end)
     end).
@@ -230,16 +230,17 @@ erase_store(Conn, Schema, Seal, Changes) ->
         end
     end).
 
-erase_each([], _) -> ok;
-erase_each(All, Fun) ->
-    {Some, Rest} = case length(All) > ?ERASE_MANY of true -> lists:split(?ERASE_MANY, All); false -> {All, []} end,
-    Fun(Some),
-    erase_each(Rest, Fun).
+erase_each(All, Fun) -> lists:foreach(Fun, erase_split(All)).
+
+erase_split([]) -> [];
+erase_split(All) when length(All) =< ?ERASE_MANY -> [All];
+erase_split(All) -> {Some, Rest} = lists:split(?ERASE_MANY, All), [Some | erase_split(Rest)].
 
 %% Their tokens, and every session of a browser whose token is gone. Nobody can find those later: a
 %% session has the digest of its token, and only the row of the token says whose it is.
-erase_tokens(Conn, Schema, Seal, Holders) ->
-    erase_each(erase_persons(Holders), fun(Some) ->
+erase_tokens(_, _, _, []) -> ok;
+erase_tokens(Conn, Schema, Seal, Persons) ->
+    erase_each(Persons, fun(Some) ->
         pg_query(Conn, <<"DELETE FROM ", Schema/binary, ".tokens WHERE person=ANY($1::bytea[])">>, [Some])
     end),
     #{rows := [[There]]} = pg_query(Conn, <<"SELECT pg_catalog.to_regclass($1) IS NOT NULL">>, [<<Schema/binary, ".sessions">>]),
@@ -314,9 +315,13 @@ erase_keys(Conn, Ns, Schema, Mode, Given) ->
     Opened = [{Holder, Row, seal_kept(Own, Holder, Row)} || [Holder, Row] <- Rows],
     Gone = [{Holder, Row, seal_erased(Holder, Keys, 1, map_get(Holder, Given))} || {Holder, Row, Keys} <- Opened, Keys =/= closed,
             case seal_state(Keys) of {erased, _, _} -> false; {ends, When} -> Mode =:= "again" orelse When =< Now; open -> Mode =:= "again" end],
-    pg_query(Conn, <<"LOCK TABLE ", Schema/binary, ".contract IN ACCESS EXCLUSIVE MODE">>, []),
-    erase_store(Conn, Schema, Seal, Gone),
-    erase_tokens(Conn, Schema, Seal, [Holder || {Holder, _, _} <- Gone]),
+    Gone =:= [] orelse begin
+        %% Whoever waits for this lock holds up every request that comes after it.
+        pg_query(Conn, <<"SET LOCAL lock_timeout = '1s'">>, []),
+        try pg_query(Conn, <<"LOCK TABLE ", Schema/binary, ".contract IN ACCESS EXCLUSIVE MODE">>, [])
+        catch error:_ -> throw({aiv_refused, busy}) end,
+        erase_store(Conn, Schema, Seal, Gone)
+    end,
     {Seal, #{erased => length(Gone), missing => map_size(Given) - length(Rows),
              lost => [people_where(<<"keys">>, [Holder]) || {Holder, _, closed} <- Opened]}}.
 
@@ -324,10 +329,6 @@ erase_rows(Conn, Schema, Holders) ->
     Ask = fun(Some) -> #{rows := Rows} = pg_query(Conn, <<
         "SELECT k.holder, k.sealed FROM ", Schema/binary, ".keys AS k WHERE k.holder=ANY($1::bytea[])">>, [Some]), Rows end,
     lists:append([Ask(Some) || Some <- erase_split(Holders)]).
-
-erase_split([]) -> [];
-erase_split(All) when length(All) =< ?ERASE_MANY -> [All];
-erase_split(All) -> {Some, Rest} = lists:split(?ERASE_MANY, All), [Some | erase_split(Rest)].
 
 %% Everything else of whoever is erased. Nobody can open it any more, so nobody notices a difference
 %% between before this and after it, and it can run again from its beginning.
@@ -347,11 +348,8 @@ erase_rest(Ns, Schema, Seal) ->
             Done = [Holder || Holder <- Left, not is_map_key(Holder, Still), is_integer(Waited)],
             pg_migrate(Ns, fun(Conn, _, _) ->
                 #{people := Own} = Now = erase_opened(Conn, Ns),
-                erase_store(Conn, Schema, Now, [begin
-                    Keys = seal_kept(Own, Holder, Row),
-                    {erased, 1, At} = seal_state(Keys),
-                    {Holder, Row, seal_erased(Holder, Keys, 2, At)}
-                end || [Holder, Row] <- erase_rows(Conn, Schema, Done)])
+                erase_store(Conn, Schema, Now, [{Holder, Row, seal_erased(Holder, Keys, 2, At)} || [Holder, Row] <- erase_rows(Conn, Schema, Done),
+                                                Keys <- [seal_kept(Own, Holder, Row)], Keys =/= closed, {erased, 1, At} <- [seal_state(Keys)]])
             end),
             #{versions => Versions, unread => Unread, left => length(Left) - length(Done), waited => Waited}
     end.
@@ -427,7 +425,7 @@ erase_again(Conn, Schema, Seal, Requests) ->
 %% Their number goes from every other table. In the history of the roles a mark that everybody shares
 %% takes its place, because what happened stays.
 erase_tables(Conn, Schema, Seal, Persons) ->
-    erase_tokens(Conn, Schema, Seal, [seal_person(Person) || Person <- Persons]),
+    erase_tokens(Conn, Schema, Seal, Persons),
     erase_each(Persons, fun(Some) ->
         [pg_query(Conn, <<"DELETE FROM ", Schema/binary, ".", Table/binary, " WHERE person=ANY($1::bytea[])">>, [Some]) || Table <- [<<"people">>, <<"grants">>]],
         Gone = maps:from_keys(Some, true),
@@ -436,6 +434,16 @@ erase_tables(Conn, Schema, Seal, Persons) ->
             erase_marks(Conn, Schema, Seal, Part, Gone, Rows)
         end, ok) || Part <- people_parted(Conn, Schema)]
     end).
+
+%% Of these records without an owner, the ones whose last owner is erased. The mark in the history says it. If
+%% somebody has only taken the row out of `grants`, the last owner stands there with their number.
+erase_owned(_, _, _, []) -> [];
+erase_owned(Conn, Schema, Seal, Entities) ->
+    #{rows := Rows} = pg_query(Conn, <<
+        "SELECT DISTINCT ON (h.entity_key) ", (people_columns(<<"grant_history">>))/binary, " FROM ", Schema/binary, ".grant_history AS h "
+        "WHERE h.entity_key=ANY($1::bytea[]) AND h.role=3 ORDER BY h.entity_key, h.at DESC"
+    >>, [Entities]),
+    [Entity || [_, Entity, ?ERASE_MARK | _] = Row <- Rows, people_open(<<"grant_history">>, Seal, Row) =/= invalid].
 
 erase_marks(Conn, Schema, Seal, Part, Gone, Rows) ->
     Mark = fun(Person) -> case Gone of #{Person := _} -> ?ERASE_MARK; _ -> Person end end,

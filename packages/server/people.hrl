@@ -228,12 +228,13 @@ people_passed(Ns, Seal, #{tag := Tag, about := About} = K, Key, Who, Keys) ->
                 {_, _, _, Parts} = people_head(Seal, K, Key, Row),
                 Whose = #{Field => Holder || {[Holder], Names, _} <- Parts, Field <- Names},
                 [throw({aiv_refused, {lost, people_where(<<"keys">>, [Holder])}}) || _ := Holder <- Whose, not is_map_key(Holder, All)],
-                Stands = fun(Holder) -> case map_get(Holder, Now) of erased -> gone; {ends, _} -> leaving; _ -> here end end,
-                %% A record that went with somebody is not there, whoever has a role on it.
-                [throw({aiv_refused, Stands(Holder)}) || Field <- people_going(K), #{Field := Holder} <- [Whose], Stands(Holder) =/= here],
+                %% A record that went with somebody is not there, whoever has a role on it. If they are only
+                %% closed it can come back.
+                people_went(K, Parts, Now) andalso throw({aiv_refused, case people_went(K, Parts, All) of true -> gone; false -> leaving end}),
                 {#{<<"value">> := Value} = Command, _} = pg_auth_frame(Keyed, Row),
                 %% What is about somebody who is closed stays theirs.
-                Theirs = lists:sort([Field || Field := owner <- About, #{Field := Holder} <- [Whose], Holder =/= element(1, Me), Stands(Holder) =/= leaving]),
+                Theirs = lists:sort([Field || Field := owner <- About, #{Field := Holder} <- [Whose], Holder =/= element(1, Me),
+                                              case Now of #{Holder := {ends, _}} -> false; _ -> true end]),
                 Passing = [Field || Field <- Theirs, map_get(Field, Value) =/= null],
                 case Theirs of
                     [First | _] when Passing =/= [] ->
@@ -598,12 +599,15 @@ people_head(Seal, #{tag := Tag}, Key, [Request, Entity, Revision, Frame]) ->
 %% needed of a record that this person does not get in any case, so nobody is asked for either.
 people_needs(#{kind := Kind, role := Role, clear := Clear, parts := Parts}, Want) ->
     #{roles := Roles, reads := Most, says := When, least := Least, operated := Operated} = K = kind(Kind),
-    Gets = case Role of denied -> Most =:= public andalso Clear; _ -> Want =:= whole orelse Want =:= none orelse people_height(Role) >= people_height(Most) end,
+    Gets = case Role of denied -> Most =:= public andalso Clear; _ -> lists:member(Want, [whole, none, keys]) orelse people_height(Role) >= people_height(Most) end,
     Tries = Want =:= page andalso Operated andalso people_height(Role) >= Least,
-    Fields = [Field || Field := Lowest <- Roles,
-              Want =:= whole orelse Tries orelse Want =/= none andalso people_field(Role, Lowest) orelse Role =:= denied andalso is_map_key(Field, When)],
+    Reads = [Field || Field := Lowest <- Roles, people_field(Role, Lowest)],
+    Fields = [Field || Field := _ <- Roles, Want =:= whole orelse Tries orelse not lists:member(Want, [none, keys]) andalso lists:member(Field, Reads)
+                                            orelse Role =:= denied andalso is_map_key(Field, When)],
+    %% The number of a record depends on whether somebody is closed about whom this person would read a field.
+    Asks = Fields ++ people_going(K) ++ case Want of keys -> Reads; _ -> [] end,
     case Gets andalso Parts =/= [] of
-        true -> {Fields, [Holder || {Holders, Names, _} <- Parts, people_any(Names, Fields ++ people_going(K)), Holder <- Holders]};
+        true -> {Fields, [Holder || {Holders, Names, _} <- Parts, people_any(Names, Asks), Holder <- Holders]};
         false -> {none, []}
     end.
 
@@ -613,15 +617,22 @@ people_any(Names, Fields) -> lists:any(fun(Name) -> lists:member(Name, Fields) e
 people_going(#{whom := nobody}) -> [];
 people_going(#{whom := Whom, about := About}) -> [Field || Field := Whose <- About, Whose =:= Whom].
 
+%% Whether the whole record went with somebody: nobody who is there has the part with these fields. The end
+%% of an erasure and other keys after a leak leave them about nobody, and a record that is there never has
+%% one of them so, because whoever stores it needs the key of that person.
+people_went(K, Parts, Holders) ->
+    Going = people_going(K),
+    lists:any(fun({Own, Names, _}) ->
+        people_any(Names, Going) andalso not lists:any(fun(Holder) -> people_there(map_get(Holder, Holders)) end, Own)
+    end, Parts).
+
 %% The record with the fields that the answer needs. If somebody is closed or erased, what was about them
 %% says nothing, and a record that was about them as a whole is not there. If the row of somebody is
 %% missing or does not open, that is no erasure: the record is not shown, and nobody writes over it.
 people_filled(_, Record, {none, []}) -> [Record#{value => #{}}];
 people_filled(#{holders := All, stored := Stored} = Seal, #{kind := Kind, frame := Frame, parts := Parts} = Record, {Fields, Needed}) ->
     #{shape := {record, _, _, Typed}} = K = kind(Kind),
-    Going = people_going(K),
-    Gone = fun() -> [] =/= [Holder || {Holders, Names, _} <- Parts, people_any(Names, Going), Holder <- Holders, not people_there(map_get(Holder, All))] end,
-    case lists:all(fun(Holder) -> is_map_key(Holder, All) end, Needed) andalso not Gone() of
+    case lists:all(fun(Holder) -> is_map_key(Holder, All) end, Needed) andalso not people_went(K, Parts, All) of
         false -> [];
         true ->
             %% A field that no part names came after this version, and it can be missing.
@@ -787,8 +798,8 @@ people_apply({What, Kind, Place, After, Limit}, _, Digest, Live) when What =:= l
     {Records, Next} = people_page(What, kind(Kind), Place, After, Limit, Digest, Live, page),
     {#{<<"items">> => [people_raw(Record) || Record <- Records], <<"next">> => Next}, read};
 people_apply({keys, What, Kind, Place, After, Limit}, _, Digest, Live) ->
-    {Records, Next} = people_page(What, kind(Kind), Place, After, Limit, Digest, Live, none),
-    Items = [#{<<"key">> => Key, <<"version">> => gate_number(Role, Seen)} || #{key := Key, role := Role, seen := Seen} <- Records],
+    {Records, Next} = people_page(What, kind(Kind), Place, After, Limit, Digest, Live, keys),
+    Items = [#{<<"key">> => Key, <<"version">> => people_version(Record)} || #{key := Key} = Record <- Records],
     {#{<<"items">> => Items, <<"next">> => Next}, read};
 %% Everybody whom the service knows may create a record of their own, in a record that they see.
 %% Whoever creates one in a record without owning it writes there. How many is no right.
@@ -954,15 +965,17 @@ people_ref(Seal, Ns, #{name := Kind}, Key, #{refers := Refers}) -> gate_ref(Seal
 %% Whoever sends a request again gets the receipt of the first time, also if the same one would be
 %% refused now. PostgreSQL finds it by its id, because the number that they sent can still be the one
 %% of the last version.
-people_repeated(Live, Request, Id, Role, Ask, Refusal) ->
+people_repeated(Live, Request, Id, Role, V, Ask, Refusal) ->
     case people_receipt(Live, Request) of
         {#{<<"key">> := Key, <<"seen">> := Seen} = Then, Texts} ->
             people_again(Then, Texts, Ask),
-            {people_done(Id, Key, gate_number(Role, Seen)), replay};
+            {people_done(Id, Key, Role, Seen, V), replay};
         _ -> throw(Refusal)
     end.
 
-people_done(Id, Key, Number) -> #{<<"commit">> => true, <<"id">> => Id, <<"key">> => Key, <<"version">> => Number}.
+%% What was left out of the record that they have read, with the number `V`, is left out of the next one.
+people_done(Id, Key, Role, Seen, V) ->
+    #{<<"commit">> => true, <<"id">> => Id, <<"key">> => Key, <<"version">> => gate_number(Role, Seen) + V - V rem ?PEOPLE_AWAY}.
 
 %% Change one record: look at it, find out what it becomes, and store that if everything that
 %% it rests on is still as it was. No lock waits for code of the program. If something has
@@ -976,13 +989,12 @@ people_changes(#{name := Kind, operated := Operated} = K, Key, Id, V, Ask, Ns, D
         _ -> Operated andalso throw(aiv_invalid)
     end,
     {Self, Found} = people_load(Live, Digest, lists:usort([{Kind, Key} | people_named(Ask, Kind)]), whole),
-    #{role := Role, seen := Before} = Record = people_role_on(Found, {Kind, Key}),
+    #{role := Role} = Record = people_role_on(Found, {Kind, Key}),
     gate_require(people_writes(Record)),
     Request = gate_named(Seal, [<<"change">>, people_name(K, Key), maps:get(refers, Self), <<V:64>>, Id]),
-    Again = fun(Refusal) -> people_repeated(Live, Request, Id, Role, Ask, Refusal) end,
+    Again = fun(Refusal) -> people_repeated(Live, Request, Id, Role, V, Ask, Refusal) end,
     try gate_fresh(V =:= people_version(Record)), people_changed(K, Record, Request, Ask, Ns, Self, Found, Digest, Live) of
-        %% What was left out of the record that they have read is left out of the next one.
-        {1, Seen} -> {people_done(Id, Key, gate_number(Role, Seen) + V - gate_number(Role, Before)), commit};
+        {1, Seen} -> {people_done(Id, Key, Role, Seen, V), commit};
         {2, _} when Tries > 1 -> people_changes(K, Key, Id, V, Ask, Ns, Digest, Live, Tries - 1);
         %% Nothing is written, and that is known.
         {2, _} -> throw(aiv_changed);
@@ -1327,7 +1339,7 @@ people_create(#{name := Kind, created := Built} = K, Id, Ask, Ns, Digest, {postg
     Built =:= (element(1, Ask) =:= input) orelse throw(aiv_invalid),
     {#{refers := Refers} = Self, Found} = people_load(Live, Digest, lists:usort(people_named(Ask, Kind)), whole),
     Request = gate_named(Seal, [<<"create">>, maps:get(tag, K), Refers, Id]),
-    Again = fun(Refusal) -> people_repeated(Live, Request, Id, owner, Ask, Refusal) end,
+    Again = fun(Refusal) -> people_repeated(Live, Request, Id, owner, 0, Ask, Refusal) end,
     try people_made(K, Id, Ask, Ns, Self, Found, Request, Digest, Live) of
         {1, Command} -> {receipt(Command), commit};
         {2, _} when Tries > 1 -> people_create(K, Id, Ask, Ns, Digest, Live, Tries - 1);
@@ -1670,9 +1682,10 @@ people_answer(Conn, Schema, Seal, Others, Rows) ->
         end || Field := _ <- Value}
     end || [_, Entity | _] = Row <- Rows],
     {Wished, _} = people_wished(Ask, Schema, Seal, lists:usort([Wish || Plan <- Plans, _ := {Sort, _} = Wish <- Plan, Sort =/= holder])),
-    Found = #{Wish => case One of {Holder, {ends, Own}} -> {Holder, Own}; _ -> One end || Wish := One <- Wished},
-    %% Without its owner nobody can say whom the field is about. That is damage, and no erasure.
-    [throw({aiv_unreadable, [<<(people_where(<<"grants">>, [Entity]))/binary, " AND role=3">>]}) || {owner, Entity} := none <- Found],
+    Missing = [Entity || {owner, Entity} := none <- Wished],
+    %% Without its owner nobody can say whom the field is about. That is damage, unless the last one is erased.
+    [throw({aiv_unreadable, [<<(people_where(<<"grants">>, [Entity]))/binary, " AND role=3">>]}) || Entity <- Missing -- erase_owned(Conn, Schema, Seal, Missing)],
+    Found = #{Wish => case One of {Holder, {ends, Own}} -> {Holder, Own}; none -> {none, erased}; _ -> One end || Wish := One <- Wished},
     Holders = maps:merge(Known, maps:from_list([Holder || _ := {_, _} = Holder <- Found])),
     ByRequest = maps:from_list(lists:zip([Request || [Request | _] <- Rows], Plans)),
     {From, Seal#{holders => Holders}, fun(#{<<"value">> := Value} = Command, _) ->

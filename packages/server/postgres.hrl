@@ -685,29 +685,31 @@ pg_renew(Conn, Ns, Schema, Former) ->
 
 %% PostgreSQL writes the table `keys` anew. A row that got other contents stays in the file of its table
 %% until something needs the place, and the old row of somebody opens what was about them. Every request
-%% waits meanwhile. The answer is for how many milliseconds, or `busy` if the old rows are still there:
-%% somebody reads the tables for longer, such as a backup, or an older transaction could still see them.
-pg_compact(Pool, Schema) -> pg_compact(Pool, Schema, 5).
+%% waits meanwhile. The answer is for how many milliseconds, or `busy` if an old row can still be there,
+%% because somebody reads the database for longer, such as a backup.
+pg_compact(Pool, Schema) ->
+    #{rows := [[Now]]} = pg_query(Pool, <<"SELECT pg_catalog.pg_current_xact_id()::xid::text">>, []),
+    pg_compact(Pool, Schema, Now, 5).
 
-pg_compact(_, _, 0) -> busy;
-pg_compact(Pool, Schema, Tries) ->
+pg_compact(_, _, _, 0) -> busy;
+pg_compact(Pool, Schema, Now, Tries) ->
     Once = fun(Conn) ->
-        Run = fun(Sql, Mode) -> pg_execute(Conn, none, Sql, [], Mode) end,
+        Run = fun(Sql, Params, Mode) -> pg_execute(Conn, none, Sql, Params, Mode) end,
         %% Whoever waits for this lock holds up every request that comes after it.
-        Run(<<"SET lock_timeout = '1s'">>, more),
+        Run(<<"SET lock_timeout = '1s'">>, [], more),
         Start = erlang:monotonic_time(millisecond),
-        Run(<<"VACUUM (FULL) ", Schema/binary, ".keys">>, more),
+        Run(<<"VACUUM (FULL) ", Schema/binary, ".keys">>, [], more),
         Waited = erlang:monotonic_time(millisecond) - Start,
-        #{rows := [[Clean]]} = Run(<<
-            "SELECT c.reltuples <= (SELECT pg_catalog.count(*) FROM ", Schema/binary, ".keys)::real FROM pg_catalog.pg_class AS c "
-            "WHERE c.oid=pg_catalog.to_regclass('", Schema/binary, ".keys')"
-        >>, more),
-        Run(<<"SET lock_timeout = '0'">>, done),
-        true = Clean,
+        %% It keeps every row that an older transaction could still see, and does not say so. But it writes
+        %% down the first transaction from which on it has kept any, and all the changes lie before `Now`.
+        #{rows := [[true]]} = Run(<<
+            "SELECT pg_catalog.age($1::text::xid)>=pg_catalog.age(relfrozenxid) FROM pg_catalog.pg_class WHERE oid=pg_catalog.to_regclass($2)"
+        >>, [Now, <<Schema/binary, ".keys">>], more),
+        Run(<<"SET lock_timeout = '0'">>, [], done),
         Waited
     end,
     try pg_borrow(Pool, infinity, Once)
-    catch error:_ -> timer:sleep(2000), pg_compact(Pool, Schema, Tries - 1) end.
+    catch error:_ -> timer:sleep(2000), pg_compact(Pool, Schema, Now, Tries - 1) end.
 
 pg_cursor(Conn, Schema) ->
     pg_query(Conn, <<

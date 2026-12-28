@@ -11,6 +11,7 @@ use crate::projects;
 use serde_json::{Value, json};
 use std::{
     fs,
+    os::unix::process::CommandExt,
     path::PathBuf,
     process::{Command, Stdio},
     thread,
@@ -95,6 +96,15 @@ impl Practice {
         asked.chain(pages).collect()
     }
 
+    /// In how many files of the database these bytes stand.
+    fn files(&mut self, hex: &str) -> i64 {
+        self.run("CHECKPOINT");
+        let folder = "'base/' || (SELECT oid FROM pg_database WHERE datname = current_database())";
+        self.site.app.space.one(&format!(
+            "SELECT count(*) FROM pg_ls_dir({folder}) AS f WHERE f ~ '^[0-9]' AND position('\\x{hex}'::bytea IN pg_read_binary_file({folder} || '/' || f, true)) > 0"
+        ))
+    }
+
     fn put(&self, name: &str, id: &str, change: impl FnOnce(&mut Value)) -> (u16, Value) {
         let (code, now) = self.site.ask(name, "GET", &self.path("bills"), &GONE);
         assert_eq!(code, 200, "{name} {now}");
@@ -102,6 +112,10 @@ impl Practice {
         change(&mut value);
         self.site.ask(name, "PUT", &self.path("bills"), &json!({"id":id,"version":now["version"],"value":value}))
     }
+}
+
+fn hexed(text: &str) -> String {
+    text.bytes().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// Before, closed, and back again: what everybody gets, the tokens, a browser, the name, and what the
@@ -129,7 +143,6 @@ fn whoever_is_closed_is_nobody_until_somebody_takes_them_back() {
         "  opinion · 1 whole record, in 1 version\n",
         "  their name, 1 token and 1 role on records of others\n",
         "  bill · 2 records. No command gives them another one\n",
-        "  diary · 1 record. No command gives them another one\n",
         "Nobody has said how long the backups live: write backup_days under [postgres] in aiv.toml",
         "Nothing has changed yet. To begin: aivk people erase editor PROJECT --postgres ",
     ] {
@@ -277,33 +290,75 @@ fn what_others_change_keeps_what_is_about_somebody_who_is_closed() {
     assert_eq!(all.site.audited(&[]).unwrap()["erasures"]["closed"], 0);
 }
 
-/// Somebody has read a bill without the address, because its client was closed, and sends it when they are back.
-/// What they send would store nothing over the address that is there again, so they have to read it first.
-/// The same holds for what somebody has read before the client was closed.
+/// Somebody has a bill open in a form: since before its client was closed, since then, and since a colleague
+/// has changed it after that. Then the client is back. Whatever comes in, nobody stores nothing over a
+/// value. Once the colleague changes what they read, and once a remark that they do not read.
 #[test]
-fn nobody_sends_back_what_they_have_read_without_a_field() {
+fn no_form_that_somebody_has_open_loses_a_value() {
+    for (reader, colleague, field, seen) in [("editor", "bob", "total", true), ("bob", "editor", "remark", false)] {
+        let all = practice_with(&["bob"], |root| projects::fill(root, "access/bill", &["write.by=editor"]));
+        assert_eq!(all.site.ask("owner", "POST", "/practices/main/people", &json!({"person":"bob","role":"editor"})).0, 200);
+        let client = format!("client={}", all.a);
+        let open = || all.site.ask(reader, "GET", &all.path("bills"), &GONE).1;
+        let mut whole = all.seen("bills").unwrap();
+        whole[field] = if field == "total" { json!(6) } else { json!("Pays") };
+        let mut forms = vec![open()];
+        all.site.close(&client);
+        forms.push(open());
+        assert_eq!(all.put(colleague, "theirs", |value| value[field] = whole[field].clone()).0, 200);
+        forms.push(open());
+        all.site.undo(&client, &[]).unwrap();
+        for (at, form) in forms.iter().enumerate() {
+            let mut value = form["value"].clone();
+            value["phone"] = json!(format!("33{at}"));
+            let (code, answer) = all.site.ask(reader, "PUT", &all.path("bills"), &json!({"id":format!("late{at}"),"version":form["version"],"value":value}));
+            // The first form still has every value. It is out of date only if they can see the change.
+            let taken = at == 0 && !seen;
+            assert_eq!(code == 200, taken, "{reader} {at} {code} {answer}");
+            if taken {
+                whole["phone"] = json!("330");
+            }
+            assert_eq!(all.seen("bills"), Some(whole.clone()), "{reader} {at}");
+        }
+        // Whoever opens it now has everything, and can take the address away.
+        let mut value = open()["value"].clone();
+        value["address"] = GONE;
+        assert_eq!(all.site.ask(reader, "PUT", &all.path("bills"), &json!({"id":"now","version":open()["version"],"value":value})).0, 200);
+        assert_eq!(all.seen("bills").unwrap()["address"], GONE);
+    }
+}
+
+/// While somebody is closed, a record has another number for whoever would read a field about them, and for
+/// nobody else. A list has the same number as the record, and a receipt the next one, each time.
+#[test]
+fn a_number_says_that_a_field_is_missing_to_whoever_reads_it() {
     let all = practice(&[]);
-    let client = format!("client={}", all.a);
-    let number = |name: &str| all.site.ask(name, "GET", &all.path("bills"), &GONE).1["version"].as_i64().unwrap();
-    let send = |id: &str, number: i64, address: Value, total: i64| {
-        let value = json!({"practice":"main","client":all.a,"total":total,"phone":"222","address":address,"remark":"Pays late"});
-        all.site.ask("editor", "PUT", &all.path("bills"), &json!({"id":id,"version":number,"value":value}))
+    const AWAY: i64 = 1_000_000_000;
+    let numbers = |name: &str| {
+        let own = all.site.ask(name, "GET", &all.path("bills"), &GONE).1["version"].as_i64().unwrap();
+        let list = all.site.ask(name, "GET", "/bills?within=main", &GONE).1;
+        let listed = list["items"].as_array().unwrap().iter().find(|one| one["key"] == all.bill.as_str()).unwrap()["version"].clone();
+        assert_eq!(listed, own, "{name}");
+        own
     };
-    let first = number("editor");
+    let send = |total: i64| {
+        let value = json!({"practice":"main","client":all.a,"total":total,"phone":"222","address":null,"remark":"Pays late"});
+        all.site.ask("editor", "PUT", &all.path("bills"), &json!({"id":"now","version":1 + AWAY,"value":value}))
+    };
+    let client = format!("client={}", all.a);
+    assert_eq!(["owner", "editor", "member"].map(numbers), [1, 1, 1]);
     all.site.close(&client);
-    let away = number("editor");
-    assert!(first == 1 && away != 1 && number("member") == away);
-    assert_eq!(send("old", first, GONE, 6).0, 403);
-    // With the number of now the change goes in, and the receipt has the next one.
-    let (code, done) = send("now", away, GONE, 6);
-    assert_eq!((code, &done["version"], number("editor")), (200, &json!(away + 1), away + 1), "{done}");
+    assert_eq!(["owner", "editor", "member"].map(numbers), [1 + AWAY; 3]);
+    let first = send(6);
+    assert_eq!((first.0, &first.1["version"]), (200, &json!(2 + AWAY)), "{}", first.1);
+    assert_eq!(["owner", "editor", "member"].map(numbers), [2 + AWAY; 3]);
+    assert_eq!(send(6), first);
     all.site.undo(&client, &[]).unwrap();
-    assert_eq!(number("editor"), 2);
-    assert_eq!(send("late", away + 1, GONE, 7).0, 403);
-    assert_eq!((all.seen("bills").unwrap()["address"].clone(), all.parts(&all.bill).len()), (json!("Street a"), 2));
-    // Whoever has read it again can take the address away.
-    assert_eq!(send("again", 2, GONE, 7).0, 200);
-    assert_eq!(all.seen("bills").unwrap()["address"], GONE);
+    // The receipt is still the one of that time, so its number is out of date.
+    assert_eq!((["owner", "editor", "member"].map(numbers), send(6)), ([2; 3], first));
+    // Only whoever owns the bill reads the remark, which is about the owner of the practice.
+    all.site.close("owner");
+    assert_eq!(["editor", "member"].map(numbers), [2 + AWAY, 2]);
 }
 
 /// Two things end what the host carries over: a new value that is about somebody else by now, and a bill
@@ -365,7 +420,7 @@ fn the_end_leaves_nothing_of_somebody() {
     let old = ["zenobia.quill", "quince 600", "walnut dusk", "Marrow Lane 9", "Client b"];
     let found = |site: &Site| {
         let all = site.opened(&[]);
-        old.map(|text| all.contains(&text.bytes().map(|byte| format!("{byte:02x}")).collect::<String>()))
+        old.map(|text| all.contains(&hexed(text)))
     };
     assert_eq!(found(&all.site), [true; 5]);
     let person: Vec<u8> = all.site.app.space.one("SELECT person FROM $S.grants WHERE role = 2 ORDER BY seq DESC LIMIT 1");
@@ -380,19 +435,15 @@ fn the_end_leaves_nothing_of_somebody() {
     // The rows of `keys` as they lie in the file now. They open everything of the two.
     let rows: Vec<String> = [person.iter().map(|b| format!("{b:02x}")).collect::<String>()].iter()
         .map(|number| all.site.app.space.one::<String>(&format!("SELECT encode(sealed, 'hex') FROM $S.keys WHERE holder = '\\x02{number}'"))).collect();
-    let files = |all: &mut Practice, needle: &str| -> i64 {
-        all.run("CHECKPOINT");
-        all.site.app.space.one(&format!(
-            "SELECT count(*) FROM pg_ls_dir('base/' || (SELECT oid FROM pg_database WHERE datname = current_database())) AS f
-             WHERE f ~ '^[0-9]' AND position('\\x{needle}'::bytea IN pg_read_binary_file('base/' || (SELECT oid FROM pg_database WHERE datname = current_database()) || '/' || f, true)) > 0"
-        ))
-    };
-    assert!(files(&mut all, &rows[0]) > 0);
+    let there = [all.files(&rows[0]), all.files(&hexed(name)), all.files(&hexed("walnut dusk"))];
+    assert!(there[0] > 0 && there[1..] == [0, 0], "{there:?}");
+    // PostgreSQL would keep rows in its statistics too, which no command takes out again.
+    all.run("ANALYZE $S.keys");
 
     all.site.at_once();
     all.site.close(name);
     all.site.close(&client);
-    assert!(files(&mut all, &rows[0]) > 0, "the old row is still in the file");
+    assert!(all.files(&rows[0]) > 0, "the old row is still in the file");
     assert_eq!(all.site.audited(&[]).unwrap()["erasures"], json!({"closed":0,"overdue":2,"unfinished":0,"erased":0}));
     for whom in [name, client.as_str()] {
         let why = all.site.undo(whom, &[]).unwrap_err();
@@ -403,7 +454,8 @@ fn the_end_leaves_nothing_of_somebody() {
     assert!(done["requests_waited_ms"].is_i64() && done["versions"].as_i64().unwrap() >= 4, "{done}");
 
     assert_eq!(found(&all.site), [false; 5]);
-    assert_eq!(files(&mut all, &rows[0]), 0);
+    assert_eq!(all.files(&rows[0]), 0);
+    assert_eq!(all.site.app.space.one::<String>("SELECT coalesce(string_agg(attname, ' ' ORDER BY attname), '') FROM pg_stats WHERE schemaname = '$S' AND tablename = 'keys' AND attname IN ('sealed', 'name')"), "");
     assert_eq!(number(&mut all), "0 0 0 0 3");
     // No version names them, and what is about others opens with the same text under the same key.
     let parts = all.site.opened(&["parts"]);
@@ -434,6 +486,78 @@ fn the_end_leaves_nothing_of_somebody() {
     assert_eq!(all.site.read("newcomer", &format!("/bills/{bill}")), None);
 }
 
+/// Bills that are about the owner of the practice as a whole, and the practice too. Once the owner is erased none
+/// of them comes back with empty fields: not after the walk, which leaves these fields about nobody, not after
+/// other keys, which do the same, and not after both.
+#[test]
+fn a_record_that_went_with_somebody_stays_away() {
+    for steps in [["due", "leaked"], ["leaked", "due"]] {
+        let mut all = practice_with(&["bob"], |root| {
+            projects::fill(root, "access/practice", &["about.whom=owner"]);
+            projects::fill(root, "access/bill", &["address.about=nobody", "phone.about=nobody", "remark.about=nobody"]);
+            projects::fill(root, "access/bill", &["about.whom=above"]);
+        });
+        let seen = |all: &Practice| {
+            let list = all.site.ask("editor", "GET", "/bills?within=main", &GONE).1;
+            let page = get(all.site.host.address(), "editor", &format!("/bill/{}/", all.bill)).0;
+            (all.seen("bills").is_some(), list["items"].as_array().unwrap().len(), page, all.site.page("editor", "/").contains("222"))
+        };
+        assert_eq!(seen(&all), (true, 2, 200, true));
+        let state = "SELECT (SELECT count(*) FROM $S.ledger) * 100 + (SELECT count(*) FROM $S.grants)";
+        for (at, step) in steps.into_iter().enumerate() {
+            match (step, at) {
+                ("due", 0) => drop(all.site.gone("owner")),
+                ("due", _) => drop(all.site.due().unwrap()),
+                (_, at) => {
+                    // The key is gone, and the walk of the erasure has not begun.
+                    if at == 0 {
+                        all.site.opened(&["erase", "owner"]);
+                    }
+                    let (mut migrate, _) = renew(&mut all.site.app);
+                    all.site.app.ok(&mut migrate, None);
+                    all.site.host = all.site.app.serve();
+                }
+            }
+            assert_eq!(seen(&all), (false, 0, 404, false), "{steps:?} {step}");
+            let before: i64 = all.site.app.space.one(state);
+            let (ok, _, err) = all.site.app.told(&mut all.site.app.command(&["people", "own", "bob", "practice=main"]), None);
+            assert!(!ok && err.starts_with("P461 · Nothing was changed."), "{steps:?} {step} {err}");
+            assert_eq!(all.site.app.space.one::<i64>(state), before);
+        }
+        all.site.audited(&[]).unwrap();
+    }
+}
+
+/// The remarks were about nobody, and from now on they are about the owner of the practice. That one is erased, and
+/// so is their row in `grants`. That is no damage: the remark goes, as if it had been about them before. A row
+/// that somebody has only taken out still stops the command, because then nobody knows whose the remark is.
+#[test]
+fn other_answers_meet_an_owner_who_is_erased() {
+    let mut all = practice_with(&["bob"], |root| projects::fill(root, "access/bill", &["remark.about=nobody"]));
+    all.site.app.ok(&mut all.site.app.command(&["people", "own", "bob", "practice=second"]), None);
+    all.site.done("bob", "PUT", "/practices/second", json!({"id":"first","version":0,"value":{"name":"Second","phone":"333"}}));
+    let client = all.site.done("bob", "POST", "/clients", json!({"id":"c","value":{"practice":"second","name":"Client c"}}));
+    let bill = json!({"practice":"second","client":client,"total":7,"phone":"333","address":"Street c","remark":"Pays"});
+    let bill = format!("/bills/{}", all.site.done("bob", "POST", "/bills", json!({"id":"c","value":bill})));
+    all.site.gone("owner");
+    projects::fill(all.site.app.project(), "access/bill", &["remark.about=above"]);
+    let about = |all: &Practice| all.site.app.told(all.site.app.kit("migrate").arg("--about"), None);
+    let second = "FROM $S.grants WHERE role = 3 AND parent = ''";
+    assert_eq!(all.site.app.space.one::<i64>(&format!("SELECT count(*) {second}")), 1, "the one of the erased owner went");
+    all.run(&format!("CREATE TABLE $S_kept AS SELECT * {second}; DELETE {second}"));
+    let (ok, _, err) = about(&all);
+    assert!(!ok && err.starts_with("P405 · Nothing was changed.") && err.matches("AND role=3").count() == 1, "{err}");
+    all.run("INSERT INTO $S.grants SELECT * FROM $S_kept; DROP TABLE $S_kept");
+    let (ok, _, err) = about(&all);
+    assert!(ok, "{err}");
+    all.site.app.activate(2);
+    all.site.host = all.site.app.serve();
+    assert_eq!(all.seen("bills").unwrap()["remark"], GONE);
+    assert_eq!(all.site.read("bob", &bill).unwrap()["remark"], "Pays");
+    assert_eq!(all.parts(&all.bill), ["1 client/A=address editor=phone nobody=client,practice,remark,total"]);
+    all.site.audited(&[]).unwrap();
+}
+
 /// The command is killed at each of its steps. What everybody gets is the same from the statement that is
 /// the erasure on, and the next run goes on where the tables say.
 #[test]
@@ -459,10 +583,12 @@ fn a_command_that_somebody_kills_goes_on() {
         all.site.app.through = Some(way.port);
         let mut command = all.site.erasing(&["--due"], &["--list", list.to_str().unwrap()]);
         all.site.app.through = None;
-        let mut child = command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
-        way.stopped.recv_timeout(WAIT).unwrap_or_else(|_| panic!("{needle}"));
-        child.kill().unwrap();
-        child.wait().unwrap();
+        // The Kit and its host together, as when the power goes. A host alone would go on to the end.
+        let child = command.process_group(0).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        let came = way.stopped.recv_timeout(WAIT * 2);
+        assert!(Command::new("kill").args(["-9", &format!("-{}", child.id())]).status().unwrap().success());
+        let out = child.wait_with_output().unwrap();
+        assert!(came.is_ok(), "{needle} {}", String::from_utf8_lossy(&[out.stdout, out.stderr].concat()));
         way.go.send(false).unwrap();
         // The list has both before anything is destroyed.
         assert_eq!(fs::read_to_string(&list).unwrap().lines().count(), 2, "{needle}");
@@ -481,6 +607,35 @@ fn a_command_that_somebody_kills_goes_on() {
     assert_eq!(state(&all), json!({"closed":0,"overdue":0,"unfinished":0,"erased":2}));
     assert_eq!(fs::read_to_string(&list).unwrap().lines().count(), 2);
     assert!(!all.site.opened(&["parts"]).contains("erased"));
+}
+
+/// A backup holds every table for as long as it takes, and no request waits for that. So the erasure does not
+/// happen while it runs. If somebody has an older view of the database after the erasure, PostgreSQL keeps
+/// the old row of `keys` for them, and the command says that this step is left.
+#[test]
+fn whoever_reads_for_longer_is_in_the_way_of_the_end() {
+    let mut all = practice(&[]);
+    let client = format!("client={}", all.a);
+    let row: String = all.site.app.space.one("SELECT encode(sealed, 'hex') FROM $S.keys WHERE substr(holder, 1, 1) = '\\x03' ORDER BY ctid LIMIT 1");
+    let schema: String = all.site.app.space.one("SELECT '$S'::text");
+    let stands = |all: &Practice| all.site.audited(&[]).unwrap()["erasures"].clone();
+    all.site.at_once();
+    all.site.close(&client);
+    let mut backup = postgres::Client::connect(&std::env::var("AIV_TEST_DATABASE_URL").unwrap(), postgres::NoTls).unwrap();
+    backup.batch_execute(&format!("BEGIN; LOCK TABLE {schema}.contract, {schema}.keys IN ACCESS SHARE MODE")).unwrap();
+    let why = all.site.due().unwrap_err();
+    assert!(why.starts_with("P469 · Nobody was erased. Somebody reads the tables of this namespace for longer"), "{why}");
+    assert_eq!(stands(&all), json!({"closed":0,"overdue":1,"unfinished":0,"erased":0}));
+    assert!(all.site.read("owner", "/practices/main").is_some());
+
+    backup.batch_execute("ROLLBACK; BEGIN ISOLATION LEVEL REPEATABLE READ; SELECT count(*) FROM pg_class").unwrap();
+    let why = all.site.due().unwrap_err();
+    assert!(why.starts_with("P469 · Their keys are destroyed, and one step is left for 1 holder: the file of the table keys still has the old rows"), "{why}");
+    assert_eq!(stands(&all), json!({"closed":0,"overdue":0,"unfinished":1,"erased":0}));
+    assert!(all.files(&row) > 0);
+    backup.batch_execute("ROLLBACK").unwrap();
+    assert_eq!(all.site.due().unwrap()["ok"], true);
+    assert_eq!((stands(&all), all.files(&row)), (json!({"closed":0,"overdue":0,"unfinished":0,"erased":1}), 0));
 }
 
 /// Other keys after a leak, in the moment between the erasure and the end of the walk. Nothing of
@@ -617,7 +772,7 @@ fn a_restore_brings_nobody_back() {
     backup(&mut all, "$S", "kept_$S");
     assert!(all.seen("clients").is_some() && all.seen("bills").unwrap()["total"] == 5, "both are back");
     let why = all.site.audited(&["--erased", &list]).unwrap_err();
-    assert!(why.starts_with("P468 · 2 holders of this list are back."), "{why}");
+    assert!(why.starts_with("P468 · 2 holders of this list are not erased in these tables."), "{why}");
     assert_eq!(all.site.audited(&[]).unwrap()["erasures"]["erased"], 0, "nothing in the tables says it");
     let again: Value = serde_json::from_str(&all.site.erase(&["--from", &list], &[]).unwrap()).unwrap();
     assert_eq!((&again["erased"], &again["missing"]), (&json!(2), &json!(0)));

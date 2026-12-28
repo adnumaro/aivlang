@@ -128,6 +128,8 @@ fn told(app: &Checked, whom: &str, all: &Value) -> Vec<String> {
     let mut lines = vec![format!("An erasure of {whom} takes:")];
     let kind = |name: &str| app.kinds.iter().find(|own| own.name == name);
     let person = all["tokens"].is_number();
+    // Nothing is left of these, so nobody has to own them.
+    let mut whole = Vec::new();
     for own in all["kinds"].as_array().into_iter().flatten() {
         let name = own["kind"].as_str().unwrap_or_default();
         let (records, versions) = (number(&own["records"]), number(&own["versions"]));
@@ -135,7 +137,10 @@ fn told(app: &Checked, whom: &str, all: &Value) -> Vec<String> {
         let known = kind(name).filter(|_| own["known"] == true);
         let in_versions = format!("in {}", many(versions, "version"));
         lines.push(match known {
-            Some(own) if own.goes(&fields) => format!("  {name} · {records} whole {}, {in_versions}", if records == 1 { "record" } else { "records" }),
+            Some(own) if own.goes(&fields) => {
+                whole.push(name);
+                format!("  {name} · {records} whole {}, {in_versions}", if records == 1 { "record" } else { "records" })
+            }
             _ if fields.is_empty() => format!("  {name} · nothing that anybody reads, but {} without a field {in_versions}", if versions == 1 { "a piece" } else { "pieces" }),
             Some(own) => format!("  {name} · {} in {}, {in_versions}. {}", fields.join(", "), many(records, "record"), stays(own, &fields)),
             None => format!("  {name} · {} in {}, {in_versions}. No form knows this type of the kind any more", fields.join(", "), many(records, "record")),
@@ -146,7 +151,7 @@ fn told(app: &Checked, whom: &str, all: &Value) -> Vec<String> {
     } else if all["kinds"].as_array().is_none_or(Vec::is_empty) {
         lines.push("  nothing that a record has".into());
     }
-    let owns: Vec<_> = all["owns"].as_array().into_iter().flatten().collect();
+    let owns: Vec<_> = all["owns"].as_array().into_iter().flatten().filter(|own| !own[0].as_str().is_some_and(|name| whole.contains(&name))).collect();
     if !owns.is_empty() {
         lines.push("It leaves without an owner:".into());
         for own in owns {
@@ -290,14 +295,12 @@ impl Target {
         with_people(app)?;
         self.execute(app, true, |program, plan, own, _| {
             opened(own)?;
-            let all: Vec<_> = gone(app, program, plan.namespace, true)?.into_iter().filter(|one| matches!(one.state.as_str(), "due" | "left")).collect();
-            let all: Vec<_> = all.into_iter().map(|one| (one.holder, one.day)).collect();
-            if !all.is_empty() {
-                let new = !list.exists();
-                let mut own = if new { List { path: list, text: String::new(), lines: BTreeMap::new() } } else { List::read(list)? };
-                own.add(&all)?;
-            }
-            self.ended(app, program, plan, "due", &all)
+            // Everybody who is erased gets a line again if this file lacks them, because it can be another one.
+            let all: Vec<_> = gone(app, program, plan.namespace, true)?.into_iter().filter(|one| one.state != "closed").collect();
+            let mut own = if list.exists() { List::read(list)? } else { List { path: list, text: String::new(), lines: BTreeMap::new() } };
+            own.add(&all.iter().map(|one| (one.holder.clone(), one.day.clone())).collect::<Vec<_>>())?;
+            let ends = all.into_iter().filter(|one| one.state != "erased").map(|one| (own.lines[&one.holder].clone(), one.holder));
+            self.ended(app, program, plan, "due", &ends.map(|(day, holder)| (holder, day)).collect::<Vec<_>>())
         })
     }
 
@@ -379,7 +382,7 @@ pub(super) fn compared(app: &Checked, program: &Path, db: &mut Client, plan: &Pl
     let back = db_policy::holders(db, plan, &open).map_err(|e| Diagnostic::project("P404", e))?;
     if !back.is_empty() {
         return Err(Diagnostic::project("P468", format!(
-            "{} of this list {} back. These tables come from a backup from before the erasure. Before the service starts, run aivk people erase --from FILE PROJECT --postgres {}",
+            "{} of this list {} not erased in these tables. They come from a backup from before, or the command that erases has not ended. Run aivk people erase --from FILE PROJECT --postgres {}, after a restore before the service starts.",
             many(back.len() as i64, "holder"), if back.len() == 1 { "is" } else { "are" }, plan.namespace
         )));
     }

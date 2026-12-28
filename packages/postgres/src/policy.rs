@@ -290,6 +290,9 @@ fn create(schema: &str, role: &str, people: bool, table: &str, columns: &[Column
         let caller = people::caller(role);
         statements.extend(match table {
             KEPT => vec![
+                // ANALYZE would copy rows into the catalog, and the old row of somebody who is erased opens what
+                // was about them. It has to be so before the first one, because nothing takes them out again.
+                format!("ALTER TABLE {name} ALTER COLUMN sealed SET STATISTICS 0, ALTER COLUMN name SET STATISTICS 0"),
                 format!("CREATE POLICY service_function ON {name} FOR SELECT TO CURRENT_USER USING {caller}"),
                 format!("CREATE POLICY service_person ON {name} FOR INSERT TO CURRENT_USER WITH CHECK {}", people::newcomer(role)),
             ],
