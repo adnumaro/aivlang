@@ -3,7 +3,7 @@
 
 //! The files of the contracts of a project. A form that this Kit did not write, a
 //! link and a file that nobody expects are refused here, for every command.
-use super::{DIR, KINDS, Kind, argument, file, quote};
+use super::{DIR, KINDS, Kind, LEARNS, argument, file, quote};
 use crate::Diagnostic;
 use std::{
     fs,
@@ -232,11 +232,12 @@ fn approved(root: &Path, kind: &Kind, whole: &str) -> String {
 
 /// The file has no value that the Kit believes. `given` has those of a seal.
 pub fn damaged(kind: &Kind, name: &str, given: &str) -> Diagnostic {
-    let whole = format!("{}/{name}", kind.folder);
+    let again = match *kind == LEARNS {
+        true => ", and aivk walk writes it again.".into(),
+        false => format!(" and fill it again with aivk form {}/{name}{given}", kind.folder),
+    };
     refuse(
         &kind.place(name, file::AIVF),
-        &format!(
-            "This is no form that this Kit writes. Take it back from git, or remove it and fill it again with aivk form {whole}{given}"
-        ),
+        &format!("This is no form that this Kit writes. Take it back from git, or remove it{again}"),
     )
 }

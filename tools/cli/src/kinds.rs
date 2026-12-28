@@ -42,6 +42,8 @@ pub(crate) struct Kind {
     schema: String,
     /// The lowest role that reads each field.
     pub(crate) roles: BTreeMap<String, String>,
+    /// Who learns a field that these roles keep from them, under the field and what hands it on.
+    pub(crate) learns: BTreeMap<String, String>,
     /// The fields that a page gets, each with whether every reader has it.
     pub(crate) shown: Vec<(String, bool)>,
     /// The field with the key of the record in which it lies, and the kind of that one.
@@ -176,6 +178,7 @@ pub(crate) fn of_file(app: &Checked) -> Option<Kind> {
         unary: gate.unary,
         schema: app.vote_shape.clone()?,
         roles: roles.map(|(field, role)| (field.clone(), role.as_str().unwrap_or("owner").to_owned())).collect(),
+        learns: gate.policy.learns.clone(),
         shown: gate.shown.clone(),
         within: None,
         named: None,
@@ -370,6 +373,7 @@ fn kind(
         unary,
         schema,
         roles,
+        learns: form.access.learns.clone(),
         within,
         named: form.named.clone(),
         write: form.write.clone(),
@@ -729,6 +733,9 @@ impl Kind {
             "kind":self.name, "read":self.roles, "write":self.write, "open":self.open(),
             "rule":format!("{}.main", self.rule),
         });
+        if !self.learns.is_empty() {
+            own["learns"] = json!(self.learns);
+        }
         if let Some((field, above)) = &self.within {
             own["within"] = json!({"field":field,"kind":above});
         }
