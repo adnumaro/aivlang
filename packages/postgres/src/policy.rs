@@ -53,7 +53,7 @@ pub fn guard(
 ) -> Result<String, String> {
     let schema = checked_schema(namespace, role)?;
     let fits = |sessions| {
-        let issues = catalog::issues(&schema, role, read_only, projected, guarded, people, guarded, sessions);
+        let issues = catalog::issues(&schema, role, read_only, projected, guarded, people, sessions);
         format!("NOT EXISTS ({issues})")
     };
     // The namespace keeps its sessions when a later version has no pages.
@@ -168,11 +168,10 @@ fn tables(
     projected: bool,
     guarded: bool,
     people: bool,
-    past: bool,
     sessions: bool,
 ) -> impl Iterator<Item = (&'static str, Vec<Column>)> {
     let rows = people.then_some(people::TABLES).into_iter().flatten();
-    let past = past.then_some(&(ACTIVATIONS, ACTIVATION));
+    let past = guarded.then_some(&(ACTIVATIONS, ACTIVATION));
     let own = sessions.then_some(&(SESSIONS, SESSION));
     TABLES.iter().chain(rows).chain(past).chain(own).map(move |&(table, columns)| {
         let mut columns = columns.to_vec();
@@ -189,12 +188,12 @@ fn tables(
     })
 }
 type Key = (&'static str, &'static str, &'static str);
-fn keys(people: bool, past: bool, sessions: bool) -> impl Iterator<Item = &'static Key> {
+fn keys(people: bool, guarded: bool, sessions: bool) -> impl Iterator<Item = &'static Key> {
     const PAST: &Key = &(ACTIVATIONS, "activations_pkey", "PRIMARY KEY (epoch)");
     const OWN: &Key = &(SESSIONS, "sessions_pkey", "PRIMARY KEY (id)");
     KEYS.iter()
         .chain(people.then_some(people::KEYS).into_iter().flatten())
-        .chain(past.then_some(PAST))
+        .chain(guarded.then_some(PAST))
         .chain(sessions.then_some(OWN))
 }
 fn readable(table: &str) -> bool {
@@ -241,7 +240,7 @@ fn ddl(
         format!("REVOKE ALL ON SCHEMA {schema} FROM PUBLIC"),
         format!(r#"GRANT USAGE ON SCHEMA {schema} TO "{role}""#),
     ];
-    let all = tables(projected, guarded, people, guarded, sessions);
+    let all = tables(projected, guarded, people, sessions);
     statements.extend(all.flat_map(|(table, columns)| create(schema, role, people, table, &columns)));
     if people {
         statements.extend(people::ddl(schema, role));
@@ -412,19 +411,14 @@ fn has(tx: &mut Transaction<'_>, schema: &str, table: &str) -> Result<bool, Stri
 
 /// What the tables are, without a look at what is in them.
 fn drift(tx: &mut Transaction<'_>, plan: &Plan<'_>, schema: &str) -> Result<Vec<String>, String> {
-    let missing = if plan.guarded && !has(tx, schema, ACTIVATIONS)? {
-        "This namespace has no table of its activations. If it is from before that table, run aivk deploy once more, which adds it. Otherwise somebody has removed it."
-    } else if plan.sessions && !has(tx, schema, SESSIONS)? {
-        "This service has pages now, and its namespace has no table for their sessions. Run aivk deploy once more, which adds it."
-    } else {
-        return installed(tx, plan, schema);
-    };
-    Ok(vec![missing.into()])
+    if plan.sessions && !has(tx, schema, SESSIONS)? {
+        return Ok(vec!["This service has pages now, and its namespace has no table for their sessions. Run aivk deploy once more, which adds it.".into()]);
+    }
+    installed(tx, plan, schema)
 }
 
 /// The same for a namespace that can still lack a table which the next deployment adds.
 fn installed(tx: &mut Transaction<'_>, plan: &Plan<'_>, schema: &str) -> Result<Vec<String>, String> {
-    let past = plan.guarded && has(tx, schema, ACTIVATIONS)?;
     // The namespace keeps its sessions when a later version has no pages.
     let sessions = plan.guarded && has(tx, schema, SESSIONS)?;
     let query = catalog::issues(
@@ -434,7 +428,6 @@ fn installed(tx: &mut Transaction<'_>, plan: &Plan<'_>, schema: &str) -> Result<
         plan.projected,
         plan.guarded,
         plan.people,
-        past,
         sessions,
     );
     let rows = tx.query(&query, &[]).map_err(failure)?;
@@ -776,12 +769,10 @@ pub fn deploy_with_issuer(
         tx.batch_execute(&people::months(&schema))
             .map_err(failure)?;
     }
-    // A namespace from before this table, and the first version with pages.
-    for (wanted, table, columns) in [(plan.guarded, ACTIVATIONS, ACTIVATION), (plan.sessions, SESSIONS, SESSION)] {
-        if exists && wanted && !has(&mut tx, &schema, table)? {
-            let table = create(&schema, plan.role, plan.people, table, columns);
-            tx.batch_execute(&table.join("; ")).map_err(failure)?;
-        }
+    // The first version with pages.
+    if exists && plan.sessions && !has(&mut tx, &schema, SESSIONS)? {
+        let table = create(&schema, plan.role, plan.people, SESSIONS, SESSION);
+        tx.batch_execute(&table.join("; ")).map_err(failure)?;
     }
     if !exists {
         if legacy(&mut tx, plan.namespace)? {

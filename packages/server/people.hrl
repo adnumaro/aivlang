@@ -228,7 +228,7 @@ people_passed(Ns, Seal, #{tag := Tag, about := About} = K, Key, Who, Keys) ->
                 Whose = #{Field => Holder || {[Holder], Names, _} <- Parts, Field <- Names},
                 [throw({aiv_refused, {lost, people_where(<<"keys">>, [Holder])}}) || _ := Holder <- Whose, not is_map_key(Holder, All)],
                 %% A record that went with somebody is not there, whoever has a role on it.
-                [throw({aiv_refused, gone}) || Field <- people_going(K), #{Field := Holder} <- [Whose], map_get(Holder, All) =:= erased],
+                people_went(K, Parts, All) andalso throw({aiv_refused, gone}),
                 {#{<<"value">> := Value} = Command, _} = pg_auth_frame(Keyed, Row),
                 Theirs = lists:sort([Field || Field := owner <- About, is_map_key(Field, Whose), map_get(Field, Whose) =/= element(1, Me)]),
                 Passing = [Field || Field <- Theirs, map_get(Field, Value) =/= null],
@@ -604,15 +604,21 @@ people_any(Names, Fields) -> lists:any(fun(Name) -> lists:member(Name, Fields) e
 people_going(#{whom := nobody}) -> [];
 people_going(#{whom := Whom, about := About}) -> [Field || Field := Whose <- About, Whose =:= Whom].
 
+%% Whether the whole record went with somebody who is erased. Once the versions have other keys, these
+%% fields are about nobody, and they only are if nobody could seal them for their person any more.
+people_went(K, Parts, All) ->
+    Going = people_going(K),
+    lists:any(fun({Holders, Names, _}) ->
+        people_any(Names, Going) andalso not lists:any(fun(Holder) -> map_get(Holder, All) =/= erased end, Holders)
+    end, Parts).
+
 %% The record with the fields that the answer needs. If somebody is erased, what was about them says
 %% nothing, and a record that was about them as a whole is not there. If the row of somebody is
 %% missing or does not open, that is no erasure: the record is not shown, and nobody writes over it.
 people_filled(_, Record, {none, []}) -> [Record#{value => #{}}];
 people_filled(#{holders := All} = Seal, #{kind := Kind, frame := Frame, parts := Parts} = Record, {Fields, Needed}) ->
     #{shape := {record, _, _, Typed}} = K = kind(Kind),
-    Going = people_going(K),
-    Gone = fun() -> [] =/= [Holder || {Holders, Names, _} <- Parts, people_any(Names, Going), Holder <- Holders, map_get(Holder, All) =:= erased] end,
-    case lists:all(fun(Holder) -> is_map_key(Holder, All) end, Needed) andalso not Gone() of
+    case lists:all(fun(Holder) -> is_map_key(Holder, All) end, Needed) andalso not people_went(K, Parts, All) of
         false -> [];
         true ->
             %% A field that no part names came after this version, and it can be missing.

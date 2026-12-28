@@ -1188,13 +1188,9 @@ impl Target {
                     true => (from.to_string(), format!("='{from}'")),
                     false => (format!("{from} to {to}"), format!(" BETWEEN {from} AND {to}")),
                 };
-                match from {
-                    from if from > to => {}
-                    1 => show::say(shown![Name(&rows), " · No row is there. The table is younger, or somebody has removed it."]),
-                    _ => {
-                        show::say(shown![Name(&rows), " · No row is there. Somebody has removed it."]);
-                        lost.push(format!("activations WHERE epoch{place}"));
-                    }
+                if from <= to {
+                    show::say(shown![Name(&rows), " · No row is there. Somebody has removed it."]);
+                    lost.push(format!("activations WHERE epoch{place}"));
                 }
             };
             let (mut digest, mut forms, mut lines) = (String::new(), String::new(), Vec::new());

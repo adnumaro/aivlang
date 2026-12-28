@@ -23,13 +23,12 @@ pub(super) fn issues(
     projected: bool,
     guarded: bool,
     rows: bool,
-    past: bool,
     sessions: bool,
 ) -> String {
     let mut columns = vec![];
     let mut constraints = vec![];
     let mut indexes = vec![];
-    let tables: Vec<_> = super::tables(projected, guarded, rows, past, sessions).collect();
+    let tables: Vec<_> = super::tables(projected, guarded, rows, sessions).collect();
     for (table, fields) in &tables {
         for (i, (column, ty, check)) in fields.iter().enumerate() {
             let collation = if *ty == "text" { "C" } else { "" };
@@ -42,7 +41,7 @@ pub(super) fn issues(
             ));
         }
     }
-    for &(table, name, key) in super::keys(rows, past, sessions) {
+    for &(table, name, key) in super::keys(rows, guarded, sessions) {
         constraints.push(format!("('{table}', '{name}', '{key}')"));
         let (_, fields) = key.split_once('(').unwrap();
         indexes.push(format!(

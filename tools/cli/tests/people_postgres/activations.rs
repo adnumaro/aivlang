@@ -103,30 +103,25 @@ fn the_database_says_since_when_somebody_could_read_a_field() {
     app.refused(&mut again, "P405", "activations WHERE epoch='2'");
     // The numbers have no gap, so a row that is gone is missed too.
     app.key = older;
-    app.space.run("DELETE FROM $S.activations WHERE epoch IN (2, 5)");
+    app.space.run("DELETE FROM $S.activations WHERE epoch IN (1, 2, 5)");
     let (ok, told, err) = history(&app);
-    assert!(!ok && told.contains("\n2 · No row is there. Somebody has removed it.\n3 · ") && told.contains("\n5 · No row is there. Somebody has removed it.\n"), "{told}");
-    assert!(err.contains("epoch='2'") && err.contains("epoch='5'"), "{err}");
+    assert!(!ok && told.starts_with("1 to 2 · No row is there. Somebody has removed it.\n3 · ") && told.contains("\n5 · No row is there. Somebody has removed it.\n"), "{told}");
+    assert!(err.contains("epoch BETWEEN 1 AND 2") && err.contains("epoch='5'"), "{err}");
     app.space.run("DELETE FROM $S.activations WHERE epoch = 4; UPDATE $S.contract SET grant_epoch = 3");
     let (ok, told, err) = history(&app);
     assert!(!ok && told.contains("\nThe contract has other forms than the last row.") && err.contains("contract WHERE singleton"), "{told}{err}");
 }
 
+/// Every namespace has this table from its first deployment on, so a later one does not make up for it.
 #[test]
-fn a_deployment_adds_the_table_of_the_activations() {
+fn a_namespace_without_the_table_of_the_activations_is_refused() {
     let mut app = App::new("none", "5", &[]);
-    app.space.run("DROP TABLE $S.activations");
-    app.refused(&mut app.kit("audit"), "P404", "This namespace has no table of its activations.");
-    app.refused(app.kit("grants").args(["--expect", "1"]), "P4", "");
-    app.ok(&mut app.kit("deploy"), None);
-    app.ok(&mut app.kit("deploy"), None);
-    app.ok(app.kit("audit").arg("--json"), None);
-    let earlier = "1 · No row is there. The table is younger, or somebody has removed it.\n";
-    assert_eq!(history(&app).1, earlier);
-    app.activate(1);
-    let (ok, told, err) = history(&app);
-    assert!(ok && told.starts_with(&format!("{earlier}2 · ")) && told.contains("\n  + access/task\n"), "{told}{err}");
     let role = app.space.role();
     app.space.run(&format!("GRANT SELECT ON $S.activations TO {role}"));
     app.refused(&mut app.kit("audit"), "P404", "grants");
+    app.space.run("DROP TABLE $S.activations");
+    for (command, code) in [("audit", "P404"), ("deploy", "P407"), ("audit", "P404")] {
+        app.refused(&mut app.kit(command), code, "Unexpected columns, types, defaults");
+    }
+    app.refused(app.kit("grants").args(["--expect", "1"]), "P4", "");
 }
