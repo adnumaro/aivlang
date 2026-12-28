@@ -1,0 +1,24 @@
+tools/cli/src/base.rs
+  s_1efe148ed4d180::t_22694a6debe2ec 45,56-70,78-113
+tools/cli/tests/acts.rs
+  s_1efe148ed4d180::t_22694a6debe2ec 737-747,754-755,761,764,766-767,770-781
+tools/cli/src/project.rs
+  s_1efe148ed4d180::t_22694a6debe2ec 269-271,1869-1870
+  s_1efe148ed4d180::t_fa7cf61f90c023 1871
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "921a9752aedaf9be22cb5ab0df1f0f570d62dd3a",
+  "prompts": {},
+  "sessions": {
+    "s_1efe148ed4d180": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c733ff32-02cd-4ec7-ad12-05370bd3f0fe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
