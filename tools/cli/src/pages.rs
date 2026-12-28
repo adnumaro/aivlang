@@ -26,6 +26,8 @@ use aiv_core::{
 use aiv_transition::{Acts, Pages, form, form::argument, show::Message};
 pub(crate) use build::write;
 pub(crate) use css::{DIR, Files};
+#[cfg(feature = "server")]
+pub(crate) use reach::behind;
 pub(crate) use reach::{function, said};
 #[cfg(feature = "server")]
 pub(crate) use host::{host, sited, stage};
@@ -365,6 +367,22 @@ const FAILED: &str = "when a view fails";
 const SIGN_IN: &str = "who has to sign in first";
 
 impl Site {
+    /// The site of a service that only answers in JSON, for a program that wants to have one.
+    #[cfg(feature = "server")]
+    pub(crate) fn none() -> Self {
+        Site {
+            module: String::new(),
+            view: "none.view".into(),
+            write: None,
+            missing: None,
+            failed: None,
+            sign_in: None,
+            img: Vec::new(),
+            tries: false,
+            pages: Vec::new(),
+        }
+    }
+
     /// The pages without an address of their own, and when a person sees each of them.
     pub(crate) fn others(&self) -> impl Iterator<Item = (&str, &'static str)> {
         let all = [

@@ -2,7 +2,8 @@
 //! what a program offers, and what a module may do. Each value that somebody has to
 //! approve stands in `contracts/project.seal` as text, so a review of the repository
 //! shows it. The seal is about the contracts and not about the program, so a change
-//! in src/ needs no new signature. An environment without a trust file asks for none.
+//! in src/ needs no new signature, unless the program then tells somebody something else
+//! (learns.rs). An environment without a trust file asks for none.
 use super::{
     hold, say,
     store::{last, remember},
@@ -10,7 +11,7 @@ use super::{
 };
 use crate::{Diagnostic, runtime::shape_id};
 use aiv_transition::{
-    form::{self, OUTBOUND, lower::Forms, store},
+    form::{self, ACCESS, LEARNS, OUTBOUND, lower::Forms, store},
     show::{self, Message, Name},
     shown,
 };
@@ -20,7 +21,7 @@ pub const FILE: &str = "contracts/project.seal";
 
 /// Which forms there are and what they grant, a line for each value.
 #[derive(Default)]
-struct Approval {
+pub(super) struct Approval {
     rows: Vec<String>,
     /// The declarations beside the forms, each with the form in front.
     types: Vec<String>,
@@ -30,11 +31,12 @@ impl Approval {
     /// A line for each form, because a form does something by being there: it opens an
     /// address, or it keeps everybody but the owner out. Then only what differs from the
     /// value that grants nothing. A new field of the Kit starts with that value, so it
-    /// takes no approval away.
-    fn of(forms: &Forms) -> Result<Self, Diagnostic> {
+    /// takes no approval away. The Kit writes who learns something, and there each line
+    /// says all of it.
+    pub(super) fn of(forms: &Forms) -> Result<Self, Diagnostic> {
         let mut rows = Vec::new();
         for (whole, sheet) in forms.iter() {
-            rows.push(whole.to_owned());
+            rows.extend((*sheet.kind() != LEARNS).then(|| whole.to_owned()));
             for (name, field, value) in sheet.rows() {
                 let value = value.unwrap_or("?");
                 if field.sealed && value != field.start {
@@ -109,7 +111,7 @@ impl Approval {
     }
 
     /// The lines that one of the two has and the other has not.
-    fn changes(&self, before: &Self) -> Vec<String> {
+    pub(super) fn changes(&self, before: &Self) -> Vec<String> {
         let all = |of: &Self| of.rows.iter().chain(&of.types).cloned().collect::<BTreeSet<_>>();
         let (now, old) = (all(self), all(before));
         let mut lines: Vec<_> = old.difference(&now).map(|row| (row.clone(), '-')).collect();
@@ -158,6 +160,9 @@ pub fn judge(
         if changes.len() > SHOWN {
             lines.push(shown!["and ", changes.len() - SHOWN, " more"]);
         }
+        if changes.iter().any(|line| line[4..].starts_with("learns/")) {
+            lines.push("The Kit writes learns/ from the program. To undo such a line, change what the program tells and run aivk walk.".into());
+        }
         lines.push(shown!["Undo what you did not mean. ", sign]);
         return Ok(Some(Err(Diagnostic::project("U006", Message::lines(&lines)))));
     }
@@ -182,17 +187,52 @@ pub fn unsigned(root: &Path) -> Result<Option<String>, Diagnostic> {
     Ok((!same).then(|| now.text()))
 }
 
+/// Whether a form says who reads a field, so that somebody can learn one all the same.
+fn guards(forms: &Forms) -> bool {
+    forms.iter().any(|(whole, _)| form::find(whole).is_some_and(|(kind, _)| *kind == ACCESS))
+}
+
+/// Look at the program before anybody reads its contracts, so that they say who learns what in it.
+/// No author has to run the walk for that. The answer is what the review says about it.
+fn looked(root: &Path) -> Option<String> {
+    let app = crate::project::load(root).and_then(|mut sources| crate::project::check(root, &mut sources));
+    #[cfg(feature = "server")]
+    let lines = app.map(|app| crate::judge::walk::kept(root, app).1);
+    #[cfg(not(feature = "server"))]
+    let lines = app.and_then(|_| Err::<Vec<String>, _>(crate::server_required()));
+    // The text of a refusal can quote a source file. The code is enough here.
+    let lines = lines.unwrap_or_else(|why| vec![unseen(&format!("it ended with {}. See aivk check", why.code))]);
+    // The lines of the form stand among those of the others.
+    lines.into_iter().next()
+}
+
+/// The one line for whoever sends a program out or signs it, if the Kit could not look at it.
+pub fn unseen(why: &str) -> String {
+    format!("Nobody has looked at all of what this program tells somebody about a field that they may not read, because {why}. contracts/learns/ stays as it is.")
+}
+
 const COVERS: &str = "Decide from this text. An approval covers what these lines grant and nothing of src/, so another program under the same contracts needs no new one. It does not cover the Kit, a credential, the database, or how long it holds: an older approval stays valid.";
+const LEARNED: &str = "A line of learns/ says who learns a field that they may not read. The Kit writes it from what the program does, so a program that tells somebody something else needs a new approval. The Kit does not see everything: if there is no such line, that proves nothing.";
 
 /// Write what the forms grant, or review and sign it with a key.
 pub fn seal(root: &Path, key: Option<&Path>, expect: Option<&str>) -> Result<(), Diagnostic> {
+    let signer = key.map(|key| {
+        let trust = Trust::here(root)?;
+        let trust = trust.ok_or_else(|| trust::wrong("This environment trusts no key. Nothing was signed."))?;
+        Ok::<_, Diagnostic>((key, Key::read(root, key)?, trust))
+    });
+    let signer = signer.transpose()?;
+    let looked = match (&signer, expect) {
+        (Some(_), None) if guards(&Forms::read(root)?) => looked(root),
+        _ => None,
+    };
     // Two approvers can sign at the same time, and each adds a signature.
     let held = hold(root)?;
     let forms = Forms::read(root)?;
     let new = Approval::of(&forms)?;
     let old = sealed(root).ok().flatten();
     let digest = new.digest();
-    let Some(key) = key else {
+    let Some((key, holder, trust)) = signer else {
         held.seal(FILE, &new.text())?;
         match &old {
             Some(old) if old.digest() == digest => say(format!("Unchanged {FILE} · {digest}")),
@@ -201,9 +241,6 @@ pub fn seal(root: &Path, key: Option<&Path>, expect: Option<&str>) -> Result<(),
         new.changes(&old.unwrap_or_default()).into_iter().for_each(say);
         return Ok(());
     };
-    let trust = Trust::here(root)?
-        .ok_or_else(|| trust::wrong("This environment trusts no key. Nothing was signed."))?;
-    let holder = Key::read(root, key)?;
     let message = trust.contracts(&digest);
     let statement = shape_id(&message);
     // What this key signed last lies beside it, where no author can write.
@@ -234,12 +271,16 @@ pub fn seal(root: &Path, key: Option<&Path>, expect: Option<&str>) -> Result<(),
             if lines.is_empty() {
                 lines.push("  none".into());
             }
+            lines.extend(looked);
             let count = lines.len() + 1;
             lines.into_iter().for_each(say);
             say(format!(
                 "The review has {count} lines above this one. If you see fewer, your view is cut: write it to a file and read all of it."
             ));
             say(COVERS);
+            if guards(&forms) {
+                say(LEARNED);
+            }
             show::whole(shown![
                 "Nothing is signed. To approve exactly this, add --expect ",
                 Name(&statement)

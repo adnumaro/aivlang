@@ -23,6 +23,8 @@ mod tests;
 mod tree;
 pub(crate) use tree::quoted;
 #[cfg(feature = "server")]
+mod twice;
+#[cfg(feature = "server")]
 pub(crate) mod walk;
 
 #[derive(clap::Args)]
@@ -58,6 +60,14 @@ struct Defect {
     message: Message,
     place: Option<(String, u32)>,
     pages: BTreeSet<String>,
+}
+
+impl Defect {
+    /// What it says, without an example, the repair and its place.
+    #[cfg(feature = "server")]
+    fn sentence(&self) -> String {
+        self.message.lines().next().unwrap_or_default().to_owned()
+    }
 }
 
 type Functions<'a> = Vec<(&'a String, &'a str, &'a TypedFunction)>;
