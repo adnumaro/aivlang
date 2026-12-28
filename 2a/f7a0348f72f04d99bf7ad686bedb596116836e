@@ -1,0 +1,29 @@
+packages/server/owned.hrl
+  s_55ab8401dc7297::t_c716a5646bef2a 14,21
+packages/server/access.hrl
+  s_55ab8401dc7297::t_c716a5646bef2a 404,407-408,412
+tools/cli/tests/people_postgres/pages.rs
+  s_55ab8401dc7297::t_c69558fcd2b396 97-104
+tools/cli/tests/access_postgres/pages.rs
+  s_55ab8401dc7297::t_c69558fcd2b396 166-173
+docs/research/escapes.md
+  s_55ab8401dc7297::t_3dd6929dd379b8 967,974
+packages/http/pages.hrl
+  s_55ab8401dc7297::t_c716a5646bef2a 215,217-218,223,230-238,317,323,725-726
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2af7a0348f72f04d99bf7ad686bedb596116836e",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
