@@ -94,7 +94,7 @@ Everything changes together or nothing does. If the command is stopped before it
 
 The old key and an older row of `keys` open none of these records any more. So there is no way back either: if you lose the new key, the records are lost.
 
-At the end the command lets PostgreSQL write the table `keys` anew, because its file still has the old row of the service, and that one opens every version from before. PostgreSQL keeps no statistics about the two encrypted columns of that table, because they would hold copies of old rows. `aivk deploy` sees to that. The files of the other tables keep old versions until PostgreSQL writes their pages again, and the log of PostgreSQL for as long as you keep it. So a copy of the files from before the change opens with the old key, like any backup.
+At the end the command lets PostgreSQL write the table `keys` anew, because its file still has the old row of the service, and that one opens every version from before. With the people in the database, `aivk deploy` also switches off the statistics of PostgreSQL for the columns `sealed` and `name` of that table, because they would hold copies of old rows. The files of the other tables keep old versions until PostgreSQL writes their pages again, and the log of PostgreSQL for as long as you keep it. So a copy of the files from before the change opens with the old key, like any backup.
 
 With both ways, keep the old key for as long as you keep a backup from before the change, because only the old key opens it.
 
