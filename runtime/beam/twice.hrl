@@ -109,7 +109,9 @@ twice_open(World, Person, Page) ->
         {ok, {html, _, _, Head, Before, Main, After} = Html} ->
             Offer = walk_offer(World, Person),
             All = twice_nodes([Head, Before, Main, After], <<>>),
-            Forms = [twice_form(Act, Place, Open, Label) || {act, Place, Act, Open, Label} <- All, element(2, own_act(page_tag_of(Act))) =/= none, Offer({offers, Act}) =:= {ok, true}],
+            %% The walk has no record inside another one and no agreement of other people.
+            Forms = [twice_form(Act, Place, Open, Label) || {act, Place, Act, Open, Label} <- All, Does <- [element(2, own_act(page_tag_of(Act)))],
+                                                            is_tuple(Does), lists:member(element(1, Does), [change, create, operation]), Offer({offers, Act}) =:= {ok, true}],
             #{what => Html, read => Read, sites => [{What, Url, Place} || {site, Place, What, Url} <- All], forms => twice_count(Forms, #{})};
         Other -> #{what => Other, read => Read, sites => [], forms => []}
     end.
@@ -143,8 +145,7 @@ twice_does(_) -> <<"main">>.
 twice_intent({change, Kind, At}, Act, Given) -> {change, Kind, element(2, element(At, Act)), <<"twice">>, 1, Given};
 twice_intent({operation, Kind, Name, At}, Act, Given) -> {operation, Kind, Name, element(2, element(At, Act)), <<"twice">>, 1, twice_input(Given)};
 twice_intent({create, Kind, value, _}, _, Given) -> {create, Kind, <<"twice">>, {value, Given}};
-twice_intent({create, Kind, input, _}, _, Given) -> {create, Kind, <<"twice">>, {input, twice_input(Given)}};
-twice_intent(_, _, _) -> none.
+twice_intent({create, Kind, input, _}, _, Given) -> {create, Kind, <<"twice">>, {input, twice_input(Given)}}.
 
 twice_input(Given) when map_size(Given) =:= 0 -> none;
 twice_input(Given) -> Given.
@@ -156,13 +157,21 @@ twice_nodes({form, {ask, Act, _, _}, Inside}, At) ->
     [{act, Place, Act, twice_controls(Inside), twice_text([Own || {submit, Own} <- twice_flat(Inside)])} | twice_nodes(Inside, Place)];
 twice_nodes({anchor, {url, Url}, Inside}, At) -> Place = twice_place(Inside, At), twice_site(link, Url, Place) ++ twice_nodes(Inside, Place);
 twice_nodes({image, {url, Url}, _, Inside}, At) -> twice_site(picture, Url, twice_place(Inside, At));
-twice_nodes({What, {url, Url}}, At) when What =:= icon; What =:= stylesheet -> twice_site(What, Url, At);
+twice_nodes({icon, {url, Url}}, At) -> twice_site(icon, Url, At);
 twice_nodes({preview, {url, Url}, _}, At) -> twice_site(preview, Url, At);
 twice_nodes(Node, At) when is_tuple(Node) -> twice_nodes([Own || Own <- tuple_to_list(Node), is_list(Own) orelse is_tuple(Own)], twice_place(lists:append([Own || Own <- tuple_to_list(Node), is_list(Own)]), At));
 twice_nodes(_, _) -> [].
 
-twice_site(What, Url, Place) -> [{site, Place, What, Url} || twice_host(Url) =/= none].
-twice_host(Url) -> case re:run(Url, <<"^https?://[^/?#]*">>, [caseless, {capture, first, binary}]) of {match, [Host]} -> Host; nomatch -> none end.
+%% The policy of the page stops every image of a site that the contract does not list, and every
+%% style sheet of another site. So nobody learns anything there, and the walk names it as it is.
+twice_site(What, Url, Place) ->
+    Host = twice_host(Url),
+    [{site, Place, What, Url} || Host =/= none, What =:= link orelse What =:= preview orelse lists:member(Host, binary:split(own_img(), <<" ">>, [global]))].
+twice_host(Url) ->
+    case re:run(Url, <<"^https?://[^/?#]*">>, [caseless, {capture, first, binary}]) of
+        {match, [Host]} -> re:replace(string:lowercase(Host), <<"^(https://.*):443$">>, <<"\\1">>, [{return, binary}]);
+        nomatch -> none
+    end.
 
 twice_place([{class, <<"aiv-part:", Place/binary>>} | _], _) -> Place;
 twice_place([_ | Rest], At) -> twice_place(Rest, At);
@@ -283,12 +292,14 @@ twice_requests(World, Person, {Kind, Key} = Name) ->
         ++ [Sends(<<"create">>, Open, #{Field => case Shape of {key, Kind} -> Key; _ -> hd(walk_values(Shape)) end || {Field, Shape} <- Open}, fun(Given) -> {create, Kind, <<"twice">>, {input, twice_input(Given)}} end)
             || {{record, _, _, Open}, _, _} <- [kind_ask(Kind, <<"create">>)]].
 -else.
+twice_apply(_, _, {create, Kind, Id, {value, Value}}) ->
+    ok = gate_vote(#{<<"id">> => Id, <<"key">> => Id, <<"version">> => 0, <<"value">> => Value}, #{}),
+    put(twice_stored, {{Kind, Id}, Value}),
+    commit;
 twice_apply(World, Person, Intent) ->
     {Kind, Key, V, Next} = case Intent of
         {write, Own, At, _, Version, Value} -> {Own, At, Version, fun(_) -> Value end};
-        {change, Own, At, _, Version, Fields} -> {Own, At, Version, fun(Old) -> maps:merge(Old, Fields) end};
-        %% The walk has no other record inside this one and no agreement of others, and says so.
-        _ -> throw(aiv_denied)
+        {change, Own, At, _, Version, Fields} -> {Own, At, Version, fun(Old) -> maps:merge(Old, Fields) end}
     end,
     {Old, _} = map_get({Kind, Key}, World),
     put(twice_loaded, [{Kind, Key}]),
@@ -614,12 +625,11 @@ twice_may(World, Name, Field) -> [twice_where(World, Right, Name) || Right <- tw
 twice_line({{_, Kind, How, To, By, Readers, May, Bit}, Ways}, Runs) ->
     Flows = lists:append([Own || {_, _, Own} <- Ways]),
     Fields = lists:usort([Field || {Field, _, _} <- Ways]),
-    {It, Holds} = case Fields of [_] -> {"it", "holds"}; _ -> {"them", "hold"} end,
+    {It, Decides} = case Fields of [_] -> {"it", "it decides "}; _ -> {"them", "they decide "} end,
     Deed = twice_named(By),
     {Who, S} = twice_people(Readers, Kind),
     Changed = case To of none -> ["the ", Kind]; same -> ["the ", Kind]; another -> ["another ", Kind]; _ -> twice_a(To) end,
     Page = ["the page ", case By of {page, Name, _} -> Name; _ -> "" end],
-    Decides = case Fields of [_] -> "it decides "; _ -> "they decide " end,
     {Rule, Says, Edit} = case How of
         writes -> {writes, [Deed, " writes ", It, " into ", twice_and(lists:usort([Into || {_, {writes, Into}, _} <- Ways])), case To of same -> []; _ -> [" of ", Changed] end],
                    ["leave ", twice_and(Fields), " out of ", case By of {form, _, _, _, _, _} -> "the form"; _ -> ["what ", Deed, " stores"] end]};
@@ -630,9 +640,10 @@ twice_line({{_, Kind, How, To, By, Readers, May, Bit}, Ways}, Runs) ->
         differs -> {differs, ["the service gives ", It, " to ", Page], "report it, because no program can do that by itself, and the service is at fault"};
         replaces -> {replaces, "the service stores what they send", "report it, because no program can do that by itself, and the service is at fault"};
         link -> {link, [Page, " puts ", It, " into a link to that site"], ["leave ", twice_and(Fields), " out of the address"]};
+        preview -> {link, [Page, " puts ", It, " into the address of its preview, for which a program asks that shows a link to the page"], ["leave ", twice_and(Fields), " out of the address"]};
         _ when How =:= whether; How =:= answer -> {whether, [Decides, "whether ", Deed, " refuses", case To of none -> []; same -> []; _ -> [" a change of ", Changed] end], "decide by something that they may read"};
-        _ -> {site, [Page, " puts ", It, " into the address of ", case How of picture -> "a picture"; stylesheet -> "a style sheet"; _ -> ["its ", atom_to_binary(How)] end, ", for which a browser asks by itself"],
-              ["leave ", twice_and(Fields), " out of the address, also where ", It, " only ", case Fields of [_] -> "decides"; _ -> "decide" end, " which one it is"]}
+        _ -> {site, [Page, " puts ", It, " into the address of ", case How of picture -> "a picture"; icon -> "its icon" end, ", for which a browser asks by itself"],
+              ["leave ", twice_and(Fields), " out of the address, also where ", Decides, "only which one it is"]}
     end,
     %% Whoever has a role on the record itself has named it already.
     Of = case lists:keymember(same, 1, [One || {_, _} = One <- Readers]) of true -> []; false -> [" of ", twice_a(Kind)] end,
@@ -643,7 +654,7 @@ twice_line({{_, Kind, How, To, By, Readers, May, Bit}, Ways}, Runs) ->
     Pairs = lists:sum(maps:values(maps:map(fun(_, All) -> lists:max(All) end, maps:groups_from_list(fun({Run, _}) -> Run end, fun({_, N}) -> N end,
         [{{Run, twice_spot(Flow)}, length([x || One <- tl(Seen), How =:= replaces orelse One =/= hd(Seen)])} || #{run := Run, seen := Seen} = Flow <- Flows])))),
     Tried = lists:sum([maps:get({Kind, Field, Spot}, Runs, 0) || {Field, Spot} <- lists:usort([{Field, twice_spot(Flow)} || #{field := Field} = Flow <- Flows])]),
-    #{rule => Rule, holds => iolist_to_binary(Holds),
+    #{rule => Rule,
       pages => lists:usort([begin {url, Address} = 'aiv@pages':address(Own), Address end || #{from := {page, _, Own}} <- Flows]),
       place => case By of {deed, Of2, Does} -> twice_function(Of2, Does); _ -> element(tuple_size(By), By) end,
       says => twice_parts([Who, case How of replaces -> [" replace", S]; _ -> [" learn", S] end, " ", twice_and(Fields), Of, ", which ", twice_only_may(May), Until, ": ", Says, "."]),

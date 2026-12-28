@@ -76,7 +76,7 @@ Only the owner reads notes.
 
 If you add a field to the record and forget to say who can read it, nobody else sees it.
 
-The form says who gets a field from the service. The program can still copy it into a field that others read, or decide by it. [`aivk walk`](walking-through-a-site.md#who-learns-a-field-that-they-may-not-read) asks about that.
+The form says who gets a field from the service. The program can still copy it into a field that others read, or decide by it. [`aivk walk`](walking-through-a-site.md#who-learns-a-field-that-they-may-not-read) names everybody who learns something so.
 
 A field can also have the reader `public`. Then [the pages of the service](pages-of-a-service.md#what-everybody-may-read) show it to somebody who has not signed in. The address of the record in JSON gives them the same fields.
 
@@ -416,10 +416,14 @@ Review · every form but those of outside services · your first approval, so al
   + modules/chapter imports=aiv/tx, domain
   + modules/domain
   + web/chapters
-The review has 11 lines above this one. If you see fewer, your view is cut: write it to a file and read all of it.
+What this program does today. No approval covers it, and another program under the same contracts can do more:
+  aivk walk has found nobody who learns a field that they may not read. That proves nothing.
+The review has 13 lines above this one. If you see fewer, your view is cut: write it to a file and read all of it.
 ...
 Nothing is signed. To approve exactly this, add --expect …
 ```
+
+After the forms, the review says what the program does with the fields today. The Kit [walks through it](walking-through-a-site.md#who-learns-a-field-that-they-may-not-read) for that. If the program passes a field on to somebody who may not read it, a line says who learns it and by what. So Alice sees what the forms allow, and what the program does with that. She does not sign these lines. If the program does not pass `aivk check`, the review says that nobody has looked.
 
 Alice repeats the command with the option from the last line. `DIGEST` stands for its value. The lines and her signature go into `contracts/project.seal`, which is text and belongs in the repository:
 

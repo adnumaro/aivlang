@@ -1012,18 +1012,27 @@ fn people(app: &Checked) -> Vec<&'static str> {
     all
 }
 
-/// Walk through the pages of a project. The answer says whether all of them are right.
-pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagnostic> {
+/// A service without pages answers in JSON, and there somebody learns things too.
+pub(crate) fn sited(app: Checked) -> Checked {
+    match app.pages.is_none() && app.service() && app.shards().is_empty() {
+        true => Checked {
+            pages: Some(Site::none()),
+            ..app
+        },
+        false => app,
+    }
+}
+
+/// The program with its records, what it says about them, and where every walk of it starts.
+fn started<'a>(app: &'a Checked, functions: &Functions, limit: usize) -> Result<(Program, [Answer; 2], Plan<'a>), Diagnostic> {
     let Some(site) = &app.pages else {
         return Err(Diagnostic::project(
             "Y010",
             "This project has no site, so there is no page to walk to. aivk judge judges the equations that give an Html. A site has a form in contracts/pages/.",
         ));
     };
-    let functions = functions(app);
-    let mut program = Program::start(app, &given(app, &functions, site))?;
+    let mut program = Program::start(app, &given(app, functions, site))?;
     let records = program.answer()?;
-    let mut missing: Vec<_> = records.text.lines().map(str::to_owned).collect();
     let keys = program.answer()?;
     let mut known_keys = BTreeMap::<&str, Vec<&str>>::new();
     for (kind, key) in keys.text.lines().filter_map(|line| line.split_once('\t')) {
@@ -1037,9 +1046,6 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         .filter_map(crate::pages::Page::fixed)
         .collect();
     starts.extend(written.text.lines().map(str::to_owned));
-
-    let service = app.service();
-    let known: usize = records.address.parse().unwrap_or_default();
     let plan = Plan {
         site,
         acts: app.acts.as_ref(),
@@ -1053,24 +1059,19 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
                 (format!("{module}.{name}"), begin)
             })
             .collect(),
-        limit: args.limit,
+        limit,
     };
-    let people = people(app);
-    let worlds: &[&str] = if service {
-        &["empty", "full"]
-    } else {
-        &["full"]
-    };
-    let mut walk = Walk::default();
-    for line in many.text.lines() {
-        let [kind, name, of, field, wanted, limit, most] = line.split('\t').collect::<Vec<_>>()[..] else { continue };
-        let place = plan.places.get(&format!("{of}.main")).cloned();
-        let message = format!(
-            "{kind}.{name} gets each {wanted} that a {of} names, and the service gives one operation at most {limit} records in all. The rule accepts a {of} with {} in {field}, and the service refuses {kind}.{name} for it each time. Let the rule refuse it before, as list.length(next.{field}) <= {most}.",
-            most.parse::<usize>().unwrap_or_default() + 1
-        );
-        walk.say("Y020", "too-many-records", line.to_owned(), place, "", message);
-    }
+    Ok((program, [records, many], plan))
+}
+
+/// Go through these worlds as each of these people, until nobody finds another page.
+fn gone<'a>(
+    program: &mut Program,
+    walk: &mut Walk,
+    plan: &Plan,
+    people: &[&'a str],
+    worlds: &[&'a str],
+) -> Result<Vec<Tour<'a>>, Diagnostic> {
     let mut tours: Vec<_> = people
         .iter()
         .flat_map(|who| worlds.iter().map(|world| Tour::new(who, world)))
@@ -1082,16 +1083,16 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             if answer.what == "page" {
                 tour.count += 1;
                 walk.kinds.insert(answer.kind.clone());
-                let page = read(&mut walk, site, &answer)?;
-                walk.dead_end(&plan, &page, &answer, tour.person);
+                let page = read(walk, plan.site, &answer)?;
+                walk.dead_end(plan, &page, &answer, tour.person);
             }
         }
         let full = tour.world == "full";
         let keyed = plan.keyed.iter().filter(|_| full);
         for to in plan.starts.iter().chain(keyed) {
-            tour.open(&mut program, &mut walk, to)?;
+            tour.open(program, walk, to)?;
         }
-        tour.go(&mut program, &mut walk, &plan)?;
+        tour.go(program, walk, plan)?;
     }
     // One person can send another the address of any page.
     loop {
@@ -1109,15 +1110,68 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             let world = tour.world;
             for (_, all) in got.iter().filter(|(own, _)| *own == world) {
                 for to in all {
-                    tour.open(&mut program, &mut walk, to)?;
+                    tour.open(program, walk, to)?;
                 }
             }
-            tour.go(&mut program, &mut walk, &plan)?;
+            tour.go(program, walk, plan)?;
         }
         if before == known(&tours) {
             break;
         }
     }
+    Ok(tours)
+}
+
+/// Who learns a field that they may not read, after a walk through the pages. The same service runs
+/// in several stores, and says of which act none of them showed anything.
+fn learned(program: &mut Program, plan: &Plan) -> Result<(Vec<Defect>, Vec<String>), Diagnostic> {
+    let told = program.page("full", "-", "!twice")?;
+    // A part of a page says where it stands, and a rule or an operation has its name.
+    let place = |own: &str| match own.rsplit_once(':') {
+        Some((module, offset)) => Some((module.to_owned(), offset.parse().ok()?)),
+        None => plan.places.get(own).or(plan.places.get(&plan.site.view)).cloned(),
+    };
+    Ok(twice::told(&told.text, place))
+}
+
+/// The sentences alone, for whoever signs the contracts of this program, or nothing if it has no
+/// records that somebody could learn.
+pub(crate) fn sentences(app: Checked) -> Result<Option<Vec<String>>, Diagnostic> {
+    if !app.service() {
+        return Ok(None);
+    }
+    let app = &sited(app);
+    let functions = functions(app);
+    let (mut program, _, plan) = started(app, &functions, LIMIT)?;
+    gone(&mut program, &mut Walk::default(), &plan, &people(app), &["full"])?;
+    let (found, _) = learned(&mut program, &plan)?;
+    Ok(Some(found.iter().map(Defect::sentence).collect()))
+}
+
+/// Walk through the pages of a project. The answer says whether all of them are right.
+pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagnostic> {
+    let functions = functions(app);
+    let (mut program, [records, many], plan) = started(app, &functions, args.limit)?;
+    let site = plan.site;
+    let mut missing: Vec<_> = records.text.lines().map(str::to_owned).collect();
+    let service = app.service();
+    let known: usize = records.address.parse().unwrap_or_default();
+    let worlds: &[&str] = if service {
+        &["empty", "full"]
+    } else {
+        &["full"]
+    };
+    let mut walk = Walk::default();
+    for line in many.text.lines() {
+        let [kind, name, of, field, wanted, limit, most] = line.split('\t').collect::<Vec<_>>()[..] else { continue };
+        let place = plan.places.get(&format!("{of}.main")).cloned();
+        let message = format!(
+            "{kind}.{name} gets each {wanted} that a {of} names, and the service gives one operation at most {limit} records in all. The rule accepts a {of} with {} in {field}, and the service refuses {kind}.{name} for it each time. Let the rule refuse it before, as list.length(next.{field}) <= {most}.",
+            most.parse::<usize>().unwrap_or_default() + 1
+        );
+        walk.say("Y020", "too-many-records", line.to_owned(), place, "", message);
+    }
+    let tours = gone(&mut program, &mut walk, &plan, &people(app), worlds)?;
     // What the service would do for somebody whom no page offers it.
     let mut open = Vec::<(&str, String)>::new();
     let mut counts = Vec::<(&str, usize)>::new();
@@ -1249,18 +1303,11 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             message,
         );
     }
-    // The same service in several stores, for whoever learns a field that they may not read.
-    let mut asked = Vec::new();
+    let mut told = Vec::new();
     if service {
-        let told = program.page("full", "-", "!twice")?;
-        // A part of a page says where it stands, and a rule or an operation has its name.
-        let place = |own: &str| match own.rsplit_once(':') {
-            Some((module, offset)) => Some((module.to_owned(), offset.parse().ok()?)),
-            None => plan.places.get(own).or(plan.places.get(&site.view)).cloned(),
-        };
-        let (found, never) = twice::told(&told.text, place);
-        let (asks, fails): (Vec<_>, _) = found.into_iter().partition(|one| twice::asks(one.code));
-        asked = asks;
+        let (found, never) = learned(&mut program, &plan)?;
+        let (fails, others): (Vec<_>, _) = found.into_iter().partition(|one| twice::fails(one.code));
+        told = others;
         walk.found.extend(fails);
         let never = never.iter().map(|name| format!("a change by {name} that the service stores"));
         walk.unasked.extend(never);
@@ -1272,37 +1319,33 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     walk.found.sort_by(|a, b| a.place.cmp(&b.place));
     let findings = tell(root, app, &functions, &walk.found, args.json)?;
     let good = findings.is_empty();
-    // A question comes once, and again if somebody else learns the field, or by another way.
-    let known_before = Record::read(root, record::ASKED);
-    let question = |one: &Defect| one.message.lines().next().unwrap_or_default().to_owned();
-    let before = |one: &Defect| known_before.as_ref().is_some_and(|old| old.asked(&question(one)));
-    let asking: Vec<_> = asked.iter().map(question).collect();
-    let asking = Record::of(asking.iter().map(String::as_str));
-    let old = asked.iter().filter(|one| before(one)).count();
+    // It comes once, and again if somebody else learns the field, or by another way.
+    let (now, earlier) = (Record::of(told.iter().map(Defect::sentence)), Record::read(root, record::TOLD));
+    let before = |one: &Defect| earlier.as_ref().is_some_and(|old| old.told(&one.sentence()));
+    let old = told.iter().filter(|one| before(one)).count();
     let pages: usize = counts.iter().map(|(_, count)| count).sum();
     let kinds = walk.kinds.len();
     if args.json {
         let people: BTreeMap<_, _> = counts.iter().copied().collect();
         let left: Vec<_> = out.iter().map(|text| Message::from(text.clone())).collect();
-        let asked_before: Vec<_> = asked.iter().map(before).collect();
-        let mut questions = tell(root, app, &functions, &asked, true)?;
-        for (question, before) in questions.iter_mut().zip(asked_before) {
-            question["asked_before"] = json!(before);
+        let mut notices = tell(root, app, &functions, &told, true)?;
+        for (notice, one) in notices.iter_mut().zip(&told) {
+            notice["told_before"] = json!(before(one));
         }
         show::json(&json!({
             "ok":good, "complete":complete, "pages":pages, "kinds":kinds, "people":people,
             "records":known,
-            "findings":findings, "questions":questions, "not_shown":left,
+            "findings":findings, "notices":notices, "not_shown":left,
         }));
         if show::intact() {
-            asking.write(root, record::ASKED);
+            now.write(root, record::TOLD);
         }
         return Ok(good);
     }
-    asked.retain(|one| !before(one));
-    tell(root, app, &functions, &asked, false)?;
+    told.retain(|one| !before(one));
+    tell(root, app, &functions, &told, false)?;
     if show::intact() {
-        asking.write(root, record::ASKED);
+        now.write(root, record::TOLD);
     }
     let many = |n: usize, one: &'static str| shown![n, " ", one, if n == 1 { "" } else { "s" }];
     let start = match (findings.len(), complete) {
@@ -1311,7 +1354,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         (n, _) => shown![many(n, "finding"), " in "],
     };
     let mut line = match site.pages.is_empty() {
-        true => vec![shown![start, many(known, "record")]],
+        true => vec![shown![start, "0 pages"], many(known, "record")],
         false => vec![shown![start, many(pages, "page"), " of ", many(kinds, "kind")]],
     };
     if service && !site.pages.is_empty() {
@@ -1324,9 +1367,9 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         say(shown!["Not shown · ", Shown::list(out.into_iter(), " · ")]);
     }
     if old > 0 {
-        say(shown!["Asked before · ", many(old, "thing"), " that somebody learns · aivk walk --json has all of them"]);
+        say(shown!["Told before · ", many(old, "thing"), " that somebody learns · aivk walk --json has all of them"]);
     }
-    if app.kinds.iter().any(|kind| !kind.lists.is_empty()) {
+    if !site.pages.is_empty() && app.kinds.iter().any(|kind| !kind.lists.is_empty()) {
         say("The walk divides a list into pages itself. Which record and which field a person gets comes from the service.".into());
     }
     Ok(good)

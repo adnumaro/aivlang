@@ -158,7 +158,7 @@ aivk walk other
 ```output
 Y041 · Members and editors of a task learn notes, which only its owner may read: it decides whether the rule of task refuses.
   With notes "paid": stored. With "Desk": refused
-  Is this intended? If it is, do nothing. If not, decide by something that they may read.
+  Is this intended? If it is, do nothing. If not, decide by something that they may read. Whoever signs the contracts reads this too.
   19 of 445 pairs of runs showed it · one yes or no · with the button "Finish"
   src/task.aivl:1:1 · task.main · /desk/r001/ and 1 more
   | main key next Task prior =
@@ -174,7 +174,7 @@ The walk knows nothing about the purpose of the program. When it has been everyw
 
 The message names everybody who learns it and what tells them, with two values and what came of each. The last line says how often it happened and how much they learn: the value itself, or `one yes or no`. The place is the button, the operation or the rule that does it.
 
-This is a question and no finding, because a program can mean it. In the shop of the repository the staff reads what was in a cart as soon as it is an order:
+The walk accepts the program all the same, because a program can mean what it tells. In the shop of the repository the staff reads what was in a cart as soon as it is an order:
 
 ```run
 cp -R $AIV/examples/shop order
@@ -184,13 +184,17 @@ aivk walk order
 ```output
 Y041 · Editors and the owner of the shop learn lines of a cart, which only its owner may read: order.place writes it into lines and total of an order.
   With lines [(count: 1, product: "r001")]: total 1. With [(count: 1, product: "r002")]: total 2
-  Is this intended? If it is, do nothing. If not, leave lines out of what order.place stores.
+  Is this intended? If it is, do nothing. If not, leave lines out of what order.place stores. Whoever signs the contracts reads this too.
 ...
 ```
 
-That is what ordering means. The Kit cannot tell it from a leak, so it asks. It asks once and keeps that in `build/.asked`. Later walks only count what they asked before, and with `--json` the field `questions` has all of them. A question comes again if somebody else learns the field, or learns it in another way.
+That is what ordering means. The Kit cannot tell it from a leak, and it does not decide for the program. It says it once and keeps that in `build/.told`. Later walks only count what they told before, and with `--json` the field `notices` has all of it. A sentence comes again if somebody else learns the field, or learns it in another way.
 
-Two of these are findings, and the walk fails. A browser asks for a picture, an icon, a preview and a style sheet by itself. If the address of one holds a field, another site gets it as soon as somebody opens the page: that is [`Y040`](diagnostics.md#y040). [`Y042`](diagnostics.md#y042) says that the service itself gave a field away. No program can cause that.
+The person who [signs the contracts](access-and-roles.md#signing-the-rules) reads the same sentences in the review, also if the author has never run a walk.
+
+If another site learns a field without a click, the code is [`Y040`](diagnostics.md#y040). A browser asks by itself for the pictures of a page. So a map of an address gives that address to the site of the map, if [the contract lists that site](serving-a-site.md#images-of-another-site). Everything else that somebody learns has the code [`Y041`](diagnostics.md#y041), also a link that carries the field and works only when somebody follows it.
+
+[`Y042`](diagnostics.md#y042) says that the service itself gave a field away. No program can cause that, so it is a finding and the walk fails.
 
 An act of which no store showed anything stands in the line `Not shown`. The walk knows nothing about it.
 
@@ -202,10 +206,10 @@ aivk walk bare
 ```
 
 ```output
-OK · 13 records
+OK · 0 pages · 13 records
 ```
 
-This is a help for the author and no protection. The service does what the program says, whatever the answer to the question is. And [no line proves nothing](#what-it-does-not-reach).
+This is a help and no protection. The service does what the program says, whatever the walk tells about it. And [no line proves nothing](#what-it-does-not-reach).
 
 ## What it could not show
 
@@ -247,7 +251,7 @@ With `--json`, the field `complete` says whether everything was shown. The comma
 
 ## What it finds
 
-The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), and eleven that need more than one page, a person or two stores:
+The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), and eleven codes for what needs more than one page, a person or two stores. It fails for each of them but `Y040` and `Y041`:
 
 | Code | What is wrong |
 |---|---|
@@ -259,8 +263,8 @@ The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), an
 | [`Y017`](diagnostics.md#y017) | A page without a link to another page of the site, a form or a button for this person. The button to sign out is none |
 | [`Y018`](diagnostics.md#y018) | An act or a choice that the view leaves out and the service accepts from this person |
 | [`Y020`](diagnostics.md#y020) | A record that the rule accepts and that names more records than an operation of the service can get |
-| [`Y040`](diagnostics.md#y040) | A field of a record in an address of another site for which a browser asks by itself |
-| [`Y041`](diagnostics.md#y041) | Somebody learns a field that they may not read. This is a question, and the walk does not fail |
+| [`Y040`](diagnostics.md#y040) | Another site learns a field as soon as somebody opens the page |
+| [`Y041`](diagnostics.md#y041) | Somebody learns a field that they may not read |
 | [`Y042`](diagnostics.md#y042) | The service itself gave somebody such a field, or let them replace it |
 
 ## What it does not reach

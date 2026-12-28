@@ -655,7 +655,7 @@ pub(crate) fn walked(
         fs::write(temp.path().join("aiv@html.erl"), html)?;
         fs::write(temp.path().join("aiv@pages.erl"), crate::pages::source(app)?)?;
     }
-    let program = assemble(app, temp.path(), "", &wrapper, Some(&BTreeMap::new()), false)?;
+    let program = assemble(app, temp.path(), "", &wrapper, Some(&BTreeMap::new()), true)?;
     let mut command = aivlang::beam_command("escript", &[]);
     command.env_remove("ERL_LIBS").current_dir(temp.path());
     command.arg(program).arg("--walk");
@@ -793,10 +793,12 @@ fn assemble(
         Entry::Console if !app.outbound.is_empty() => ("shared", "the credential of its calls"),
         Entry::Console | Entry::Worker | Entry::Pages => ("", ""),
     };
-    // Whoever asks for its pages has no secret and nothing to protect.
+    // Whoever judges its pages has no secret and nothing to protect. But a review walks through a
+    // program that nobody has approved, and the key of the approver lies on that computer.
     if values.is_some() {
         args.push("once".into());
-    } else if !held.is_empty() {
+    }
+    if !held.is_empty() && (values.is_none() || site) {
         fs::write(dir.join("aiv_apply.erl"), aiv_runtime::APPLY)?;
         args.push(held.into());
     }

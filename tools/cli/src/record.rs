@@ -3,7 +3,7 @@
 //! page. It holds digests and grants nothing. Without it, or with one that the Kit cannot
 //! use, there is no question and no error.
 //!
-//! `aivk walk` keeps a file of the same form with what it has asked, and asks again without it.
+//! `aivk walk` keeps a file of the same form with what it has told, and tells it again without it.
 use crate::{effects, pages, project::Checked};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, fs, io::Write, path::Path};
@@ -16,9 +16,9 @@ pub(crate) struct Question {
     pub report: serde_json::Value,
 }
 
-/// What the last check saw, and what the last walk asked.
+/// What the last check saw, and what the last walk told.
 pub(crate) const CHECKED: &str = ".checked";
-pub(crate) const ASKED: &str = ".asked";
+pub(crate) const TOLD: &str = ".told";
 type Entry = [u8; 32];
 
 /// One digest for each function, page and readable field, and one for each of them with one of
@@ -50,13 +50,13 @@ impl Record {
         Self(each.chain(readers).collect())
     }
 
-    /// These questions.
-    pub(crate) fn of<'a>(asked: impl Iterator<Item = &'a str>) -> Self {
-        Self(asked.map(|text| entry(text, None)).collect())
+    /// These sentences.
+    pub(crate) fn of(told: impl Iterator<Item = String>) -> Self {
+        Self(told.map(|text| entry(&text, None)).collect())
     }
 
-    /// Whether this question was asked.
-    pub(crate) fn asked(&self, text: &str) -> bool {
+    /// Whether this sentence was told.
+    pub(crate) fn told(&self, text: &str) -> bool {
         self.0.contains(&entry(text, None))
     }
 

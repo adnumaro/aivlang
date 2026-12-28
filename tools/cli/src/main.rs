@@ -1270,13 +1270,7 @@ fn execute(
         }
         #[cfg(feature = "server")]
         Walk(args) => {
-            // A service without pages answers in JSON, and there somebody learns things too.
-            let bare = app.pages.is_none() && app.service() && app.shards().is_empty();
-            let app = match bare {
-                true => project::Checked { pages: Some(pages::Site::none()), ..app },
-                false => app,
-            };
-            if !judge::walk::run(root, &app, args)? {
+            if !judge::walk::run(root, &judge::walk::sited(app), args)? {
                 std::process::exit(1);
             }
         }

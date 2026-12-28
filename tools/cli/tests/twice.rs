@@ -40,7 +40,7 @@ fn operated(root: &Path, seen: &str) {
 }
 
 /// What the shop tells was looked at by hand: an order is what its cart was, and the staff reads
-/// it. Nothing in a run tells that from a leak, so it is a question.
+/// it. Nothing in a run says whether a program means what it tells, so the walk accepts it.
 #[test]
 fn the_examples_tell_what_they_are_meant_to() {
     for (name, wanted) in [("desk", &[][..]), ("tasks", &[]), ("blog", &[]), ("wiki", &[]), ("shop", &[CART])] {
@@ -51,7 +51,7 @@ fn the_examples_tell_what_they_are_meant_to() {
 }
 
 /// A form or a button that carries the field, a record chosen by it, a button that is there for
-/// one text, and everything for which a browser asks another site.
+/// one text, and every address of another site that a page can hold.
 #[test]
 fn a_page_that_hands_a_field_on_is_told_with_everybody_who_learns_it() {
     let dir = desk();
@@ -64,6 +64,7 @@ fn a_page_that_hands_a_field_on_is_told_with_everybody_who_learns_it() {
     edit(root, SITE, "adding title effort _ notes = [", "adding title effort _ notes memo = [html.input(memo, \"Memo\", []), ");
     edit(root, SITE, "  Finish(..) -> html.done(page, \"Finished.\")", "  Finish(..) -> html.done(page, \"Finished.\")\n  Keep(..) -> html.done(page, \"Kept.\")");
     fill(root, "acts/asks", &["Keep.does=task.change"]);
+    fill(root, "pages/sitemap", &["img=https://pix.example,https://two.example"]);
     let change = |title: &str, effort: &str| format!("Change(key: found.key, title: {title}, effort: {effort})");
     button(root, "Keep(key: found.key, memo: told(found.value.notes))", "Keep a memo");
     button(root, &change("told(found.value.memo)", "found.value.effort"), "Publish the memo");
@@ -86,9 +87,9 @@ fn a_page_that_hands_a_field_on_is_told_with_everybody_who_learns_it() {
     ].concat());
     let site = |site: &str, how: &str| format!("\"https://{site}.example\" learns notes of a task, which only its owner may read: the page One puts it into {how}.");
     let mut wanted = vec![
-        format!("Y040 · {}", site("card", "the address of its preview, for which a browser asks by itself")),
         format!("Y040 · {}", site("pix", "the address of a picture, for which a browser asks by itself")),
         format!("Y040 · {}", site("two", "the address of a picture, for which a browser asks by itself")),
+        format!("Y041 · {}", site("card", "the address of its preview, for which a program asks that shows a link to the page")),
         format!("Y041 · {}", site("look", "a link to that site")),
         format!("Y041 · {NOTES}the button \"Close it\" is there only for some values of it."),
         format!("Y041 · {NOTES}the button \"Mark as seen\" writes it into title."),
@@ -141,6 +142,7 @@ fn an_operation_tells_what_it_copies_and_what_it_refuses() {
 fn a_shop_tells_what_a_product_costs() {
     let dir = projects::example("shop");
     let root = dir.path();
+    fill(root, "pages/sitemap", &["img=https://pix.example"]);
     edit(root, "src/order.aivl", "Ok(Product(name, price, sale: Selling, ..)) -> Bought(product: line.product, name, count: line.count, price)", "Ok(Product(name, cost, sale: Selling, ..)) -> Bought(product: line.product, name, count: line.count, price: cost + 1)");
     edit(root, "src/cart.aivl", "  _ -> Ok(Cart(", "  product.cost > product.price -> Error(\"no_profit\")\n  _ -> Ok(Cart(");
     edit(root, SITE, "found.value.name, [price, taking(found.key), form] |> frame", "set = html.button(Reprice(key: found.key, price: priced(found.value.cost), sale: found.value.sale), \"Price from cost\")\n  found.value.name, [shown(found.value.name), price, taking(found.key), form, set] |> frame");
@@ -215,6 +217,7 @@ fn an_honest_program_gets_no_line() {
     edit(root, SITE, "adding title effort _ notes = [", "adding title effort _ notes memo = [html.input(memo, \"Memo\", []), ");
     edit(root, SITE, "  Finish(..) -> html.done(page, \"Finished.\")", "  Finish(..) -> html.done(page, \"Finished.\")\n  Keep(..) -> html.done(page, \"Kept.\")\n  Both(..) -> html.done(page, \"Saved.\")");
     fill(root, "acts/asks", &["Keep.does=task.change", "Both.does=task.change"]);
+    fill(root, "pages/sitemap", &["img=https://pix.example"]);
     button(root, "Keep(key: found.key, memo: told(found.value.notes))", "Keep a memo");
     edit(root, SITE, FINISH, &format!("html.form(Both(key: found.key, title: found.value.title, notes: written(found.value.notes)), both), {FINISH}"));
     edit(root, SITE, NOTED, "[noted(found.value.notes), html.img(\"https://pix.example/logo.png\", Decoration, []), ..open(found)]");
@@ -245,9 +248,9 @@ fn an_act_that_is_always_refused_is_not_shown() {
     assert_eq!((sentences(&report), &report["complete"]), (Vec::new(), &json!(false)));
 }
 
-/// The whole question as an author reads it, once.
+/// The whole notice as an author reads it, once.
 #[test]
-fn a_question_comes_once_and_again_for_somebody_else() {
+fn a_notice_comes_once_and_again_for_somebody_else() {
     let dir = desk();
     let root = dir.path();
     button(root, "Change(key: found.key, title: told(found.value.notes), effort: found.value.effort)", "Mark as seen");
@@ -262,20 +265,35 @@ fn a_question_comes_once_and_again_for_somebody_else() {
     assert_eq!(rows[..4], [
         "Y041 · Members and editors of a task learn notes, which only its owner may read: the button \"Mark as seen\" writes it into title.",
         "  With notes \"Word 1\": title \"Word 1\". With \"word\": title \"word\"",
-        "  Is this intended? If it is, do nothing. If not, leave notes out of the form.",
+        "  Is this intended? If it is, do nothing. If not, leave notes out of the form. Whoever signs the contracts reads this too.",
         "  21 of 21 pairs of runs showed it · the value",
     ], "{asked}");
     assert!(rows[4].starts_with("  src/site.aivl:") && rows[4].contains(" · site.open · /desk/r001/ and "), "{asked}");
-    assert!(said.starts_with("OK · ") && !said.contains("Asked before"), "{said}");
+    assert!(said.starts_with("OK · ") && !said.contains("Told before"), "{said}");
     let (asked, said) = walk();
-    assert!(asked.is_empty() && said.contains("\nAsked before · 1 thing that somebody learns · aivk walk --json has all of them\n"), "{asked}{said}");
-    assert_eq!(report(root, None)["questions"][0]["asked_before"], json!(true));
-    // Editors read the notes now, so it is another question. A lost file asks again too.
+    assert!(asked.is_empty() && said.contains("\nTold before · 1 thing that somebody learns · aivk walk --json has all of them\n"), "{asked}{said}");
+    assert_eq!(report(root, None)["notices"][0]["told_before"], json!(true));
+    // Editors read the notes now, so it is another sentence. A lost file tells it again too.
     fill(root, "access/task", &["notes=editor"]);
     let (asked, _) = walk();
     assert!(asked.starts_with("Y041 · Members of a task learn notes, which only its editors and owner may read: "), "{asked}");
-    fs::remove_file(root.join("build/.asked")).unwrap();
+    fs::remove_file(root.join("build/.told")).unwrap();
     assert_eq!(walk().0, asked);
+}
+
+/// Another site gets the address of a map, and may, because the contract lists it. Without that no
+/// browser asks for the picture, so nobody learns anything, and the walk says why it is not there.
+#[test]
+fn a_map_of_an_address_is_told_and_accepted() {
+    let dir = desk();
+    let root = dir.path();
+    map(root);
+    let refused = report(root, None);
+    assert!(refused["ok"] == json!(false) && refused["notices"] == json!([]), "{refused}");
+    assert!(sentences(&refused)[0].starts_with("H008 · "), "{refused}");
+    fill(root, "pages/sitemap", &["img=https://map.example"]);
+    let accepted = report(root, None);
+    assert_eq!((sentences(&accepted), &accepted["ok"]), (vec![format!("Y040 · {MAP}")], &json!(true)));
 }
 
 /// Old faults of the host, put back one at a time. No program can cause what they do.
@@ -296,6 +314,7 @@ fn a_fault_of_the_service_is_a_finding() {
         let dir = edited();
         assert_eq!(sentences(&report(dir.path(), None)), [""; 0]);
         let tools = faulty(&dir.path().join("tools"), &[(old, new)], "");
-        assert_eq!(sentences(&report(dir.path(), Some(&tools))), [wanted]);
+        let report = report(dir.path(), Some(&tools));
+        assert_eq!((sentences(&report), &report["ok"]), (vec![wanted.to_owned()], &json!(!wanted.starts_with("Y042"))));
     }
 }

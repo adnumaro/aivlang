@@ -27,13 +27,10 @@ const SITE: &str = "Y040";
 const LEARNED: &str = "Y041";
 const SERVICE: &str = "Y042";
 
-/// What a code does: the walk fails, or it asks the author once and accepts the program. Nothing
-/// else decides about it.
-pub(super) fn asks(code: &str) -> bool {
-    match code {
-        SITE | SERVICE => false,
-        _ => true,
-    }
+/// What a code does: the walk fails, or it tells the author once and accepts the program. A program
+/// can mean what it tells, so only a fault of the service fails. Nothing else decides about it.
+pub(super) fn fails(code: &str) -> bool {
+    code == SERVICE
 }
 
 /// The longest text that somebody compares.
@@ -156,9 +153,13 @@ pub(super) fn told(text: &str, place: impl Fn(&str) -> Place) -> (Vec<Defect>, V
             _ => (LEARNED, "learned-field"),
         };
         let edit = Shown::parts(&line["edit"]);
-        let edit = match asks(code) {
-            true => shown!["Is this intended? If it is, do nothing. If not, ", edit, "."],
-            false => shown!["So ", edit, "."],
+        let edit = match fails(code) {
+            true => shown!["So ", edit, "."],
+            false => shown![
+                "Is this intended? If it is, do nothing. If not, ",
+                edit,
+                ". Whoever signs the contracts reads this too."
+            ],
         };
         let [says, example, count] = ["says", "example", "count"].map(|part| Shown::parts(&line[part]));
         Defect {

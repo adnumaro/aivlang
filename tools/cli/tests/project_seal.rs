@@ -8,6 +8,7 @@ use std::{
 };
 use tempfile::{TempDir, tempdir};
 
+mod leaks;
 mod projects;
 use projects::KIT;
 
@@ -225,7 +226,7 @@ fn a_web_service_that_nobody_approved_does_not_build() {
     desk.good(&["build"]);
     projects::fill(desk.root(), "web/tasks", &["list=false"]);
     desk.refused(&["build"], "\n  + web/tasks\n");
-    assert!(desk.sign("alice").contains("last approval\n  + web/tasks\nThe review"));
+    assert!(desk.sign("alice").contains("last approval\n  + web/tasks\nWhat this program does today. "));
     desk.good(&["build"]);
 }
 
@@ -565,4 +566,31 @@ fn one_key_is_one_approver_of_one_project() {
     let key = trust.lines().find_map(|line| line.strip_prefix("approver alice ")).unwrap();
     fs::write(&file, format!("project shop\napprovals 2\napprover alice {key}\napprover carol {key}\n")).unwrap();
     desk.refused(&["build"], "The trust file is not usable · line 4");
+}
+
+/// Whoever signs who reads a field reads what the program does with it today, also if the author
+/// has never looked. It is no part of what they sign.
+#[test]
+fn a_review_says_what_the_program_tells_today() {
+    let desk = Desk::new("desk", 1);
+    let today = "What this program does today. No approval covers it, and another program under the same contracts can do more:\n";
+    let review = || desk.good(&["contract", "seal", "--key", &desk.key("alice")]);
+    let expect = |review: &str| review.trim_end().rsplit(' ').next().unwrap().to_owned();
+    projects::fill(desk.root(), "pages/sitemap", &["img=https://map.example"]);
+    let honest = review();
+    assert!(honest.contains(&format!("{today}  aivk walk has found nobody who learns a field that they may not read. That proves nothing.\nThe review has ")), "{honest}");
+    leaks::map(desk.root());
+    let told = review();
+    assert!(told.contains(&format!("\n  + web/tasks owned=100\n{today}  {}\nThe review has ", leaks::MAP)), "{told}");
+    // Its lines count, so a view that is cut shows here too.
+    let above = told.lines().position(|line| line.starts_with("The review has ")).unwrap();
+    assert!(told.contains(&format!("The review has {above} lines above this one.")), "{told}");
+    // The contracts are the same, and so is what somebody approves.
+    assert_eq!(expect(&told), expect(&honest));
+    projects::edit(desk.root(), "src/task.aivl", "main key next Task prior =", "main key next Task prior = nothing");
+    let blind = review();
+    assert!(blind.contains("\nNobody has looked at what this program tells somebody about a field that they may not read · "), "{blind}");
+    assert_eq!(expect(&blind), expect(&honest));
+    let said = desk.good(&["contract", "seal", "--key", &desk.key("alice"), "--expect", &expect(&honest)]);
+    assert!(said.starts_with("Signed ") && said.lines().count() == 1, "{said}");
 }

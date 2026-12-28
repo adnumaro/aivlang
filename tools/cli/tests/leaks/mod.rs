@@ -23,9 +23,9 @@ pub fn report(root: &Path, tools: Option<&Path>) -> Value {
     serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"))
 }
 
-/// The code and the sentence of each finding and each question.
+/// The code and the sentence of each finding and each notice.
 pub fn sentences(report: &Value) -> Vec<String> {
-    let all = ["findings", "questions"].iter().flat_map(|part| report[part].as_array().unwrap());
+    let all = ["findings", "notices"].iter().flat_map(|part| report[part].as_array().unwrap());
     let one = |one: &Value| {
         let message = one["message"].as_str().unwrap();
         format!("{} · {}", one["code"].as_str().unwrap(), message.lines().next().unwrap())
@@ -56,6 +56,14 @@ pub fn edited() -> TempDir {
     let dir = desk();
     fill(dir.path(), "access/task", &["write.by=editor"]);
     dir
+}
+
+/// A map on the page of a task, whose address holds what only the owner reads.
+pub const MAP: &str = "\"https://map.example\" learns notes of a task, which only its owner may read: the page One puts it into the address of a picture, for which a browser asks by itself.";
+pub fn map(root: &Path) {
+    let site = "src/site.aivl";
+    edit(root, site, "[noted(found.value.notes), ", "[noted(found.value.notes), mapped(found.value.notes), ");
+    add(root, site, "\nmapped place = case place\n  Ok(address) -> drawn(html.url(\"https://map.example/at?place=\" <> address))\n  Error(Nil) -> html.p(\"Only the owner sees where it is.\")\n\ndrawn map = case map\n  Ok(address) -> html.img(address, Alt(\"A map of the place\"), [])\n  Error(Nil) -> html.p(\"This place has no map.\")\n");
 }
 
 pub const FINISH: &str = "html.button(Finish(key: found.key, status: Done), \"Finish this task\")]";

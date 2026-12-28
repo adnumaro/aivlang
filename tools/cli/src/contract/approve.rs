@@ -212,6 +212,29 @@ pub fn unsigned(root: &Path) -> Result<Option<String>, Diagnostic> {
     Ok((!same).then(|| now.text()))
 }
 
+/// What the program tells somebody today who may not read it. Whoever says who reads a field wants
+/// to know that, and no author has to run the walk for it. It is no part of the approval.
+fn today(root: &Path) -> Vec<String> {
+    #[cfg(feature = "server")]
+    let told = crate::project::load(root)
+        .and_then(|mut sources| crate::project::check(root, &mut sources))
+        .and_then(crate::judge::walk::sentences);
+    #[cfg(not(feature = "server"))]
+    let told: Result<Option<Vec<String>>, Diagnostic> = Err(crate::server_required());
+    let told = match told {
+        Ok(None) => return Vec::new(),
+        Ok(Some(told)) => told,
+        // Its text can quote a source file. The code is enough here.
+        Err(why) => return vec![format!("Nobody has looked at what this program tells somebody about a field that they may not read · {} · See aivk walk.", why.code)],
+    };
+    let mut lines = vec!["What this program does today. No approval covers it, and another program under the same contracts can do more:".to_owned()];
+    if told.is_empty() {
+        lines.push("  aivk walk has found nobody who learns a field that they may not read. That proves nothing.".into());
+    }
+    lines.extend(told.iter().map(|text| format!("  {text}")));
+    lines
+}
+
 const COVERS: &str = "Decide from this text. An approval covers what these lines grant and nothing of src/, so another program under the same contracts needs no new one. It does not cover the Kit, a credential, the database, or how long it holds: an older approval stays valid.";
 
 /// Write what the forms grant, or review and sign it with a key.
@@ -265,6 +288,7 @@ pub fn seal(root: &Path, key: Option<&Path>, expect: Option<&str>) -> Result<(),
             if lines.is_empty() {
                 lines.push("  none".into());
             }
+            lines.extend(today(root));
             let count = lines.len() + 1;
             lines.into_iter().for_each(say);
             say(format!(
