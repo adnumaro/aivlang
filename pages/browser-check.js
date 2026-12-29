@@ -64,6 +64,15 @@ async page => {
     })
   }))
 
+  // A standalone image keeps the loop local to the artwork and respects the reader's settings.
+  await page.emulateMedia({reducedMotion: 'no-preference'})
+  await page.goto(home + 'aiv-hero.svg')
+  verify(await page.evaluate(() => document.getAnimations().some(animation =>
+    animation.effect.getTiming().iterations === Infinity)), 'Missing home animation')
+  await page.emulateMedia({reducedMotion: 'reduce'})
+  verify(await page.evaluate(() => !document.getAnimations().length), 'Home animation ignores reduced motion')
+  await page.emulateMedia({reducedMotion: null})
+
   await page.goto(home)
   await checkHeader(HOME)
   const illustration = page.locator('.hero img.figure')
