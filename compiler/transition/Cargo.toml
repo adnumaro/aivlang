@@ -4,6 +4,7 @@
 [package]
 name = "aiv-transition"
 version.workspace = true
+license.workspace = true
 edition = "2024"
 publish = false
 description = "Independent Aiv compiler for closed integer transitions"

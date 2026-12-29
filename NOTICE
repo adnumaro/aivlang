@@ -1,0 +1,20 @@
+Aiv
+Copyright 2026 the Aiv authors
+
+The compiler core of Aiv started from Gleam 1.19.2, at the revision
+ed41eace2dd89054eb2d744c33925261d1eff32e of
+https://github.com/gleam-lang/gleam, which is licensed under the Apache
+License, Version 2.0. Aiv changed it, and compiler/README.md says how. That
+revision had no NOTICE file. The files that Aiv retains from it state their
+copyright in these lines:
+
+  SPDX-FileCopyrightText: 2014 The Hex Team
+  SPDX-FileCopyrightText: 2018 The Gleam contributors
+  SPDX-FileCopyrightText: 2019 The Gleam contributors
+  SPDX-FileCopyrightText: 2020 The Gleam contributors
+  SPDX-FileCopyrightText: 2021 The Gleam contributors
+  SPDX-FileCopyrightText: 2022 The Gleam contributors
+  SPDX-FileCopyrightText: 2023 The Gleam contributors
+  SPDX-FileCopyrightText: 2024 The Gleam contributors
+  SPDX-FileCopyrightText: 2025 The Gleam contributors
+  SPDX-FileCopyrightText: 2026 The Gleam contributors

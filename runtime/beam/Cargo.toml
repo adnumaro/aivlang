@@ -1,6 +1,7 @@
 [package]
 name = "aiv-runtime"
 version.workspace = true
+license.workspace = true
 edition = "2024"
 publish = false
 description = "Trusted OTP command boundary and BEAM program packaging"

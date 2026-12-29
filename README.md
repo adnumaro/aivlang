@@ -146,3 +146,7 @@ The Kit is one command, `aivk`, and it can be built in several variants. One has
 ## Acknowledgments
 
 The compiler core started from Gleam. The [core notes](compiler/README.md) record the exact revision, the retained Apache 2.0 licence and what Aiv changed. Services run on Erlang/OTP and store their data in PostgreSQL. The structure of the documentation follows that of [Elixir](https://elixir.hexdocs.pm).
+
+## Licence
+
+Aiv is licensed under the [Apache License 2.0](LICENSE), and the [notice](NOTICE) names its authors and its origin. The compiler core started from Gleam, and the [core notes](compiler/README.md) say what Aiv changed.

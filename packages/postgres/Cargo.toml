@@ -1,6 +1,7 @@
 [package]
 name = "aiv-postgres"
 version.workspace = true
+license.workspace = true
 edition = "2024"
 publish = false
 description = "PostgreSQL execution, catalog policy and driver"

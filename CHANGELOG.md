@@ -2,6 +2,10 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- The whole repository is licensed under the [Apache License 2.0](LICENSE). The [notice](NOTICE) says that the compiler core started from Gleam, with its revision and copyright lines.
+
 ## 0.3.0-dev.51
 
 - **A namespace with its people in the database that an earlier version deployed does not open any more, and no command brings its records over.** `aivk audit` says `P404` and `aivk deploy` says `P407`. One with its people in a file goes on, and its numbers continue where they are.

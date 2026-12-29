@@ -4,6 +4,8 @@
 
 **New in this build** · The number of a version [counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version). So nobody [learns from it](escapes.md#what-a-number-and-a-refusal-tell) that something hidden has changed, and a hidden change is in nobody's way. Somebody whose token was removed gets the pages of a visitor, also if the browser still has the cookie. A namespace with its people in the database that an earlier version deployed does not open any more, and no command brings its records over.
 
+**Unreleased work** · The whole repository is licensed under the [Apache License 2.0](../../LICENSE), with a [notice](../../NOTICE) that names Gleam as the origin of the compiler core.
+
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
 **Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Read the [language tour](tour.md) or the [reference](reference.md). Before a change, read the [agent handoff](handoff.md). Use `just brief offline docs-check` with cached dependencies or `just test` with disposable PostgreSQL. The stable release is [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0).

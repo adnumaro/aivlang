@@ -4,6 +4,7 @@
 [package]
 name = "aiv-server"
 version.workspace = true
+license.workspace = true
 edition = "2024"
 publish = false
 description = "Server, storage and maintenance templates for Aiv workers"
