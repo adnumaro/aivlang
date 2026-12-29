@@ -1,0 +1,32 @@
+pages/browser-check.js
+  s_9a8baa31740901::t_df34e888d4a842 142,205-208
+  s_9a8baa31740901::t_730831865f1d53 209-211
+pages/build.mjs
+  s_9a8baa31740901::t_df34e888d4a842 24-25,90-95,150,208
+pages/README.md
+  s_9a8baa31740901::t_df34e888d4a842 28,47,100
+pages/ui-research/index.html
+  s_9a8baa31740901::t_e78e5777000e26 1-181,183-191,193-307,309-318,320-772
+  s_9a8baa31740901::t_df34e888d4a842 182,192,308,319
+  s_9a8baa31740901::t_a013d5a24d4fda 773
+pages/render.mjs
+  s_9a8baa31740901::t_df34e888d4a842 84-98,220
+pages/ui-research/brief.txt
+  s_9a8baa31740901::t_e78e5777000e26 1-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "872375c7ffd30d9b0e75e5474298fb4b91ed3b07",
+  "prompts": {},
+  "sessions": {
+    "s_9a8baa31740901": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "be13d1c3-4ebe-4e9d-9386-7512f7423c84",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
