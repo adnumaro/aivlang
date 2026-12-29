@@ -1,0 +1,19 @@
+NOTICE
+  s_4ac54d2fd87c27::t_7645f72f5c5ae4 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a2bfa39bcee6f9f71771e55346bab71e78941439",
+  "prompts": {},
+  "sessions": {
+    "s_4ac54d2fd87c27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f268a98-4ec6-4c81-a5bf-4f3b0388b9a8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
