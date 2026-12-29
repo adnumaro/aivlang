@@ -210,7 +210,8 @@ fn analyse(
         let source = sources
             .get(name)
             .ok_or_else(|| Diagnostic::at("T002", name, 0, "Missing module source"))?;
-        let aiv = bare.is_some() && !name.starts_with("aiv/");
+        let own = name == crate::base::MODULE || !name.starts_with("aiv/");
+        let aiv = bare.is_some() && own;
         if let Some((offset, word)) = too_long(source).filter(|_| aiv) {
             let size = size(word);
             let start = &word[..24];

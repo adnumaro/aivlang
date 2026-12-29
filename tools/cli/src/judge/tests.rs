@@ -296,9 +296,9 @@ Size = Small | Large
 const ASKING: &str = "view page = case page
   Home -> frame(html.form(Book(name: _, note: _, size: _, cabin: Small, seats: 2, on: _, insured: True, tags: [Large], then: _), booking))
   Tasks(words) -> frame(html.form(Tasks(words), searching))
-booking name note size cabin seats on insured tags then = [html.h2(\"Book\"), html.input(name, \"Name\", [html.hint(\"As in your passport\"), html.placeholder(\"Ada Lovelace\"), html.autocomplete(\"name\")]), html.textarea(note, \"Note\", html.placeholder(\"A window seat\")), html.radios(size, \"Size\", sizes, html.hint(\"Pick one\")), html.select(cabin, \"Cabin\", sizes, []), html.number(seats, \"Seats\", html.signed), html.date(on, \"Day\", []), html.checkbox(insured, \"With insurance\", html.hint(\"Free\")), html.checkboxes(tags, \"Tags\", sizes, []), html.p([html.text(\"Now \"), html.a(Home, \"leave\")]), html.choose(then, Small, [html.text(\"Book \"), html.strong(\"now\")]), html.choose(then, Large, \"Book later\")]
+booking name note size cabin seats on insured tags then = [html.h2(\"Book\"), ui.input(name, \"Name\", [html.hint(\"As in your passport\"), html.placeholder(\"Ada Lovelace\"), html.autocomplete(\"name\")]), html.textarea(note, \"Note\", html.placeholder(\"A window seat\")), html.radios(size, \"Size\", [html.label_for(size, []), html.hint_for(size, []), html.error_for(size, []), html.choice(Small, \"Small\"), html.p(html.choice(Large, [html.strong(\"Large\"), html.text(\" & wide\")]))], html.hint(\"Pick one\")), ui.select(cabin, \"Cabin\", sizes, []), ui.number(seats, \"Seats\", html.signed), ui.date(on, \"Day\", []), ui.checkbox(insured, \"With insurance\", html.hint(\"Free\")), ui.checkboxes(tags, \"Tags\", [html.choice(Small, \"Small\"), html.choice(Large, \"Large & wide\")], []), html.p([html.text(\"Now \"), html.a(Home, \"leave\")]), html.choose(then, Small, [html.text(\"Book \"), html.strong(\"now\")]), html.choose(then, Large, \"Book later\")]
 sizes = [html.option(Small, \"Small\"), html.option(Large, \"Large & wide\")]
-searching words = [html.input(words, \"Search\", []), html.submit([html.pressed(True), html.label(\"Go and look\"), html.text(\"Go\")]), html.submit([html.pressed(False), html.disabled(True), html.text(\"Later\")])]
+searching words = [ui.input(words, \"Search\", []), html.submit([html.pressed(True), html.label(\"Go and look\"), html.text(\"Go\")]), html.submit([html.pressed(False), html.disabled(True), html.text(\"Later\")])]
 done _ _ _ = html.go(Home)
 say trouble _ = case trouble
   Empty -> \"Fill this in.\"
@@ -335,7 +335,7 @@ fn forms() -> Vec<String> {
     let text = std::fs::read_to_string(dir.path().join("answers")).unwrap();
     let mut texts: Vec<_> = text.split('\u{1}').map(str::to_owned).collect();
     // The forms of a session, which only a site with a service can have.
-    let door = "door = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.sign_in(\"no\", signing), html.sign_out(\"Sign out\")], after: [])\nsigning token = [html.password(token, \"Your key\", []), html.submit(\"Sign in\")]\nmain!Print = door |> html.render print\n";
+    let door = "door = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.sign_in(\"no\", signing), html.sign_out(\"Sign out\")], after: [])\nsigning token = [ui.password(token, \"Your key\", []), html.submit(\"Sign in\")]\nmain!Print = door |> html.render print\n";
     texts.extend(pages(door, &["door".into()]));
     texts
 }
@@ -362,6 +362,10 @@ main(_) ->
         Own = H:heard(H:after_refused(View, P:asked(Act), Why)),
         Own = Host({ok, P:refused({Why, <<"book">>, <<"book">>, P:pairs(Sent)}, home)}, <<>>)
     end || Why <- [{refused, <<"Not allowed.">>}, {wrong, <<"seats">>, <<"Too many.">>}, {wrong, <<"size">>, <<"None left.">>}, {wrong, <<"cabin">>, <<"None left.">>}]],
+    %% The first choice of a group gets the focus, wherever the group puts it.
+    Focus = H:answer(View, fun(_) -> true end, fun(_, _, _) -> [] end, <<>>, {ok, P:refused({{wrong, <<"size">>, <<"None left.">>}, <<"book">>, <<"book">>, P:pairs(Sent)}, home)}, <<>>),
+    [_, _] = binary:split(Focus, <<" autofocus">>, [global]),
+    {_, _} = binary:match(Focus, <<"<input type=\"radio\" name=\"size\" value=\"small\" autofocus=\"\"">>),
     Done = H:heard(H:after_done(View, H:done(home, <<"Booked.">>))),
     Done = Host({error, nil}, <<"Booked.">>),
     Plain = H:heard(H:after_done(View, H:go(home))),
@@ -381,8 +385,8 @@ row key Int =
   menu = html.summary(f\"More about $key:d\"), [html.a(Home, \"Start\"), sure] |> html.popover
   name = html.summary(f\"Rename $key:d\"), [html.close(\"Close\"), html.form(Name(key, title: _), naming)] |> html.dialog
   [menu, html.popover(html.summary(f\"Also $key:d\"), name)] |> html.div
-dropping _ why = [html.input(why, \"Why\", []), html.submit(\"Drop it\")]
-naming _ title = [html.input(title, \"Title\", []), html.submit(\"Rename\")]
+dropping _ why = [ui.input(why, \"Why\", []), html.submit(\"Drop it\")]
+naming _ title = [ui.input(title, \"Title\", []), html.submit(\"Rename\")]
 done act _ _ = case act
   Drop(..) -> html.go(Home)
   Name(..) -> html.go(Home)
@@ -515,11 +519,13 @@ fn the_host_leaves_out_a_dialog_without_its_act_and_opens_the_one_that_was_refus
 /// they do or in what they say, and the last two in nothing.
 const PAIRS: &str = "view page = case page
   Home -> Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.h1(\"A\"), ..pairs], after: [])
-pairs = [first(1), first(2), second(1), second(2), third(Small), third(Large), left, right, leads(\"#a\"), leads(\"#b\"), listed(\"#a\"), listed(\"#b\"), about(\"Ana\"), about(\"Bea\"), begins(\"a\"), begins(\"b\"), chooses(\"Small\"), chooses(\"Little\"), boat(\"Boat\"), boat(\"Boat-pair\"), one, one]
+pairs = [first(1), first(2), second(1), second(2), third(Small), third(Large), left, right, leads(\"#a\"), leads(\"#b\"), listed(\"#a\"), listed(\"#b\"), about(\"Ana\"), about(\"Bea\"), begins(\"a\"), begins(\"b\"), chooses(\"Small\"), chooses(\"Little\"), boat(\"Boat\"), boat(\"Boat-pair\"), picks(Small), picks(Large), one, one]
+picks value = sure([html.form(Set(key: 6, size: _), offering(value))])
+offering _ size value = [ui.radios(size, \"Size\", html.choice(value, \"Recommended\"), []), html.submit(\"Go\")]
 about name = sure([every, html.p(name)])
 begins title = sure([html.form(Name(key: 4, title), naming)])
 chooses word = sure([html.form(Set(key: 5, size: _), picking(word))])
-picking _ size word = [html.select(size, \"Size\", [html.option(Small, word), html.option(Large, \"Large\")], []), html.submit(\"Go\")]
+picking _ size word = [ui.select(size, \"Size\", [html.option(Small, word), html.option(Large, \"Large\")], []), html.submit(\"Go\")]
 boat name = sure([html.form(Pair(one: name, two: _), leaving)])
 sure parts = html.dialog(html.summary(\"Sure?\"), [html.close(\"No\"), ..parts])
 every = html.form(Name(key: 0, title: _), naming)
@@ -531,10 +537,10 @@ right = sure([html.form(Pair(one: _, two: \"a\"), taking)])
 leads to = sure([every, html.p(html.a(html.fragment(to), \"Read\"))])
 listed to = html.popover(html.summary(\"More\"), html.a(html.fragment(to), \"Read\"))
 one = sure([html.form(Name(key: 3, title: \"b\"), naming)])
-naming _ title = [html.input(title, \"Title\", []), html.submit(\"Go\")]
+naming _ title = [ui.input(title, \"Title\", []), html.submit(\"Go\")]
 setting _ size to = [html.choose(size, to, \"Go\")]
-leaving _ two = [html.input(two, \"Two\", []), html.submit(\"Go\")]
-taking one _ = [html.input(one, \"One\", []), html.submit(\"Go\")]
+leaving _ two = [ui.input(two, \"Two\", []), html.submit(\"Go\")]
+taking one _ = [ui.input(one, \"One\", []), html.submit(\"Go\")]
 done act _ _ = case act
   Name(..) -> html.go(Home)
   Set(..) -> html.go(Home)
@@ -562,13 +568,13 @@ fn a_menu_has_the_id_of_all_that_it_does() {
     let own = page.children(page.find("main").unwrap());
     let own = own.filter(|at| page.nodes[*at].opens());
     let ids: Vec<_> = own.map(|at| page.nodes[at].get("id").unwrap()).collect();
-    assert_eq!(ids.len(), 22, "{ids:?}");
-    for pair in ids[..20].chunks(2) {
+    assert_eq!(ids.len(), 24, "{ids:?}");
+    for pair in ids[..22].chunks(2) {
         assert_ne!(pair[0], pair[1]);
     }
-    assert_eq!(ids[20], ids[21]);
+    assert_eq!(ids[22], ids[23]);
     let known: std::collections::BTreeSet<_> = ids.iter().collect();
-    assert_eq!(known.len(), 21, "{ids:?}");
+    assert_eq!(known.len(), 23, "{ids:?}");
     let number = |id: &str, start: &str| {
         let rest = id.strip_prefix(start).unwrap_or_else(|| panic!("{id}"));
         assert!(rest.bytes().all(|byte| byte.is_ascii_digit()), "{id}");
@@ -746,6 +752,7 @@ fn a_form_says_its_labels_its_choices_and_what_is_wrong() {
     wrong
     text Pick one
     text Choose one.
+    text Size
     radio Small
     radio Large & wide
    combobox Cabin
@@ -765,6 +772,7 @@ fn a_form_says_its_labels_its_choices_and_what_is_wrong() {
    checkbox With insurance
     text Free
    group Tags
+    text Tags
     checkbox Small
      checked
     checkbox Large & wide
@@ -920,12 +928,30 @@ fn their_role(at: &Value) -> String {
     }
 }
 
+/// The choices inside a label.
+fn ticks<'a>(nodes: &BTreeMap<&str, &'a Value>, at: &Value) -> Vec<&'a Value> {
+    let ids = at["childIds"].as_array().into_iter().flatten();
+    let children = ids.filter_map(|id| nodes.get(id.as_str().unwrap()));
+    let own = |at: &&'a Value| match their_role(at).as_str() {
+        "checkbox" | "radio" => vec![*at],
+        _ => ticks(nodes, at),
+    };
+    children.flat_map(own).collect()
+}
+
 fn theirs(nodes: &BTreeMap<&str, &Value>, at: &Value, depth: usize, out: &mut Lines) {
     let role = their_role(at);
     match role.as_str() {
         "InlineTextBox" | "ListMarker" => return,
         "StaticText" => return out.text(depth, &value(&at["name"])),
         _ => {}
+    }
+    // It leaves the plain words of a choice out beside it, and gives what looks another way twice.
+    if at["role"]["value"] == "LabelText" {
+        let ticks = ticks(nodes, at);
+        if !ticks.is_empty() {
+            return ticks.iter().for_each(|at| theirs(nodes, at, depth, out));
+        }
     }
     let shown = !role.is_empty() && at["ignored"] == false;
     if shown {

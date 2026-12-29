@@ -4,7 +4,8 @@ use crate::equations::{
     names::{Bare, Index},
 };
 use crate::{
-    Diagnostic, EXT, Effects, MANIFEST, Policy, backend, effects, gleam, once, resources, runtime,
+    Diagnostic, EXT, Effects, MANIFEST, Policy, backend, base, effects, gleam, once, resources,
+    runtime,
 };
 use crate::{
     holes::Hole,
@@ -191,7 +192,7 @@ pub(crate) fn library() -> impl Iterator<Item = (&'static str, &'static str)> {
     runtime::BUILTINS
         .iter()
         .map(move |builtin| *words(builtin.0).unwrap_or(builtin))
-        .chain([("aiv/dict", DICT), ("aiv/flow", FLOW)])
+        .chain([("aiv/dict", DICT), ("aiv/flow", FLOW), (base::MODULE, base::SOURCE)])
 }
 
 /// What stands before a command that changes what a module may do.
@@ -271,6 +272,9 @@ fn scan(
                 format!("Invalid or reserved module name · {}", file.display()),
             )));
             continue;
+        }
+        if extension == EXT {
+            base::taken(&name)?;
         }
         sources.insert(name, fs::read_to_string(&file)?);
     }
@@ -1880,10 +1884,14 @@ fn infer_modules(
             format!("Missing or reserved module · {name}"),
         ));
     }
+    if !is_gleam {
+        policies.keys().try_for_each(|name| base::taken(name))?;
+    }
     let clients = crate::outbound::install(&mut policies, destinations)?;
     let mut stores = resources::expand(&mut policies)?;
     let mut names = Index::default();
     if !is_gleam {
+        base::bring(&mut policies, sources);
         names = Index::build(sources, &policies, destinations, &records)?;
         let own = kinds.values().filter_map(|kind| kind.web.as_ref());
         let routes = web.iter().flat_map(|web| web.routes()).chain(own.flat_map(|web| web.routes()));
@@ -1953,6 +1961,11 @@ fn infer_modules(
         }
         Ok(())
     })?;
+    let fields = !is_gleam && policies.values().any(|p| p.imports.contains(base::MODULE));
+    if fields {
+        parsed.insert(base::MODULE.to_owned(), base::parse()?);
+        sources.insert(base::MODULE.to_owned(), base::SOURCE.to_owned());
+    }
     for (name, src) in [
         (crate::loops::MODULE, crate::loops::SOURCE),
         (crate::equations::forms::MODULE, crate::equations::forms::SOURCE),
@@ -1996,8 +2009,9 @@ fn infer_modules(
         if !(policies.values().any(|p| p.imports.contains(*name))
             || machine && *name == "aiv/json"
             || uses_protocol && *name == "aiv/tx"
+            || fields && *name == "aiv/html"
             // The field of a date has its type.
-            || *name == "aiv/day" && policies.values().any(|p| p.imports.contains("aiv/html")))
+            || *name == "aiv/day" && (fields || policies.values().any(|p| p.imports.contains("aiv/html"))))
         {
             continue;
         }
@@ -2231,7 +2245,7 @@ fn infer_modules(
     // The author did not write the annotations of a generated body.
     needless.retain(|n| !policies.get(&n.cut.module).is_some_and(|p| p.generated));
     // The loops are written into the modules that use them, and no program has their module.
-    let (builtins, mut modules): (BTreeMap<_, _>, BTreeMap<_, _>) = inferred
+    let (mut builtins, mut modules): (BTreeMap<_, _>, BTreeMap<_, _>) = inferred
         .into_iter()
         .filter(|(name, _)| ![crate::loops::MODULE, crate::equations::forms::MODULE].contains(&name.as_str()))
         .partition(|(name, _)| name.starts_with("aiv/"));
@@ -2253,7 +2267,8 @@ fn infer_modules(
             Ok(())
         })?;
         if builtins.contains_key(html::MODULE) {
-            modules.values_mut().for_each(html::alone::settle);
+            let base = builtins.get_mut(base::MODULE).into_iter();
+            modules.values_mut().chain(base).for_each(html::alone::settle);
         }
     }
     let (effects, reachable, unnamed) = effects::analyze(&modules, &policies, &contracts, &stores)?;

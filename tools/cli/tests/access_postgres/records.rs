@@ -71,7 +71,7 @@ fn a_form_creates_a_record_inside_another() {
   One(key) -> case project.get(key)
     Ok(found) -> Ok(frame(html.form(Create(project: found.key, title: _), adding)))
     Error(Nil) -> Error(Nil)
-adding _ title = [html.input(title, "Title", []), html.submit("Add")]
+adding _ title = [ui.input(title, "Title", []), html.submit("Add")]
 enter _ = frame([])
 done act _ _ = case act
   Create(project, ..) -> html.done(One(key: project), "Added.")

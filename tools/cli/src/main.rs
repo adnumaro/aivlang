@@ -6,6 +6,7 @@ mod advice;
 mod arm64;
 mod assurance;
 mod backend;
+mod base;
 #[cfg(feature = "server")]
 mod bundle;
 mod cache;

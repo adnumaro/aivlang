@@ -2,7 +2,7 @@
 
 A day of the calendar.
 
-It has a year, a month and a day, and neither a time nor a place. A field of an act or of [a page](a-site.md#the-state-of-a-page) can have this type, and `html.date` is the control for it.
+It has a year, a month and a day, and neither a time nor a place. A field of an act or of [a page](a-site.md#the-state-of-a-page) can have this type, and `ui.date` is the control for it.
 
 ```forms
 aivk form modules/main exports=main imports=aiv/console,aiv/day grants=Print

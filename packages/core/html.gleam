@@ -60,8 +60,18 @@ pub opaque type InSummary {
   InSummary
 }
 
-pub opaque type InForm {
+/// `group` is one of the next two types.
+pub opaque type InForm(group) {
   InForm
+}
+
+/// What a group of choices holds, for a field of this type. Only there a choice fills one.
+pub opaque type InChoices(value) {
+  InChoices
+}
+
+pub opaque type NoChoices {
+  NoChoices
 }
 
 pub opaque type NoForm {
@@ -185,9 +195,13 @@ pub opaque type Node(place) {
   Close(List(Node(Anywhere)))
   /// A button that fills the field with this name.
   Choose(String, Raw, List(Node(Anywhere)))
-  /// The name of its field, the words that a person hears for it, the choices and the
-  /// settings.
+  /// The name of its field, the words that a person hears for it, the choices of a select and
+  /// the settings, with the parts of a group behind them.
   Control(Control, String, String, List(Choice(Raw)), List(Node(Anywhere)))
+  /// One of the values of the group around it, with its parts.
+  Pick(Raw, List(Node(Anywhere)))
+  /// A part that is about the field with this name.
+  Beside(About, String, List(Node(Anywhere)))
   Hint(String)
   Placeholder(String)
   Autocomplete(String)
@@ -202,6 +216,15 @@ pub opaque type Node(place) {
 type Box {
   Popover
   Dialog
+}
+
+/// The places of what the Kit says about a field, and what shows only for some fields.
+type About {
+  LabelFor
+  HintFor
+  ErrorFor
+  Optional
+  Required
 }
 
 type Control {
@@ -824,7 +847,7 @@ fn counted(name: String, count: Int) -> String {
 /// The Kit gives `children` the fields of what the form asks. See `equations/forms.rs`.
 pub fn form(
   asks: Target,
-  children: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks(box), InForm)))),
+  children: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks(box), InForm(NoChoices))))),
 ) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), NoForm))) {
   Form(asks, placed(children))
 }
@@ -837,24 +860,26 @@ pub fn button(
 }
 
 pub fn submit(
-  children: List(Node(Inside(PhrasingContent, WithName(InPress), Around(InButton, InForm)))),
-) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm))) {
+  children: List(Node(Inside(PhrasingContent, WithName(InPress), Around(InButton, InForm(group))))),
+) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm(group)))) {
   Submit(placed(children))
 }
 
 pub fn choose(
   field: Field(value),
   value: value,
-  children: List(Node(Inside(PhrasingContent, WithName(InPress), Around(InButton, InForm)))),
-) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm))) {
+  children: List(Node(Inside(PhrasingContent, WithName(InPress), Around(InButton, InForm(group))))),
+) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm(group)))) {
   Choose(same(field), same(value), placed(children))
 }
 
+// A control is the element alone. Its label, its hint and what is wrong with it stand where the
+// parts further down say, and the Kit ties them by the field. `aiv/ui` has a whole field in Aiv.
 pub fn input(
   field: Field(String),
   label: String,
   settings: List(Node(InControl)),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm))) {
+) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm(group)))) {
   Control(Line, same(field), label, [], placed(settings))
 }
 
@@ -862,7 +887,7 @@ pub fn textarea(
   field: Field(String),
   label: String,
   settings: List(Node(InControl)),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm))) {
+) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm(group)))) {
   Control(Area, same(field), label, [], placed(settings))
 }
 
@@ -870,7 +895,7 @@ pub fn number(
   field: Field(Int),
   label: String,
   settings: List(Node(InControl)),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm))) {
+) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm(group)))) {
   Control(Whole, same(field), label, [], placed(settings))
 }
 
@@ -878,7 +903,7 @@ pub fn date(
   field: Field(Day),
   label: String,
   settings: List(Node(InControl)),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm))) {
+) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm(group)))) {
   Control(Date, same(field), label, [], placed(settings))
 }
 
@@ -886,7 +911,7 @@ pub fn checkbox(
   field: Field(Bool),
   label: String,
   settings: List(Node(InControl)),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm))) {
+) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm(group)))) {
   Control(Tick, same(field), label, [], placed(settings))
 }
 
@@ -895,40 +920,89 @@ pub fn select(
   label: String,
   choices: List(Choice(value)),
   settings: List(Node(InControl)),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm))) {
+) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm(group)))) {
   Control(Select, same(field), label, same(choices), placed(settings))
 }
 
 pub fn radios(
   field: Field(value),
   label: String,
-  choices: List(Choice(value)),
+  parts: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks(box), InForm(InChoices(value)))))),
   settings: List(Node(InControl)),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm))) {
-  Control(Radios, same(field), label, same(choices), placed(settings))
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm(group)))) {
+  Control(Radios, same(field), label, [], both(placed(settings), placed(parts)))
 }
 
 pub fn checkboxes(
   field: Field(List(value)),
   label: String,
-  choices: List(Choice(value)),
+  parts: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks(box), InForm(InChoices(value)))))),
   settings: List(Node(InControl)),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm))) {
-  Control(Ticks, same(field), label, same(choices), placed(settings))
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm(group)))) {
+  Control(Ticks, same(field), label, [], both(placed(settings), placed(parts)))
 }
 
 pub fn password(
   field: Field(Secret),
   label: String,
   settings: List(Node(InControl)),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm))) {
+) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm(group)))) {
   Control(Password, same(field), label, [], placed(settings))
+}
+
+/// One of the values of a group, with what a person sees for it. The whole of it can be pressed.
+pub fn choice(
+  value: value,
+  children: List(Node(Inside(PhrasingContent, NoCaption, Around(InButton, InForm(NoChoices))))),
+) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm(InChoices(value))))) {
+  Pick(same(value), placed(children))
+}
+
+/// Where the label of a field stands, behind these parts.
+pub fn label_for(
+  field: Field(value),
+  children: List(Node(Inside(PhrasingContent, NoCaption, Around(InButton, InForm(NoChoices))))),
+) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm(group)))) {
+  Beside(LabelFor, same(field), placed(children))
+}
+
+/// Where the hint of a field stands, behind these parts. Without a hint there is nothing.
+pub fn hint_for(
+  field: Field(value),
+  children: List(Node(Inside(PhrasingContent, NoCaption, Around(WithLinks(box), NoForm)))),
+) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm(group)))) {
+  Beside(HintFor, same(field), placed(children))
+}
+
+/// The same for the words about what is wrong with a field.
+pub fn error_for(
+  field: Field(value),
+  children: List(Node(Inside(PhrasingContent, NoCaption, Around(WithLinks(box), NoForm)))),
+) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm(group)))) {
+  Beside(ErrorFor, same(field), placed(children))
+}
+
+/// Parts that show only if this field can stay empty.
+/// A control cannot stand here because the field might hide it.
+pub fn optional(
+  field: Field(value),
+  children: List(Node(Inside(PhrasingContent, NoCaption, Around(press, NoForm)))),
+) -> Node(Inside(kind, caption, Around(press, InForm(group)))) {
+  Beside(Optional, same(field), placed(children))
+}
+
+/// Parts that show only if it cannot.
+pub fn required(
+  field: Field(value),
+  children: List(Node(Inside(PhrasingContent, NoCaption, Around(press, NoForm)))),
+) -> Node(Inside(kind, caption, Around(press, InForm(group)))) {
+  Beside(Required, same(field), placed(children))
 }
 
 /// The Kit gives `children` the field for the secret.
 pub fn sign_in(
   text: String,
-  children: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks(box), InForm)))),
+  children: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks(box), InForm(NoChoices))))),
 ) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), NoForm))) {
   SignIn(text, placed(children))
 }
@@ -1188,7 +1262,7 @@ fn document(
       page,
       both(last, [
         "</head>",
-        ..node(Element("body", body), Context("", "", Outside, Error(Nil), host), ["</html>"])
+        ..node(Element("body", body), Context("", "", Outside, Error(Nil), Error(Nil), host), ["</html>"])
       ])
     )
   ])
@@ -1284,20 +1358,43 @@ type Context {
     id: String,
     form: Place,
     box: Result(#(Box, String), Nil),
+    group: Result(Group, Nil),
     host: Host,
+  )
+}
+
+/// The group around a choice: the type of its inputs, its field, how a text says a value of it,
+/// and the values that are chosen.
+type Group {
+  Group(input: String, name: String, kind: Kind, given: List(String))
+}
+
+/// What the Kit says about a field: its id, its label and its hint, whether several choices fill
+/// it, and what the page has a place for.
+type Fact {
+  Fact(
+    name: String,
+    id: String,
+    label: String,
+    hint: String,
+    control: Control,
+    labelled: Bool,
+    hinted: Bool,
+    faulted: Bool,
   )
 }
 
 type Place {
   Outside
-  /// The id of the form, its fields, what somebody typed, the words for each wrong field and
-  /// the field that gets the focus.
+  /// The id of the form, its fields, what somebody typed, the words for each wrong field,
+  /// the field that gets the focus and what the page shows of each.
   Within(
     id: String,
     entries: List(Entry),
     typed: Result(List(#(String, String)), Nil),
     wrong: List(Fault),
     focus: String,
+    facts: List(Fact),
   )
 }
 
@@ -1429,14 +1526,28 @@ fn node(node: Node(Anywhere), context: Context, rest: List(String)) -> List(Stri
       let rest = said_as(children, attributes(own, inside))
       ["<button", ..attribute("name", name, valued(text, rest))]
     }
-    Control(control, name, label, choices, settings) ->
+    Control(control, name, _, choices, own) ->
       case context.form, entry(context.form, name) {
-        Within(id, _, typed, wrong, focus), Ok(entry) -> {
-          let form = #(id, typed, wrong, focus)
-          shown(control, entry, label, choices, settings, form, rest)
-        }
+        Within(facts:, ..) as form, Ok(entry) ->
+          case fact(facts, name) {
+            Ok(fact) -> shown(control, entry, fact, choices, own, form, context, rest)
+            Error(_) -> rest
+          }
         _, _ -> rest
       }
+    Pick(value, children) ->
+      case context.group {
+        Ok(Group(input:, name:, kind:, given:)) -> {
+          let inside = nodes(children, Context(..context, group: Error(Nil)), ["</label>", ..rest])
+          let text = said(kind, value)
+          let end = flag("checked=\"\"", has(given, text), special(children, "focus", ["> ", ..inside]))
+          let input = ["<input type=\"", input, "\"", ..attribute("name", name, valued(text, end))]
+          ["<label", ..attributes(shared(children, "", "", "", []), input)]
+        }
+        // The compiler lets it stand nowhere else.
+        Error(_) -> rest
+      }
+    Beside(about, name, children) -> at_its_place(about, name, children, context, rest)
     Said(role, text) -> told(role, text, rest)
     Class(_) | Id(_) | Lang(_) | Data(_, _) | Label(_) | Own(_, _) -> rest
     Hint(_) | Placeholder(_) | Autocomplete(_) | Signed | Refill(_) -> rest
@@ -1584,7 +1695,7 @@ fn box_id(
       let does = join([kind, quoted(outer), ":", ..ended(asked(children, led(children, [])))])
       // It can be the same for two texts that somebody looks for, and then a button opens the
       // wrong text, and never another act or another address.
-      let shows = displayed(button, [], displayed(children, [], []))
+      let shows = displayed(button, [], Error(Nil), displayed(children, [], Error(Nil), []))
       let id = does <> digits(sum(<<join(shows):utf8>>, 7))
       case outer {
         "" -> #(id, does)
@@ -1625,7 +1736,7 @@ fn asked(children: List(Node(Anywhere)), rest: List(String)) -> List(String) {
 /// The name of an act or the path of a page, with the values that this form fixes and those of
 /// its buttons.
 fn ask(name: String, entries: List(Entry), children: List(Node(Anywhere))) -> String {
-  let values = both(fixed(entries, filled(children, [])), offers(children, entries, []))
+  let values = both(fixed(entries, filled(children)), offers(children, entries, []))
   join([quoted(name), ..each_quoted(values)])
 }
 
@@ -1639,9 +1750,10 @@ fn offers(
     [child, ..more] -> {
       let rest = offers(more, entries, rest)
       case child {
-        Element(_, own) | Labelled(_, _, own) | Box(_, _, own) -> offers(own, entries, rest)
+        Element(_, own) | Labelled(_, _, own) | Box(_, _, own) | Control(_, _, _, _, own) ->
+          offers(own, entries, rest)
         Choose(name, value, _) ->
-          case entry(Within("", entries, Error(Nil), [], ""), name) {
+          case entry(Within("", entries, Error(Nil), [], "", []), name) {
             Ok(entry) -> [#(name, said(entry.kind, value)), ..rest]
             Error(_) -> rest
           }
@@ -1666,7 +1778,7 @@ fn led(children: List(Node(Anywhere)), rest: List(String)) -> List(String) {
       let rest = led(more, rest)
       case child {
         Element(_, own) | Labelled(_, _, own) | Box(_, _, own) | Form(_, own) -> led(own, rest)
-        SignIn(_, own) -> led(own, rest)
+        SignIn(_, own) | Control(_, _, _, _, own) | Beside(_, _, own) -> led(own, rest)
         Anchor(Url(href), _) -> ["@" <> quoted(href), ..rest]
         _ -> rest
       }
@@ -1683,41 +1795,51 @@ fn sum(bytes: BitArray, so_far: Int) -> Int {
 }
 
 /// All that these parts show or begin with, each text behind the others. `entries` are the
-/// fields of the form around them.
+/// fields of the form around them. A choice has the type of the group around it,
+/// even if a design puts other parts between them.
 fn displayed(
   children: List(Node(Anywhere)),
   entries: List(Entry),
+  group: Result(Entry, Nil),
   rest: List(String),
 ) -> List(String) {
   case children {
     [] -> rest
     [child, ..more] -> {
-      let rest = displayed(more, entries, rest)
+      let rest = displayed(more, entries, group, rest)
+      let show = fn(own) { displayed(own, entries, group, rest) }
       case child {
         Text(text) | Lang(text) | Label(text) | Own(_, text) | Drawn(text) | Void(text) ->
           behind([text], rest)
         Hint(text) | Placeholder(text) | Autocomplete(text) | Said(_, text) -> behind([text], rest)
         Data(name, text) -> behind([name, text], rest)
-        Element(tag, own) -> behind([tag], displayed(own, entries, rest))
-        Labelled(tag, label, own) -> behind([tag, label], displayed(own, entries, rest))
-        Anchor(Url(href), own) -> behind([href], displayed(own, entries, rest))
-        Image(Url(src), alt, own) -> behind([src, said_for(alt)], displayed(own, entries, rest))
+        Element(tag, own) -> behind([tag], show(own))
+        Labelled(tag, label, own) -> behind([tag, label], show(own))
+        Anchor(Url(href), own) -> behind([href], show(own))
+        Image(Url(src), alt, own) -> behind([src, said_for(alt)], show(own))
         Drawing(width, height, alt, own) -> {
           let grid = [digits(width), digits(height), said_for(alt)]
-          behind(grid, displayed(own, entries, rest))
+          behind(grid, show(own))
         }
         Form(Ask(_, _, entries), own) | Form(Search(_, _, entries), own) ->
-          begun(entries, displayed(own, entries, rest))
+          begun(entries, displayed(own, entries, Error(Nil), rest))
         Button(_, own) | SignOut(own) | Submit(own) | Close(own) | Choose(_, _, own) ->
-          displayed(own, entries, rest)
-        SignIn(text, own) -> behind([text], displayed(own, entries, rest))
-        Box(_, button, own) -> displayed(button, entries, displayed(own, entries, rest))
+          show(own)
+        SignIn(text, own) -> behind([text], show(own))
+        Box(_, button, own) -> displayed(button, entries, group, show(own))
         Control(_, name, label, choices, settings) -> {
-          let rest = displayed(settings, entries, rest)
+          let field = entry(Within("", entries, Error(Nil), [], "", []), name)
+          let rest = displayed(settings, entries, field, rest)
           behind([name, label], offered_by(choices, name, entries, rest))
         }
         // The judge adds a class, and its page has the same ids. The others show nothing.
         Class(_) | Id(_) | Signed | Refill(_) -> rest
+        Beside(_, _, own) -> show(own)
+        Pick(value, own) ->
+          case group {
+            Ok(field) -> behind([said(field.kind, value)], show(own))
+            Error(_) -> show(own)
+          }
       }
     }
   }
@@ -1754,7 +1876,7 @@ fn offered_by(
   entries: List(Entry),
   rest: List(String),
 ) -> List(String) {
-  case choices, entry(Within("", entries, Error(Nil), [], ""), name) {
+  case choices, entry(Within("", entries, Error(Nil), [], "", []), name) {
     [Choice(value, text), ..more], Ok(entry) ->
       behind([said(entry.kind, value), text], offered_by(more, name, entries, rest))
     _, _ -> rest
@@ -1765,7 +1887,7 @@ fn offered_by(
 /// something wrong. Then nobody has to open them again to see it.
 fn comes_back(children: List(Node(Anywhere)), context: Context) -> Bool {
   let field = case context.form {
-    Within(wrong: [_, ..] as wrong, ..) -> first(filled(children, []), wrong) != ""
+    Within(wrong: [_, ..] as wrong, ..) -> first(filled(children), wrong) != ""
     _ -> False
   }
   field
@@ -1800,6 +1922,7 @@ fn form_of(
 ) -> List(String) {
   let #(class, _, lang, data) = shared(children, "", "", "", [])
   let #(id, fixed) = identity(asks, children, context.id)
+  let facts = facts(about_fields(children, []), id)
   let own = case named {
     True -> #(class, id, lang, data)
     False -> #(class, "", lang, data)
@@ -1814,18 +1937,18 @@ fn form_of(
       ..attribute(
         "action",
         path,
-        inside(Within(id, entries, Error(Nil), [], ""), hiddens(fixed, _)),
+        inside(Within(id, entries, Error(Nil), [], "", facts), hiddens(fixed, _)),
       )
     ]
     Ask(act, name, entries) -> {
-      let filled = filled(children, [])
+      let filled = shown_beside(filled(children), facts)
       let #(form, whole) = case context.host.refused {
         Ok(own) if own.act == name && own.form == id ->
           case own.only || holds(own.texts, fixed) {
-            True -> refilled(own, id, entries, filled)
-            False -> #(Within(id, entries, Error(Nil), [], ""), "")
+            True -> refilled(own, id, entries, filled, facts)
+            False -> #(Within(id, entries, Error(Nil), [], "", facts), "")
           }
-        _ -> #(Within(id, entries, Error(Nil), [], ""), "")
+        _ -> #(Within(id, entries, Error(Nil), [], "", facts), "")
       }
       let start = fn(content) {
         let values = both(context.host.adds(act, fixed, open(filled)), fixed)
@@ -1859,7 +1982,7 @@ fn sign(
     _ -> ""
   }
   let entry = Entry(name: "token", kind: secret(), needed: True, kept: False, given: Ok([]))
-  let form = Within(id, [entry], Error(Nil), [], "")
+  let form = Within(id, [entry], Error(Nil), [], "", facts(about_fields(children, []), id))
   let content = nodes(children, Context(..context, form:), ["</form>", ..rest])
   let values = context.host.adds(same(SignInForm), [], [])
   let start = attributes(#(class, id, lang, data), alert(whole, hiddens(values, content)))
@@ -1873,6 +1996,7 @@ fn refilled(
   id: String,
   entries: List(Entry),
   filled: List(Filled),
+  facts: List(Fact),
 ) -> #(Place, String) {
   let whole = case own.whole {
     "" -> elsewhere(own.wrong, filled)
@@ -1882,7 +2006,7 @@ fn refilled(
     "" -> first(filled, own.wrong)
     _ -> ""
   }
-  #(Within(id, entries, Ok(own.texts), own.wrong, focus), whole)
+  #(Within(id, entries, Ok(own.texts), own.wrong, focus, facts), whole)
 }
 
 fn alert(text: String, rest: List(String)) -> List(String) {
@@ -1913,7 +2037,7 @@ fn identity(
     "", _ -> around <> "-" <> name
     _, _ -> own
   }
-  #(id, fixed(entries, filled(children, [])))
+  #(id, fixed(entries, filled(children)))
 }
 
 fn fixed(entries: List(Entry), filled: List(Filled)) -> List(#(String, String)) {
@@ -1944,20 +2068,98 @@ type Filled {
   Filled(name: String, shows: Bool)
 }
 
-/// What fills a field in these parts, in the order of the page.
-fn filled(children: List(Node(Anywhere)), rest: List(Filled)) -> List(Filled) {
+/// What fills a field in these parts and what is about one, in the order of the page.
+fn about_fields(children: List(Node(Anywhere)), rest: List(Node(Anywhere))) -> List(Node(Anywhere)) {
   case children {
     [] -> rest
     [child, ..more] -> {
-      let rest = filled(more, rest)
+      let rest = about_fields(more, rest)
       case child {
-        Control(_, name, _, _, _) -> [Filled(name, True), ..rest]
-        Choose(name, _, _) -> [Filled(name, False), ..rest]
-        Element(_, own) | Labelled(_, _, own) | Anchor(_, own) | Box(_, _, own) ->
-          filled(own, rest)
+        Element(_, own) | Labelled(_, _, own) | Anchor(_, own) | Box(_, _, own) | Pick(_, own) ->
+          about_fields(own, rest)
+        Control(_, _, _, _, own) | Beside(_, _, own) -> [child, ..about_fields(own, rest)]
+        Choose(_, _, _) -> [child, ..rest]
         _ -> rest
       }
     }
+  }
+}
+
+/// What fills a field in these parts.
+fn filled(children: List(Node(Anywhere))) -> List(Filled) {
+  all_filled(about_fields(children, []))
+}
+
+fn all_filled(parts: List(Node(Anywhere))) -> List(Filled) {
+  case parts {
+    [] -> []
+    [Control(_, name, _, _, _), ..rest] -> [Filled(name, True), ..all_filled(rest)]
+    [Choose(name, _, _), ..rest] -> [Filled(name, False), ..all_filled(rest)]
+    [_, ..rest] -> all_filled(rest)
+  }
+}
+
+/// The same, where words can stand beside a control only if the page has a place for them.
+fn shown_beside(filled: List(Filled), facts: List(Fact)) -> List(Filled) {
+  case filled {
+    [] -> []
+    [one, ..rest] -> {
+      let shows = case fact(facts, one.name) {
+        Ok(fact) -> one.shows && fact.faulted
+        Error(_) -> False
+      }
+      [Filled(..one, shows:), ..shown_beside(rest, facts)]
+    }
+  }
+}
+
+/// What the Kit says about each field that has a control among these parts of a form.
+fn facts(parts: List(Node(Anywhere)), form: String) -> List(Fact) {
+  every_fact(parts, form, parts)
+}
+
+fn every_fact(
+  parts: List(Node(Anywhere)),
+  form: String,
+  all: List(Node(Anywhere)),
+) -> List(Fact) {
+  case parts {
+    [] -> []
+    [Control(control, name, label, _, own), ..rest] -> {
+      let #(hint, _, _, _) = settings(own, #("", "", "", False))
+      let id = case shared(own, "", "", "", []) {
+        #(_, "", _, _) -> form <> "-" <> name
+        #(_, id, _, _) -> id
+      }
+      let has = fn(about) { has_place(all, about, name) }
+      let fact = Fact(name, id, label, hint, control, has(LabelFor), has(HintFor), has(ErrorFor))
+      [fact, ..every_fact(rest, form, all)]
+    }
+    [_, ..rest] -> every_fact(rest, form, all)
+  }
+}
+
+fn has_place(parts: List(Node(Anywhere)), about: About, name: String) -> Bool {
+  case parts {
+    [] -> False
+    [Beside(own, field, _), ..] if own == about && field == name -> True
+    [_, ..rest] -> has_place(rest, about, name)
+  }
+}
+
+fn fact(facts: List(Fact), name: String) -> Result(Fact, Nil) {
+  case facts {
+    [] -> Error(Nil)
+    [one, ..] if one.name == name -> Ok(one)
+    [_, ..rest] -> fact(rest, name)
+  }
+}
+
+/// What is wrong with this field.
+fn fault_of(wrong: List(Fault), fact: Fact) -> String {
+  case fact.control {
+    Select -> chosen(wrong, fact.name)
+    _ -> about(wrong, fact.name)
   }
 }
 
@@ -2209,125 +2411,230 @@ fn settings(all: List(Node(Anywhere)), own: Settings) -> Settings {
 type Settings =
   #(String, String, String, Bool)
 
-/// A control with its label, its hint and what is wrong with it. A stylesheet finds each by
-/// its element: label or legend, small and strong.
+/// What the Kit says about a field, at the place that the page has for it.
+fn at_its_place(
+  about: About,
+  name: String,
+  children: List(Node(Anywhere)),
+  context: Context,
+  rest: List(String),
+) -> List(String) {
+  case about {
+    Optional | Required ->
+      case entry(context.form, name) {
+        Ok(entry) if entry.needed == { about == Required } ->
+          before_words("span", "", "", children, context, rest)
+        _ -> rest
+      }
+    LabelFor | HintFor | ErrorFor ->
+      case context.form {
+        Within(facts:, wrong:, ..) ->
+          case fact(facts, name) {
+            Ok(fact) -> said_about(about, fact, wrong, children, context, rest)
+            Error(_) -> rest
+          }
+        Outside -> rest
+      }
+  }
+}
+
+fn said_about(
+  about: About,
+  fact: Fact,
+  wrong: List(Fault),
+  children: List(Node(Anywhere)),
+  context: Context,
+  rest: List(String),
+) -> List(String) {
+  case about {
+    HintFor ->
+      case fact.hint {
+        "" -> rest
+        hint -> before_words("small", fact.id <> "-hint", hint, children, context, rest)
+      }
+    ErrorFor ->
+      case fault_of(wrong, fact) {
+        "" -> rest
+        fault -> before_words("strong", fact.id <> "-error", fault, children, context, rest)
+      }
+    _ ->
+      case is_group(fact.control) {
+        // The group has the words itself, so it never takes those of another one with its id.
+        True -> before_words("span", "", fact.label, children, context, rest)
+        False -> {
+          let #(class, id, lang, data) = shared(children, "", "", "", [])
+          let inside = nodes(children, context, [escaped(fact.label), "</label>", ..rest])
+          let tag = attributes(#(class, id, lang, data), inside)
+          ["<label", ..attribute("for", fact.id, tag)]
+        }
+      }
+  }
+}
+
+fn is_group(control: Control) -> Bool {
+  control == Radios || control == Ticks
+}
+
+/// An element with these parts and these words behind them.
+fn before_words(
+  tag: String,
+  id: String,
+  words: String,
+  children: List(Node(Anywhere)),
+  context: Context,
+  rest: List(String),
+) -> List(String) {
+  let #(class, own, lang, data) = shared(children, "", "", "", [])
+  let id = case id {
+    "" -> own
+    _ -> id
+  }
+  let inside = nodes(children, context, [escaped(words), "</", tag, ">", ..rest])
+  ["<", tag, ..attributes(#(class, id, lang, data), inside)]
+}
+
+/// A control alone. What a person hears for it comes from the places of the page that are about
+/// its field. Without a place for its label or its hint the control says them itself, and the
+/// judge asks where they are.
 fn shown(
   control: Control,
   entry: Entry,
-  label: String,
+  fact: Fact,
   choices: List(Choice(Raw)),
   all: List(Node(Anywhere)),
-  form: #(String, Result(List(#(String, String)), Nil), List(Fault), String),
+  form: Place,
+  context: Context,
   rest: List(String),
 ) -> List(String) {
-  let #(id, typed, wrong, focus) = form
-  let Entry(name:, kind:, needed:, given:, ..) = entry
-  let id = id <> "-" <> name
-  let own = shared(all, "", "", "", [])
-  let #(hint, example, purpose, signed) = settings(all, #("", "", "", False))
-  let fault = case control {
-    Select -> chosen(wrong, name)
-    _ -> about(wrong, name)
+  let #(typed, wrong, focus) = case form {
+    Within(typed:, wrong:, focus:, ..) -> #(typed, wrong, focus)
+    Outside -> #(Error(Nil), [], "")
   }
+  let Entry(name:, kind:, needed:, given:, ..) = entry
+  let id = fact.id
+  let #(class, _, lang, data) = shared(all, "", "", "", [])
+  let #(hint, example, purpose, signed) = settings(all, #("", "", "", False))
+  let fault = fault_of(wrong, fact)
   let given = case typed, given {
     Ok(all), _ -> texts(all, name)
     Error(_), Ok(texts) -> texts
     Error(_), Error(_) -> []
   }
-  let notes = fn(rest) {
-    noted("small", id <> "-hint", hint, noted("strong", id <> "-error", fault, rest))
-  }
-  let described = case hint, fault {
-    "", "" -> ""
-    _, "" -> id <> "-hint"
-    "", _ -> id <> "-error"
-    _, _ -> id <> "-hint " <> id <> "-error"
+  let described = case hint != "" && fact.hinted, fault != "" && fact.faulted {
+    False, False -> ""
+    True, False -> id <> "-hint"
+    False, True -> id <> "-error"
+    True, True -> id <> "-hint " <> id <> "-error"
   }
   // What each control has, and what only one of them can have.
   let state = fn(rest) {
     let rest = flag("aria-invalid=\"true\"", fault != "", rest)
     let rest = attribute("aria-describedby", described, rest)
+    let rest = case fact.hinted {
+      True -> rest
+      False -> words("aria-description", hint, rest)
+    }
     flag("aria-required=\"true\"", needed, rest)
   }
-  let focused = fn(rest) { flag("autofocus=\"\"", focus == name, rest) }
   let named = fn(rest) {
-    attribute("id", id, attribute("name", name, state(focused(rest))))
+    let rest = flag("autofocus=\"\"", focus == name, rest)
+    let rest = case fact.labelled {
+      True -> state(rest)
+      False -> words("aria-label", fact.label, state(rest))
+    }
+    attribute("id", id, attribute("name", name, rest))
   }
-  let labelled = fn(rest) {
-    ["<label for=\"", escaped(id), "\">", escaped(label), "</label>", ..rest]
-  }
-  let line = fn(kind, keyboard, rest) {
-    let end = attribute("inputmode", keyboard, words("placeholder", example, [">", ..rest]))
+  // The rest of the tag, with the class of the author at its end.
+  let look = fn(rest) { attributes(#(class, "", lang, data), rest) }
+  let line = fn(kind, keyboard) {
+    let end = attribute("inputmode", keyboard, words("placeholder", example, look(rest)))
     let end = valued(only(given), attribute("autocomplete", purpose, end))
     ["<input type=\"", kind, "\"", ..named(end)]
   }
-  let wrapped = fn(rest) { ["<div", ..attributes(own, rest)] }
-  let done = ["</div>", ..rest]
   case control {
-    Line -> wrapped(labelled(notes(line(typed_as(purpose), "", done))))
+    Line -> line(typed_as(purpose), "")
     // An input of the type number throws away what is no number, and nobody could show it
     // again. The keys for digits have no minus on every phone.
-    Whole if signed -> wrapped(labelled(notes(line("text", "", done))))
-    Whole -> wrapped(labelled(notes(line("text", "numeric", done))))
-    Date -> wrapped(labelled(notes(line("date", "", done))))
+    Whole if signed -> line("text", "")
+    Whole -> line("text", "numeric")
+    Date -> line("date", "")
     // The browser keeps it for the person, and the page never has it.
-    Password -> {
-      let end = [" autocomplete=\"current-password\">", ..done]
-      wrapped(labelled(notes(["<input type=\"password\"", ..named(end)])))
-    }
+    Password -> [
+      "<input type=\"password\"",
+      ..named([" autocomplete=\"current-password\"", ..look(rest)])
+    ]
     Area -> {
       // A parser drops one line break after this tag.
-      let end = [">\n", escaped(only(given)), "</textarea>", ..done]
+      let end = look(["\n", escaped(only(given)), "</textarea>", ..rest])
       let end = attribute("autocomplete", purpose, words("placeholder", example, end))
-      wrapped(labelled(notes(["<textarea", ..named(end)])))
+      ["<textarea", ..named(end)]
     }
     Tick -> {
-      let ticked = has(given, "true")
-      let end = labelled(notes(done))
-      let end = valued("true", flag("checked=\"\"", ticked, [">", ..end]))
-      wrapped(hidden(name, "false", ["<input type=\"checkbox\"", ..named(end)]))
+      let end = valued("true", flag("checked=\"\"", has(given, "true"), look(rest)))
+      hidden(name, "false", ["<input type=\"checkbox\"", ..named(end)])
     }
     Select -> {
-      let end = ["</select>", ..done]
-      let options = options(choices, kind, given, end)
+      let options = options(choices, kind, given, ["</select>", ..rest])
       // Without it a browser takes the first choice, and nobody sees that nobody chose it.
       let options = case needed && any(choices, kind, given) {
         True -> options
         False -> ["<option value=\"\"></option>", ..options]
       }
-      let end = attribute("autocomplete", purpose, [">", ..options])
-      wrapped(labelled(notes(["<select", ..named(end)])))
+      ["<select", ..named(attribute("autocomplete", purpose, look(options)))]
     }
     Radios | Ticks -> {
-      let one = case control {
-        Radios -> "radio"
-        _ -> "checkbox"
+      let #(input, role) = case control {
+        Radios -> #("radio", [" role=\"radiogroup\""])
+        _ -> #("checkbox", [])
       }
-      let inputs = inputs(choices, one, name, kind, given, focus == name, ["</fieldset>", ..rest])
-      let start = ["<legend>", escaped(label), "</legend>", ..notes(inputs)]
-      // The script tells two groups apart by it.
-      let own = case own {
-        #(class, "", lang, data) -> #(class, id, lang, data)
-        _ -> own
+      let parts = case focus == name {
+        True -> first_chosen(all)
+        False -> all
       }
-      let role = case control {
-        Radios -> [" role=\"radiogroup\""]
-        _ -> []
-      }
+      let group = Ok(Group(input:, name:, kind:, given:))
+      let inside = nodes(parts, Context(..context, group:), ["</fieldset>", ..rest])
+      // The script tells two groups apart by the id.
+      let start = attributes(#(class, id, lang, data), inside)
       // A group of boxes has no state of its own that a person could hear.
-      let rest = case control {
-        Radios -> state(attributes(own, start))
-        _ -> attribute("aria-describedby", described, attributes(own, start))
+      let start = case control, fact.hinted {
+        Radios, _ -> state(start)
+        _, True -> attribute("aria-describedby", described, start)
+        _, False -> words("aria-description", hint, attribute("aria-describedby", described, start))
       }
-      ["<fieldset", ..both(role, rest)]
+      let start = case fact.labelled {
+        True -> words("aria-label", fact.label, start)
+        False -> start
+      }
+      ["<fieldset", ..both(role, start)]
     }
   }
 }
 
-fn noted(tag: String, id: String, text: String, rest: List(String)) -> List(String) {
-  case text {
-    "" -> rest
-    _ -> ["<", tag, " id=\"", escaped(id), "\">", escaped(text), "</", tag, ">", ..rest]
+/// These parts with the focus on the first choice.
+fn first_chosen(parts: List(Node(Anywhere))) -> List(Node(Anywhere)) {
+  case parts {
+    [] -> []
+    [Pick(value, own), ..rest] -> [Pick(value, [Own("focus", " autofocus=\"\""), ..own]), ..rest]
+    [Element(tag, own), ..rest] ->
+      case holds_choice(own) {
+        True -> [Element(tag, first_chosen(own)), ..rest]
+        False -> [Element(tag, own), ..first_chosen(rest)]
+      }
+    [Labelled(tag, name, own), ..rest] ->
+      case holds_choice(own) {
+        True -> [Labelled(tag, name, first_chosen(own)), ..rest]
+        False -> [Labelled(tag, name, own), ..first_chosen(rest)]
+      }
+    [one, ..rest] -> [one, ..first_chosen(rest)]
+  }
+}
+
+fn holds_choice(parts: List(Node(Anywhere))) -> Bool {
+  case parts {
+    [] -> False
+    [Pick(_, _), ..] -> True
+    [Element(_, own), ..rest] | [Labelled(_, _, own), ..rest] -> holds_choice(own) || holds_choice(rest)
+    [_, ..rest] -> holds_choice(rest)
   }
 }
 
@@ -2366,27 +2673,6 @@ fn any(choices: List(Choice(Raw)), kind: Kind, given: List(String)) -> Bool {
   case choices {
     [] -> False
     [one, ..rest] -> has(given, said(kind, one.value)) || any(rest, kind, given)
-  }
-}
-
-fn inputs(
-  choices: List(Choice(Raw)),
-  one: String,
-  name: String,
-  kind: Kind,
-  given: List(String),
-  focus: Bool,
-  rest: List(String),
-) -> List(String) {
-  case choices {
-    [] -> rest
-    [Choice(value, text), ..more] -> {
-      let own = said(kind, value)
-      let rest = inputs(more, one, name, kind, given, False, rest)
-      let end = ["> ", escaped(text), "</label></div>", ..rest]
-      let end = flag("checked=\"\"", has(given, own), flag("autofocus=\"\"", focus, end))
-      ["<div><label><input type=\"", one, "\"", ..attribute("name", name, valued(own, end))]
-    }
   }
 }
 
@@ -2895,7 +3181,7 @@ fn block(tag: String) -> Bool {
     "dialog" -> True
     "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "pre" | "hr" -> True
     "ul" | "ol" | "li" | "dl" | "dt" | "dd" | "table" | "caption" -> True
-    "thead" | "tbody" | "tfoot" | "tr" | "th" | "td" | "form" | "fieldset" | "legend" -> True
+    "thead" | "tbody" | "tfoot" | "tr" | "th" | "td" | "form" | "fieldset" -> True
     _ -> False
   }
 }
@@ -3008,7 +3294,7 @@ fn role(part: Part, around: Open) -> Result(String, Nil) {
     "time" -> Ok("time")
     "path" | "circle" | "rect" | "g" -> Ok("")
     "thead" | "tbody" | "tfoot" | "pre" | "span" | "small" -> Ok("")
-    "cite" | "q" | "kbd" | "label" | "legend" -> Ok("")
+    "cite" | "q" | "kbd" | "label" -> Ok("")
     _ -> Error(Nil)
   }
 }
@@ -3060,12 +3346,12 @@ fn named(part: Part, index: Index, around: List(Part)) -> Part {
     "textbox" | "date" | "combobox" | "checkbox" | "radio" ->
       case find(LabelOf(got(part, "id")), index, Error(Nil)), around {
         Ok(label), _ | _, [label] -> said_in(label)
-        _, _ -> ""
+        _, _ -> own_name(part)
       }
     _ -> own_name(part)
   }
   let notes = case got(part, "aria-describedby") {
-    "" -> []
+    "" -> said_if(collapsed(got(part, "aria-description")))
     ids -> noted_by(cut(ids, [" "], [Global]), index)
   }
   Part(..part, name:, notes:, children: all_named(part.children, index, around))
@@ -3094,7 +3380,6 @@ fn own_name(part: Part) -> String {
   case marked(part, "aria-label"), part.role {
     True, _ -> collapsed(got(part, "aria-label"))
     _, "image" -> collapsed(got(part, "alt"))
-    _, "radiogroup" | _, "group" -> said_in_first(part.children, "legend")
     _, "table" -> said_in_first(part.children, "caption")
     _, role ->
       case says_itself(role) {
@@ -3328,8 +3613,8 @@ fn heard_part(part: Part, noted: List(String), before: Hearing) -> Hearing {
     "img", "image" | "svg", "image" ->
       added(Heard("image", part.name, " " <> part.name <> " ", part.run, []), before)
     "progress", role -> added(Heard(role, part.name, part.name, 0, states(part)), before)
-    // The group has said its legend and the table its caption.
-    "img", _ | "svg", _ | "input", "" | "legend", _ | "caption", _ | "head", _ -> before
+    // The table has said its caption.
+    "img", _ | "svg", _ | "input", "" | "caption", _ | "head", _ -> before
     // A control says its label and its notes itself.
     "label", _ -> each_heard(ticks(part.children, []), [], before)
     "small", _ | "strong", _ ->

@@ -223,13 +223,21 @@ It takes text, inline elements and links.
 
 ### checkbox
 
-A box to tick, for a Boolean, as in `html.checkbox(bus, "By bus only", [])`.
+A box to tick, for a Boolean, without its label. `checkbox` of [aiv/ui](aiv-ui.md#checkbox) is the whole field, and this is its control alone.
 
-The last value is the list of its settings, as for every control. It can hold `hint`, `autocomplete` and `signed`, and `class`, `id` and `lang` for the part around the control.
+The last value is the list of its settings, as for every control. It can hold [`hint`](#hint), [`placeholder`](#placeholder), [`autocomplete`](#autocomplete) and [`signed`](#signed), and `class`, `id`, `lang` and `data` for the control itself.
 
 ### checkboxes
 
-Several boxes, for a list of the values that a person ticks. The choices stand before the settings, as in `html.checkboxes(extras, "With", [html.option(Food, "Food")], [])`.
+The box around several boxes to tick, for a list of the values that a person ticks. `checkboxes` of [aiv/ui](aiv-ui.md#checkboxes) is the whole field, and this is its control alone.
+
+The third value is the list of what stands in it: each [`choice`](#choice), the [label](#label-for) and any other part.
+
+### choice
+
+One of the values of `radios` or `checkboxes`, with what shows for it, as in `html.choice(Small, "Small")`.
+
+A person can press the whole of it, so it can hold an icon or an image and holds no link. It stands anywhere in the list of its group, also in an `li` or a `div`.
 
 ### choose
 
@@ -251,7 +259,7 @@ It takes text, inline elements and links.
 
 Gives one or more classes to the element whose list it stands in.
 
-With several of them in one list, the element has all the classes. An empty string adds none. Each class needs a rule in a stylesheet of the folder `static`, and each text for it stands in the program, also in the rows of a `case` or as the value of a parameter. Aiv refuses a class without a rule and one that is made of data.
+With several of them in one list, the element has all the classes. An empty string adds none. Each class needs a rule in a stylesheet of the folder `static`, and each text for it stands in the program, also in the rows of a `case` or as the value of a parameter. Aiv refuses a class without a rule and one that is made of data. Names that begin with `aiv-` belong to the Kit.
 
 ```values
 show.part(html.p([html.class("lead"), html.class("wide")])) == "<p class=\"lead wide\"></p>"
@@ -299,7 +307,9 @@ The rule reads it with `attr(data-part type(<number>), 0)` or finds it with `[da
 
 ### date
 
-A control for a [`Day`](aiv-day.md#day-type), as in `html.date(day, "Day", [])`. The day can go into [the state of a page](a-site.md#the-state-of-a-page), as in a search, and not into a record: a record keeps a day as text for now.
+The control for a [`Day`](aiv-day.md#day-type), without its label. `date` of [aiv/ui](aiv-ui.md#date) is the whole field, and this is its control alone.
+
+The day can go into [the state of a page](a-site.md#the-state-of-a-page), as in a search, and not into a record: a record keeps a day as text for now.
 
 ### dd
 
@@ -370,6 +380,12 @@ It takes text, inline elements and links.
 An `em`, for words that you stress.
 
 It takes text, inline elements and links.
+
+### error_for
+
+Says where the words about a mistake in a field show, with the parts that stand before them, as in `html.error_for(title, html.class("error"))`.
+
+It shows only while something is wrong with the field, and holds no control. Without it these words stand at the start of the form.
 
 ### expect
 
@@ -481,7 +497,13 @@ html.heard(Html(lang: "en", title: "Fares", head: [], before: [], main: html.h1(
 
 ### hint
 
-A short text that helps with a control. A screen reader says it with the control.
+A short text that helps with a control. It is one of the settings of the control, as in `ui.input(title, "Title", html.hint("At most 80 letters"))`. A screen reader says it with the control.
+
+### hint_for
+
+Says where the hint of a field shows, with the parts that stand before it, as in `html.hint_for(title, [])`.
+
+The words of the hint are those of [`hint`](#hint). A field without them shows nothing here. It holds no control.
 
 ### hr
 
@@ -516,9 +538,9 @@ show.part(html.img("https://example.org/line.png", Decoration, [])) == "<img src
 
 ### input
 
-A control for a line of text, as in `html.input(town, "Town", [])`.
+The control for a line of text, without its label. `input` of [aiv/ui](aiv-ui.md#input) is the whole field, and this is its control alone.
 
-The second value is its label, which stands beside it.
+The second value is the label. A person who hears the page gets it from the control, and [`label_for`](#label-for) shows it.
 
 ### kbd
 
@@ -531,6 +553,12 @@ It takes text, inline elements and links.
 The words for a link or a button that shows only an icon, a sign or too few words, as in `html.label("Rename Boat")`. It goes in the list of `a`, `button`, `submit`, `choose`, `close`, `summary` and `sign_out`.
 
 A person hears it in place of what shows. So [`aivk judge`](judging-a-page.md) refuses a label without the words that show. A control has its label as a value of its own.
+
+### label_for
+
+Says where the label of a field shows, with the parts that stand before it, as in `html.label_for(title, html.class("name"))`.
+
+The words are the second value of the control, and a press on them goes to the control. It holds no link.
 
 ### lang
 
@@ -584,9 +612,7 @@ show.part(html.nav("Contents", html.class("wide"))) == "<nav aria-label=\"Conten
 
 ### number
 
-A control for a whole number, as in `html.number(degrees, "Lowest temperature", html.signed)`.
-
-A phone shows the keys for digits, which can lack a minus. Give it [`signed`](#signed) if a number can be negative.
+The control for a whole number, without its label. `number` of [aiv/ui](aiv-ui.md#number) is the whole field, and this is its control alone.
 
 ### ol
 
@@ -594,7 +620,13 @@ An `ol`, a list with an order. It takes `li`.
 
 ### option
 
-One value of a `select`, of `radios` or of `checkboxes`, with its words, as in `html.option(Small, "Small")`.
+One value of a `select`, with its words, as in `html.option(Small, "Small")`. A browser shows nothing but a text there. `radios` and `checkboxes` take [`choice`](#choice).
+
+### optional
+
+Holds parts that show only if the field can stay empty, as in `html.optional(notes, "Optional")`.
+
+A field can stay empty if [its type](forms-and-acts.md#which-fields-can-stay-empty) says so.
 
 ### output
 
@@ -610,7 +642,7 @@ It takes text, inline elements and links.
 
 ### password
 
-The control for what a person signs in with, as in `html.password(key, "Your key", [])`. The page never shows it again.
+The control for what a person signs in with, without its label. `password` of [aiv/ui](aiv-ui.md#password) is the whole field, and this is its control alone.
 
 ### path
 
@@ -624,7 +656,7 @@ show.pictures(["a/b?.png", ".."]) == ["<a href=\"/uploads/a%2Fb%3F.png\"></a>", 
 
 ### placeholder
 
-An example that an empty field shows, as in `html.input(words, "Words", html.placeholder("Lights on the coast"))`. It goes in the settings of `input`, `textarea` and `number`.
+An example that an empty field shows, as in `ui.input(words, "Words", html.placeholder("Lights on the coast"))`. It goes in the settings of `input`, `textarea` and `number`.
 
 It goes away as soon as somebody types, so what they need to know stands in the label or in a [`hint`](#hint).
 
@@ -702,7 +734,9 @@ It takes text, inline elements and links.
 
 ### radios
 
-Several values of which a person chooses one, all of them on the screen. The choices stand before the settings, as in `html.radios(sort, "Sort by", [html.option(Date, "Day")], [])`.
+The box around several values of which a person chooses one, all of them on the screen. `radios` of [aiv/ui](aiv-ui.md#radios) is the whole field, and this is its control alone.
+
+The third value is the list of what stands in it, as for [`checkboxes`](#checkboxes).
 
 ### rect
 
@@ -718,6 +752,10 @@ Writes the HTML of a document, with its type, its character set and the width of
 
 It accepts every page that compiles. The result has no line break at the end. The time that it needs grows with the length of the result.
 
+### required
+
+Holds parts that show only if the field cannot stay empty, as in `html.required(title, "*")`. A screen reader says it anyway.
+
 ### rowspan
 
 Lets a cell go over several rows of its `thead`, `tbody` or `tfoot`.
@@ -732,9 +770,9 @@ It takes text and any element that is no part of a list, a table or a figure.
 
 ### select
 
-Several values of which a person chooses one, in a list that opens. The choices stand before the settings, as in `html.select(cabin, "Cabin", [html.option(Small, "Small")], [])`.
+The control for one of several values in a list that opens, without its label. `select` of [aiv/ui](aiv-ui.md#select) is the whole field, and this is its control alone.
 
-If the value at the start is none of them, nothing is chosen. The choices from data do not limit what somebody can send, so the rule of the service has to decide.
+The third value is the list of its [options](#option).
 
 ### shape
 
@@ -850,7 +888,7 @@ show.part(html.text("<b> & \"")) == "&lt;b&gt; &amp; &quot;"
 
 ### textarea
 
-A control for a text of several lines, as in `html.textarea(notes, "Notes", [])`.
+The control for a text of several lines, without its label. `textarea` of [aiv/ui](aiv-ui.md#textarea) is the whole field, and this is its control alone.
 
 ### tfoot
 
@@ -920,48 +958,35 @@ The field is a string that stands in the program. Aiv refuses the name of a fiel
 
 ## Controls
 
-A control stands in the list that the function of a [form](forms-and-acts.md#a-form-and-a-button) gives. Its first value is the field and the second its label, which stands beside it. If a person chooses between several values, those come next. The last value is the list of the settings, and it can be empty.
-
-This search has one control of each kind:
+A control stands in the list that the function of a [form](forms-and-acts.md#a-form-and-a-button) gives. Its first value is the field, the second its label and the last one the list of its settings. [aiv/ui](aiv-ui.md) has each of them as a whole field. A program that wants another look [places the parts itself](forms-and-acts.md#the-parts-of-a-field):
 
 ```forms
-aivk form modules/sitemap exports=none imports=aiv/day
+aivk form modules/sitemap exports=none
 aivk form modules/main exports=view imports=aiv/html,sitemap
-aivk form pages/sitemap view=main.view Trips.path=/ 'Trips.state=town "", notes "", degrees 20, day none, bus false, cabin Small, sort Date, extras none, view Rows'
+aivk form pages/sitemap view=main.view Trips.path=/ 'Trips.state=town "", cabin Small'
 ```
 
 ```aiv sitemap
-Page = Trips(town String, notes String, degrees Int, day Result(Day, Nil), bus Bool, cabin Cabin, sort Sort, extras List(Extra), view Shape)
+Page = Trips(town String, cabin Cabin)
 Cabin = Small | Large
-Sort = Date | Price
-Extra = Food | Bike
-Shape = Rows | Map
 ```
 
 ```aiv
 view page = case page
-  Trips(town, notes, degrees, day, bus, cabin, sort, extras, view) -> frame(html.form(Trips(town, notes, degrees, day, bus, cabin, sort, extras, view), searching))
+  Trips(town, cabin) -> frame(html.form(Trips(town, cabin), searching))
 frame form = Html(lang: "en", title: "Trips", head: [], before: [], main: [html.h1("Trips"), form], after: [])
-searching town notes degrees day bus cabin sort extras view = [..typed(town, notes, degrees, day), ..chosen(bus, cabin, sort, extras), ..buttons(view)]
-typed town notes degrees day =
-  place = html.input(town, "Town", html.hint("In any language"))
-  lowest = html.number(degrees, "Lowest temperature", html.signed)
-  date = html.date(day, "Day", [])
-  [place, html.textarea(notes, "Notes", []), lowest, date]
-chosen bus cabin sort extras =
-  room = html.select(cabin, "Cabin", cabins, [])
-  order = html.radios(sort, "Sort by", orders, [])
-  more = html.checkboxes(extras, "With", foods, [])
-  [html.checkbox(bus, "By bus only", []), room, order, more]
-buttons view = [html.choose(view, Rows, "Show a list"), html.choose(view, Map, "Show a map")]
-cabins = [html.option(Small, "Small"), html.option(Large, "Large")]
-orders = [html.option(Date, "Day"), html.option(Price, "Price")]
-foods = [html.option(Food, "Food"), html.option(Bike, "A bike")]
+searching town cabin =
+  place = [html.input(town, "Town", []), html.label_for(town, html.optional(town, "(optional) "))] |> html.p
+  small = Small, [html.strong("Small"), html.text(" for two")] |> html.choice
+  large = Large, [html.strong("Large"), html.text(" for six")] |> html.choice
+  ul = [html.li(small), html.li(large)] |> html.ul
+  room = html.radios(cabin, "Cabin", [html.label_for(cabin, []), ul], [])
+  [place, room, html.submit("Search")]
 ```
 
 ```output
-OK · 2 modules · 9 functions · types, architecture, and effects
+OK · 2 modules · 3 functions · types, architecture, and effects
 Judged · 1 page
 ```
 
-`password` stands only in the function of [`sign_in`](#sign-in). [Forms and acts](forms-and-acts.md#the-controls) says which control a field can have by its type.
+[Forms and acts](forms-and-acts.md#the-controls) says which control a field can have by its type.

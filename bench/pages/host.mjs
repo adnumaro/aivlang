@@ -50,8 +50,8 @@ desk found task.Found =
   rename = html.form(Rename(key: found.key, title: found.value.title), renaming)
   add = html.form(Add(title: _, status: Open, effort: 9, notes: "x"), adding)
   found.value.title, [rename, add] |> frame
-renaming _ title = [html.input(title, "Title", []), html.submit("Rename")]
-adding title _ _ _ = [html.input(title, "Title", []), html.submit("Add")]
+renaming _ title = [ui.input(title, "Title", []), html.submit("Rename")]
+adding title _ _ _ = [ui.input(title, "Title", []), html.submit("Add")]
 done act key _ = case act
   Rename(..) -> html.done(Desk(task.key(key)), "Renamed.")
   Add(..) -> html.done(Desk(task.key(key)), "Added.")

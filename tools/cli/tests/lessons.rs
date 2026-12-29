@@ -132,6 +132,15 @@ fn lessons_and_discovery_use_the_checked_program() {
     projects::command(&service, "aivk form pages/sitemap view=site.view One.path=/desk/{key}/ Numbered.path=/number/{number}/");
     projects::command(&service, line("aivk form"));
     assert!(kit(&service, &["check"]).starts_with("OK · 5 modules"));
+    // The field of the lesson on design stands in the same form.
+    let words = design.lines().find(|line| line.starts_with("words field")).unwrap();
+    let site = fs::read_to_string(service.join("src/site.aivl")).unwrap();
+    let site = site.replace("[ui.input(title", "[words(title").replace("head: []", "head: html.stylesheet(\"/site.css\")");
+    write("site", format!("{site}{words}\n"));
+    fs::create_dir_all(service.join("static")).unwrap();
+    fs::write(service.join("static/site.css"), ".name, .error { display: block }\n").unwrap();
+    let checked = kit(&service, &["check"]);
+    assert!(checked.starts_with("OK · 5 modules"), "{checked}");
     // The lesson on several kinds is a whole service with its commands and its sources.
     let kinds = kit(root, &["teach", "--kinds"]);
     kit(root, &["new", "several", "--web"]);

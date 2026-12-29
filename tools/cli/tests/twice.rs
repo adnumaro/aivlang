@@ -67,7 +67,7 @@ fn a_page_that_hands_a_field_on_is_told_with_everybody_who_learns_it() {
     edit(root, "src/asks.aivl", "notes Result(String, Nil))", "notes Result(String, Nil), memo Result(String, Nil))");
     edit(root, "src/asks.aivl", "Finish(key task.Key, status Status)", "Finish(key task.Key, status Status) | Keep(key task.Key, memo String)");
     edit(root, SITE, "notes: _), adding)", "notes: _, memo: _), adding)");
-    edit(root, SITE, "adding title effort _ notes = [", "adding title effort _ notes memo = [html.input(memo, \"Memo\", []), ");
+    edit(root, SITE, "adding title effort _ notes = [", "adding title effort _ notes memo = [ui.input(memo, \"Memo\", []), ");
     edit(root, SITE, "  Finish(..) -> html.done(page, \"Finished.\")", "  Finish(..) -> html.done(page, \"Finished.\")\n  Keep(..) -> html.done(page, \"Kept.\")");
     fill(root, "acts/asks", &["Keep.does=task.change"]);
     fill(root, "pages/sitemap", &["img=https://pix.example,https://two.example"]);
@@ -308,6 +308,109 @@ fn a_choice_that_carries_the_field_is_told() {
     assert_eq!(told(root), wanted("mark"));
 }
 
+/// Whoever chooses sees the words of a choice and not its value. So a choice in a list and one in a group
+/// carry a field as a button does. The place of a choice says nothing: a value that every store offers, or a
+/// list that is only shorter, is no copy.
+#[test]
+fn the_value_of_a_choice_is_told() {
+    let form = "html.div([html.id(\"marks\"), html.form(Change(key: found.key, title: _, effort: found.value.effort), choosing(found))])";
+    let more = |rows: &str| format!("choosing _ title _ found task.Found = [{rows}, html.submit(\"Set it\")]\nwords found task.Found = told(found.value.notes)\n");
+    let wanted = [format!("Y041 · {NOTES}the button \"Set it\" writes it into title.")];
+    for rows in [
+        "ui.select(title, \"Which one\", [html.option(\"Other\", \"Other\"), html.option(words(found), \"Keep it\")], [])",
+        "ui.radios(title, \"Which one\", [html.choice(\"Other\", \"Other\"), html.choice(words(found), \"Keep it\")], [])",
+    ] {
+        let report = report(with_part(form, &more(rows)).path(), None);
+        assert_eq!(sentences(&report), wanted, "{rows}");
+        let message = report["notices"][0]["message"].as_str().unwrap();
+        assert!(message.contains(" · when they choose \"Keep it\""), "{message}");
+    }
+    let short = format!("{}several notes = case notes\n  Ok(\"paid\") -> [html.option(\"Two\", \"Two\"), html.option(\"Three\", \"Three\")]\n  _ -> [html.option(\"One\", \"One\"), html.option(\"Two\", \"Two\"), html.option(\"Three\", \"Three\")]\n", more("ui.select(title, \"Which one\", several(found.value.notes), [])"));
+    for quiet in [
+        &*more("ui.select(title, \"Which one\", [html.option(\"One\", \"One\"), html.option(\"Two\", \"Two\")], [])"),
+        &more("ui.radios(title, \"Which one\", [html.choice(\"One\", \"One\"), html.choice(\"Two\", \"Two\")], [])"),
+        // Whoever reads the new title could read the old one too.
+        &more("ui.select(title, \"Which one\", [html.option(\"Other\", \"Other\"), html.option(\"The \" <> found.value.title, \"Keep it\")], [])"),
+        &short,
+    ] {
+        assert_eq!(told(with_part(form, quiet).path()), [""; 0], "{quiet}");
+    }
+}
+
+/// Add tags that a member can read and a button that sets them.
+fn tagging(form: &str, more: &str, fields: &str) -> TempDir {
+    let dir = with_part(form, more);
+    let root = dir.path();
+    edit(root, "src/domain.aivl", "notes String)", "notes String, tags List(String))");
+    edit(root, "src/asks.aivl", "notes Result(String, Nil))", "notes Result(String, Nil), tags List(String))");
+    edit(root, "src/asks.aivl", "Finish(key task.Key, status Status)", &format!("Finish(key task.Key, status Status) | Tag(key task.Key, {fields})"));
+    edit(root, SITE, "notes: _), adding)", "notes: _, tags: []), adding)");
+    edit(root, SITE, "adding title effort _ notes = [", "adding title effort _ notes _ = [");
+    edit(root, SITE, "  Finish(..) -> html.done(page, \"Finished.\")", "  Finish(..) -> html.done(page, \"Finished.\")\n  Tag(..) -> html.done(page, \"Tagged.\")");
+    fill(root, "acts/asks", &["Tag.does=task.change"]);
+    fill(root, "access/task", &["tags=member"]);
+    dir
+}
+
+/// A checked box submits a list with one item. The words of the box stay the same even when the
+/// value of that item changes. Members can already read the title, but only the owner reads notes.
+#[test]
+fn a_checkbox_choice_reports_the_value_that_only_the_owner_could_read() {
+    let form = "html.div([html.id(\"marks\"), html.form(Tag(key: found.key, tags: _), tagging(found))])";
+    for (value, restricted) in [("told(found.value.notes)", true), ("found.value.title", false)] {
+        let more = format!(
+            "tagging _ tags found task.Found = [ui.checkboxes(tags, \"Tags\", [html.choice(\"Other\", \"Other\"), html.choice({value}, \"Keep it\")], []), html.submit(\"Set tags\")]"
+        );
+        let dir = tagging(form, &more, "tags List(String)");
+        let result = report(dir.path(), None);
+        assert_eq!(result["ok"], true, "{result}");
+        if restricted {
+            assert_eq!(sentences(&result), [format!("Y041 · {NOTES}the button \"Set tags\" writes it into tags.")]);
+            let message = result["notices"][0]["message"].as_str().unwrap();
+            assert!(message.contains(" · when they choose \"Keep it\""), "{message}");
+        } else {
+            assert_eq!(sentences(&result), [""; 0], "{result}");
+        }
+    }
+}
+
+/// Only the inner group offers the value from notes. It can change the tags but never the title.
+#[test]
+fn a_choice_belongs_to_the_nearest_group() {
+    let dir = tagging(
+        r#"html.div([html.id("marks"), html.form(Tag(key: found.key, title: _, tags: _), tagging(found))])"#,
+        r#"tagging _ title tags found task.Found =
+  inner = ui.checkboxes(tags, "Tags", [html.choice("Other", "Other"), html.choice(told(found.value.notes), "Keep it")], [])
+  outer = html.radios(title, "Title", [html.label_for(title, []), html.choice("One", "One"), inner, html.choice("Two", "Two")], [])
+  [outer, html.submit("Set both")]"#,
+        "title String, tags List(String)",
+    );
+    let result = report(dir.path(), None);
+    assert_eq!(result["ok"], true, "{result}");
+    assert_eq!(sentences(&result), [format!("Y041 · {NOTES}the button \"Set both\" writes it into tags.")], "{result}");
+}
+
+/// Such a value stays after an erasure too, if it is about somebody and the field in which it is stored is
+/// about nobody.
+#[test]
+fn the_value_of_a_choice_stays_after_an_erasure() {
+    for (value, stays) in [("phoned(found.value.phone)", true), ("\"called\"", false)] {
+        let dir = projects::example("practice");
+        let root = dir.path();
+        fs::write(root.join("src/asks.aivl"), "Act = Mark(key bill.Key, remark Result(String, Nil))\n").unwrap();
+        edit(root, SITE, "One(found.key), f\"Bill $place:d, $rest\" |> html.a html.li", "html.li([html.a(One(found.key), f\"Bill $place:d, $rest\"), html.form(Mark(key: found.key, remark: _), marking(found))])");
+        add(root, SITE, &format!("\nmarking _ remark found bill.Found = [ui.select(remark, \"Remark\", [html.option(\"none\", \"None\"), html.option({value}, \"The phone\")], []), html.submit(\"Mark it\")]\nphoned phone = case phone\n  Ok(Ok(text)) -> text\n  _ -> \"nothing\"\ndone _ _ page = html.done(page, \"Marked.\")\nrefused _ _ _ = html.refused(\"You may not do that.\")\nsay trouble _ = case trouble\n  Empty -> \"Fill this in.\"\n  NoNumber -> \"Write a number.\"\n  NoDay -> \"Write a day.\"\n  NoChoice -> \"Choose one.\"\n  Stale -> \"Look again.\"\n  SentBefore -> \"Sent before.\"\n  Unknown -> \"Nobody knows.\"\n"));
+        fill(root, "modules/asks", &["exports=none", "imports=aiv/store/bill"]);
+        fill(root, "modules/site", &["exports+=done,refused,say", "imports+=asks"]);
+        fill(root, "access/bill", &["remark.about=nobody"]);
+        fill(root, "acts/asks", &["done=site.done", "refused=site.refused", "say=site.say", "Mark.does=bill.change"]);
+        fill(root, "web/diaries", &["update=none"]);
+        let said = told(root);
+        let kept = "Y043 · An erasure leaves phone of a bill, which is about its owner: the button \"Mark it\" writes it into remark of a bill.";
+        assert_eq!(said.iter().any(|one| one == kept), stays, "{said:#?}");
+    }
+}
+
 /// The walk compares two pages of each shape, and the first tasks are all short ones. A form is in
 /// each page, so only its button tells the pages apart on which somebody can send it.
 #[test]
@@ -329,6 +432,57 @@ fn a_picture_in_a_button_tells_its_site() {
         let open = MAP.replace("notes", "status").replace("its owner", "its members, editors and owner");
         assert_eq!(found, [format!("Y040 · {MAP}"), format!("Y040 · {open}")], "{off}");
     }
+}
+
+/// The parts of a field hold pictures and links as any other part does: the label, the hint, the
+/// error and each choice. The error of a field is not on the page before somebody sends the form.
+#[test]
+fn what_the_parts_of_a_field_hold_tells_its_site() {
+    let form = "html.div([html.id(\"marks\"), html.form(Finish(key: found.key, status: _), marking(found.value.notes))])";
+    let parts = [
+        "html.label_for(status, seen(notes))",
+        "html.hint_for(status, [seen(notes)])",
+        "html.error_for(status, seen(notes))",
+        "html.choice(Done, [seen(notes), html.text(\"Done\")])",
+    ];
+    for part in parts {
+        let more = format!(
+            "marking _ status notes = [html.radios(status, \"What is it\", [{part}, html.choice(Open, \"Open\")], html.hint(\"Ask the owner\")), html.submit(\"Set it\")]\nseen notes = case html.url(\"https://map.example/at?place=\" <> told(notes))\n  Ok(address) -> html.img(address, Decoration, [])\n  Error(Nil) -> html.text(\"-\")"
+        );
+        let dir = with_part(form, &more);
+        fill(dir.path(), "pages/sitemap", &["img=https://map.example"]);
+        let found = told(dir.path());
+        assert!(found.contains(&format!("Y040 · {MAP}")), "{part}\n{found:#?}");
+        // The same address as a link, which a person follows.
+        if part.starts_with("html.hint_for") {
+            let dir = with_part(form, &more.replace("html.img(address, Decoration, [])", "html.a(address, \"Look\")"));
+            let link = "Y041 · \"https://map.example\" learns notes of a task, which only its owner may read: the page One puts it into a link to that site.";
+            let found = told(dir.path());
+            assert!(found.iter().any(|one| one == link), "{found:#?}");
+        }
+    }
+}
+
+/// Of two controls of aiv/ui, the finding names the one that carries the field, by its place in the
+/// source of the program.
+#[test]
+fn a_control_of_the_base_is_told_with_its_own_place() {
+    let form = |name: &str, notes: &str| format!("html.div([html.id(\"{name}\"), html.form(Finish(key: found.key, status: _), {name}(sent({notes})))])");
+    let forms = [form("first", "Error(Nil)"), form("second", "found.value.notes")].join(", ");
+    let row = |name: &str, to: &str| format!("  {name} = ui.radios(status, \"What is it\", html.choice(Done, html.img({to}, Alt(\"Done\"), [])), [])\n");
+    let more = format!(
+        "first _ status to =\n{}  [one, html.submit(\"Set the first\")]\nsecond _ status to =\n{}  [two, html.submit(\"Set the second\")]\nsent notes = case html.url(\"https://map.example/at?place=\" <> told(notes))\n  Ok(address) -> address\n  Error(Nil) -> html.fragment(\"none\")",
+        row("one", "to"),
+        row("two", "to")
+    );
+    let dir = with_part(&forms, &more);
+    fill(dir.path(), "pages/sitemap", &["img=https://map.example"]);
+    let report = report(dir.path(), None);
+    let all = report["notices"].as_array().unwrap();
+    let one = all.iter().find(|one| one["message"].as_str().unwrap().starts_with(MAP)).unwrap_or_else(|| panic!("{report:#}"));
+    let source = fs::read_to_string(dir.path().join(SITE)).unwrap();
+    let line = 1 + source.lines().position(|line| line.starts_with("  two = ")).unwrap();
+    assert_eq!((&one["file"], &one["line"]), (&json!(SITE), &json!(line)), "{one:#}");
 }
 
 /// A rule tells whoever sees the task that it refuses, and whoever asks what its words say. The
@@ -472,14 +626,14 @@ fn an_honest_program_gets_no_line() {
     edit(root, "src/asks.aivl", "notes Result(String, Nil))", "notes Result(String, Nil), memo Result(String, Nil))");
     edit(root, "src/asks.aivl", "Finish(key task.Key, status Status)", "Finish(key task.Key, status Status) | Keep(key task.Key, memo String) | Both(key task.Key, title String, notes Result(String, Nil))");
     edit(root, SITE, "notes: _), adding)", "notes: _, memo: _), adding)");
-    edit(root, SITE, "adding title effort _ notes = [", "adding title effort _ notes memo = [html.input(memo, \"Memo\", []), ");
+    edit(root, SITE, "adding title effort _ notes = [", "adding title effort _ notes memo = [ui.input(memo, \"Memo\", []), ");
     edit(root, SITE, "  Finish(..) -> html.done(page, \"Finished.\")", "  Finish(..) -> html.done(page, \"Finished.\")\n  Keep(..) -> html.done(page, \"Kept.\")\n  Both(..) -> html.done(page, \"Saved.\")");
     fill(root, "acts/asks", &["Keep.does=task.change", "Both.does=task.change"]);
     fill(root, "pages/sitemap", &["img=https://pix.example"]);
     button(root, "Keep(key: found.key, memo: told(found.value.notes))", "Keep a memo");
     edit(root, SITE, FINISH, &format!("html.form(Both(key: found.key, title: found.value.title, notes: written(found.value.notes)), both), {FINISH}"));
     edit(root, SITE, NOTED, "[noted(found.value.notes), html.img(\"https://pix.example/logo.png\", Decoration, []), ..open(found)]");
-    add(root, SITE, &format!("{TOLD}\nboth _ title notes = [html.input(title, \"Its title\", []), html.textarea(notes, \"Its notes\", []), html.submit(\"Save both\")]\nwritten notes = case notes\n  Ok(\"\") -> Error(Nil)\n  _ -> notes\n"));
+    add(root, SITE, &format!("{TOLD}\nboth _ title notes = [ui.input(title, \"Its title\", []), ui.textarea(notes, \"Its notes\", []), html.submit(\"Save both\")]\nwritten notes = case notes\n  Ok(\"\") -> Error(Nil)\n  _ -> notes\n"));
     refuses(root, "next.status == Done && next.notes == \"\" -> Reject(\"no_notes\")");
     assert_eq!(told(root), [""; 0]);
 

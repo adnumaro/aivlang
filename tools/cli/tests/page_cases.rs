@@ -566,7 +566,7 @@ fn a_case_names_an_act_and_offers_none() {
             ("tasks |> frame Ok", "home |> frame Ok"),
             (
                 "\ndesk page",
-                "\nhome = html.form(Find(number: _), finding)\nfinding number = [html.number(number, \"Number\", []), html.submit(\"Find\")]\nstart = frame(\"A desk with tasks\", home)\ndesk page",
+                "\nhome = html.form(Find(number: _), finding)\nfinding number = [ui.number(number, \"Number\", []), html.submit(\"Find\")]\nstart = frame(\"A desk with tasks\", home)\ndesk page",
             ),
         ],
     );

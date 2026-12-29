@@ -441,6 +441,11 @@ fn every_value_is_read_by_a_stylesheet() {
     for own in ["\"aiv\"", "\"aiv-x\""] {
         assert!(value(own).starts_with("H009 · The names that begin with aiv belong to the Kit. Give \"aiv"), "{own}");
     }
+    // The marks of the Kit are classes, so an author has none that looks like one, in a field either.
+    for part in ["html.p(html.class(\"lead aiv-part:site:1\"))", "html.form(Home, asking)"] {
+        let says = wrong(part, "asking = [html.submit([html.class(\"aiv-wide\"), html.text(\"Go\")])]\n");
+        assert!(says.starts_with("H009 · The names that begin with aiv belong to the Kit. Give \"aiv-"), "{says}");
+    }
     let data = wrong("box([\"a\"])", "box all = case all\n  [] -> html.br\n  [one, ..] -> html.p(html.data(one, \"1\"))\n");
     assert!(data.starts_with("H009 · The name of this value comes from data in box, so nobody can tell whether a stylesheet reads it."), "{data}");
 }

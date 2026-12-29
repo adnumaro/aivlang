@@ -26,7 +26,7 @@ said field = case field
   Error(Nil) -> "nothing"
 lost = frame("Nothing here", html.p("There is no page here for you."))
 enter _ = frame("Sign in", [])
-signing token = [html.password(token, "Your key", []), html.submit("Sign in")]
+signing token = [ui.password(token, "Your key", []), html.submit("Sign in")]
 frame title parts =
   a = Nil |> Error Home html.a("All bills")
   nav = html.nav("Site", a)

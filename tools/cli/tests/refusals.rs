@@ -314,9 +314,7 @@ fn a_wrong_module_of_the_library_lists_the_ones_that_exist() {
         "aiv/store/NAME or aiv/once/NAME for a store that you name."
     );
     let listed: Vec<_> = listed.split(", ").collect();
-    assert!(!listed.contains(&"aiv/ui"));
-    assert!(import("aiv/ui").starts_with("A005"));
-    for path in ["aiv/dict", "aiv/flow", "aiv/json"] {
+    for path in ["aiv/dict", "aiv/flow", "aiv/json", "aiv/ui"] {
         assert!(listed.contains(&path), "{text}");
     }
     for path in listed

@@ -736,11 +736,13 @@ pub(crate) fn classes(app: &Checked, files: &Files) -> Result<(), Diagnostic> {
                 let own = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
                 !name.is_empty() && name.chars().all(own)
             };
-            if value && text.text.starts_with("aiv") {
-                let (module, at) = text.place(0);
+            let mut names = text.text.split_ascii_whitespace();
+            let own = |name: &&str| name.starts_with(if value { "aiv" } else { "aiv-" });
+            if let Some(name) = names.find(own) {
+                let (module, at) = text.place(name.as_ptr() as usize - text.text.as_ptr() as usize);
                 let why = format!(
                     "The names that begin with aiv belong to the Kit. Give {} another one.",
-                    aiv_transition::form::quote(&text.text)
+                    aiv_transition::form::quote(name)
                 );
                 return Err(Diagnostic::at("H009", module, at, why));
             }

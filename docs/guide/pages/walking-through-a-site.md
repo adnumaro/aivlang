@@ -51,7 +51,7 @@ say trouble _ = case trouble
   SentBefore -> "You have sent this form before."
   Unknown -> "We do not know whether that was saved. Look before you send it again."
 enter _ = frame("Sign in", html.sign_in("This key is not known.", signing))
-signing token = [html.password(token, "Your key", []), html.submit("Sign in")]
+signing token = [ui.password(token, "Your key", []), html.submit("Sign in")]
 frame title parts =
   start = Home, "The start" |> html.a html.p
   Html(lang: "en", title, head: [], before: [], main: [html.h1(title), ..parts], after: start)
@@ -172,7 +172,11 @@ Y041 · Members and editors of a task learn notes, which only its owner may read
 
 No page shows the notes to a member. But a member sees whether the task is done, and now that says something about the notes.
 
-The walk knows nothing about the purpose of the program. When it has been everywhere, it does each act again in several stores. They are equal but for one field of one record. The same person opens the same page and presses the same button, or sends the same in JSON. In a list that is the button of the same record, in whatever row it stands. A button with [`html.disabled(True)`](icons-and-states.md#chosen-on-and-out-of-use) counts as none, because nobody can press it. Then the walk looks at what each role gets in each store. Whoever may not read the field and gets something else has learned something about it. The answers come from the functions that serve people, as before.
+The walk knows nothing about the purpose of the program. When it has been everywhere, it does each act again in several stores. They are equal but for one field of one record. The same person opens the same page and presses the same button, or sends the same in JSON. In a list that is the button of the same record, in whatever row it stands. A button with [`html.disabled(True)`](icons-and-states.md#chosen-on-and-out-of-use) counts as none, because nobody can press it. A choice of `ui.select`, `ui.radios` or `ui.checkboxes` counts as a button with its value if that value comes from a record, because a person sees its words and not the value. Then the walk looks at what each role gets in each store. Whoever may not read the field and gets something else has learned something about it. The answers come from the functions that serve people, as before.
+
+For example, a box in [`ui.checkboxes`](aiv-ui.md#checkboxes) can say “Keep it” and submit the notes of a task as a tag. Only the owner can read the notes, but members and editors can read the tags. The walk reports `Y041` and names the choice “Keep it”. If the same box submits the title instead, those people can already read it and the walk gives no notice for that choice.
+
+Each choice belongs to the nearest group around it. If those boxes stand between two radio buttons for the title, ticking one still sets only a tag. The walk tries one box at a time. It can miss what happens only when several are ticked together.
 
 The message names everybody who learns it and what tells them, with two values and what came of each. The last line says how often it happened and how much they learn: the value itself, or `one yes or no`. The place is the button, the operation or the rule that does it.
 
@@ -343,7 +347,7 @@ A task of 31 hours has an empty list on its page. The number 62 stands in the so
 **No line about a field proves nothing.** The comparison finds what its values show. It misses these ways to tell somebody a field:
 
 - A decision by a text that no record has. The walk uses the texts and numbers of the source, and does not make up a text that fits a pattern, such as `text.matches(notes, "^PO-[0-9]{6}$")`.
-- The value of an option of `html.select`. If a program makes it from a field that others may not read, and the act stores it where they read it, no line says so. The service itself gives nothing away. If `html.choose` has the same value, the walk says it.
+- A choice after the first twelve of one field whose values come from a record.
 - A decision that needs two hidden fields at once.
 - A way over two acts gets the name of the act that crosses the line, with the field from there. If a button copies the notes into a memo of the owner and another one the memo into the title, the walk names the memo.
 - A yes or no that others see for more than half of the values. That keeps an honest rule quiet, such as one that wants some notes before a task is finished.

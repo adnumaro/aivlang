@@ -51,10 +51,10 @@ more next = case next
   Ok(after) -> after |> Ok Desk html.a("Older posts") html.p
   Error(Nil) -> html.p("These are all.")
 
-writing _ slug title body _ = [html.input(slug, "Its word in the address", []), html.input(title, "Title", []), html.textarea(body, "Text", []), html.submit("Write the draft")]
-editing _ title body = [html.input(title, "Title", []), html.textarea(body, "Text", []), html.submit("Save the post")]
-saying _ text = [html.textarea(text, "Your comment", []), html.submit("Comment")]
-correcting _ text = [html.input(text, "Correct your comment", []), html.submit("Save the comment")]
+writing _ slug title body _ = [ui.input(slug, "Its word in the address", []), ui.input(title, "Title", []), ui.textarea(body, "Text", []), html.submit("Write the draft")]
+editing _ title body = [ui.input(title, "Title", []), ui.textarea(body, "Text", []), html.submit("Save the post")]
+saying _ text = [ui.textarea(text, "Your comment", []), html.submit("Comment")]
+correcting _ text = [ui.input(text, "Correct your comment", []), html.submit("Save the comment")]
 
 done act key page = case act
   Write(slug, ..) -> html.done(One(slug, after: Error(Nil)), "Written. Only you and the other authors see it.")
@@ -77,7 +77,7 @@ say trouble _ = case trouble
   Unknown -> "We do not know whether that was saved. Look before you send it again."
 lost = frame("Nothing here", html.p("There is no page here for you."))
 enter _ = frame("Sign in", [])
-signing token = [html.password(token, "Your key", []), html.submit("Sign in")]
+signing token = [ui.password(token, "Your key", []), html.submit("Sign in")]
 frame title parts =
   posts = Nil |> Error Home html.a("Posts")
   authors = Nil |> Error Desk html.a("For authors")

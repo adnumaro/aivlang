@@ -1196,7 +1196,7 @@ fn paired(app: &Checked, form: &Form) -> Result<(), Diagnostic> {
         }
         if given.is_some() && !used {
             let why = format!(
-                "{short} gets {field} and makes no control of it. Write _ in its place if it stays as it is, or a control such as html.input({field}, \"...\", [])."
+                "{short} gets {field} and makes no control of it. Write _ in its place if it stays as it is, or a control such as ui.input({field}, \"...\", [])."
             );
             return Err(Diagnostic::at("H012", place, at, why));
         }

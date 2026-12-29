@@ -202,7 +202,7 @@ Sort = Date | Price
 view which = case which
   Home -> frame("Welcome", html.form(Trips(sort: Price, words: ""), searching))
   Trips(words, ..) -> frame(f"Trips with $words", [])
-searching _ words = [html.input(words, "Search", []), html.submit("Search")]
+searching _ words = [ui.input(words, "Search", []), html.submit("Search")]
 towns = []
 lost = frame("Nothing here", [])
 frame title parts = Html(lang: "en", title, head: [], before: [], main: parts, after: [])

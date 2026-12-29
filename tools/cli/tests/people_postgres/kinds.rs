@@ -1059,7 +1059,7 @@ fn a_form_is_never_hidden_by_a_guess() {
             ("order", "cancel old Order =\n  old.stage == Placed ->", "cancel ctx Acting input Why old Order =\n  input.text == \"\" -> Error(\"why\")\n  ctx.role == Owner && old.stage == Placed ->"),
             ("asks", "Cancel(key order.Key)", "Cancel(key order.Key, text String)"),
             ("site", "html.button(Cancel(found.key), \"Cancel this order\")", "html.form(Cancel(key: found.key, text: _), cancelling)"),
-            ("site", "desk found shop.Found", "cancelling _ text = [html.input(text, \"Why\", []), html.submit(\"Cancel this order\")]\ndesk found shop.Found"),
+            ("site", "desk found shop.Found", "cancelling _ text = [ui.input(text, \"Why\", []), html.submit(\"Cancel this order\")]\ndesk found shop.Found"),
         ] {
             projects::edit(root, &format!("src/{file}.aivl"), from, to);
         }

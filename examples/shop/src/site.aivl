@@ -45,10 +45,10 @@ taking product!Person,Read<cart> = case person.signed_in()
 into page cart.Listed product = case page.items
   [mine, ..] -> html.form(Pick(key: mine.key, product, count: 1), counting)
   [] -> html.button(Start(place), "Open a cart")
-counting _ _ count = [html.number(count, "How many", []), html.submit("Put into the cart")]
+counting _ _ count = [ui.number(count, "How many", []), html.submit("Put into the cart")]
 repricing _ price sale =
-  state = html.select(sale, "Sale", [html.option(Selling, "Selling"), html.option(SoldOut, "Sold out")], [])
-  [html.number(price, "Price in cents", []), state, html.submit("Save the price")]
+  state = ui.select(sale, "Sale", [html.option(Selling, "Selling"), html.option(SoldOut, "Sold out")], [])
+  [ui.number(price, "Price in cents", []), state, html.submit("Save the price")]
 
 basket page cart.Listed!Read<product> = frame("Your cart", chosen(page.items))
 chosen items List(cart.Found)!Read<product> = case items
@@ -85,8 +85,8 @@ desk found shop.Found =
   stock = html.form(Stock(shop: found.key, name: _, price: _, cost: _, sale: Selling), stocking)
   rename = html.form(Rename(key: found.key, name: found.value.name, open: found.value.open), renaming)
   "The desk", [stock, rename] |> frame
-stocking _ name price cost _ = [html.input(name, "Name", []), html.number(price, "Price in cents", []), html.number(cost, "Cost in cents", []), html.submit("Add the product")]
-renaming _ name open = [html.input(name, "Name of the shop", []), html.checkbox(open, "Open", []), html.submit("Save the shop")]
+stocking _ name price cost _ = [ui.input(name, "Name", []), ui.number(price, "Price in cents", []), ui.number(cost, "Cost in cents", []), html.submit("Add the product")]
+renaming _ name open = [ui.input(name, "Name of the shop", []), ui.checkbox(open, "Open", []), html.submit("Save the shop")]
 
 done act key page = case act
   Start(..) -> html.done(page, "Your cart is open.")
@@ -112,7 +112,7 @@ say trouble _ = case trouble
   Unknown -> "We do not know whether that was saved. Look before you send it again."
 lost = frame("Nothing here", html.p("There is no page here for you."))
 enter _ = frame("Sign in", [])
-signing token = [html.password(token, "Your key", []), html.submit("Sign in")]
+signing token = [ui.password(token, "Your key", []), html.submit("Sign in")]
 frame title parts =
   products = Nil |> Error Home html.a("Products")
   orders = Nil |> Error Orders html.a("Orders")

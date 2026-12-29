@@ -35,6 +35,7 @@ pub(crate) fn primitive(name: &str) -> Option<Primitive> {
     // This reserved, compiler-supplied module only constructs or inspects values.
     if name.starts_with("aiv/json.")
         || name.starts_with("aiv/html.")
+        || name.starts_with("aiv/ui.")
         || name.starts_with("aiv/pages.")
         || name.starts_with("aiv/$form.")
         || name.starts_with("aiv/protocol.")

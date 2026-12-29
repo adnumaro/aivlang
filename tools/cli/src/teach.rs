@@ -454,15 +454,18 @@ icon = html.svg(16, 16, Decoration, [html.class("icon"), html.circle(7.0, 7.0, 5
 This icon has a grid of 16 by 16. Write Alt("Search") in place of Decoration if no text beside it says that. html.shape takes a path. html.rect(x, y, width, height) is there too, and html.g([html.class("thin"), ...]) gives shapes one class.
 In the list of a link or a button html.label("Rename Boat") says more than it shows, and holds every word that shows. html.current(on) marks the chosen link of several. html.pressed(on) and html.disabled(full) are for a button.
 html.group("Days", [...]) takes first the name that a person hears. html.output("2 boats") is a text that a screen reader says when it changes, where a div can stand. html.progress("Berths taken", 62, 100) stands where text does.
-html.data("part", f"$taken:d") gives the stylesheet a value, as in width: calc(attr(data-part type(<number>), 0) * 1%), and [data-part] finds it. Its name is a literal."#,
+html.data("part", f"$taken:d") gives the stylesheet a value, as in width: calc(attr(data-part type(<number>), 0) * 1%), and [data-part] finds it. Its name is a literal.
+A field that looks another way than those of ui is made of its parts, in a function of the program:
+words field label settings = [html.label_for(field, html.class("name")), html.input(field, label, settings), html.hint_for(field, []), html.error_for(field, html.class("error"))] |> html.div
+A form has words(title, "Title", []) then. html.input and each other control of ui stand alone in html, and a class in the settings is for the control. The three places show the words of the control behind their own parts, and the Kit ties them to it. html.optional(field, "(optional) ") shows only if the field can stay empty, and html.required(field, "* ") only if it cannot. html.radios(size, "Size", [html.label_for(size, []), html.choice(Small, "Small")], []) and html.checkboxes hold their choices at any depth."#,
     acts => r#"What a person can ask is one type, Act, in a module without equations:
 Act = Rename(key task.Key, title String) | Finish(key task.Key, status Status) | Find(number Int)
 html.button(Finish(key: task.key, status: Done), "Finish " <> task.title) is a whole form.
 html.summary("More about Boat"), [...] |> html.popover is a button with a menu, and |> html.dialog a button with a dialog over the page, which needs an html.close("Not yet"). Opening one is no act, and the Kit writes the ids. An act that nobody can undo goes into a dialog. Of all html.details with html.name("faq") in the list one at most is open.
 html.form(Rename(key: task.key, title: task.title), renaming) gives renaming the fields in their order, and further values after them, as in renaming(user). _ in the function keeps a field as it is. _ in the act leaves its control empty.
-renaming _ title = [html.input(title, "Title", html.hint("At most 80 letters")), html.submit("Rename")]
-html.input and html.textarea take a String, html.number an Int, html.date a Day of aiv/day and html.checkbox a Bool, each with a label and a list of settings: html.hint(text), html.placeholder("Ada Lovelace"), html.autocomplete("email"), html.signed for a number below zero.
-html.select(size, "Size", [html.option(Small, "Small")], []) and html.radios take any type, html.checkboxes a List(T). html.choose(then, Publish, [...]) is a button that fills a field.
+renaming _ title = [ui.input(title, "Title", html.hint("At most 80 letters")), html.submit("Rename")]
+ui comes with aiv/html, and has whole fields. ui.input and ui.textarea take a String, ui.number an Int, ui.date a Day of aiv/day and ui.checkbox a Bool, each with a label and a list of settings: html.hint(text), html.placeholder("Ada Lovelace"), html.autocomplete("email"), html.signed for a number below zero.
+ui.select(size, "Size", [html.option(Small, "Small")], []) and ui.radios(size, "Size", [html.choice(Small, "Small")], []) take any type, ui.checkboxes a List(T) with html.choice. html.choose(then, Publish, [...]) is a button that fills a field.
 A field that may stay empty is a Result(T, Nil), because in an act a String always has a word in it.
 html.form(Tasks(sort, words), searching) of a page is a search. A person fills fields of its state.
 aivk form acts/asks done=site.done refused=site.refused say=site.say Rename.does=task.change Finish.does=task.change
@@ -476,7 +479,7 @@ refused _ why _ = case why
   _ -> html.refused("That is not allowed.")
 say trouble page = case trouble has the words for Empty, NoNumber, NoDay, NoChoice, Stale (somebody changed the record), SentBefore (this form was sent before, with other values) and Unknown (no answer came).
 page is the one with the form, key a String, and why the text of the Reject of the rule or Error(Nil). html.go is for an act without does. done and say take no row _.
-html.sign_in("This key is not known.", signing) gives signing one field for html.password. html.sign_out("Sign out") is a button. Put both on every page: a visitor gets only the first, a person only the second, and no view asks. enter page = Html(...) in sign_in gets the page that somebody asked for. session_minutes beside it says how long they stay signed in, 720 at the start. A form for a record needs a view that has read it, as Rename(key: found.key, ...), and no control for the key."#,
+html.sign_in("This key is not known.", signing) gives signing one field for ui.password. html.sign_out("Sign out") is a button. Put both on every page: a visitor gets only the first, a person only the second, and no view asks. enter page = Html(...) in sign_in gets the page that somebody asked for. session_minutes beside it says how long they stay signed in, 720 at the start. A form for a record needs a view that has read it, as Rename(key: found.key, ...), and no control for the key."#,
     cases => r#"A case says what a person hears on a page who does not see it. It is an equation without parameters, and aivk judge holds each one:
 boat status = task.Found(key: task.key("boat"), version: 1, value: task.Shown(title: "Boat", status, effort: 3, notes: Ok("Buy paint")))
 page = "boat" |> task.key One
@@ -1295,10 +1298,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "aivk judge judges the pages of a site whose view has no effect, and every other equation without parameters that gives an Html or a case. Write one for each kind of page, with sample values, as front = page(\"Lima\", 30), and one for the case without data. A page with an effect needs a function without effects that takes its data."
         }
         "Y011" => {
-            "A screen reader says the label with each control, and nobody hears a control without one. Each control, group, choice, button, html.summary and html.close needs words, from its text, from the Alt of its icon or from html.label, and two in one form need different ones. When a list from data has no choices, write a sentence in its place."
+            "A screen reader says the label with each control, and nobody hears a control without one. Each control, group, choice, button, html.summary and html.close needs words, from its text, from the Alt of its icon or from html.label, and two in one form need different ones. A control of aiv/html shows its label and its hint only where html.label_for and html.hint_for stand. That of aiv/ui has both. When a list from data has no choices, write a sentence in its place."
         }
         "Y012" => {
-            "A form needs a button and exactly one source for each field: a value where the act is written, one control, or html.choose on every button. A field that may stay empty is a Result(T, Nil). An html.dialog needs an html.close, because a phone has no Escape key. See aivk teach --acts."
+            "A form needs a button and exactly one source for each field: a value where the act is written, one control, or html.choose on every button. A field has one place for its label, its hint and its error. A field that may stay empty is a Result(T, Nil). An html.dialog needs an html.close, because a phone has no Escape key. See aivk teach --acts."
         }
         "Y013" => {
             "People find a page again by its title, in a list of tabs or in their history. Say in each title what only this page has, such as the name of its record, as in frame(found.value.title, ...)."

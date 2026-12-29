@@ -106,13 +106,13 @@ pub fn wide() -> TempDir {
     edit(root, site, "adding title effort _ notes = [", &format!(
         "adding title effort _ notes{} = [{}",
         each(&|name, _| format!(" {name}")),
-        each(&|name, _| format!("html.input({name}, \"The {name}\", []), "))
+        each(&|name, _| format!("ui.input({name}, \"The {name}\", []), "))
     ));
     edit(root, site, "effort: found.value.effort), changing)", &format!("effort: found.value.effort{}), changing)", mine(&|name| format!(", {name}: given(found.value.{name})"))));
     edit(root, site, "changing _ title effort = [", &format!(
         "changing _ title effort{} = [{}",
         mine(&|name| format!(" {name}")),
-        mine(&|name| format!("html.input({name}, \"The {name}\", []), "))
+        mine(&|name| format!("ui.input({name}, \"The {name}\", []), "))
     ));
     edit(root, site, "[noted(found.value.notes), ", &format!("[noted(found.value.notes), {}", each(&|name, role| match role {
         "member" => format!("html.p(found.value.{name}), "),
