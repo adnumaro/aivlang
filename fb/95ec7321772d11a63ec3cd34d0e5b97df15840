@@ -1,0 +1,31 @@
+docs/guide/pages/walking-through-a-site.md
+  s_55ab8401dc7297::t_5f05cb229ad102 231
+tools/cli/tests/twice.rs
+  s_55ab8401dc7297::t_5f05cb229ad102 689-690,710,714-724
+  s_55ab8401dc7297::t_0fab1edd22aef1 108-109
+  s_55ab8401dc7297::t_f05dfb7334a8ed 725-726
+runtime/beam/twice.hrl
+  s_55ab8401dc7297::t_cbde72346eab10 282-283,298,590-591,607,646,653
+  s_55ab8401dc7297::t_ad0a3a5ca47090 640-642,654,667
+  s_55ab8401dc7297::t_4c4c4180f8f3f3 296-297,299-300,647,664-665
+  s_55ab8401dc7297::t_b47c07ecd8fc0b 648,717
+  s_55ab8401dc7297::t_eaf9adc3599631 285,289-290,293-295,422,637-639
+  s_55ab8401dc7297::t_0fab1edd22aef1 694,696,701-702
+  s_55ab8401dc7297::t_eee19081115ba0 643
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb95ec7321772d11a63ec3cd34d0e5b97df15840",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
