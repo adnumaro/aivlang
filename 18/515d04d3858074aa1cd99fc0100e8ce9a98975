@@ -1,0 +1,27 @@
+pages/README.md
+  s_55ab8401dc7297::t_2e213cd7efe27e 28,100
+pages/browser-check.js
+  s_55ab8401dc7297::t_e2743adf0dfb1e 142
+pages/build.mjs
+  s_55ab8401dc7297::t_5d9535ebf71d4a 24-26,92,146,156-158,207
+pages/data-security/index.html
+  s_55ab8401dc7297::t_c6e8e14bf5aecb 1-413
+pages/render.mjs
+  s_55ab8401dc7297::t_16109b4fbc43e0 84-102,224
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "18515d04d3858074aa1cd99fc0100e8ce9a98975",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
