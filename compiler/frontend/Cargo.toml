@@ -4,6 +4,7 @@
 [package]
 name = "aiv-frontend"
 version.workspace = true
+license.workspace = true
 edition = "2024"
 publish = false
 description = "Source-preserving expression lowering for Aiv equations"

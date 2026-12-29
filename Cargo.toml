@@ -6,6 +6,7 @@ strip = true
 
 [workspace.package]
 version = "0.3.0-dev.52"
+license = "Apache-2.0"
 
 [workspace]
 exclude = ["bench/cold/oracle"]

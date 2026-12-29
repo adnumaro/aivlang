@@ -153,7 +153,7 @@ const groups = [
 function permitted(path) {
   if (path === '.github/workflows/linux.yml' || path === 'packaging/kit.sh') return true;
   if (path === 'tools/web-standards/review.jq') return true;
-  if (!path.includes('/')) return ['.gitignore', 'AGENTS.md', 'Cargo.toml', 'Cargo.lock', 'build.rs', 'README.md', 'CHANGELOG.md', 'justfile'].includes(path);
+  if (!path.includes('/')) return ['.gitignore', 'AGENTS.md', 'Cargo.toml', 'Cargo.lock', 'build.rs', 'README.md', 'CHANGELOG.md', 'LICENSE', 'NOTICE', 'justfile'].includes(path);
   if (/^packaging\/linux\/(?:Dockerfile(?:\.dockerignore)?|[a-z-]+\.sh)$/.test(path)) return true;
   if (!/^(tools|tests|examples|runtime|bench|docs|compiler|backends|packages)\//.test(path)) return false;
   if ([output,checksum,tourOutput,tourChecksum].includes(join(root,path))) return false;

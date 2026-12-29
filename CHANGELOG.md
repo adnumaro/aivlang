@@ -12,6 +12,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - `aivk bundle` and `aivk deploy` print the first finding of each kind on the pages that they walk through and how many there are. Their report has all of them in `findings`, and `aivk bundle` has `--json` for it. Only `Y042` stops them: the service itself gives somebody a field that the contracts keep from them. An approval says how many findings there are and their codes, and never stops.
 
+- The whole repository is licensed under the [Apache License 2.0](LICENSE). The [notice](NOTICE) says that the compiler core started from Gleam, with its revision and copyright lines.
+
 ## 0.3.0-dev.52
 
 - **A namespace with its people in the database that an earlier version deployed does not open any more, and no command brings its records over.** `aivk audit` says `P404` and `aivk deploy` says `P407`. One with its people in a file goes on, with its records and its numbers.
