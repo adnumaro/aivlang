@@ -1,0 +1,37 @@
+docs/SHA256SUMS
+  s_1f216073481f8a::t_26a74acdb850ed 10,97-98,100
+docs/design-research/index.html
+  s_1f216073481f8a::t_ce27757ccd5fec 1-732
+docs/research.html
+  s_1f216073481f8a::t_602a1041e500e9 75-76,79-121
+docs/security-research/index.html
+  s_1f216073481f8a::t_83f9f3d70ac737 1-700
+docs/ui-research/index.html
+  s_1f216073481f8a::t_19a7a951f09a1d 1-662
+pages/README.md
+  s_1f216073481f8a::t_ddb497781b7372 28,47
+pages/browser-check.js
+  s_1f216073481f8a::t_184f19cc8b3896 142-143
+pages/build.mjs
+  s_1f216073481f8a::t_683206bafdb2af 24-25,91,149,152-155,162-164,213
+pages/interiors.mjs
+  s_1f216073481f8a::t_bb6a0124d77929 34-35,37,39-43,164-170
+pages/render.mjs
+  s_1f216073481f8a::t_4a7aa613881b8a 84-127,248-249,252
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "69f709d6faf14972df110ec3aac61e81760b8da2",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
