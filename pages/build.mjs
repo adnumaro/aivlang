@@ -96,7 +96,9 @@ process.on('exit', () => rmSync(stage, { recursive: true, force: true }))
 const { status } = spawnSync(process.execPath, [join(guide, 'build.mjs'), '--to', stage], { stdio: ['ignore', 'ignore', 'inherit'] })
 assert.equal(status, 0, 'The documentation did not pass. Run just guide.')
 const chapters = Object.values(JSON.parse(read(join(guide, 'menu.json')))).flat().flatMap(([, items]) => items.map(([id]) => id + '.html'))
-for (const name of [...chapters, 'guide.css', 'guide.js']) site.set('docs/' + name, read(join(stage, name)))
+for (const name of chapters) site.set('docs/' + name, decorate('docs', read(join(stage, name))))
+site.set('docs/guide.css', read(join(stage, 'guide.css')) + '\n' + read(join(root, 'guide-theme.css')))
+site.set('docs/guide.js', read(join(stage, 'guide.js')))
 // The home page shows two programs of the introduction as the Kit ran them: the one that names its effect, and before it in the introduction the same one without, which the Kit refused.
 const introduction = site.get('docs/introduction.html')
 const refusal = introduction.match(/<div class="example">(?:(?!<div class="example">)[\s\S])*?<div class="result refused">[\s\S]*?<\/div><\/div>/)?.[0]
@@ -107,6 +109,7 @@ const example = '<div class="pair">' + named + refusal + '</div>'
 site.set('.nojekyll', '')
 site.set('site.css', read(join(root, 'site.css')))
 site.set('archive.js', read(join(root, 'archive.js')))
+for (const name of ['aiv-sloth.svg', 'aiv-hero.svg', 'aiv-wordmark.svg']) site.set(name, read(join(root, name)))
 for (const [name, page] of [['index.html', 'home'], ['research.html', 'research'], ['version-notes.html', 'notes']]) {
   site.set(name, render(page, { versions, topics, entries, pilot: !preview, example }))
 }
@@ -133,6 +136,10 @@ const targets = new Map()
 for (const [file, text] of site) {
   screen(file, text)
   if (!file.endsWith('.html')) continue
+  const head = text.slice(0, text.indexOf('</head>'))
+  const icon = posix.relative(posix.dirname(file), 'aiv-sloth.svg')
+  assert.deepEqual(Array.from(head.matchAll(/<link rel="icon"[^>]* href="([^"]+)"/g), m => m[1]), [icon],
+    'Expected one sloth favicon in ' + file)
   const ids = Array.from(text.matchAll(/\sid="([^"]+)"/g), m => m[1])
   targets.set(file, new Set(ids))
   assert.equal(ids.length, targets.get(file).size, 'Duplicate anchor in ' + file)

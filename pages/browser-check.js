@@ -6,7 +6,7 @@ async page => {
   const errors = []
   page.setDefaultTimeout(7500)
   page.on('pageerror', error => errors.push(error.message))
-  const widths = [320, 390, 565, 760, 768, 800, 801, 1280]
+  const widths = [320, 390, 400, 401, 460, 461, 565, 566, 760, 761, 768, 800, 801, 1280]
   const resize = width => page.setViewportSize({width, height: 844})
   // The first link is the name of the language, which leads home too.
   const nav = page.locator('nav.aiv-site-nav')
@@ -21,16 +21,23 @@ async page => {
     const expected = destinations.map(path => home + path)
     const actual = await nav.locator('a').evaluateAll(links => links.map(a => a.href))
     verify(expected.every((url, i) => url === actual[i]), 'Check the cross-page links')
+    verify(await page.locator('head link[rel="icon"]').evaluate(link => link.href) === home + 'aiv-sloth.svg',
+      'Wrong tab icon')
+    const logo = nav.getByRole('link', {name: 'Aiv home'}).locator('svg')
+    verify(await logo.locator('#aiv-integrated-sloth').count() === 1, 'Missing sloth in the header')
     const current = nav.locator('a[aria-current]')
     verify(await current.count() === Number(!!active), 'Wrong number of highlighted entries')
     if (active) verify(await current.getAttribute('aria-current') === (pilot ? 'location' : 'page') &&
       await current.evaluate(a => a.href) === expected[active], 'Wrong navigation highlight')
     for (const width of widths) {
       await resize(width)
+      const bounds = await logo.boundingBox()
+      verify(bounds && bounds.width >= 70 && bounds.height <= 56, 'Check logo size at ' + width)
       const ok = await nav.evaluate(bar => document.documentElement.scrollWidth <= innerWidth &&
-        [...bar.querySelectorAll('a')].slice(0, 4).every(a => {
+        bar.scrollWidth <= bar.clientWidth && [...bar.querySelectorAll('a')].every(a => {
+          if (a.classList.contains('aiv-site-github') && innerWidth <= 400) return true
           const r = a.getBoundingClientRect()
-          return r.left >= 0 && r.right <= innerWidth && a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+          return r.width > 0 && r.left >= 0 && r.right <= innerWidth && a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
         }) && [...document.querySelectorAll('.topic')].every(label =>
           label.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(label).lineHeight))))
       verify(ok, 'Header obstruction, topic wrapping or overflow at ' + width)
@@ -59,14 +66,28 @@ async page => {
 
   await page.goto(home)
   await checkHeader(HOME)
+  const illustration = page.locator('.hero img.figure')
+  verify(await illustration.evaluate(img => img.naturalWidth > 0 && img.src.endsWith('/aiv-hero.svg')),
+    'Missing home illustration')
+  verify(await page.locator('footer .brand img').evaluate(img => img.naturalWidth > 0 && img.src.endsWith('/aiv-wordmark.svg')),
+    'Missing footer wordmark')
   for (const width of widths) {
     await resize(width)
+    verify(await illustration.evaluate(img => {
+      const art = img.getBoundingClientRect()
+      return art.width > 0 && art.left >= 0 && art.right <= innerWidth &&
+        [...document.querySelectorAll('.hero h1, .hero p, .hero .buttons a')].every(node => {
+          const text = document.createRange()
+          text.selectNodeContents(node)
+          return [...text.getClientRects()].every(r => r.right <= art.left || r.top >= art.bottom || r.bottom <= art.top)
+        })
+    }), 'Home illustration overlaps the text at ' + width)
     verify(await marks(), 'A quoted line wraps at ' + width)
   }
   await resize(390)
   const latest = await page.locator('.latest .release-id h3').textContent()
   verify(!await page.locator('.study, .version').count(), 'Version notes leaked onto home')
-  verify((await page.locator('.example .result').textContent()).includes('E201'), 'Missing refused program on home')
+  verify((await page.locator('.example .result.refused').textContent()).includes('E201'), 'Missing refused program on home')
   await page.locator('.latest a[href="docs/changelog.html"]').click()
   await landed('main h1')
   verify((await page.locator('main h2').first().textContent()).startsWith(latest), 'Home and changelog disagree about the latest version')
@@ -121,7 +142,11 @@ async page => {
   await landed('#changelog h1')
 
   await visit(HOME)
-  await page.locator('footer a[href="Aiv-tour.html#tour-hello"]').click()
+  await page.locator('footer a[href="version-notes.html"]').click()
+  await page.waitForURL(home + 'version-notes.html')
+  // The tour is now reached through version notes. Its original bookmarks must still work.
+  verify(await page.locator('a[href^="Aiv-tour.html#"]').count() > 0, 'Missing language tour links')
+  await page.goto(home + 'Aiv-tour.html#tour-hello')
   await checkHeader()
   await resize(320)
   await page.locator('.open-index').click()

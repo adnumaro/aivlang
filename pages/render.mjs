@@ -1,4 +1,4 @@
-import { siteHeader, siteStyles } from './shell.mjs'
+import { siteHeader, siteIcon, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
@@ -19,36 +19,6 @@ const info = icon('<circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v-.1"/>'
 const chevron = icon('<path d="m6 9 6 6 6-6"/>')
 const link = icon('<path d="m10 14 4-4m-5 0-3 3a4 4 0 1 0 5 6l3-3M10 8l3-3a4 4 0 1 1 6 5l-3 3"/>',16)
 
-// Each stroke interpolates between two profiles of the folded sheet.
-function figure() {
-  function sheet(a, b, count, color) {
-    return Array.from({length: count}, (_, i) => {
-      const t = i / (count - 1)
-      const p = a.map((v, j) => Math.round(10 * (v + (b[j] - v) * t)) / 10)
-      return `<path d="M${p.slice(0,2).join(' ')}C${p.slice(2).join(' ')}" stroke="${color}" />`
-    }).join('')
-  }
-  return `<svg aria-hidden="true" class="figure" viewBox="0 0 540 358" fill="none">
-    <defs>
-      <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".95" fill="#69988b" opacity=".39"/></pattern>
-      <radialGradient id="fade"><stop offset=".58" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
-      <mask id="grid"><ellipse cx="273" cy="179" rx="340" ry="242" fill="url(#fade)"/></mask>
-    </defs>
-    <path d="M0 0h540v358H0z" fill="url(#dots)" mask="url(#grid)"/>
-    <g stroke="#86a498" stroke-width=".85"><path stroke-dasharray="3 5" d="M81 276V65h386M300 37v275M43 276h445M449 94v206"/>
-    <path d="M75 65h12m-6-6v12m362 205h12m-6-6v12M294 65h12m-6-6v12"/></g>
-    <g stroke-width="1.35">
-    ${sheet([43,240,147,260,189,34,272,46,367,60,302,281,493,227],
-      [127,295,250,283,248,168,325,152,404,135,407,209,498,109],48,'#00705a')}
-    ${sheet([127,295,250,283,248,168,325,152,404,135,407,209,498,109],
-      [43,240,124,159,224,274,297,282,416,295,422,146,498,109],30,'#004b42')}
-    </g>
-    <g stroke="#bc542a" stroke-width="1.7">
-      <path d="M43 240C147 260 189 34 272 46C367 60 302 281 493 227"/>
-      <g fill="#c85325" stroke="#fcfbf7" stroke-width="2.4"><circle cx="43" cy="240" r="6"/><circle cx="272" cy="46" r="6"/><circle cx="493" cy="227" r="6"/></g>
-    </g></svg>`
-}
-
 function study({id, title, version, topic, method, result, limit, source}) {
   const page = source.startsWith('tour-') ? 'Aiv-tour.html' : 'Aiv.html'
   return `<details class="study" id="study-${id}" data-topic="${topic}">
@@ -67,10 +37,10 @@ function study({id, title, version, topic, method, result, limit, source}) {
 
 function feature(id) {
   return `<article id="${id}" class="feature">
-  <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="#146858" stroke-width="2" aria-hidden="true">
+  <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="var(--aiv-ink)" stroke-width="2" aria-hidden="true">
     <path d="M11 49H24Q34 49 34 39V26Q34 16 44 16H100 M24 49H60Q70 49 70 60V72Q70 82 80 82H100 M60 49H100 M24 49Q34 49 34 59V72Q34 82 44 82H51"/>
-    <g fill="#f3faf5"><circle cx="11" cy="49" r="5"/><circle cx="51" cy="16" r="5"/><circle cx="100" cy="16" r="5"/><circle cx="51" cy="49" r="5"/><circle cx="51" cy="82" r="5"/><circle cx="100" cy="82" r="5"/></g>
-    <circle cx="100" cy="49" r="6" fill="#b44922" stroke="none"/>
+    <g fill="var(--aiv-paper)"><circle cx="11" cy="49" r="5"/><circle cx="51" cy="16" r="5"/><circle cx="100" cy="16" r="5"/><circle cx="51" cy="49" r="5"/><circle cx="51" cy="82" r="5"/><circle cx="100" cy="82" r="5"/></g>
+    <circle cx="100" cy="49" r="6" fill="var(--aiv-accent)" stroke="none"/>
   </svg>
   <div>
     <div class="meta"><strong>Study</strong><time datetime="2026-12-20">20 Dec 2026</time><span>0.3.0-dev.2</span><span>Edition 4</span></div>
@@ -82,11 +52,11 @@ function feature(id) {
 }
 
 const papers = `<article id="design-research" class="feature">
-  <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="#146858" stroke-width="2" aria-hidden="true">
-    <g fill="#f3faf5"><rect x="5" y="20" width="42" height="58" rx="4"/><rect x="65" y="20" width="42" height="58" rx="4"/></g>
+  <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="var(--aiv-ink)" stroke-width="2" aria-hidden="true">
+    <g fill="var(--aiv-paper)"><rect x="5" y="20" width="42" height="58" rx="4"/><rect x="65" y="20" width="42" height="58" rx="4"/></g>
     <path d="M5 32H47M65 32H107M12 41H34M72 41H94M12 49H40M72 49H100"/>
-    <path d="M27 65H85" stroke="#b44922" stroke-dasharray="4 4"/>
-    <circle cx="22" cy="65" r="5" fill="#b44922" stroke="none"/><circle cx="90" cy="65" r="5" fill="#b44922" stroke="none"/>
+    <path d="M27 65H85" stroke="var(--aiv-accent)" stroke-dasharray="4 4"/>
+    <circle cx="22" cy="65" r="5" fill="var(--aiv-accent)" stroke="none"/><circle cx="90" cy="65" r="5" fill="var(--aiv-accent)" stroke="none"/>
   </svg>
   <div>
     <div class="meta"><strong>Research report</strong><time datetime="2026-12-28">28 Dec 2026</time></div>
@@ -96,13 +66,13 @@ const papers = `<article id="design-research" class="feature">
   </div>
 </article>
 <article id="security-research" class="feature">
-  <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="#146858" stroke-width="2" aria-hidden="true">
-    <rect x="6" y="14" width="46" height="70" rx="6" fill="#f3faf5"/>
+  <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="var(--aiv-ink)" stroke-width="2" aria-hidden="true">
+    <rect x="6" y="14" width="46" height="70" rx="6" fill="var(--aiv-paper)"/>
     <path d="M14 30H34M14 49H34M14 68H34"/>
     <path d="M52 26H100M52 34H66Q74 34 78 40L82 45Q85 49 91 49H100"/>
-    <path d="M52 68H76M82 60V76" stroke="#b44922"/>
-    <g fill="#f3faf5"><circle cx="100" cy="26" r="5"/><circle cx="100" cy="49" r="5"/></g>
-    <circle cx="100" cy="68" r="6" fill="#b44922" stroke="none"/>
+    <path d="M52 68H76M82 60V76" stroke="var(--aiv-accent)"/>
+    <g fill="var(--aiv-paper)"><circle cx="100" cy="26" r="5"/><circle cx="100" cy="49" r="5"/></g>
+    <circle cx="100" cy="68" r="6" fill="var(--aiv-accent)" stroke="none"/>
   </svg>
   <div>
     <div class="meta"><strong>Research report</strong><time datetime="2026-12-27">27 Dec 2026</time></div>
@@ -112,10 +82,10 @@ const papers = `<article id="design-research" class="feature">
   </div>
 </article>
 <article id="ui-research" class="feature">
-  <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="#146858" stroke-width="2" aria-hidden="true">
+  <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="var(--aiv-ink)" stroke-width="2" aria-hidden="true">
     <path d="M56 24V41M20 58V41H92V58M56 41V58"/>
-    <g fill="#f3faf5"><rect x="42" y="8" width="28" height="16" rx="4"/><rect x="6" y="58" width="28" height="16" rx="4"/><rect x="42" y="58" width="28" height="16" rx="4"/></g>
-    <rect x="78" y="58" width="28" height="16" rx="4" fill="#b44922" stroke="none"/>
+    <g fill="var(--aiv-paper)"><rect x="42" y="8" width="28" height="16" rx="4"/><rect x="6" y="58" width="28" height="16" rx="4"/><rect x="42" y="58" width="28" height="16" rx="4"/></g>
+    <rect x="78" y="58" width="28" height="16" rx="4" fill="var(--aiv-accent)" stroke="none"/>
   </svg>
   <div>
     <div class="meta"><strong>Research report</strong><time datetime="2026-12-26">26 Dec 2026</time></div>
@@ -146,7 +116,7 @@ function home(version, date, pilot, example) {
       <a class="secondary" href="docs/introduction.html#installation">Install Aiv ${arrow}</a>
     </div>
   </div>
-  ${figure()}
+  <img class="figure" src="aiv-hero.svg" width="900" height="596" alt="">
 </section>
 
 <section class="latest" aria-labelledby="example-title">
@@ -330,7 +300,7 @@ export function render(page, data) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="${description}">
   <title>${title}</title>
-  <link rel="icon" href="data:,">
+  ${siteIcon(page)}
   <link rel="stylesheet" href="site.css">
   ${siteStyles()}
   <script defer src="archive.js"></script>
@@ -342,7 +312,7 @@ ${siteHeader(page)}
 ${body()}
 </main>
 <footer><div class="wrap">
-  <a href="index.html" class="brand" aria-label="Aiv home">Aiv</a>
+  <a href="index.html" class="brand" aria-label="Aiv home"><img src="aiv-wordmark.svg" width="63" height="36" alt="Aiv"></a>
   <a href="version-notes.html">Version notes</a>
   <a href="docs/trust-and-known-limits.html">Known limits</a>
   <a href="https://github.com/adnumaro/aivlang">Licence: Apache 2.0</a>

@@ -1,11 +1,20 @@
-// The published book and tour embed this navigation so they need no CSS request.
+import { readFileSync } from 'node:fs'
+
+// Keep the navigation self-contained in the book, tour and standalone guide.
+const brand = readFileSync(new URL('./aiv-integrated.svg', import.meta.url), 'utf8').trim()
+const root = page => ['pilot', 'paper', 'docs'].includes(page) ? '../' : ''
+
+export function siteIcon(page) {
+  return `<link rel="icon" type="image/svg+xml" sizes="any" href="${root(page)}aiv-sloth.svg">`
+}
+
 export function siteHeader(page) {
-  const prefix = ['pilot', 'docs'].includes(page) ? '../' : ''
+  const prefix = root(page)
   const current = key => page === key ? ' aria-current="page"'
     : page === 'pilot' && key === 'research' ? ' aria-current="location"' : ''
   return `<header class="aiv-site-header">
   <nav class="aiv-site-nav" aria-label="Main">
-    <a class="aiv-site-brand" href="${prefix}index.html" aria-label="Aiv home">Aiv</a>
+    <a class="aiv-site-brand" href="${prefix}index.html" aria-label="Aiv home">${brand}</a>
     <a href="${prefix}index.html"${current('home')}>Home</a>
     <a href="${page === 'docs' ? '' : prefix + 'docs/'}introduction.html"${current('docs')}>Docs</a>
     <a href="${prefix}research.html"${current('research')}>Research</a>
@@ -18,12 +27,23 @@ export function siteHeader(page) {
 
 export function siteStyles() {
   return `<style>
-:root { --aiv-site-height: 77px }
+:root {
+  --aiv-site-height: 77px;
+  --aiv-ink: #1a1a1a;
+  --aiv-text: #473e39;
+  --aiv-muted: #655953;
+  --aiv-link: #984122;
+  --aiv-accent: #c16b49;
+  --aiv-soft: #f8efe1;
+  --aiv-paper: #fcf9f7;
+  --aiv-line: #e3d9d2;
+  --aiv-result: #302b28;
+}
 /* The offline documents style all nav elements, including the book's sidebar. */
 .aiv-site-header, .aiv-site-nav, .aiv-site-nav > a { all: revert; box-sizing: border-box }
 .aiv-site-header {
   display: block; position: sticky; top: 0; z-index: 8; height: var(--aiv-site-height);
-  border-bottom: 1px solid #d3dcd4; background: #fcfbf7;
+  border-bottom: 1px solid var(--aiv-line); background: var(--aiv-paper);
   font: 560 15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 .aiv-site-nav {
@@ -32,29 +52,29 @@ export function siteStyles() {
 }
 .aiv-site-nav > a {
   display: inline-flex; align-items: center; gap: .42em; min-height: 44px;
-  color: #35534b; font: inherit; white-space: nowrap; text-decoration: none; text-underline-offset: 4px;
+  color: var(--aiv-text); font: inherit; white-space: nowrap; text-decoration: none; text-underline-offset: 4px;
 }
-.aiv-site-nav > .aiv-site-brand {
-  color: #006554; font: italic bold 43px/1 Georgia, "Times New Roman", serif;
-  letter-spacing: -.075em; margin-right: 1.6vw;
-}
+.aiv-site-nav > .aiv-site-brand { margin-right: 1.6vw }
+.aiv-site-brand > svg { display: block; width: 96px; height: auto }
 .aiv-site-nav > .aiv-site-github { margin-left: auto }
 .aiv-site-nav > a[aria-current] {
-  color: #006554; background: transparent; box-shadow: none;
+  color: var(--aiv-link); background: transparent; box-shadow: none;
   text-decoration: underline 2px; text-underline-offset: 7px;
 }
-.aiv-site-nav > a:hover { background: transparent; color: #006554 }
+.aiv-site-nav > a:hover { background: transparent; color: var(--aiv-link) }
 .aiv-site-nav > a:not(.aiv-site-brand):hover { text-decoration: underline }
-.aiv-site-nav > a:focus-visible { outline: 3px solid #bf4a1f; outline-offset: 2px; border-radius: 2px }
+.aiv-site-nav > a:focus-visible { outline: 3px solid var(--aiv-accent); outline-offset: 2px; border-radius: 2px }
 @media (max-width: 760px) {
   :root { --aiv-site-height: 65px }
   .aiv-site-nav { width: calc(100% - 40px); gap: 20px }
-  .aiv-site-nav > .aiv-site-brand { font-size: 37px; margin-right: auto }
+  .aiv-site-nav > .aiv-site-brand { margin-right: auto }
+  .aiv-site-brand > svg { width: 80px }
   .aiv-site-nav > .aiv-site-github { margin-left: 0 }
 }
-@media (max-width: 400px) {
+@media (max-width: 460px) {
   .aiv-site-nav { width: calc(100% - 30px); gap: 14px; font-size: 14px }
-  .aiv-site-nav > .aiv-site-brand { font-size: 32px }
+}
+@media (max-width: 400px) {
   .aiv-site-nav > .aiv-site-github { display: none }
 }
 @media print {
