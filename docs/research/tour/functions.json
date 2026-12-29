@@ -1,0 +1,659 @@
+[
+  {
+    "id": "linear-chain",
+    "title": "Send a result forward",
+    "intro": "Read left to right. The first helper adds the destination label, the second adds brackets and print shows the result.",
+    "source": "main!Print = \"Lima\" |> label frame print\n\nlabel town = \"To \" <> town\nframe line = \"[\" <> line <> \"]\"",
+    "output": "[To Lima]",
+    "operations": [
+      {
+        "id": "chain-two",
+        "title": "Compose named calls",
+        "canonical": "\"Lima\" |> label frame print",
+        "note": "Two or more calls in a row are one pipe. Write the marker once and separate the calls with spaces.",
+        "variants": [
+          {
+            "code": "print(frame(label(\"Lima\")))",
+            "kind": "corrected",
+            "note": "Nested calls read from the inside out. The Kit writes the pipe that replaces them."
+          },
+          {
+            "code": "\"Lima\" |> label |> frame |> print",
+            "kind": "corrected",
+            "note": "The marker stands only before the first call."
+          },
+          {
+            "code": "label(\"Lima\") |> frame print",
+            "kind": "corrected",
+            "note": "The first call belongs to the pipe too."
+          },
+          {
+            "code": "\"Lima\" |> label frame ~p",
+            "kind": "corrected",
+            "note": "The sigil of older releases."
+          },
+          {
+            "code": "\"Lima\"|>label frame print",
+            "kind": "spacing"
+          },
+          {
+            "code": "\"Lima\" |> frame label print",
+            "kind": "different",
+            "output": "To [Lima]",
+            "note": "The destination label now sits outside the brackets."
+          },
+          {
+            "code": "(\"Lima\") |> label frame print",
+            "kind": "grouping"
+          }
+        ]
+      },
+      {
+        "id": "chain-stage",
+        "title": "Name a unary stage",
+        "canonical": "frame print",
+        "note": "Write a plain name for a stage that needs only the previous result.",
+        "variants": [
+          {
+            "code": "frame() print",
+            "kind": "corrected",
+            "note": "Parentheses hold only extra arguments."
+          },
+          {
+            "code": "frame(_) print",
+            "kind": "corrected",
+            "note": "The previous result needs no mark for its place."
+          },
+          {
+            "code": "frame  print",
+            "kind": "spacing"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "chain-arguments",
+    "title": "Supply extra inputs",
+    "intro": "The first stage joins the two strings before the marker. The next receives the result first, then the two strings in parentheses.",
+    "source": "main!Print = \"A\",\"3\" |> join wrap(\"[\",\"]\") print\n\njoin a b = a <> b\nwrap s left right = left <> s <> right",
+    "output": "[A3]",
+    "operations": [
+      {
+        "id": "chain-inputs",
+        "title": "Pass two initial values",
+        "canonical": "\"A\",\"3\" |> join",
+        "note": "Put every input to the first stage before the marker.",
+        "variants": [
+          {
+            "code": "\"A\" |> join(\"3\")",
+            "kind": "corrected",
+            "note": "The first stage gets all its inputs before the marker."
+          },
+          {
+            "code": "(\"A\",\"3\") |> join",
+            "kind": "rejected",
+            "error": "P003",
+            "note": "The inputs stand without parentheses."
+          },
+          {
+            "code": "\"A\", \"3\" |> join",
+            "kind": "spacing"
+          }
+        ]
+      },
+      {
+        "id": "fixed-arguments",
+        "title": "Add arguments to a later stage",
+        "canonical": "wrap(\"[\",\"]\")",
+        "note": "Use variables or simple literals. The opening parenthesis must touch the stage name.",
+        "variants": [
+          {
+            "code": "wrap (\"[\",\"]\")",
+            "kind": "corrected",
+            "note": "A space makes the parentheses a stage of their own."
+          },
+          {
+            "code": "wrap(_,\"[\",\"]\")",
+            "kind": "corrected",
+            "note": "The previous result always comes first and has no mark."
+          },
+          {
+            "code": "wrap(\"[\" <> \"\",\"]\")",
+            "kind": "rejected",
+            "error": "P007",
+            "note": "An argument of a later stage is a literal or a variable. Give a computed value a name first."
+          },
+          {
+            "code": "wrap(\"[\", \"]\")",
+            "kind": "spacing"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "no-arguments",
+    "title": "Name a value",
+    "intro": "A declaration without parameters is a value. Write its name to use it, without parentheses. Only a declaration with effects keeps ().",
+    "source": "main!Print = print(ready)\n\nready = \"All \" <> group\ngroup = \"aboard\"",
+    "output": "All aboard",
+    "operations": [
+      {
+        "id": "zero-parameters",
+        "title": "Declare a value",
+        "canonical": "group = \"aboard\"",
+        "note": "Start in column one and keep a single expression on the same line.",
+        "variants": [
+          {
+            "code": "group() = \"aboard\"",
+            "kind": "corrected",
+            "note": "Empty parentheses say nothing."
+          },
+          {
+            "code": "let group = \"aboard\"",
+            "kind": "corrected",
+            "note": "An equation starts with its name."
+          },
+          {
+            "code": "group =\n  \"aboard\"",
+            "kind": "corrected",
+            "note": "A single expression stays on the line of its name."
+          },
+          {
+            "code": "group=\"aboard\"",
+            "kind": "spacing"
+          }
+        ]
+      },
+      {
+        "id": "zero-arguments",
+        "title": "Use a value",
+        "canonical": "\"All \" <> group",
+        "note": "Parentheses call a function. A value has nothing to call.",
+        "variants": [
+          {
+            "code": "\"All \" <> group()",
+            "kind": "corrected"
+          },
+          {
+            "code": "f\"All $group\"",
+            "kind": "sugar",
+            "note": "A template can hold the value."
+          },
+          {
+            "code": "\"All \" <> (group)",
+            "kind": "grouping"
+          }
+        ]
+      },
+      {
+        "id": "print-nullary",
+        "title": "Print a value",
+        "canonical": "print(ready)",
+        "note": "print takes the value by its name.",
+        "variants": [
+          {
+            "code": "print(ready())",
+            "kind": "corrected",
+            "note": "ready has no effects, so it is a value and not a call."
+          },
+          {
+            "code": "ready() |> print",
+            "kind": "corrected",
+            "note": "The printer is the only call here."
+          },
+          {
+            "code": "print ready",
+            "kind": "corrected",
+            "note": "A call always has parentheses."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ordered-arguments",
+    "title": "Pass arguments in order",
+    "intro": "Use spaces on the left of = and commas in a call. The first value binds to town and the second to gate.",
+    "source": "main!Print = \"Lima\",\"B2\" |> board print\n\nboard town gate = town <> \" at \" <> gate",
+    "output": "Lima at B2",
+    "operations": [
+      {
+        "id": "parameter-list",
+        "title": "Declare two parameters",
+        "canonical": "board town gate =",
+        "note": "The header names both inputs before the equals sign.",
+        "variants": [
+          {
+            "code": "board(town,gate) =",
+            "kind": "corrected",
+            "note": "Commas and parentheses belong to calls."
+          },
+          {
+            "code": "board town,gate =",
+            "kind": "corrected",
+            "note": "Spaces separate the parameters."
+          },
+          {
+            "code": "fn board(town, gate) =",
+            "kind": "corrected",
+            "note": "An equation starts with its name."
+          },
+          {
+            "code": "board  town  gate =",
+            "kind": "spacing"
+          }
+        ]
+      },
+      {
+        "id": "argument-list",
+        "title": "Pass two arguments",
+        "canonical": "\"Lima\",\"B2\" |>",
+        "note": "The order of arguments determines which text appears first.",
+        "variants": [
+          {
+            "code": "\"Lima\", \"B2\" |>",
+            "kind": "spacing"
+          },
+          {
+            "code": "\"Lima\" \"B2\" |>",
+            "kind": "rejected",
+            "error": "P003",
+            "note": "Commas separate the inputs."
+          },
+          {
+            "code": "town: \"Lima\",gate: \"B2\" |>",
+            "kind": "rejected",
+            "error": "P007",
+            "note": "Names belong to the fields of a constructor."
+          },
+          {
+            "code": "\"Lima\",\"B2\", |>",
+            "kind": "rejected",
+            "error": "P007",
+            "note": "A value follows each comma."
+          },
+          {
+            "code": "\"B2\",\"Lima\" |>",
+            "kind": "different",
+            "output": "B2 at Lima",
+            "note": "Both arguments are strings, so reversing them checks but changes the message."
+          }
+        ]
+      },
+      {
+        "id": "print-call",
+        "title": "Print after one call",
+        "canonical": "\"Lima\",\"B2\" |> board print",
+        "note": "The printer is a call too. Two calls in a row are one pipe.",
+        "variants": [
+          {
+            "code": "print(board(\"Lima\",\"B2\"))",
+            "kind": "corrected",
+            "note": "A call directly inside another call becomes a pipe."
+          },
+          {
+            "code": "board(\"Lima\",\"B2\") |> print",
+            "kind": "corrected",
+            "note": "The first call belongs to the pipe too."
+          },
+          {
+            "code": "~p(board(\"Lima\",\"B2\"))",
+            "kind": "corrected",
+            "note": "The sigil of older releases."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "local-types",
+    "title": "Leave out a parameter type",
+    "intro": "Joining two strings with <> tells the compiler that town is a String. The header stays short.",
+    "source": "main!Print = \"Lima\" |> sign print\n\nsign town = \"To \" <> town",
+    "output": "To Lima",
+    "operations": [
+      {
+        "id": "parameter-type",
+        "title": "Let the body give the type",
+        "canonical": "sign town =",
+        "note": "Write a type only where the equation needs it, as to read a field.",
+        "variants": [
+          {
+            "code": "sign town String =",
+            "kind": "corrected",
+            "note": "<> already says that town is a String."
+          },
+          {
+            "code": "sign town: String =",
+            "kind": "corrected",
+            "note": "A type follows its name after a space."
+          },
+          {
+            "code": "sign(town: String) -> String =",
+            "kind": "corrected",
+            "note": "The header of other languages."
+          },
+          {
+            "code": "sign town -> String =",
+            "kind": "corrected",
+            "note": "Aiv infers the type of every result."
+          },
+          {
+            "code": "sign town Int =",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "<> does not join an Int."
+          },
+          {
+            "code": "sign  town =",
+            "kind": "spacing"
+          }
+        ]
+      },
+      {
+        "id": "direct-call",
+        "title": "Call one helper and print",
+        "canonical": "\"Lima\" |> sign print",
+        "note": "The helper and the printer are two calls.",
+        "variants": [
+          {
+            "code": "print(sign(\"Lima\"))",
+            "kind": "corrected"
+          },
+          {
+            "code": "\"Lima\" |> sign() print()",
+            "kind": "corrected",
+            "note": "A stage without extra arguments is a plain name."
+          },
+          {
+            "code": "(\"Lima\") |> sign print",
+            "kind": "grouping"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "local-bindings",
+    "title": "Name an intermediate value",
+    "intro": "Start the first binding on the next line, indented by two spaces. Each new name is available to the following lines. The final expression supplies the result.",
+    "source": "main!Print = \"B2\" |> ticket print\n\nticket gate =\n  label = \"Gate \" <> gate\n  line = \"[\" <> label <> \"]\"\n  line <> \" \" <> line",
+    "output": "[Gate B2] [Gate B2]",
+    "operations": [
+      {
+        "id": "let-name",
+        "title": "Bind a local name",
+        "canonical": "label = \"Gate \" <> gate",
+        "note": "Write one binding per line.",
+        "variants": [
+          {
+            "code": "label String = \"Gate \" <> gate",
+            "kind": "rejected",
+            "error": "P003",
+            "note": "A binding never holds a type."
+          },
+          {
+            "code": "let label = \"Gate \" <> gate",
+            "kind": "corrected",
+            "note": "A name needs no word before it."
+          },
+          {
+            "code": "label=\"Gate \" <> gate",
+            "kind": "spacing"
+          },
+          {
+            "code": "(label) = \"Gate \" <> gate",
+            "kind": "rejected",
+            "error": "P003",
+            "note": "The name stands without parentheses."
+          }
+        ]
+      },
+      {
+        "id": "return-expression",
+        "title": "Return a value after bindings",
+        "canonical": "line <> \" \" <> line",
+        "note": "Finish with the value itself. No return keyword is needed.",
+        "variants": [
+          {
+            "code": "return line <> \" \" <> line",
+            "kind": "corrected"
+          },
+          {
+            "code": "(line <> \" \" <> line)",
+            "kind": "grouping"
+          },
+          {
+            "code": "f\"$line $line\"",
+            "kind": "sugar",
+            "note": "A template builds the same String."
+          },
+          {
+            "code": "{ line <> \" \" <> line }",
+            "kind": "corrected"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "decision-rows",
+    "title": "Choose the first true row",
+    "intro": "Read from top to bottom. Both tests pass for six minutes. The first result wins, and _ covers every remaining input.",
+    "source": "main!Print = 6 |> status print\n\nstatus minutes =\n  minutes < 10 -> \"Board\"\n  minutes < 30 -> \"Wait\"\n  _ -> \"Check back\"",
+    "output": "Board",
+    "operations": [
+      {
+        "id": "condition-row",
+        "title": "Test a condition",
+        "canonical": "minutes < 10 -> \"Board\"",
+        "note": "Each row pairs a Boolean expression with a result.",
+        "variants": [
+          {
+            "code": "minutes < 10 => \"Board\"",
+            "kind": "corrected",
+            "note": "The arrow is ->."
+          },
+          {
+            "code": "if minutes < 10 -> \"Board\"",
+            "kind": "corrected",
+            "note": "A row starts with its test."
+          },
+          {
+            "code": "(minutes < 10) -> \"Board\"",
+            "kind": "grouping"
+          },
+          {
+            "code": "minutes < 30 -> \"Board\"",
+            "kind": "rejected",
+            "error": "P003",
+            "note": "The next row has the same test and could never run."
+          }
+        ]
+      },
+      {
+        "id": "final-row",
+        "title": "Supply a fallback",
+        "canonical": "_ -> \"Check back\"",
+        "note": "End the decision with one wildcard after all the conditions.",
+        "variants": [
+          {
+            "code": "True -> \"Check back\"",
+            "kind": "corrected",
+            "note": "The fallback has no test."
+          },
+          {
+            "code": "else -> \"Check back\"",
+            "kind": "corrected",
+            "note": "The word of other languages."
+          },
+          {
+            "code": "_ -> 0",
+            "kind": "different",
+            "output": "Board",
+            "note": "The other rows give a String, so the Kit writes this Int as \"0\"."
+          }
+        ]
+      },
+      {
+        "id": "row-order",
+        "title": "Resolve overlapping conditions",
+        "canonical": "minutes < 10 -> \"Board\"\n  minutes < 30 -> \"Wait\"",
+        "note": "Order matters when two conditions can both hold.",
+        "variants": [
+          {
+            "code": "minutes < 30 -> \"Wait\"\n  minutes < 10 -> \"Board\"",
+            "kind": "different",
+            "output": "Wait",
+            "note": "Swapping rows makes Wait win for six minutes."
+          },
+          {
+            "code": "minutes < 10 -> \"Board\" minutes < 30 -> \"Wait\"",
+            "kind": "corrected",
+            "note": "Each row has its own line."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "boolean-choice",
+    "title": "Express a two-way choice",
+    "intro": "Aiv translates one condition and a fallback into a case on True and False. You can write that match directly, too.",
+    "source": "main!Print = True |> access print\n\naccess open =\n  open -> \"Enter\"\n  _ -> \"Wait\"",
+    "output": "Enter",
+    "operations": [
+      {
+        "id": "choose-boolean",
+        "title": "Choose between two strings",
+        "canonical": "access open =\n  open -> \"Enter\"\n  _ -> \"Wait\"",
+        "note": "Both forms test open once and return the same string for each Boolean value.",
+        "variants": [
+          {
+            "code": "access open = case open\n  True -> \"Enter\"\n  False -> \"Wait\"",
+            "kind": "sugar",
+            "note": "Decision rows are shorthand for this Boolean match."
+          },
+          {
+            "code": "access open = case open\n  True -> \"Enter\"\n  _ -> \"Wait\"",
+            "kind": "sugar",
+            "note": "Matching True first leaves only False for the wildcard."
+          },
+          {
+            "code": "access open =\n  open == True -> \"Enter\"\n  _ -> \"Wait\"",
+            "kind": "equivalent",
+            "note": "The comparison adds nothing to a Boolean."
+          },
+          {
+            "code": "access open = if open then \"Enter\" else \"Wait\"",
+            "kind": "corrected",
+            "note": "Aiv has no if. The Kit writes the rows."
+          },
+          {
+            "code": "access open = open ? \"Enter\" : \"Wait\"",
+            "kind": "corrected",
+            "note": "The operator of other languages."
+          },
+          {
+            "code": "access open = open -> \"Enter\"\n  _ -> \"Wait\"",
+            "kind": "corrected",
+            "note": "The first row starts on its own line."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "effectful-helper",
+    "title": "Sequence two effects",
+    "intro": "Both the caller and the helper declare Print. The first call gives back its text. Bind it to _ to run the next call.",
+    "source": "main!Print =\n  _ = announce(\"Board now\")\n  announce(\"Doors closing\")\n\nannounce text!Print = print(text)",
+    "output": "Board now\nDoors closing",
+    "operations": [
+      {
+        "id": "effect-declaration",
+        "title": "Declare a helper effect",
+        "canonical": "announce text!Print =",
+        "note": "The effect list follows the parameters. It still needs permission from the project.",
+        "variants": [
+          {
+            "code": "announce text =",
+            "kind": "corrected",
+            "note": "The helper prints without saying so. The Kit works out the effect, and a build writes it."
+          },
+          {
+            "code": "announce text ! Print =",
+            "kind": "spacing"
+          },
+          {
+            "code": "announce text!Print,Print =",
+            "kind": "corrected",
+            "note": "Each effect stands once."
+          },
+          {
+            "code": "announce text!{Print} =",
+            "kind": "corrected",
+            "note": "A list of effects has commas and no braces."
+          }
+        ]
+      },
+      {
+        "id": "discard-nil",
+        "title": "Sequence a print",
+        "canonical": "_ = announce(\"Board now\")",
+        "note": "Every line before the last one is a binding. The name _ discards the text.",
+        "variants": [
+          {
+            "code": "_ = Error(\"closed\")",
+            "kind": "rejected",
+            "error": "T004",
+            "note": "A Result can hold a failure, so it cannot be discarded."
+          },
+          {
+            "code": "_=announce(\"Board now\")",
+            "kind": "spacing"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "nested-calls",
+    "title": "Call helpers inside a branch",
+    "intro": "A row takes a pipe like the body of an equation does. The test of the row stands before the arrow and the pipe after it.",
+    "source": "main!Print = True |> sign print\n\nsign open =\n  open -> \"Lima\" |> label frame\n  _ -> \"Closed\"\nlabel town = \"To \" <> town\nframe line = \"[\" <> line <> \"]\"",
+    "output": "[To Lima]",
+    "operations": [
+      {
+        "id": "branch-composition",
+        "title": "Compose calls in a branch",
+        "canonical": "\"Lima\" |> label frame",
+        "note": "The row selects this work only when open is True.",
+        "variants": [
+          {
+            "code": "frame(label(\"Lima\"))",
+            "kind": "corrected",
+            "note": "Two calls in a row are a pipe in a row too."
+          },
+          {
+            "code": "(\"Lima\" |> label frame)",
+            "kind": "corrected",
+            "note": "A pipe is a complete result and has no parentheses around it."
+          },
+          {
+            "code": "\"Lima\" |> (label frame)",
+            "kind": "rejected",
+            "error": "P007",
+            "note": "The stages stand without parentheses."
+          },
+          {
+            "code": "\"Lima\"  |>  label frame",
+            "kind": "spacing"
+          }
+        ]
+      }
+    ]
+  }
+]

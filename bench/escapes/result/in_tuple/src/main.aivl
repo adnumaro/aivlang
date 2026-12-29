@@ -1,0 +1,4 @@
+main =
+  r = Error("bad")
+  b = #(r, 7)
+  b.1

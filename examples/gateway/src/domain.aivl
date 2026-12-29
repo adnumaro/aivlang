@@ -1,0 +1,2 @@
+Stage = Pending | Unknown | Confirmed | Failed
+Payment(stage Stage, order String, amount Int, currency String, reference String, reason String)

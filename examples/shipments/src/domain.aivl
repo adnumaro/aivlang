@@ -1,10 +1,10 @@
-pub type Depot { Depot(zone: Int) }
-pub type Size { Size(width: Int, height: Int) }
-pub type Priority { Standard Express }
-pub type Scan { Scan(location: Depot, time: Int) }
-pub type Shipment { Shipment(reference: String, origin: Depot, destination: Depot, weight: Int, size: Size, fragile: Bool, priority: Priority, events: List(Result(Scan, Nil)), delivery: Result(Scan, Nil), notes: String) }
-pub type Carrier { Carrier(width: Int, height: Int, weight: Int, fragile: Bool, express: Bool, local: Bool) }
-pub type Match { Match(accepted: Bool) }
-pub type Lookup { Lookup(reference: String) }
-pub type Progress { Progress(started: Bool, delivered: Bool) }
-pub type Mismatch { Mismatch(field: String) }
+Depot(zone Int)
+Size(width Int, height Int)
+Priority = Standard | Express
+Scan(location Depot, time Int)
+Shipment(reference String, origin Depot, destination Depot, weight Int, size Size, fragile Bool, priority Priority, events List(Result(Scan, Nil)), delivery Result(Scan, Nil), notes String)
+Carrier(width Int, height Int, weight Int, fragile Bool, express Bool, local Bool)
+Match(accepted Bool)
+Lookup(reference String)
+Progress(started Bool, delivered Bool)
+Mismatch(field String)

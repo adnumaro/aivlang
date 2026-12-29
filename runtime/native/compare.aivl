@@ -1,0 +1,42 @@
+equal a b kind =
+  kind == 4 -> machine.from_bits(a) == machine.from_bits(b)
+  a == b -> True
+  kind == 0 -> False
+  kind == 1 -> same_text(a,b)
+  kind == 2 -> codec.equal(a,b)
+  kind == 3 -> record(a,b)
+  kind >= 10 -> items(a,b,kind-10)
+  _ -> False
+
+same_text a b =
+  n = machine.load(a)
+  n == machine.load(b) && bytes(a+8,b+8,n)
+
+prefix literal text bind =
+  n = machine.load(literal)
+  size = machine.load(text)
+  n > size -> 0
+  !bytes(literal+8,text+8,n) -> 0
+  !bind || n == 0 -> text
+  n == size -> machine.ptr("")
+  _ -> text+8+n,text+8+size |> codec.slice machine.ptr
+
+bytes a b n =
+  n == 0 -> True
+  n >= 8 -> machine.load(a) == machine.load(b) && bytes(a+8,b+8,n-8)
+  _ -> machine.byte(a) == machine.byte(b) && bytes(a+1,b+1,n-1)
+
+record a b =
+  n = machine.load(a+8)
+  machine.load(a) == machine.load(b) && n == machine.load(b+8) && fields(a+16,b+16,n*8,n)
+
+fields a b stride n =
+  n == 0 -> True
+  !equal(machine.load(a),machine.load(b),machine.load(a+stride)) -> False
+  _ -> fields(a+8,b+8,stride,n-1)
+
+items a b kind =
+  a == b -> True
+  a == 0 || b == 0 -> False
+  !equal(machine.load(a),machine.load(b),kind) -> False
+  _ -> items(machine.load(a+8),machine.load(b+8),kind)

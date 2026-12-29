@@ -4,6 +4,7 @@
 [package]
 name = "aiv-transition"
 version.workspace = true
+license.workspace = true
 edition = "2024"
 publish = false
 description = "Independent Aiv compiler for closed integer transitions"
@@ -17,4 +18,6 @@ serde.workspace = true
 toml = "1.1"
 clap.workspace = true
 serde_json.workspace = true
+aiv-runtime = { path = "../../runtime/beam" }
+sha2 = "0.11.3"
 tempfile = { version = "3", default-features = false }

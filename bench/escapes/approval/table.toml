@@ -1,0 +1,15 @@
+[outbound.shop]
+host = "pay.example.test"
+port = 8443
+timeout_ms = 2000
+max_bytes = 4096
+secret_env = "SHOP_TOKEN"
+
+[outbound.shop.types]
+Order = ["id:String"]
+
+[outbound.shop.calls.find]
+method = "GET"
+path = "/v1/orders/{key}"
+inputs = ["key:String"]
+reply = "Order"

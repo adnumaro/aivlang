@@ -46,17 +46,18 @@ fallback.description = "title author cover"
 filter = { keys="in id", attributed="present author", written="exists pages.book" }
 "#;
 
+mod projects;
+
 fn project() -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     fs::create_dir(root.join("infra")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "edition = 2\nentry = \"main\"\n\n[encryption.visible]\nbooks = 'id title hidden author cover'\npages = 'id book position title body weight'\nremarks = 'id page message'\n[modules.main]\nexports = [\"main\"]\n",
-    )
-    .unwrap();
-    fs::write(root.join("src/main.aivl"), "pub pure main() { Nil }").unwrap();
+    projects::manifest(
+        root,
+        "entry = \"main\"\n\n[encryption.visible]\nbooks = 'id title hidden author cover'\npages = 'id book position title body weight'\nremarks = 'id page message'\n[modules.main]\nexports = [\"main\"]\n",
+    );
+    fs::write(root.join("src/main.aivl"), "main = Nil").unwrap();
     fs::write(root.join("infra/storage.toml"), STORAGE).unwrap();
     dir
 }

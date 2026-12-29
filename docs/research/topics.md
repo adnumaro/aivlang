@@ -1,6 +1,6 @@
 # Selecting what the author sees
 
-**Aiv 0.2.0-dev.11** lets an author ask for one example, several specific fragments or a single checked operation. Try the selector below. Each fragment comes from the executable in this edition. The offline preview concatenates saved responses. It cannot compile an edit.
+**Aiv 0.2.0-dev.11** lets an author ask for one example, several specific fragments or a single checked operation. Try the selector below. Each fragment comes from the executable in this edition. The offline preview concatenates saved responses. It cannot compile an edit. The fragments and answers on this page use the syntax of that release. Read the [current reference](reference.md) to write Aiv.
 
 ## What changed with no lesson?
 
@@ -92,12 +92,12 @@ The [original evaluator](luna.md) requires all 2,439 base observations, then all
 
 | Model | Selected instructions | Base first attempt | Complete after repairs | Recorded tokens, all three sessions | Per success with selector commands |
 |---|---|---:|---:|---:|---:|
-| Luna low | [Fragments](../../bench/topics/base.txt) | 0/3 | 0/3 | 5,392 | Undefined |
-| Luna low | [One batch](../../bench/topics/batch.txt) | 0/3 | 0/3 | 6,132 | Undefined |
-| Luna low | [Compact fields](../../bench/topics/typed.txt) | 0/3 | 0/3 | 6,291 | Undefined |
+| Luna low | [Fragments](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/topics/base.txt) | 0/3 | 0/3 | 5,392 | Undefined |
+| Luna low | [One batch](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/topics/batch.txt) | 0/3 | 0/3 | 6,132 | Undefined |
+| Luna low | [Compact fields](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/topics/typed.txt) | 0/3 | 0/3 | 6,291 | Undefined |
 | Luna xhigh | Compact fields | 3/3 | 3/3 | 8,162 | 2,753 |
 | Astra | Compact fields | 3/3 | 3/3 | 6,693 | 2,263 |
-| Luna low | [Explicit conversion](../../bench/topics/explicit.txt) | 1/3 | 1/3 | 6,994 | 7,052 |
+| Luna low | [Explicit conversion](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/topics/explicit.txt) | 1/3 | 1/3 | 6,994 | 7,052 |
 | Luna xhigh | Explicit conversion | 3/3 | 3/3 | 7,978 | 2,683 |
 | Astra | Explicit conversion | 3/3 | 3/3 | 6,459 | 2,177 |
 
@@ -146,7 +146,7 @@ One Luna session supplied no files in about ten minutes. An additional session r
 
 Historical results through dev.11 use the long spellings. See [the current results](current.md) for the short forms and the active Kit.
 
-Six new Luna xhigh contexts read a short public program and changed two rules without a lesson. Both versions already used `~trace`. All six edits passed. In each group the three programs were byte-identical. One of three explicit-call predictions double-escaped the newline. All three sigil predictions matched. The median visible total rose from 226 to 229 tokens with `~print` and `~error`. See the [protocol](../../bench/sigils/README.md) and [results](../../bench/sigils/results.json).
+Six new Luna xhigh contexts read a short public program and changed two rules without a lesson. Both versions already used `~trace`. All six edits passed. In each group the three programs were byte-identical. One of three explicit-call predictions double-escaped the newline. All three sigil predictions matched. The median visible total rose from 226 to 229 tokens with `~print` and `~error`. See the [protocol](../../bench/sigils/README.md) and [results](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/sigils/results.json).
 
 In both o200k_base and cl100k_base the expression `~print(greeting("Aiv"))` tied its explicit form at eight tokens. `~print"Hello $name!"` cost seven versus eight for `console.println(f"Hello $name!")`. `~error"missing"` cost five versus four for `Error("missing")`. `~trace(work())` cost four versus ten for a hypothetical manual site call. Actual handwritten trace sites are prohibited. The benefit there is deriving the location and keeping payloads out of trace events. Descriptive names tied single letters in the tested fragments. The evidence supports keeping explicit calls available and evaluating sigils on their behavior.
 

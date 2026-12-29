@@ -7,23 +7,27 @@ if [ "$#" -ne 0 ]; then
         mode=load
     elif [ "$#" -eq 1 ] && [ "$1" = "--dispatch-load" ]; then
         mode=dispatch
+    elif [ "$#" -eq 1 ] && [ "$1" = "--deliveries" ]; then
+        mode=deliveries
     elif [ "$#" -eq 1 ] && [ "$1" = "--contention" ]; then
         mode=contention
     elif [ "$#" -eq 1 ] && [ "$1" = "--records" ]; then
         mode=records
     elif [ "$#" -eq 1 ] && [ "$1" = "--cutover" ]; then
         mode=cutover
+    elif [ "$#" -eq 1 ] && [ "$1" = "--issuer-load" ]; then
+        mode=issuer_load
     elif [ "$#" -eq 1 ] && [ "$1" = "--publication" ]; then
         mode=publication
     elif [ "$#" -eq 4 ] && [ "$1" = "--observe" ]; then
         mode=observe
     else
-        echo 'Expected --grant-load, --dispatch-load, --cutover, --records, --contention, --publication or --observe FILE PROGRAM_SHA256 CASES_SHA256.' >&2
+        echo 'Expected --grant-load, --dispatch-load, --deliveries, --cutover, --records, --contention, --publication, --issuer-load or --observe FILE PROGRAM_SHA256 CASES_SHA256.' >&2
         exit 64
     fi
     unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL
 fi
-. packages/postgres/env
+unset ERL_LIBS ERL_AFLAGS ERL_ZFLAGS
 if [ -z "${AIV_TEST_DATABASE_URL:-}" ]; then
     export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
     test -n "$POSTGRES_PASSWORD"
@@ -63,6 +67,10 @@ if [ "$mode" = cutover ]; then
     "${CARGO:-cargo}" test -p aivlang --locked --test access_postgres -- --ignored --exact web::related::repartition::timed_cutover --nocapture
     exit
 fi
+if [ "$mode" = deliveries ]; then
+    "${CARGO:-cargo}" test -p aivlang --locked --test delivery_postgres
+    exit
+fi
 if [ "$mode" = dispatch ]; then
     "${CARGO:-cargo}" test --workspace --locked --test dispatch -- --ignored --exact dispatch_sustained_recovery --nocapture
     exit
@@ -71,7 +79,7 @@ if [ "$mode" = load ]; then
     "${CARGO:-cargo}" test --workspace --locked --test access_postgres -- --ignored --exact grant_load::postgres_grant_measurement --nocapture
     exit
 fi
-if [ "$mode" = publication ]; then
+if [ "$mode" = publication ] || [ "$mode" = issuer_load ]; then
     "${CARGO:-cargo}" build --locked -p aiv-postgres --bin aiv-issuer
     export AIV_TEST_ISSUER="${CARGO_TARGET_DIR:-target}/debug/aiv-issuer"
     case "$AIV_TEST_ISSUER" in
@@ -79,12 +87,19 @@ if [ "$mode" = publication ]; then
         *) AIV_TEST_ISSUER="$PWD/$AIV_TEST_ISSUER" ;;
     esac
     test -x "$AIV_TEST_ISSUER"
-    for suite in access_postgres:issuer access_postgres:publication dispatch:followers dispatch:followers_recovery; do
-        binary=${suite%:*}
+    if [ "$mode" = issuer_load ]; then
+        suites=access_postgres:issuer::load
+        set -- --ignored
+    else
+        suites="access_postgres:issuer access_postgres:publication dispatch:followers dispatch:followers_recovery"
+        set -- --include-ignored --skip issuer::load::
+    fi
+    for suite in $suites; do
+        binary=${suite%%:*}
         prefix=${suite#*:}::
-        tests=$("${CARGO:-cargo}" test -p aivlang --locked --test "$binary" -- --list "$prefix")
+        tests=$("${CARGO:-cargo}" test -p aivlang --locked --test "$binary" -- --list "$@" "$prefix")
         echo "$tests" | grep -q "^${prefix}.*: test$" || { echo "No tests for $suite" >&2; exit 1; }
-        "${CARGO:-cargo}" test -p aivlang --locked --test "$binary" -- --include-ignored --test-threads=1 --nocapture "$prefix"
+        "${CARGO:-cargo}" test -p aivlang --locked --test "$binary" -- "$@" --test-threads=1 --nocapture "$prefix"
     done
     exit
 fi
@@ -96,3 +111,5 @@ if [ "$mode" = observe ]; then
     exit
 fi
 "${CARGO:-cargo}" test --workspace --locked --no-fail-fast
+# The tests with two databases are ignored above, because the script starts both itself.
+for what in check moves; do sh packages/postgres/shards.sh "$what"; done

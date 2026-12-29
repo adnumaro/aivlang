@@ -1,0 +1,3 @@
+Card(label String, pinned Bool)
+Action = Rename(String) | Toggle
+Refusal = Empty | Frozen(String)

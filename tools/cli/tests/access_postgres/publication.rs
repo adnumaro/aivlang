@@ -10,6 +10,8 @@ mod loss;
 mod observations;
 #[path = "publication/race.rs"]
 mod race;
+#[path = "publication/revision.rs"]
+mod revision;
 
 use inbox::Inbox;
 use observations::{Ledger, Listener, oracle};

@@ -32,7 +32,7 @@ fn scope(root: &Path) -> Vec<Case> {
     let types = &context["types"];
     assert_eq!(
         types["domain.Document"]["constructors"],
-        json!(["Document(status: Status, title: String, content: String)"])
+        json!(["Document(status Status, title String, content String)"])
     );
     let statuses = ["Draft", "Published"];
     assert_eq!(types["domain.Status"]["constructors"], json!(statuses));
@@ -84,7 +84,7 @@ fn observe(fields: &[&str], minimum: i64, mutant: bool) -> Observed {
     if mutant {
         // A type-correct change outside the profile still invalidates the pinned tree.
         fs::write(
-            root.join("service/src/review.aivl"),
+            root.join("service/src/document.aivl"),
             "main next = next.title != \"\" && next.content != \"\" && next.title != \"Z\"\n",
         )
         .unwrap();
@@ -105,7 +105,7 @@ fn observe(fields: &[&str], minimum: i64, mutant: bool) -> Observed {
     let out = run(
         root,
         "escript",
-        &["observe.escript", "service/build/review.escript"],
+        &["observe.escript", "service/build/document.escript"],
     );
     assert!(out.status.success(), "{out:?}");
     let mut votes: Vec<bool> = serde_json::from_slice(&out.stdout).unwrap();
@@ -177,5 +177,5 @@ main([File]) ->
 
 vote([Tag, Title, Content]) ->
     Status = case Tag of <<"Draft">> -> draft; <<"Published">> -> published end,
-    'aivapp@@review':main({document, Status, Title, Content}).
+    'aivapp@@document':main({document, Status, Title, Content}).
 "#;

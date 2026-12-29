@@ -1,0 +1,3 @@
+main = Nil
+
+visible owner member invited Bool curator Bool preview Bool paid archived paused = !archived && !paused && (owner || (member && paid))

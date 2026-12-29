@@ -1,0 +1,6 @@
+Project(archived Bool, quota Int, closes_at Int)
+Task(title String, owner String)
+Who(actor String)
+Title(title String)
+Review(actor String, author String)
+Approval(confirm Bool)

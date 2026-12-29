@@ -1,7 +1,0 @@
-Aiv syntax examples only. Start snake_case functions in column 1. Indent continuations. No comments or imports.
-main!Print = console.println("ok")
-abs n =
-  n < 0 -> 0 - n
-  _ -> n
-x != 0 && (x < 2 || x >= 5)
-greet name = f"Hello, $name!"

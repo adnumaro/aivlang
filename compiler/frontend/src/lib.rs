@@ -6,27 +6,21 @@
 
 mod field_syntax;
 mod object_syntax;
-mod sigils;
 mod string_syntax;
+
+pub use string_syntax::{lower_template, template_input};
 
 use aiv_core::parse::{Token, lexer::Spanned};
 use aiv_transition::Diagnostic;
 use std::collections::BTreeSet;
 
-fn diagnostic(code: &str, module: &str, offset: u32, message: impl Into<String>) -> Diagnostic {
+fn diagnostic(code: &str, module: &str, offset: u32, message: impl Into<aiv_transition::show::Message>) -> Diagnostic {
     Diagnostic {
         code: code.into(),
         module: module.into(),
         offset,
         message: message.into(),
     }
-}
-
-/// The variant checker needs to know whether a local Error would capture ~e.
-#[derive(Debug)]
-pub struct Lowered {
-    pub tokens: Vec<Spanned>,
-    pub error_sigil: bool,
 }
 
 /// Pass the original source and its equation tokens after layout and chain expansion.
@@ -36,10 +30,9 @@ pub fn lower_expressions(
     source: &str,
     tokens: Vec<Spanned>,
     imports: &BTreeSet<String>,
-) -> Result<Lowered, Diagnostic> {
-    // Print sigils can introduce interpolation. Record the first JSON use
-    // before expanding fields, but preserve syntax errors ahead of missing imports.
-    let (tokens, error_sigil) = sigils::lower(module, source, tokens, imports)?;
+) -> Result<Vec<Spanned>, Diagnostic> {
+    // Record the first JSON use before expanding fields, but preserve syntax errors
+    // ahead of missing imports.
     let tokens = string_syntax::lower(module, source, tokens)?;
     let compact = tokens
         .windows(2)
@@ -70,27 +63,12 @@ pub fn lower_expressions(
             "JSON syntax requires an approved aiv/json import.",
         ));
     }
-    Ok(Lowered {
-        tokens,
-        error_sigil,
-    })
-}
-
-/// Recognize a lowercase Boolean spelling. The caller checks local bindings.
-pub fn boolean(token: &Token) -> Option<&'static str> {
-    let Token::Name { name } = token else {
-        return None;
-    };
-    match name.as_str() {
-        "true" => Some("True"),
-        "false" => Some("False"),
-        _ => None,
-    }
+    Ok(tokens)
 }
 
 /// A continuation is deeper than its header. A closing delimiter may
 /// align with the header. Keep the lexer newlines inside the expression so
-/// grouped expressions retain the edition 2 call-versus-group distinction.
+/// grouped expressions keep the distinction between a call and a group.
 pub fn declarations<'a>(source: &str, tokens: &'a [Spanned]) -> Vec<&'a [Spanned]> {
     use Token::*;
     let mut groups = Vec::new();

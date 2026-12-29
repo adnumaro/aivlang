@@ -1,0 +1,9 @@
+[
+  {"operation": "rule.main", "actor": "who.name", "author": "expense.author", "cases": [
+    {"name": "1. a teammate approves a small expense", "actor": "luis", "author": "ana", "given": {"who": {"manager": false}, "expense": {"amount": 20, "approved": false}}, "expect": true},
+    {"name": "2. nobody approves their own", "actor": "ana", "author": "ana", "given": {"who": {"manager": false}, "expense": {"amount": 20, "approved": false}}, "expect": false},
+    {"name": "2. a manager is nobody special", "actor": "marta", "author": "marta", "given": {"who": {"manager": true}, "expense": {"amount": 100000, "approved": false}}, "expect": false},
+    {"name": "3. a manager approves a big one", "actor": "marta", "author": "ana", "given": {"who": {"manager": true}, "expense": {"amount": 100000, "approved": false}}, "expect": true},
+    {"name": "3. a teammate cannot approve a big one", "actor": "luis", "author": "ana", "given": {"who": {"manager": false}, "expense": {"amount": 100000, "approved": false}}, "expect": false}
+  ]}
+]

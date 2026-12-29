@@ -1,5 +1,5 @@
 main row =
-  let parties = [#(1,row@a(False),row@first(0)), #(2,row@b(False),row@second(0))]
+  parties = [#(1,row@a(False),row@first(0)), #(2,row@b(False),row@second(0))]
   #{offer: next(row@free(0),parties)}
 
 next free parties = case parties

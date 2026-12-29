@@ -1,0 +1,63 @@
+Task(id Int, title String, open Bool)
+Shape = Dot | Row(List(Shape))
+
+tasks = [Task(id: 4, title: "Paint", open: True), Task(id: 7, title: "Cook", open: False), Task(id: 9, title: "Read", open: True)]
+
+answers =
+  a = tasks |> filter(open) map(row("Ada", #)) join
+  b = tasks |> map(row("Bo", #)) join
+  c = [] |> map(number) join
+  d = flag(all(tasks, named)) <> flag(all(tasks, open)) <> flag(all([], open))
+  least = 6
+  e = flag(any(tasks, open)) <> flag(any(tasks, over(9))) <> flag(any([], open)) <> flag(any(tasks, between(least, least + 2)))
+  f = title(find(tasks, over(5))) <> title(find(tasks, over(9)))
+  g = number(fold([5, 3, 1], 100, less)) <> number(fold([5, 3, 1], 0, place(#)))
+  h = [[1, 2], [], [3]] |> map(fold(0, add)) map(number) join
+  i = [[1, 2], [], [3]] |> filter(any(big(2))) map(width) map(number) join
+  j = number(dots(Row([Dot, Row([Dot, Dot]), Row([])])))
+  k = [1, 2] |> map(Ok) map(value) map(number) join
+  l = number(long(200000))
+  m = both([1, 2], [3]) |> map(number) join
+  many = count_down(200000, [])
+  o = both(many, many) |> fold(0, add) number
+  join([a, b, c, d, e, f, g, h, i, j, k, l, m, o])
+
+open t Task = t.open
+named t Task = t.title != ""
+over t Task n = t.id > n
+between t Task low high = low < t.id && t.id < high
+row t Task who n = f"$n:d $who $t.title"
+title found = case found
+  Ok(Task(title, ..)) -> title
+  Error(Nil) -> "none"
+flag b =
+  b -> "y"
+  _ -> "n"
+number n = f"$n:d"
+less total n = total - n
+place total n at = total * 10 + n + at
+add total n = total + n
+big n least = n >= least
+width ns = fold(ns, 0, one)
+one total _ = total + 1
+dots shape = case shape
+  Dot -> 1
+  Row(shapes) -> shapes |> map(dots) fold(0, add)
+value found = case found
+  Ok(n) -> n
+  Error(Nil) -> 0
+join parts = fold(parts, "", beside)
+beside text part = text <> part <> ";"
+
+both xs ys = [0, ..xs, 9, ..xs, ..ys]
+
+long n =
+  ns = count_down(n, [])
+  kept = ns |> map(twice(#)) filter(big(0))
+  checks = all(kept, big(0)) && !any(kept, big(4 * n)) && value(find(kept, big(2 * n - 1))) == 2 * n - 1
+  checks -> fold(kept, 0, add)
+  _ -> 0
+twice n at = n + at
+count_down n ns =
+  n == 0 -> ns
+  _ -> count_down(n - 1, [n, ..ns])

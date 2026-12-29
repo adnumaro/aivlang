@@ -22,7 +22,7 @@ ledger(postgres, [Location, "--port", Number, "--https", File]) ->
     ledger_port(postgres, Location, Number, https_listener(File));
 ledger(_, _) -> halt(64).
 
-%% Only the checked [web] wrapper includes the HTTPS implementation.
+%% Only the checked wrapper of a web service includes the HTTPS implementation.
 -ifndef(AIV_WEB).
 https_listener(_) -> halt(64).
 web_start(_, _) -> ok.
@@ -46,23 +46,40 @@ host(Backend, Location, Mode) ->
                 try run_host(Mode, recover(Location, Seal))
                 after gen_udp:close(Lease) end
         end
-    catch _:_ ->
-        %% Never continue with potentially stale memory after an I/O failure.
-        io:format(standard_error, "Aiv ledger unavailable. Check ownership, integrity and storage.~n", []),
-        halt(74)
+    catch
+        throw:{aiv_refused, Why} ->
+            {Env, _} = aiv_storage(),
+            io:format(standard_error, "Aiv ledger closed. ~s~n", [seal_refusal(Why, Env)]),
+            halt(74);
+        _:_ ->
+            %% Never continue with potentially stale memory after an I/O failure.
+            io:format(standard_error, "Aiv ledger unavailable. Check ownership, integrity and storage.~n", []),
+            halt(74)
     end.
 
+-ifdef(AIV_PAGES).
+-define(START_PAGES(Mode), case Mode of pipe -> ok; _ -> pages_ready() end).
+-else.
+-define(START_PAGES(Mode), ok).
+-endif.
+
 run_host(Mode, State) ->
+    ok = ?START_PAGES(Mode),
     ok = web_start(Mode, State),
-    %% Only derived keys are needed after opening storage. This limits
-    %% further inheritance and does not guarantee erasure from OS memory.
-    {_, _, Env, _} = aiv_storage(),
+    %% The root is not needed after opening storage. This limits further
+    %% inheritance and does not guarantee erasure from OS memory.
+    {Env, _} = aiv_storage(),
     true = os:unsetenv(Env),
     ok = ledger_clear_database(),
     Ready = ?INIT_GUARD(State),
     case Mode of
         pipe -> pipe(Ready);
-        {Port, Open} -> listen(Port, Open, Ready)
+        {Port, Open} ->
+            %% Files have one serialized owner. PostgreSQL serializes conflicting votes
+            %% across all processes.
+            Owner = case Ready of #ledger{} -> self(); _ -> Ready end,
+            ok = listen(Port, Open, Ready, Owner),
+            serve(Ready)
     end.
 
 -ifdef(AIV_SHARDS).
@@ -90,19 +107,25 @@ acquire(Dir) ->
         [] ->
             {ok, Socket} = gen_udp:open(0, Options),
             {ok, Port} = inet:port(Socket),
-            Scope = <<"files", Port:16, (crypto:strong_rand_bytes(16))/binary>>,
-            #{proof := Proof} = Seal = seal_keys(Scope, aiv_storage()),
-            publish(Dir, "lease", <<"AIV2", Scope/binary, Proof/binary>>),
-            {Socket, Seal};
+            Name = crypto:strong_rand_bytes(16),
+            {Root, Scope, Keys} = {file_root(), file_scope(Name), seal_new()},
+            [Mark, Sealed] = seal_wrap(Root, Scope, aiv_shape(), Keys),
+            publish(Dir, "lease", <<"AIV3", Port:16, Name/binary, Mark/binary, Sealed/binary>>),
+            {Socket, seal_keys(Scope, aiv_shape(), Keys)};
         _ ->
-            <<"AIV2", Scope:23/binary, Proof:64/binary>> =
-                read_regular(filename:join(Dir, "lease"), 91),
-            <<"files", Port:16, _:16/binary>> = Scope,
-            #{proof := Proof} = Seal = seal_keys(Scope, aiv_storage()),
+            %% The keys of the directory lie in its lease, as those of a namespace in a table.
+            <<"AIV3", Port:16, Name:16/binary, Mark:8/binary, Sealed/binary>> =
+                read_regular(filename:join(Dir, "lease"), 1024),
+            {Root, Scope} = {file_root(), file_scope(Name)},
+            Keys = seal_opened(Root, Scope, aiv_shape(), [Mark, Sealed]),
             true = Port > 0,
             {ok, Socket} = gen_udp:open(Port, Options),
-            {Socket, Seal}
+            {Socket, seal_keys(Scope, aiv_shape(), Keys)}
     end.
+
+file_root() -> {Env, _} = aiv_storage(), seal_root(Env).
+%% The port is only the lease of this computer, so no value is bound to it.
+file_scope(Name) -> seal_scope([<<"files">>, Name]).
 
 entries(Dir) ->
     {ok, Names} = file:list_dir(Dir),
@@ -135,7 +158,7 @@ record_name(N) -> integer_to_list(N) ++ ".commit".
 %% committed facts, never re-run a possibly changed policy during recovery.
 load(#ledger{dir = Dir, seal = Seal}, N) ->
     <<Request:32/binary, Entity:32/binary, Revision:64, Frame/binary>> =
-        read_regular(filename:join(Dir, record_name(N)), ?MAX_FRAME + 100),
+        read_regular(filename:join(Dir, record_name(N)), 2 * ?MAX_FRAME),
     {Command, _} = open_frame(Seal, N, [Request, Entity, Revision, Frame]),
     Command.
 
@@ -156,7 +179,9 @@ parse(Bytes) when byte_size(Bytes) =< ?MAX_FRAME ->
         {Input, _, Rest} = json:decode(Bytes, ok, #{
             object_start => fun(_) -> #{} end,
             object_push => fun field/3,
-            object_finish => fun(M, Prev) -> {M, Prev} end
+            object_finish => fun(M, Prev) -> {M, Prev} end,
+            %% The same bound as decode in identity.hrl.
+            integer => fun(Digits) when byte_size(Digits) =< 2468 -> binary_to_integer(Digits) end
         }),
         <<>> = string:trim(Rest, both, " \r\n\t"),
         case Input of
@@ -170,6 +195,8 @@ parse(_) -> invalid.
 validate_write(#{<<"id">> := Id, <<"key">> := K, <<"version">> := V, <<"value">> := Value} = Input)
         when map_size(Input) =:= 4, is_map(Value), is_integer(V), V >= 0, V < 9223372036854775807 ->
     identifier(Id), identifier(K), {write, Input}.
+
+stored(Command) -> {write, _} = validate_write(Command), ok.
 
 row(Key, #ledger{rows = Rows}) -> maps:get(Key, Rows, {0, #{}});
 row(Key, {postgres, Conn, Storage}) -> pg_row(Conn, Storage, Key).
@@ -211,13 +238,13 @@ encode_reply(Reply) ->
 -define(TRACK_REVISION(Command), ok).
 -endif.
 
-persist(Bytes, Command, #ledger{dir = Dir, ids = Ids, seal = Seal} = State) ->
+persist(Command, #ledger{dir = Dir, ids = Ids, seal = Seal} = State) ->
     N = map_size(Ids) + 1,
-    [Request, Entity, Revision, Frame] = seal_frame(Seal, N, Command, Bytes),
+    [Request, Entity, Revision, Frame] = seal_frame(Seal, N, Command),
     publish(Dir, record_name(N), [Request, Entity, <<Revision:64>>, Frame]),
     install(Command, State);
-persist(Bytes, Command, {postgres, Conn, Storage} = State) ->
-    pg_insert(Conn, Storage, Command, Bytes),
+persist(Command, {postgres, Conn, Storage} = State) ->
+    pg_insert(Conn, Storage, Command),
     ?TRACK_REVISION(Command),
     State.
 
@@ -228,16 +255,6 @@ request(Bytes, State) ->
     request_trace(transaction, outcome, Outcome, Code, Start),
     {Code, Reply, Next}.
 
-request_trace(Type, Field, Label, Code, Start) when is_atom(Label) ->
-    case os:getenv("AIV_TRACE") of
-        "1" ->
-            Event = #{event => Type, status => Code, Field => Label,
-                      duration_us => erlang:monotonic_time(microsecond) - Start},
-            try file:write(standard_error, [json:encode(Event), $\n])
-            catch _:_ -> ok end;
-        _ -> ok
-    end.
-
 transact(Bytes, {postgres, Pool, Storage} = State) ->
     try
         case parse(Bytes) of
@@ -245,19 +262,19 @@ transact(Bytes, {postgres, Pool, Storage} = State) ->
                 read_reply(Key, pg_read(Pool, Storage, Key), State);
             Parsed ->
                 %% Invalid requests retain the same availability and policy checks as writes.
-                {ok, {Code, Reply, _, Outcome}} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
+                {ok, {Code, Reply, _, Outcome}} = pg_transaction(Pool, fun(Conn) ->
                     pg_authorize(Conn, Storage),
-                    decide(Bytes, Parsed, {postgres, Conn, Storage})
+                    decide(Parsed, {postgres, Conn, Storage})
                 end, [{timeout, 5000}]),
                 {Code, Reply, State, Outcome}
         end
     catch _:_ -> {503, #{<<"error">> => <<"unavailable">>}, State, unavailable} end;
-transact(Bytes, State) -> decide(Bytes, parse(Bytes), State).
+transact(Bytes, State) -> decide(parse(Bytes), State).
 
 read_reply(Key, {V, Value}, State) ->
     {200, #{<<"key">> => Key, <<"version">> => V, <<"value">> => Value}, State, read}.
 
-decide(Bytes, Parsed, State) ->
+decide(Parsed, State) ->
     case Parsed of
         invalid -> {400, #{<<"error">> => <<"invalid">>}, State, invalid};
         {read, Key} -> read_reply(Key, row(Key, State), State);
@@ -269,7 +286,7 @@ decide(Bytes, Parsed, State) ->
                 {new, Previous} ->
                     case vote(Command, Previous) of
                         commit ->
-                            {200, receipt(Command), persist(Bytes, Command, State), commit};
+                            {200, receipt(Command), persist(Command, State), commit};
                         {reject, Reason} -> {200, #{<<"reject">> => Reason}, State, reject};
                         failed -> {503, #{<<"error">> => <<"unavailable">>}, State, unavailable}
                     end
@@ -306,24 +323,6 @@ pipe(State) ->
             pipe(Next)
     end.
 
-%% Files have one serialized owner. PostgreSQL serializes conflicting votes
-%% across all processes. A fixed number of acceptors bounds the queue.
-listen(Port, Open, State) ->
-    Options = [
-        binary, {active, false}, {reuseaddr, true}, {backlog, 128},
-        {packet, http_bin}, {packet_size, 4096}, {send_timeout, 5000}
-    ],
-    {L, Scheme, Host} = Open(Port, Options, State),
-    Owner = case State of #ledger{} -> self(); _ -> State end,
-    [spawn_link(fun() -> accept(L, Owner, Host) end) || _ <- lists:seq(1, 16)],
-    ok = file:write(standard_io, [Scheme, Host, <<"/\n">>]),
-    serve(State).
-
-http_listener(Port, Options, _) ->
-    {ok, L} = gen_tcp:listen(Port, [{ip, ?LOCAL} | Options]),
-    {ok, Actual} = inet:port(L),
-    {{gen_tcp, L}, <<"http://">>, <<"127.0.0.1:", (integer_to_binary(Actual))/binary>>}.
-
 dispatch(Owner, Bytes) when is_pid(Owner) ->
     Ref = make_ref(),
     Owner ! {post, self(), Ref, Bytes},
@@ -340,95 +339,15 @@ serve(State) ->
             serve(Next)
     end.
 
-accept(L, Owner, Host) ->
-    case accept_socket(L) of
-        {ok, Socket} ->
-            try
-                Deadline = erlang:monotonic_time(millisecond) + 5000,
-                case http_request(Socket, Owner, Host, Deadline) of
-                    handed_off -> ok;
-                    _ -> close_socket(Socket)
-                end
-            catch _:_ ->
-                %% The peer may have disappeared while we were reading.
-                try respond(Socket, 400, #{<<"error">> => <<"invalid">>})
-                catch _:_ -> ok end,
-                close_socket(Socket)
-            end;
-        rejected -> ok
-    end,
-    accept(L, Owner, Host).
-
-accept_socket({Transport, L}) ->
-    Accepted = case Transport of
-        gen_tcp -> gen_tcp:accept(L);
-        ssl -> ssl:transport_accept(L)
-    end,
-    case Accepted of
-        {ok, S} when Transport =:= gen_tcp -> {ok, {gen_tcp, S}};
-        {ok, S} -> handshake(S);
-        {error, econnaborted} -> rejected;
-        {error, econnreset} -> rejected;
-        {error, _} -> exit(listener_unavailable)
-    end.
-
-handshake(S) ->
-    %% A failed handshake is never an HTTP connection, even for an error reply.
-    try ssl:handshake(S, 5000) of
-        {ok, Tls} -> {ok, {ssl, Tls}};
-        {error, _} -> close_socket({ssl, S}), rejected
-    catch _:_ -> close_socket({ssl, S}), rejected end.
-
-close_socket({gen_tcp, S}) -> gen_tcp:close(S);
-close_socket({ssl, S}) ->
-    try ssl:close(S, 1000) catch _:_ -> ok end.
-
-recv({Transport, Socket}, Count, Deadline) ->
-    Remaining = Deadline - erlang:monotonic_time(millisecond),
-    true = Remaining > 0,
-    {ok, Packet} = Transport:recv(Socket, Count, Remaining),
-    Packet.
-
 -ifndef(AIV_WEB).
-http_request(Socket, Owner, Host, Deadline) ->
-    {http_request, 'POST', {abs_path, <<"/">>}, {1,1}} = recv(Socket, 0, Deadline),
-    Headers = http_headers(Socket, Host, Deadline),
-    Bytes = json_body(Socket, Deadline, Headers),
-    {Code, Reply} = dispatch(Owner, ?HTTP_BODY(Headers, Bytes)),
+http_request(Socket, Owner, _, {'POST', <<"/">>, Headers, Body}, _) ->
+    {Code, Reply} = dispatch(Owner, ?HTTP_BODY(Headers, json_body(Headers, Body))),
     respond(Socket, Code, Reply).
 -endif.
 
-http_headers(Socket, Host, Deadline) ->
-    Headers = headers(Socket, Deadline, #{}),
-    #{<<"host">> := Host} = Headers,
-    false = maps:is_key(<<"transfer-encoding">>, Headers),
-    false = maps:is_key(<<"content-encoding">>, Headers),
-    Headers.
-
-json_body(Socket, Deadline, Headers) ->
-    #{<<"content-type">> := Type, <<"content-length">> := Size} = Headers,
+json_body(#{<<"content-type">> := Type}, Body) when Body =/= <<>> ->
     <<"application/json">> = string:lowercase(Type),
-    true = byte_size(Size) =< 7,
-    N = binary_to_integer(Size),
-    Size = integer_to_binary(N),
-    true = N > 0 andalso N =< ?MAX_FRAME,
-    ok = raw_body(Socket),
-    recv(Socket, N, Deadline).
-
-raw_body({gen_tcp, S}) -> inet:setopts(S, [{packet, raw}]);
-raw_body({ssl, S}) -> ssl:setopts(S, [{packet, raw}]).
-
-headers(Socket, Deadline, Acc) when map_size(Acc) =< 32 ->
-    case recv(Socket, 0, Deadline) of
-        http_eoh -> Acc;
-        {http_header, _, _, Name, Value} ->
-            %% http_bin retains folded lines inside the preceding value.
-            %% No second authority or credential may hide in a continuation.
-            nomatch = binary:match(Value, [<<"\r">>, <<"\n">>, <<0>>]),
-            Key = string:lowercase(Name),
-            false = maps:is_key(Key, Acc),
-            headers(Socket, Deadline, Acc#{Key => Value})
-    end.
+    Body.
 
 -ifndef(AIV_WEB).
 respond(Socket, Code, Reply) ->
@@ -436,6 +355,8 @@ respond(Socket, Code, Reply) ->
         200 -> <<"200 OK">>;
         400 -> <<"400 Bad Request">>;
         403 -> <<"403 Forbidden">>;
+        414 -> <<"414 URI Too Long">>;
+        431 -> <<"431 Request Header Fields Too Large">>;
         503 -> <<"503 Service Unavailable">>
     end,
     http_send(Socket, Status, [], encode_reply(Reply), false).
@@ -445,5 +366,7 @@ http_send({Transport, Socket}, Status, Extra, Json, Head) ->
     Body = case Head of true -> <<>>; false -> Json end,
     Transport:send(Socket, [
         <<"HTTP/1.1 ">>, Status, <<"\r\nContent-Type: application/json\r\nContent-Length: ">>,
-        integer_to_binary(iolist_size(Json)), <<"\r\n">>, Extra, <<"Connection: close\r\n\r\n">>, Body
+        integer_to_binary(iolist_size(Json)), <<"\r\nX-Content-Type-Options: nosniff\r\n"
+        "Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'\r\n"
+        "Cross-Origin-Resource-Policy: same-origin\r\n">>, Extra, <<"Connection: close\r\n\r\n">>, Body
     ]).

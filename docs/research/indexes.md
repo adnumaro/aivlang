@@ -1,5 +1,7 @@
 # Authenticated document pages
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Related lists and documents](../guide/pages/lists-and-documents.md).
+
 Use `GET /projects/a/flows?limit=20` to discover the first twenty flow IDs and their individual revisions. Fetch a document when its revision differs from the one you have. The same optimization applies to `GET /projects` for the [independent document profile](documents.md). The response, grants, sort order and cursor are unchanged.
 
 The [host](../../packages/http/web.hrl) asks PostgreSQL for the latest row of each candidate, then authenticates a short prefix of its encrypted frame. A page of 100 indexed documents plus one lookahead transfers 6,868 bytes of frame prefixes. The two keyed indexes, ordinals, revisions, lengths, project check, ID catalog and protocol overhead add to that figure. Actual disk reads depend on PostgreSQL storage and caching. See the [page measurements](evidence.md#document-pages-and-placement) and [reproduction script](../../bench/postgres/pages.sh).
@@ -29,23 +31,21 @@ The existing storage key derivation uses a separate `document-revision-v1` label
 
 ## Upgrade an existing document service
 
-- For an unchanged, single-primary dev.27 document namespace, keep the same manifest, role, storage key and grant directory. Validate a backup and run a deep audit. Drain all old application hosts and stop old maintenance jobs before enabling new writes. Replace readers, writers, packaged services and maintenance tools together.
+- For an unchanged, single-primary 0.2.0-dev.27 document namespace, keep the same manifest, role, storage key and grant directory. Validate a backup and run a deep audit. Drain all old application hosts and stop old maintenance jobs before enabling new writes. Replace readers, writers, packaged services and maintenance tools together.
 - The new host accepts **mixed history**. It authenticates and decodes each original frame in full, including a lookahead, before trusting its revision. If an old random nonce happens to start with `AIVDOC01`, the host fetches the exact original request and requires full authentication. Upgrading alone leaves history untouched. The first edit writes the new format for the edited document if it fits. An older host cannot read the new format. The existing contract does not fence out an old binary, so restarting one after those writes is unsafe.
 - To convert eligible older rows, use the normal [storage key rotation](storage.md#changing-keys-and-algorithms) procedure on a tested backup first. Rotation authenticates every original command, reseals it and verifies the returned bytes. Recheck with deep audit before resuming service. A rollback to old software requires restoring a compatible snapshot and reconciling later writes.
 - A command can still occupy all 1,048,576 bytes. Commands above 1,048,536 bytes use the original encoding even after rotation to stay within the existing 1,048,604-byte database limit. Pages containing these rows or unconverted history still transfer complete frames. Use smaller pages if this dominates the workload.
 
 ## Reproduce the checks
 
-An [offline fixture](../../tools/cli/tests/fixtures/document_frames.escript) forces the old nonce to share the marker under both ciphers. The [PostgreSQL tests](../../tools/cli/tests/access_postgres/documents.rs) alter the marker, MAC, nonce, tag, frame length, request index, entity index and revision. They check a damaged lookahead, body-only corruption and an exact 1 MiB command. An optional upgrade test uses a trusted dev.27 executable to create the original history, verifies a retry and one new write, then rotates the key and reopens the converted history.
+An [offline fixture](../../tools/cli/tests/fixtures/document_frames.escript) forces the old nonce to share the marker under both ciphers. The [PostgreSQL tests](../../tools/cli/tests/access_postgres/documents.rs) alter the marker, MAC, nonce, tag, frame length, request index, entity index and revision. They check a damaged lookahead, body-only corruption and an exact 1 MiB command. An optional upgrade test uses a trusted 0.2.0-dev.27 executable to create the original history, verifies a retry and one new write, then rotates the key and reopens the converted history.
 
 ```sh
 cargo test --locked --offline --test seal_lookup
 # Set AIV_TEST_DATABASE_URL to a disposable loopback PostgreSQL database.
-just driver
-. packages/postgres/env
 cargo test --locked --test access_postgres document_pages_ -- --test-threads=1
-# Optional. Use a trusted binary and its matching driver.
-AIV_TEST_LEGACY_KIT=/path/to/dev.27/bin/aivk \
+# Optional. Use a complete, trusted installation of 0.2.0-dev.27.
+AIV_TEST_LEGACY_KIT=/path/to/0.2.0-dev.27/bin/aivk \
   cargo test --locked --test access_postgres document_pages_read_a_real -- --ignored
 # Run separately on an idle machine with Docker.
 just pages-bench

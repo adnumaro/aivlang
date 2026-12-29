@@ -1,0 +1,13 @@
+main key next Feed prior =
+  allowed = case prior
+    Error(Nil) -> next.stage == Idle && started(next)
+    Ok(old) -> next.source == old.source && follows(old.stage,next)
+  key == "" || next.source == "" || !allowed -> Reject("bad_transition")
+  _ -> Commit
+
+started f Feed = f.cursor == "first" && f.titles == []
+
+follows old next Feed = case old
+  Reading -> next.stage != Idle || started(next)
+  Unknown -> next.stage != Idle
+  _ -> started(next)

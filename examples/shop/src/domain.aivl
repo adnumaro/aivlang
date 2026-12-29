@@ -1,0 +1,14 @@
+Role = Owner | Editor | Member
+Shop(name String, open Bool)
+Sale = Selling | SoldOut
+Product(shop shop.Key, name String, price Int, cost Int, sale Sale)
+Line(product product.Key, count Int)
+Cart(shop shop.Key, lines List(Line))
+Bought(product product.Key, name String, count Int, price Int)
+Stage = Placed | Sent | Cancelled
+Order(shop shop.Key, lines List(Bought), total Int, stage Stage)
+Place(cart cart.Key)
+Open(shop shop.Key)
+Put(product product.Key, count Int)
+Taken(product product.Key)
+Acting(role Role)

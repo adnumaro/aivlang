@@ -1,10 +1,20 @@
 //! A type-compatible signature must also denote a call available to this body.
+mod projects;
 use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
 
+/// How many files a build left. The Kit keeps its record of the last check there too.
+fn left(root: &Path) -> usize {
+    let Ok(files) = fs::read_dir(root.join("build")) else {
+        return 0;
+    };
+    let names = files.map(|file| file.unwrap().file_name());
+    names.filter(|name| name != ".checked").count()
+}
+
 fn project(policy: &str, modules: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
-    fs::write(dir.path().join("aiv.toml"), policy).unwrap();
+    projects::modules(&dir.path(), &policy);
     for (module, source) in modules {
         let file = dir.path().join("src").join(format!("{module}.aivl"));
         fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -40,8 +50,7 @@ fn expect(path: &Path, op: &str, filters: &[&str], signatures: &[&str]) {
 #[test]
 fn equations_see_unused_authorized_calls_and_local_helpers_only() {
     let dir = project(
-        "edition=3
-entry='app'
+        "entry='app'
 [modules.app]
 exports=['main']
 imports=['tools/math']
@@ -54,18 +63,18 @@ exports=['leak']",
             (
                 "app",
                 "main = 0
-estimate n:Int = n
-carry flag:Bool n:Int = n
-local n:Int = n + 2
-positive n:Int = n > 0",
+estimate n Int = n
+carry flag Bool n Int = n
+local n = n + 2
+positive n = n > 0",
             ),
             (
                 "tools/math",
-                "score n:Int = n + 1
-denied n:Int = n - 1
-secret n:Int = n * 2",
+                "score n = n + 1
+denied n = n - 1
+secret n = n * 2",
             ),
-            ("unrelated", "leak n:Int = n"),
+            ("unrelated", "leak n Int = n"),
         ],
     );
     expect(
@@ -79,47 +88,7 @@ secret n:Int = n * 2",
         ],
     );
     expect(dir.path(), "app.estimate", &["--name", "denied"], &["none"]);
-    assert!(!dir.path().join("build").exists());
-}
-
-#[test]
-fn regular_modules_need_an_import_and_use_in_scope_aliases() {
-    let dir = project(
-        "edition=3
-entry='app'
-[modules.app]
-exports=['main']
-imports=['math','metrics','unused']
-[modules.math]
-exports=['inc','dec']
-[modules.metrics]
-exports=['size','width']
-[modules.unused]
-exports=['double']",
-        &[
-            (
-                "app",
-                "import math.{inc as bump} as _
-import metrics as m
-pub pure main() -> Int { m.size(bump(1)) }",
-            ),
-            ("math", "inc n:Int = n + 1\ndec n:Int = n - 1"),
-            ("metrics", "size n:Int = n\nwidth n:Int = n + 3"),
-            ("unused", "double n:Int = n * 2"),
-        ],
-    );
-    expect(
-        dir.path(),
-        "app.main",
-        &["--from", "Int"],
-        &["bump(Int)->Int", "m.size(Int)->Int", "m.width(Int)->Int"],
-    );
-    expect(
-        dir.path(),
-        "app.main",
-        &["--name", "bump"],
-        &["bump(Int)->Int"],
-    );
+    assert_eq!(left(dir.path()), 0);
 }
 
 #[test]
@@ -132,8 +101,7 @@ fn direct_grants_and_caller_effects_are_independent() {
         };
         let dir = project(
             &format!(
-                "edition=3
-entry='app'
+                "entry='app'
 [modules.app]
 exports=['main','silent']
 imports=['output','aiv/observe','aiv/console','aiv/clock']
@@ -143,9 +111,9 @@ grants={grants}
 exports=['announce']"
             ),
             &[
-                ("app", "main!Print,Trace,Clock = 0\nsilent = 0"),
+                ("app", "main!Clock,Print,Trace = 0\nsilent = 0"),
                 // Public effect budgets propagate even if today's implementation is pure.
-                ("output", "announce message:String!Print = Nil"),
+                ("output", "announce message String!Print = Nil"),
             ],
         );
         let root = dir.path();
@@ -168,8 +136,8 @@ exports=['announce']"
             &["--from", "String"],
             if granted {
                 &[
-                    "console.println(String)->Nil!Print",
                     "output.announce(String)->Nil!Print",
+                    "print(String)->String!Print",
                 ]
             } else {
                 &["output.announce(String)->Nil!Print"]
@@ -181,27 +149,29 @@ exports=['announce']"
 #[test]
 fn implicit_imports_never_open_cycles_or_ambiguous_paths() {
     let dir = project(
-        "edition=3
-entry='app'
+        "entry='app'
 [modules.app]
 exports=['main']
 imports=['left/math','right/math','endpoint']
+calls=['any']
 [modules.'left/math']
 exports=['left']
 [modules.'right/math']
 exports=['right']
 [modules.bridge]
 imports=['app']
+calls=['any']
 exports=['load']
 [modules.endpoint]
 imports=['bridge']
+calls=['any']
 exports=['result']",
         &[
             ("app", "main = 0"),
-            ("left/math", "left n:Int = n"),
-            ("right/math", "right n:Int = n"),
-            ("bridge", "load n:Int = n + app.main()"),
-            ("endpoint", "result n:Int = bridge.load(n)"),
+            ("left/math", "left n Int = n"),
+            ("right/math", "right n Int = n"),
+            ("bridge", "load n = n + app.main"),
+            ("endpoint", "result n = bridge.load(n)"),
         ],
     );
     expect(dir.path(), "app.main", &["--from", "Int"], &["none"]);
@@ -210,37 +180,10 @@ exports=['result']",
 #[test]
 fn a_parameter_can_hide_a_local_helper() {
     let dir = project(
-        "edition=3\nentry='app'\n[modules.app]\nexports=['main']",
-        &[("app", "main = 0\ncompute inc:Int = inc\ninc n:Int = n + 1")],
+        "entry='app'\n[modules.app]\nexports=['main']",
+        &[("app", "main = 0\ncompute inc Int = inc\ninc n = n + 1")],
     );
     expect(dir.path(), "app.compute", &["--from", "inc"], &["none"]);
-}
-
-#[test]
-fn a_shadowed_import_requires_a_usable_qualified_fallback() {
-    for (alias, expected) in [("m", "m.inc(Int)->Int"), ("_", "none")] {
-        let dir = project(
-            "edition=3
-entry='app'
-[modules.app]
-exports=['main']
-imports=['math']
-[modules.math]
-exports=['inc']",
-            &[
-                ("math", "inc n:Int = n + 1"),
-                (
-                    "app",
-                    &format!(
-                        "import math.{{inc as bump}} as {alias}
-pub pure main() -> Int {{ bump(0) }}
-pure compute(bump: Int) -> Int {{ bump }}"
-                    ),
-                ),
-            ],
-        );
-        expect(dir.path(), "app.compute", &["--from", "bump"], &[expected]);
-    }
 }
 
 #[test]
@@ -252,8 +195,6 @@ fn a_committer_cannot_discover_the_request_issuer() {
         root,
         op,
         &["--from", "request"],
-        &[
-            "chapters.commit(chapters.Request)->Result(chapters.Receipt,chapters.Failure)!Read<chapters>,Write<chapters>",
-        ],
+        &["chapters.commit(Request)->Result(Receipt,Failure)!Read<chapters>,Write<chapters>"],
     );
 }

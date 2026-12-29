@@ -1,4 +1,5 @@
 //! Tests through the real CLI, with no dependency on a running BEAM instance.
+mod projects;
 use serde_json::Value;
 use std::fs;
 use std::path::Path;
@@ -6,17 +7,13 @@ use std::process::{Command, Output};
 use tempfile::{TempDir, tempdir};
 
 const CLI: &str = env!("CARGO_BIN_EXE_aivk");
-const MAIN: &str = "pub fn main() -> Nil ! {} { Nil }";
+const MAIN: &str = "main = Nil";
 const CONSOLE: &str = "imports = [\"aiv/console\"]\ngrants = [\"Print\"]";
 
 fn project(policy: &str, main: &str) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
-    fs::write(
-        dir.path().join("aiv.toml"),
-        format!("entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n{policy}\n"),
-    )
-    .unwrap();
+    projects::modules(&dir.path(), &format!("entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n{policy}\n"));
     module(&dir, "main", main);
     dir
 }
@@ -95,21 +92,10 @@ fn new_creates_a_valid_project_and_preserves_existing_work() {
 }
 
 #[test]
-fn forbidden_import_keeps_its_identity_through_an_alias() {
-    let dir = project(
-        "grants = [\"Print\"]",
-        "import aiv/console as log\npub fn main() -> Nil ! {Print} { log.println(\"hi\") }",
-    );
-    rejects(&dir, "A002");
-}
-
-#[test]
-fn grant_is_required_even_for_renamed_unqualified_imports() {
-    let dir = project(
-        "imports = [\"aiv/console\"]",
-        "import aiv/console.{println as log}\npub fn main() -> Nil ! {Print} { log(\"hi\") }",
-    );
-    rejects(&dir, "E301");
+fn print_needs_both_its_import_and_its_grant() {
+    let main = "main!Print = print(\"hi\")";
+    rejects(&project("grants = [\"Print\"]", main), "A002");
+    rejects(&project("imports = [\"aiv/console\"]", main), "E301");
 }
 
 #[test]
@@ -118,54 +104,34 @@ fn foreign_functions_are_forbidden() {
         "",
         &format!("@external(erlang, \"erlang\", \"abs\")\nfn abs(n: Int) -> Int\n{MAIN}"),
     );
-    rejects(&dir, "A003");
+    rejects(&dir, "P007");
 }
 
 #[test]
 fn gleam_type_errors_survive_translation() {
-    let dir = project("", "pub fn main() -> Nil ! {} { 42 }");
+    let dir = project("", "main = 1 + True");
     rejects(&dir, "T001");
-}
-
-#[test]
-fn exports_and_public_contracts_are_checked_separately() {
-    let dir = project("", "pub fn main() -> Nil { Nil }");
-    rejects(&dir, "E202");
-    module(
-        &dir,
-        "main",
-        &format!("{MAIN}\npub fn extra() -> Nil ! {{}} {{ Nil }}"),
-    );
-    rejects(&dir, "A006");
 }
 
 #[test]
 fn pure_function_cannot_hide_print_in_a_recursive_helper() {
     let dir = project(
         CONSOLE,
-        r#"import aiv/console
-pub fn main() -> Nil ! {} { first(1) }
-fn first(n: Int) -> Nil { second(n) }
-fn second(n: Int) -> Nil {
-  case n {
-    0 -> console.println("done")
-    _ -> first(n - 1)
-  }
-}"#,
+        r#"main = first(1)
+first n!Print = second(n)
+second n!Print = case n
+  0 -> print("done")
+  _ -> first(n - 1)"#,
     );
     let error = rejects(&dir, "E201").to_string();
-    for symbol in [
-        "main.main",
-        "main.first",
-        "main.second",
-        "aiv/console.println",
-    ] {
+    for symbol in ["main.main", "main.first", "main.second", "→ print"] {
         assert!(error.contains(symbol), "{error}");
     }
 }
 
 const TWO_MODULES: &str = r#"
 imports = ["printer"]
+calls = ["any"]
 [modules.printer]
 imports = ["aiv/console"]
 exports = ["say"]
@@ -174,50 +140,35 @@ grants = ["Print"]
 
 #[test]
 fn callers_inherit_effects_but_do_not_need_the_adapters_grants() {
-    let source = "import printer as p\npub fn main() -> Nil ! {Print} { p.say() }";
+    let source = "main!Print = printer.say()";
     let dir = project(TWO_MODULES, source);
-    module(
-        &dir,
-        "printer",
-        "import aiv/console\npub fn say() -> Nil ! {Print} { console.println(\"hello\") }",
-    );
+    module(&dir, "printer", "say!Print = print(\"hello\")");
     result(dir.path(), true);
-    module(&dir, "main", &source.replace("{Print}", "{}"));
+    module(&dir, "main", &source.replace("!Print", ""));
     rejects(&dir, "E201");
 }
 
 #[test]
 fn callers_observe_the_public_contract_even_if_the_body_is_pure() {
-    let dir = project(
-        TWO_MODULES,
-        "import printer\npub fn main() -> Nil ! {} { printer.say() }",
-    );
-    module(&dir, "printer", "pub fn say() -> Nil ! {Print} { Nil }");
+    let dir = project(TWO_MODULES, "main = printer.say()");
+    module(&dir, "printer", "say!Print = Nil");
     rejects(&dir, "E201");
 }
 
 #[test]
 fn returning_an_operation_in_a_tuple_cannot_bypass_grants() {
     let dir = project(TWO_MODULES, MAIN);
-    module(
-        &dir,
-        "printer",
-        "import aiv/console\npub fn say() ! {} { #(Nil, console.println) }",
-    );
+    module(&dir, "printer", "say = #(Nil, print)");
     rejects(&dir, "E203");
 }
 
 #[test]
 fn cycles_between_modules_fail_before_codegen() {
     let dir = project(
-        "imports = [\"other\"]\n[modules.other]\nexports = [\"go\"]\nimports = [\"main\"]",
-        "import other\npub fn main() -> Nil ! {} { other.go() }",
+        "imports = [\"other\"]\ncalls = [\"any\"]\n[modules.other]\nexports = [\"go\"]\nimports = [\"main\"]\ncalls = [\"any\"]",
+        "main = other.go",
     );
-    module(
-        &dir,
-        "other",
-        "import main\npub fn go() -> Nil ! {} { main.main() }",
-    );
+    module(&dir, "other", "go = main.main");
     let error = result(dir.path(), false);
     assert!(
         error["code"]
@@ -228,92 +179,40 @@ fn cycles_between_modules_fail_before_codegen() {
 }
 
 #[test]
-fn annotation_lookalikes_in_strings_and_comments_are_ignored() {
+fn annotation_lookalikes_in_strings_are_ignored() {
     let dir = project(
         CONSOLE,
-        r#"import aiv/console
-// pub fn fake() ! {Clock} { todo }
-pub fn main() -> Nil ! {Print} {
-  console.println("Hello! ! {Write} // @external(erlang)")
-}"#,
+        r#"main!Print = print("Hello! !Write // @external(erlang)")"#,
     );
     result(dir.path(), true);
-}
-
-#[test]
-fn keyword_contracts_work_with_private_helpers() {
-    let dir = project(
-        CONSOLE,
-        r#"import aiv/console
-pure greeting(name: String) -> String { "Hello " <> name }
-pub command main() -> Nil ! {
-  Print,
-} {
-  console.println(greeting("Ada"))
-}"#,
-    );
-    result(dir.path(), true);
-}
-
-#[test]
-fn query_cannot_authorize_or_hide_a_write() {
-    let dir = project("", "pub query main() -> Nil ! {Write} { Nil }");
-    rejects(&dir, "E205");
-    module(
-        &dir,
-        "main",
-        "pub query main() -> Nil { save() }\nfn save() -> Nil { Nil }",
-    );
-    result(dir.path(), true);
-    module(
-        &dir,
-        "main",
-        "pub query main() -> Nil { save() }\npub command save() -> Nil ! {Write} { Nil }",
-    );
-    fs::write(
-        dir.path().join("aiv.toml"),
-        "entry = \"main\"\n[modules.main]\nexports = [\"main\", \"save\"]\n",
-    )
-    .unwrap();
-    rejects(&dir, "E201");
 }
 
 #[test]
 fn invalid_contracts_fail_in_the_language_front_end() {
-    for source in [
-        "pub fn main() -> Nil ! {Pritn} { Nil }",
-        "pub fn main() -> Nil ! {Print, Print} { Nil }",
-        "pub fn main() -> Nil ! {Clock Print} { Nil }",
-        "pub command main() -> Nil { Nil }",
+    for (source, code) in [
+        ("main!Pritn = Nil", "P002"),
+        ("main!Print,Pritn = Nil", "P002"),
     ] {
-        let dir = project("", source);
-        rejects(&dir, "P002");
+        rejects(&project("", source), code);
+    }
+    // The order, the commas and a second time say nothing about the effects.
+    for source in ["main!Print,Print = Nil", "main!Print Clock = Nil"] {
+        result(project("", source).path(), true);
     }
 }
 
 #[test]
-fn operation_allowlist_checks_original_name_through_aliases() {
+fn operation_allowlist_checks_each_call() {
     let manifest = r#"
 imports = ["catalog"]
 calls = ["catalog.title"]
 [modules.catalog]
 exports = ["title", "edit"]
 "#;
-    let dir = project(
-        manifest,
-        "import catalog.{edit as go}\npub pure main() { go() }",
-    );
-    module(
-        &dir,
-        "catalog",
-        "pub pure title() { 1 }\npub pure edit() { 2 }",
-    );
+    let dir = project(manifest, "main = catalog.edit");
+    module(&dir, "catalog", "title = 1\nedit = 2");
     rejects(&dir, "A010");
-    module(
-        &dir,
-        "main",
-        "import catalog\npub pure main() { catalog.title() }",
-    );
+    module(&dir, "main", "main = catalog.title");
     let data = Command::new(CLI)
         .args(["context", "main"])
         .arg(dir.path())
@@ -347,7 +246,7 @@ fn context_omits_unauthorized_primitives() {
 #[test]
 fn undeclared_modules_and_non_language_sources_are_rejected() {
     let dir = project("", MAIN);
-    module(&dir, "extra", "pub pure example() { Nil }");
+    module(&dir, "extra", "example = Nil");
     rejects(&dir, "A001");
     fs::write(dir.path().join("src/extra.erl"), "-module(extra).").unwrap();
     rejects(&dir, "A004");
@@ -357,8 +256,8 @@ fn undeclared_modules_and_non_language_sources_are_rejected() {
 fn a_rejected_program_has_source_positions_and_effect_trace() {
     let data = result(Path::new("../../examples/rejected"), false);
     assert_eq!(data["code"], "E201");
-    assert_eq!(data["line"], 5);
-    assert_eq!(data["column"], 3);
+    assert_eq!(data["line"], 1);
+    assert_eq!(data["column"], 8);
     assert_eq!(data["file"], "src/main.aivl");
     assert!(
         data["message"]
@@ -366,4 +265,76 @@ fn a_rejected_program_has_source_positions_and_effect_trace() {
             .unwrap()
             .contains("main.main → main.remember → aiv/store.put")
     );
+}
+
+#[test]
+fn no_unusual_way_to_use_an_operation_passes_the_contract() {
+    let price = "each = 8\ntotal n = n * each\n";
+    let policy = |calls: &str| {
+        format!(
+            "imports = [\"aiv/console\", \"price\"]\ncalls = [{calls}]\n[modules.price]\nexports = [\"each\", \"total\"]\n"
+        )
+    };
+    for (calls, main, code) in [
+        // Without the grant.
+        ("", "main = print(\"x\")", "E301"),
+        (
+            "",
+            "main = go(1)\ngo n = case n\n  1 -> \"a\"\n  _ -> print(\"x\")\n",
+            "E301",
+        ),
+        // As a value, in a record, and as a parameter.
+        ("", "main =\n  p = print\n  p(\"x\")\n", "E203"),
+        (
+            "",
+            "Box(run fn(String) -> String)\nmain = Box(print).run(\"x\")\n",
+            "E203",
+        ),
+        ("", "main = go(print)\ngo f = f(\"x\")\n", "E203"),
+        // Calls of another module: a value, a guard, a stage and a helper.
+        ("", "main = price.each", "A010"),
+        (
+            "\"price.total\"",
+            "main = f(8)\nf n = case n\n  x if x == price.each -> 1\n  _ -> price.total(n)\n",
+            "A010",
+        ),
+        (
+            "\"price.each\"",
+            "main = 3 |> price.total f\nf n = n + price.each\n",
+            "A010",
+        ),
+        (
+            "\"price.total\"",
+            "main = price.total(1)\nunused = price.each\n",
+            "A010",
+        ),
+    ] {
+        let dir = project(&policy(calls), main);
+        module(&dir, "price", price);
+        let report = result(dir.path(), false);
+        assert_eq!(report["code"], code, "{main}\n{report}");
+    }
+}
+
+/// The rows of a decision and the operators of an expression make one deep tree.
+#[test]
+fn a_long_equation_is_read_or_refused_and_never_ends_the_kit() {
+    let rows = |n: usize| -> String {
+        let rows = (0..n).map(|n| format!("  x == {n} -> \"{n}\"\n"));
+        format!("f x =\n{}  _ -> \"\"\n", rows.collect::<String>())
+    };
+    let joined = |n: usize| format!("f _ = {}\n", vec!["\"a\""; n].join(" <> "));
+    let grouped = |n: usize| format!("f _ = {}\"a\"{}\n", "(".repeat(n), ")".repeat(n));
+    for (long, line) in [
+        (&rows as &dyn Fn(usize) -> String, Some(3)),
+        (&joined, Some(2)),
+        (&grouped, Some(2)),
+    ] {
+        let program = |n| format!("main!Print = print(f(1))\n{}", long(n));
+        result(project(CONSOLE, &program(4_900)).path(), true);
+        let report = rejects(&project(CONSOLE, &program(6_000)), "P003");
+        let message = report["message"].as_str().unwrap();
+        assert!(message.starts_with("This equation is too long."), "{report}");
+        assert!(report["line"].as_u64() >= line, "{report}");
+    }
 }

@@ -1,0 +1,121 @@
+# Replies of a payment gateway. No real provider took part. The recorded ones
+# come from the synthetic provider of the tests, through aivk contract record.
+# Somebody wrote the others, so they prove nothing.
+
+# The charge exists and did not go through. That is an answer, not a refusal.
+[charge.failed]
+origin = "written"
+expect = "Answered"
+status = 200
+body = '{"id":"ch_3f3","status":"failed","amount":1250,"currency":"eur","metadata":{"order":"order-17"}}'
+
+# The code is optional in the declaration.
+[charge.invalid]
+origin = "written"
+expect = "Refused"
+status = 400
+body = '{"error":{"type":"invalid_request_error"}}'
+
+# An undeclared status value. The charge may exist, so the outcome is Unknown.
+[charge.processing]
+origin = "written"
+expect = "Unknown"
+status = 200
+body = '{"id":"ch_3f2","status":"processing","amount":1250,"currency":"eur","metadata":{"order":"order-17"}}'
+
+# A proxy answers 402 with its own page. That is not the declared error.
+[charge.proxy]
+origin = "written"
+expect = "Unknown"
+status = 402
+body = "<html>Payment Required</html>"
+
+[charge.succeeded]
+origin = "recorded localhost:8443 2026-12-22T13:33:10Z fc369d2d056c09796d134cedf161b7f9f4e3bf7dc2925f296d8024f8528616a9"
+expect = "Answered"
+status = 200
+body = '{"id":"ch_good-17","status":"succeeded","metadata":{"order":"good-17","delivery":"d-17"},"object":"charge","amount":1250,"currency":"eur","livemode":false}'
+
+[charge.succeeded.headers]
+request-id = "req_1"
+
+[charge.succeeded.request]
+method = "POST"
+path = "/v1/charges"
+body = "amount=1250&currency=eur&metadata%5Border%5D=good-17&metadata%5Bdelivery%5D=d-17"
+
+[charge.succeeded.request.inputs]
+amount = 1250
+currency = "eur"
+delivery = "d-17"
+key = "d-17"
+order = "good-17"
+
+[charge.succeeded.request.headers]
+gateway-version = "2026-11-01"
+idempotency-key = "d-17"
+
+[charge.declined]
+origin = "recorded localhost:8443 2026-12-22T13:33:11Z 8de0de66d07ece683ac9bcfeb74ecff50eeaca70618f9dd5b78b57c1f955de60"
+expect = "Refused"
+status = 402
+body = '{"error":{"code":"card_declined","message":"Synthetic refusal.","type":"card_error"}}'
+
+[charge.declined.headers]
+request-id = "req_1"
+
+[charge.declined.request]
+method = "POST"
+path = "/v1/charges"
+body = "amount=1250&currency=eur&metadata%5Border%5D=declined-18&metadata%5Bdelivery%5D=d-18"
+
+[charge.declined.request.inputs]
+amount = 1250
+currency = "eur"
+delivery = "d-18"
+key = "d-18"
+order = "declined-18"
+
+[charge.declined.request.headers]
+gateway-version = "2026-11-01"
+idempotency-key = "d-18"
+
+[search.one]
+origin = "recorded localhost:8443 2026-12-22T13:33:11Z 1a68f916fd94c7e5a8cd734253b67667ef02801a95bd81526a2ab22c8f8882aa"
+expect = "Answered"
+status = 200
+body = '{"data":[{"id":"ch_good-17","status":"succeeded","metadata":{"order":"good-17","delivery":"d-17"},"object":"charge","amount":1250,"currency":"eur","livemode":false}],"object":"list","has_more":false}'
+
+[search.one.headers]
+request-id = "req_1"
+
+[search.one.request]
+method = "GET"
+path = "/v1/charges?delivery=d-17"
+body = ""
+
+[search.one.request.inputs]
+delivery = "d-17"
+
+[search.one.request.headers]
+gateway-version = "2026-11-01"
+
+[search.none]
+origin = "recorded localhost:8443 2026-12-22T13:33:12Z e7e0dacc72d4f632577607ef0e25217690ea91171886be8836ef7170ace6fbe5"
+expect = "Answered"
+status = 200
+body = '{"data":[],"object":"list","has_more":false}'
+
+[search.none.headers]
+request-id = "req_1"
+
+[search.none.request]
+method = "GET"
+path = "/v1/charges?delivery=d-18"
+body = ""
+
+[search.none.request.inputs]
+delivery = "d-18"
+
+[search.none.request.headers]
+gateway-version = "2026-11-01"

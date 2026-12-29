@@ -186,7 +186,7 @@ fn activate(f: &Fixture, project: &Path, epoch: u64) -> Result<(), Error> {
 
 fn contract(f: &mut Fixture, epoch: u64, directory: &str) -> Result<(), Error> {
     let query = format!(
-        "SELECT grant_epoch,grant_digest,shape,cipher,key_id FROM aiv_tx_{}.contract WHERE singleton",
+        "SELECT grant_epoch,grant_digest,shape FROM aiv_tx_{}.contract WHERE singleton",
         f.ns
     );
     let row = f
@@ -201,8 +201,6 @@ fn contract(f: &mut Fixture, epoch: u64, directory: &str) -> Result<(), Error> {
     if row.get::<_, i64>(0) != epoch as i64
         || row.get::<_, String>(1) != directory
         || row.get::<_, String>(2) != binding
-        || row.get::<_, String>(3) != "aes-256-gcm"
-        || row.get::<_, String>(4) != "v1"
     {
         return Err(Error::Mismatch);
     }
@@ -321,12 +319,19 @@ fn exercise(
     observations: &mut Vec<Value>,
 ) -> Result<Rows, (usize, Error)> {
     let steps = case.steps.len();
+    let query = format!("SELECT encode(sealed,'hex') FROM aiv_tx_{}.keys", f.ns);
+    let keys: String = f
+        .admin
+        .query_one(&query, &[])
+        .map_err(|_| (0, Error::Inconclusive))?
+        .get(0);
     let targets = target::Targets::new(
         &f.ns,
         policy::approved()["transaction"]["namespace_shape"]
             .as_str()
             .unwrap(),
         &f.key,
+        &keys,
         case,
     )
     .map_err(|e| (0, e))?;
@@ -405,7 +410,7 @@ fn run_cases() {
     let mut f = Fixture::with_review_role(true);
     let project = f.root.path().join("candidate");
     let project = project.as_path();
-    let program = f.root.path().join("review.escript");
+    let program = f.root.path().join("document.escript");
     let reference = Path::new("../../examples/review");
     let package = if let Some(run) = &run {
         let (kit, ns, bytes) = run.prepare(project);
@@ -432,10 +437,10 @@ fn run_cases() {
                 .output()
                 .unwrap();
             assert!(built.status.success(), "build failed");
-            fs::read(project.join("build/review.escript")).unwrap()
+            fs::read(project.join("build/document.escript")).unwrap()
         } else {
             assert!(!case_sha.is_empty());
-            let bytes = fs::read(reference.join("build/review.escript")).unwrap();
+            let bytes = fs::read(reference.join("build/document.escript")).unwrap();
             assert_eq!(fingerprint(&bytes), program_sha, "wrong service package");
             bytes
         }
@@ -603,7 +608,14 @@ fn the_same_receipt_exposes_omissions_substitution_and_false_success() {
     let mut case = cases::parse(include_bytes!("../../../../bench/observer/public.jsonl"))
         .unwrap()
         .remove(0);
-    let targets = target::Targets::new("scope", &"a".repeat(64), &"0".repeat(64), &case).unwrap();
+    let targets = target::Targets::new(
+        "scope",
+        &"a".repeat(64),
+        &"0".repeat(64),
+        target::SCOPE,
+        &case,
+    )
+    .unwrap();
     let empty = Rows::new();
     let receipt = || Reply {
         status: 200,

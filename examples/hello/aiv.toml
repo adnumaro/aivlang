@@ -1,7 +1,1 @@
-edition = 1
 entry = "main"
-
-[modules.main]
-imports = ["aiv/console"]
-exports = ["main"]
-grants = ["Print"]

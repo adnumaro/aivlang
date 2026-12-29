@@ -1,7 +1,0 @@
-inc n = n + 1
-scale n k = n * k
-add n k = n + k
-label n =
-  n == 17 -> "ok"
-  _ -> "bad"
-main!Print = 3 |> inc scale(4) add(1) label ~p

@@ -1,6 +1,6 @@
 # What an independent compiler buys us
 
-**Aiv can now compile the same transfer into a BEAM application or a standalone native function.** One worker performed 170.16 million native calls per second, compared with 21.11 million for the same rules on BEAM. Handwritten Rust and C++ both exceeded 182 million. The comparison covers one pure integer operation on supplied state. Application throughput remains an open question.
+**Aiv can now compile the same transfer into a BEAM application or a standalone native function.** One worker performed 170.16 million native calls per second, compared with 21.11 million for the same rules on BEAM. Handwritten Rust and C++ both exceeded 182 million. The comparison covers one pure integer operation on supplied state. Application throughput remains an open question. The [freestanding Linux ARM64 experiment](arm64.md) is a separate output path for whole standalone programs and excludes transitions.
 
 ## What was built from scratch
 

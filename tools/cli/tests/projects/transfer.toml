@@ -1,0 +1,10 @@
+entry = "main"
+
+[modules.main]
+imports = ["inventory", "aiv/console"]
+calls = ["inventory.step"]
+exports = ["main"]
+grants = ["Print"]
+
+[modules.inventory]
+exports = ["step"]

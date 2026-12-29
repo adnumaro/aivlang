@@ -1,4 +1,0 @@
-[transitions."ledger.step"]
-balances = ["available", "reserved", "shipped", "returned"]
-metadata = ["version", "last_id", "last_op", "last_qty"]
-inputs = ["id", "expected", "op", "qty"]

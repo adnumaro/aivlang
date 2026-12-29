@@ -1,16 +1,7 @@
-pub opaque type Reviewed {
-  Reviewed(key: String, title: String)
-}
+Reviewed(key String, title String)
 
-// The sample chapter has already passed editorial review.
-pub pure sample() -> Reviewed {
-  Reviewed(key: "chapter:42:revision:7", title: "The Threshold")
-}
+sample = Reviewed(key: "chapter:42:revision:7", title: "The Threshold")
 
-pub pure key(item: Reviewed) -> String {
-  item.key
-}
+key item Reviewed = item.key
 
-pub pure title(item: Reviewed) -> String {
-  item.title
-}
+title item Reviewed = item.title

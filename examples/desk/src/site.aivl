@@ -1,0 +1,85 @@
+view page!Read<task> = case page
+  Home -> "A desk with tasks", tasks |> frame Ok
+  Desk(after) -> after |> task.list desk Ok
+  One(key) -> case task.get(key)
+    Ok(found) -> found |> one Ok
+    Error(Nil) -> Error(Nil)
+
+tasks = Nil |> Error Desk html.a("Go to your tasks") html.p
+
+desk page task.Listed =
+  form = html.form(Add(title: _, effort: 1, status: Open, notes: _), adding)
+  "Your tasks", [rows(page.items), more(page.next), html.h2("A new task"), form] |> frame
+
+rows items = case items
+  [] -> html.p("You have no tasks yet.")
+  _ -> items |> map(row) html.ul
+
+row found task.Found =
+  menu = html.popover(html.summary("More about " <> found.value.title), choices(found))
+  [html.a(One(found.key), found.value.title), html.text(stated(found.value.status)), menu] |> html.li
+
+choices found task.Found = case found.value.status
+  Open -> [html.a(One(found.key), "Change it"), finishing(found)]
+  Done -> [html.a(One(found.key), "Read it")]
+
+finishing found task.Found =
+  warning = html.p("After that nobody can change " <> found.value.title <> ".")
+  finish = html.button(Finish(key: found.key, status: Done), "Finish it")
+  html.summary("Finish this task"), [warning, html.close("Not yet"), finish] |> html.dialog
+
+stated status = case status
+  Open -> ""
+  Done -> ", done"
+
+more next = case next
+  Ok(after) -> after |> Ok Desk html.a("More tasks") html.p
+  Error(Nil) -> html.p("These are all.")
+
+one found task.Found = found.value.title, [noted(found.value.notes), ..open(found)] |> frame
+
+noted notes = case notes
+  Ok("") -> html.p("This task has no notes.")
+  Ok(text) -> html.p(text)
+  Error(Nil) -> html.p("Only the owner reads the notes.")
+
+open found task.Found = case found.value.status
+  Open ->
+    change = html.form(Change(key: found.key, title: found.value.title, effort: found.value.effort), changing)
+    [change, finishing(found)]
+  Done -> [html.p("This task is done, so nobody can change it.")]
+
+adding title effort _ notes = [html.input(title, "Title", []), html.number(effort, "Hours", []), html.textarea(notes, "Notes", []), html.submit("Add")]
+
+changing _ title effort = [html.input(title, "Title", []), html.number(effort, "Hours", []), html.submit("Save")]
+
+done act key page = case act
+  Add(..) -> html.done(One(task.key(key)), "Added.")
+  Change(..) -> html.done(page, "Saved.")
+  Finish(..) -> html.done(page, "Finished.")
+
+refused _ why _ = case why
+  Ok("invalid_task") -> html.wrong("effort", "At least one hour.")
+  Ok("bad_transition") -> html.refused("This task is done, so nobody can change it.")
+  _ -> html.refused("You may not do that.")
+
+say trouble _ = case trouble
+  Empty -> "Fill this in."
+  NoNumber -> "Write a whole number."
+  NoDay -> "Write a day."
+  NoChoice -> "Choose one."
+  Stale -> "Somebody changed this task. Here it is as it is now, with your text."
+  SentBefore -> "You have sent this form before, with something else in it. Look before you send it again."
+  Unknown -> "We do not know whether that was saved. Look before you send it again."
+
+enter _ = frame("Sign in", [])
+
+signing token = [html.password(token, "Your key", []), html.submit("Sign in")]
+
+frame title parts =
+  menu = html.nav("Site", html.a(Home, "The start"))
+  body = [html.h1(title), html.sign_in("This key is not known.", signing), ..parts]
+  leave = "Sign out" |> html.sign_out html.footer
+  Html(lang: "en", title, head: [], before: menu, main: body, after: leave)
+
+lost = "No page here", [html.p("No page of this site has this address."), tasks] |> frame

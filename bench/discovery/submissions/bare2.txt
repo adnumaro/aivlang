@@ -1,7 +1,0 @@
-route crate limits =
-  crate.length <= 0 || crate.width <= 0 || crate.height <= 0 || crate.mass <= 0 || limits.max_mass <= 0 || limits.max_side <= 0 || limits.max_girth <= 0 || limits.flat_edge <= 0 -> "invalid"
-  crate.mass > limits.max_mass -> "freight"
-  crate.length > limits.max_side || crate.width > limits.max_side || crate.height > limits.max_side || 2 * (crate.length + crate.width + crate.height - max(crate.length, max(crate.width, crate.height)) - min(crate.length, min(crate.width, crate.height))) > limits.max_girth -> "bulky"
-  crate.fragile -> "manual"
-  min(crate.length, min(crate.width, crate.height)) <= limits.flat_edge -> "flat"
-  _ -> "standard"

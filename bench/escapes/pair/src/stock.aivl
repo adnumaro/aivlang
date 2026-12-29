@@ -1,0 +1,9 @@
+move from to!Http<shop> =
+  result = shop.move(Place(from), Place(to), 3)
+  describe(result)
+
+describe result = case result
+  Answered(reply: Moved(id, ..), ..) -> id
+  Refused(..) -> "refused"
+  Unsent(_) -> "not sent"
+  Unknown(..) -> "unknown"

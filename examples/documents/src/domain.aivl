@@ -1,9 +1,9 @@
-pub type Sheet { Sheet(id: String, name: String) }
-pub type Flow { Flow(id: String, name: String) }
-pub type Node { Node(id: String, flow: String, speaker: Result(String, Nil), text: String) }
-pub type Connection { Connection(id: String, flow: String, source: String, source_port: String, target: String, target_port: String) }
-pub type Scene { Scene(id: String, name: String) }
-pub type Layer { Layer(id: String, scene: String) }
-pub type Pin { Pin(id: String, scene: String, layer: String, sheet: String, flow: String) }
-pub type Note { Note(id: String, text: String) }
-pub type Project { Project(title: String, sheets: List(Sheet), flows: List(Flow), nodes: List(Node), connections: List(Connection), scenes: List(Scene), layers: List(Layer), pins: List(Pin), notes: List(Note)) }
+Sheet(id String, name String)
+Flow(id String, name String)
+Node(id String, flow String, speaker Result(String, Nil), text String)
+Connection(id String, flow String, source String, source_port String, target String, target_port String)
+Scene(id String, name String)
+Layer(id String, scene String)
+Pin(id String, scene String, layer String, sheet String, flow String)
+Note(id String, text String)
+Project(title String, sheets List(Sheet), flows List(Flow), nodes List(Node), connections List(Connection), scenes List(Scene), layers List(Layer), pins List(Pin), notes List(Note))

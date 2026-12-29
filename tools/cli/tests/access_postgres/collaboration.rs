@@ -488,6 +488,31 @@ fn events_stream_presence_and_commits_reconnect_at_current_version_and_close_on_
     request(b, &f.member, "POST", ROOM, r#"{"cursor":null}"#, 403);
 }
 
+/// One person with a loop could take the streams of everybody.
+#[test]
+fn a_ninth_stream_of_a_token_ends_its_first_one() {
+    let f = Fixture::new();
+    let (project, _) = narrative(&f);
+    let host = f.start(&project);
+    let url = &host.address;
+    establish(&f, url, "a");
+    let open = |token: &str| {
+        let snapshot = presence(url, token, ROOM);
+        let mut stream = Events::open(url, token);
+        stream.expect(&snapshot);
+        (stream, snapshot)
+    };
+    let mut other = open(&f.editor);
+    let mut own: Vec<_> = (0..9).map(|_| open(&f.member)).collect();
+    own.remove(0).0.expect_closed();
+    let update = edit("say", 2, "c", json!({"text":"Welcome aboard"}));
+    assert_eq!(change(url, &f.editor, &update, 200)["version"], 3);
+    for (stream, snapshot) in own.iter_mut().chain([&mut other]) {
+        snapshot["version"] = json!(3);
+        stream.expect(snapshot);
+    }
+}
+
 #[test]
 fn recreating_a_room_clears_its_roster_and_closes_the_previous_stream() {
     recreate_room(false)

@@ -4,7 +4,7 @@
 
 ## Product test · from a brief to a running application
 
-The [brief](../../bench/workflow/brief.md) asks for a publishing application with project isolation, revocable editors, replayable request IDs, mutable graphs and immutable publication snapshots. A separate agent implemented the [reference](../../bench/workflow/oracle.py) from the brief. The runner compared five fields after **every one of 15,203 events** across 70 batches. These included 7,683 successful mutations, 5,102 rejected requests, 1,213 retries and 1,205 public reads. The application stores everything in memory.
+The [brief](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/workflow/brief.md) asks for a publishing application with project isolation, revocable editors, replayable request IDs, mutable graphs and immutable publication snapshots. A separate agent implemented the [reference](../../bench/workflow/oracle.py) from the brief. The runner compared five fields after **every one of 15,203 events** across 70 batches. These included 7,683 successful mutations, 5,102 rejected requests, 1,213 retries and 1,205 public reads. The application stores everything in memory.
 
 | Language | Attempts | Accepted source tokens | All submitted tokens | Long path, ms | 200 projects, ms |
 |---|---:|---:|---:|---:|---:|
@@ -15,7 +15,7 @@ The [brief](../../bench/workflow/brief.md) asks for a publishing application wit
 | Go | 1 | 737 | 737 | 0.58 | 0.17 |
 | C++ | 1 | 725 | 725 | 0.68 | 0.19 |
 
-The two rightmost columns time **2,000 events per batch**. Each value is the median of 33 samples across three processes after warmup. Timing excludes compilation, startup, fixture preparation, transport and verification. Every timed call returned the expected observations. The [raw attempt record](../../bench/workflow/results.json), [timing series](../../bench/workflow/speed.json) and [workloads](../../bench/workflow/speed.md) distinguish code quality from execution speed.
+The two rightmost columns time **2,000 events per batch**. Each value is the median of 33 samples across three processes after warmup. Timing excludes compilation, startup, fixture preparation, transport and verification. Every timed call returned the expected observations. The [raw attempt record](../../bench/workflow/results.json), [timing series](../../bench/workflow/speed.json) and [workloads](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/workflow/speed.md) distinguish code quality from execution speed.
 
 **Why was Aiv slow?** The submitted solution scanned a growing list of past grants and successful requests. The Gleam submission maintained indexes. Compiling the first algorithm with Gleam still took 17.94 ms on the long path. Compiling the second with Aiv took 2.24 ms. Both were valid. The requirements imposed no response-time budget. A compiler cannot infer the expected traffic, workload or retention policy from the data types.
 
@@ -34,7 +34,7 @@ Aiv's median submission was **27% shorter** than the first accepted Aiv solution
 
 ## Simpler programs · cost and iteration
 
-The [shared requirements](../../bench/prompts/base.md) cover a delivery fee and an inventory ledger with five operations, ordering rules, version checks, retries and conservation of stock. The [change](../../bench/prompts/change.md) adds direct shipment in bundles of three. All six accepted implementations passed 3,000 fee cases, 9,000 base ledger cases and 9,900 extended ledger cases, including reruns of earlier inputs. Every agent completed the change in one submission.
+The [shared requirements](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/prompts/base.md) cover a delivery fee and an inventory ledger with five operations, ordering rules, version checks, retries and conservation of stock. The [change](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/prompts/change.md) adds direct shipment in bundles of three. All six accepted implementations passed 3,000 fee cases, 9,000 base ledger cases and 9,900 extended ledger cases, including reruns of earlier inputs. Every agent completed the change in one submission.
 
 | Language | Fee attempts | Fee tokens | Ledger tokens | Changed ledger tokens | Total submitted | Lines added / removed |
 |---|---:|---:|---:|---:|---:|---:|
@@ -102,7 +102,7 @@ Two additional local application trials used private reference code and syntheti
 
 ## How to reproduce and what to decide next
 
-See [tool versions and replay commands](../../bench/README.md). Run `just bench-check` for correctness and `just bench-run /tmp/aiv-fresh-run` for fresh timings. The public submissions, prompts, reference programs and timing series are embedded in this guide.
+See [tool versions and replay commands](../../bench/README.md). At the tag of dev.11, run `just bench-check` for correctness and `just bench-run /tmp/aiv-fresh-run` for fresh timings. The public submissions, prompts, reference programs and timing series are embedded in this guide.
 
 The design follows [Anthropic's distinction between transcripts and outcomes](https://www.anthropic.com/research/demystifying-evals-for-ai-agents), [OpenAI's use of shared outcome checks across languages](https://openai.com/index/low-resource-programming-languages/) and [DeepMind's evaluation of generated programs on tests](https://deepmind.google/blog/competitive-programming-with-alphacode/). [OpenAI's review of public benchmarks](https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/) motivates checking ambiguous cases and avoiding reuse of exposed tasks as hidden evaluation. No provider scores were imported. No cross-provider model comparison was performed.
 

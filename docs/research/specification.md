@@ -46,7 +46,7 @@ The [generator](../../tools/cli/src/derive.rs) reads the structured choices and 
 main next = next.title != "" && next.content != ""
 ```
 
-This rule rejects empty strings. A title containing only spaces passes it. If the requirement means a visible title, add that case before accepting the service. The [checked-in rule](../../examples/review/src/review.aivl) uses a three-argument transaction vote. The [HTTP tests](../../tools/cli/tests/access_postgres.rs) generate, verify and deploy the predicate version.
+This rule rejects empty strings. A title containing only spaces passes it. If the requirement means a visible title, add that case before accepting the service. The [checked-in rule](../../examples/review/src/document.aivl) uses a three-argument transaction vote. The [HTTP tests](../../tools/cli/tests/access_postgres.rs) generate, verify and deploy the predicate version.
 
 Compare four identities before changing anything. The approved `revision` pins the interpretation for generation. The `artifact` identifies the generated service. The `access.policy` digest binds the operator directory to the access contract. The `history` fingerprint identifies the compatible storage shape. A draft's numeric `version` is local to its record.
 
@@ -90,7 +90,7 @@ For **three approvals on future publications**, the preview gives the smallest d
 
 ## Observe the effects independently
 
-Run the public checks against a disposable PostgreSQL 19 database using the driver and `AIV_TEST_DATABASE_URL` described in [the access chapter](access.md). The tests create their own roles and schemas.
+Run the public checks against a disposable PostgreSQL 19 database using the server Kit and `AIV_TEST_DATABASE_URL` described in [the access chapter](access.md). The tests create their own roles and schemas.
 
 ```sh
 cargo test --locked --test advice --test access_postgres --test dispatch

@@ -11,20 +11,22 @@
       "title": "member"
     },
     "receipts": "same_actor",
+    "request_ids": "per_actor_and_record",
     "sql_plaintext": ["status"],
     "vote": "decision",
     "write": "owner",
     "writer": "sealed_per_revision"
   },
-  "effects": {"review.main": []},
-  "entry": "review",
+  "effects": {"document.main": []},
+  "entry": "document",
   "modules": {
-    "domain": {"exports": [], "grants": [], "imports": []},
-    "review": {
+    "document": {
+      "calls": [],
       "exports": ["main"],
       "grants": [],
       "imports": ["aiv/protocol", "domain"]
-    }
+    },
+    "domain": {"calls": [], "exports": [], "grants": [], "imports": []}
   },
   "ok": true,
   "storage": {

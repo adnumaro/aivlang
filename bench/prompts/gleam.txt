@@ -1,1 +1,0 @@
-Gleam. Files fee.gleam and ledger.gleam. Use pub fn fee(km: Int, items: Int, priority: Int) -> Int { ... } and pub fn step(state: #(Int, Int, Int, Int, Int, Int, Int, Int), id: Int, expected: Int, op: Int, qty: Int) -> #(Int, Int, Int, Int, Int, Int, Int, Int, Int) { ... }. Private fn helpers allowed, no imports.

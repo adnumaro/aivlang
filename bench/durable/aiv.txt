@@ -1,1 +1,0 @@
-Write allocation.aivl using Aiv (Gleam expressions, pub pure). Only export pub pure decide(stock: Int, amount: Int) -> Result(Int, Int). No imports or effects.

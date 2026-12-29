@@ -1,0 +1,60 @@
+{
+  "starts": [["ada", "shop=main"], ["oto", "shop=other"]],
+  "fill": [
+    ["ada", "PUT", "/shops/main", {"value": {"name": "Tea", "open": true}}],
+    ["ada", "POST", "/shops/main/people", {"person": "eve", "role": "editor"}],
+    ["ada", "POST", "/shops/main/people", {"person": "mia", "role": "member"}],
+    ["oto", "PUT", "/shops/other", {"value": {"name": "Coffee", "open": true}}],
+    ["eve", "POST", "/products", {"value": {"shop": "main", "name": "Green", "price": 5, "cost": 1, "sale": "Selling"}}, "product/green"],
+    ["eve", "POST", "/products", {"value": {"shop": "main", "name": "Black", "price": 7, "cost": 1, "sale": "Selling"}}, "product/black"],
+    ["oto", "POST", "/products", {"value": {"shop": "other", "name": "Mocha", "price": 9, "cost": 1, "sale": "Selling"}}, "product/mocha"],
+    ["oto", "POST", "/carts", {"input": {"shop": "main"}}, "cart/oto"],
+    ["oto", "POST", "/carts/{cart/oto}/put", {"input": {"product": "{product/green}", "count": 2}}],
+    ["oto", "POST", "/orders", {"input": {"cart": "{cart/oto}"}}, "order/oto"],
+    ["zoe", "POST", "/carts", {"input": {"shop": "main"}}, "cart/zoe"],
+    ["zoe", "POST", "/carts/{cart/zoe}/put", {"input": {"product": "{product/black}", "count": 1}}]
+  ],
+  "data": [
+    {"what": "a field that only the staff reads", "seen_by": ["eve"], "seen": ["eve", "/products/{product/green}"],
+     "one": [["eve", "PUT", "/products/{product/green}", {"value": {"shop": "main", "name": "Green", "price": 5, "cost": 2, "sale": "Selling"}}]],
+     "other": [["eve", "PUT", "/products/{product/green}", {"value": {"shop": "main", "name": "Green", "price": 5, "cost": 90000, "sale": "Selling"}}]]},
+    {"what": "one more change of a field that only the staff reads", "seen_by": ["eve"], "seen": ["eve", "/products/{product/black}"],
+     "one": [["eve", "PUT", "/products/{product/black}", {"value": {"shop": "main", "name": "Black", "price": 7, "cost": 3, "sale": "Selling"}}]],
+     "other": [
+       ["eve", "PUT", "/products/{product/black}", {"value": {"shop": "main", "name": "Black", "price": 7, "cost": 2, "sale": "Selling"}}],
+       ["eve", "PUT", "/products/{product/black}", {"value": {"shop": "main", "name": "Black", "price": 7, "cost": 3, "sale": "Selling"}}]]},
+    {"what": "an order that is there or not", "seen_by": ["eve"], "seen": ["zoe", "/orders/{order/zoe}"],
+     "other": [["zoe", "POST", "/orders", {"input": {"cart": "{cart/zoe}"}}, "order/zoe"]]},
+    {"what": "a cart that is there or not", "seen": ["ada", "/carts/{cart/ada}"],
+     "other": [["ada", "POST", "/carts", {"input": {"shop": "main"}}, "cart/ada"]]},
+    {"what": "how many orders lie between two others", "seen_by": ["eve"], "seen": ["zoe", "/orders"],
+     "one": [["zoe", "POST", "/orders", {"input": {"cart": "{cart/zoe}"}}, "order/first"]],
+     "other": [
+       ["zoe", "POST", "/orders", {"input": {"cart": "{cart/zoe}"}}, "order/first"],
+       ["zoe", "POST", "/orders", {"input": {"cart": "{cart/zoe}"}}, "order/second"],
+       ["zoe", "POST", "/orders", {"input": {"cart": "{cart/zoe}"}}, "order/third"]]},
+    {"what": "a role of somebody else", "seen": ["ada", "/shops/main/people"],
+     "other": [["ada", "POST", "/shops/main/people", {"person": "zoe", "role": "member"}]]},
+    {"what": "an old version",
+     "one": [
+       ["eve", "POST", "/products", {"value": {"shop": "main", "name": "Red", "price": 3, "cost": 1, "sale": "Selling"}}, "product/red"],
+       ["eve", "PUT", "/products/{product/red}", {"value": {"shop": "main", "name": "Red", "price": 4, "cost": 1, "sale": "Selling"}}]],
+     "other": [
+       ["eve", "POST", "/products", {"value": {"shop": "main", "name": "Nobody may see this name", "price": 900, "cost": 800, "sale": "SoldOut"}}, "product/red"],
+       ["eve", "PUT", "/products/{product/red}", {"value": {"shop": "main", "name": "Red", "price": 4, "cost": 1, "sale": "Selling"}}]]}
+  ],
+  "then": [
+    ["oto", "POST", "/orders", {"input": {"cart": "{cart/oto}"}}, "order/later"]
+  ],
+  "asks": [
+    ["PUT", "/shops/{shop}", {"value": {"name": "Teas", "open": true}}],
+    ["PUT", "/products/{product}", {"value": {"shop": "main", "name": "Better", "price": 6, "cost": 2, "sale": "Selling"}}],
+    ["POST", "/products", {"value": {"shop": "{shop}", "name": "New", "price": 6, "cost": 2, "sale": "Selling"}}],
+    ["POST", "/carts", {"input": {"shop": "{shop}"}}],
+    ["POST", "/carts/{cart}/put", {"input": {"product": "{product}", "count": 3}}],
+    ["POST", "/carts/{cart}/drop", {"input": {"product": "{product}"}}],
+    ["POST", "/orders", {"input": {"cart": "{cart}"}}],
+    ["POST", "/orders/{order}/send", {"input": null}],
+    ["POST", "/orders/{order}/cancel", {"input": null}]
+  ]
+}

@@ -1,0 +1,330 @@
+[
+  {
+    "id": "module-boundaries",
+    "title": "Call an exported function",
+    "intro": "The routes module exports two helpers. The main module imports routes and has permission to call just one helper.",
+    "source": "main!Print = \"Lima\" |> routes.label print\n",
+    "output": "To Lima",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "src/routes.aivl": "label city = \"To \" <> city\ncode city = \"[\" <> city <> \"]\"\nhidden city = \"Private \" <> city\n",
+      "contracts.sh": "aivk form modules/main exports=main imports=routes,aiv/console calls=routes.label grants=Print\naivk form modules/routes exports=label,code\n"
+    },
+    "lines": [
+      [
+        "routes.label",
+        "The module name comes from its file under src/. Use a dot before the exported function name."
+      ],
+      [
+        "exports",
+        "The routes module also exposes code. Its hidden helper stays private."
+      ],
+      [
+        "calls",
+        "Only routes.label appears on the caller’s list. Exporting code does not grant main permission to call it."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "public-call",
+        "title": "Call a public helper",
+        "canonical": "\"Lima\" |> routes.label print",
+        "note": "The helper must be visible to this module and allowed at this call site.",
+        "variants": [
+          {
+            "code": "\"Lima\" |> routes.code print",
+            "kind": "rejected",
+            "note": "The function is public but missing from the caller’s list.",
+            "error": "A010"
+          },
+          {
+            "code": "\"Lima\" |> routes.hidden print",
+            "kind": "rejected",
+            "note": "The function exists but the routes module keeps it private.",
+            "error": "T001"
+          },
+          {
+            "code": "\"Lima\" |> label print",
+            "kind": "rejected",
+            "note": "A function of another module always keeps its module.",
+            "error": "T001"
+          },
+          {
+            "code": "print(routes.label(\"Lima\"))",
+            "kind": "corrected",
+            "note": "Two calls in a row are one pipe."
+          }
+        ]
+      },
+      {
+        "id": "public-exports",
+        "title": "Expose an operation",
+        "canonical": "exports=label,code",
+        "note": "Declare exports in the form of the module that defines the functions.",
+        "file": "contracts.sh",
+        "variants": [
+          {
+            "code": "exports=code",
+            "kind": "rejected",
+            "error": "A010"
+          },
+          {
+            "code": "exports=label,missing",
+            "kind": "rejected",
+            "error": "A006"
+          },
+          {
+            "code": "exports='label, code'",
+            "kind": "spacing"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "required-call",
+    "title": "Require a direct call",
+    "intro": "A policy can make one call mandatory. Here the entry must use sign directly. Even the same printed text fails the check if the call disappears.",
+    "source": "main!Print = \"Lima\" |> sign print\n\nsign city = \"To \" <> city\nindirect city = sign(city)\n",
+    "output": "To Lima",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console grants=Print main.via=main.sign\n"
+    },
+    "lines": [
+      [
+        "via",
+        "Write the name of the module too, also for a function of the same one."
+      ],
+      [
+        "sign",
+        "The checker looks for a direct call. It does not prove that the argument is correct or that all paths run the call."
+      ],
+      [
+        "indirect",
+        "Replacing sign with indirect would reach the same helper one call later. The entry would lose its required direct call."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "obligatory-call",
+        "title": "Keep the required call",
+        "canonical": "\"Lima\" |> sign print",
+        "note": "A call requirement examines the function body, even if a replacement would print the same message.",
+        "variants": [
+          {
+            "code": "print(\"To Lima\")",
+            "kind": "rejected",
+            "note": "The text is right, but the call is gone.",
+            "error": "D001"
+          },
+          {
+            "code": "\"Lima\" |> indirect print",
+            "kind": "rejected",
+            "note": "The call to sign is one step away.",
+            "error": "D001"
+          },
+          {
+            "code": "\"Quito\" |> sign print",
+            "kind": "different",
+            "note": "The required call remains but its input changes.",
+            "output": "To Quito"
+          }
+        ]
+      },
+      {
+        "id": "intent-via",
+        "title": "Name the required function",
+        "canonical": "main.via=main.sign",
+        "note": "Give the function with its module, under the name of the caller.",
+        "file": "contracts.sh",
+        "variants": [
+          {
+            "code": "main.via=sign",
+            "kind": "rejected",
+            "note": "The bare name is not enough, even for a function of the same module.",
+            "error": "U003"
+          },
+          {
+            "code": "main.via=main.indirect",
+            "kind": "rejected",
+            "error": "D001"
+          },
+          {
+            "code": "main.call=main.sign",
+            "kind": "rejected",
+            "error": "U002"
+          },
+          {
+            "code": "'main.via=main.sign'",
+            "kind": "spacing"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "scoped-resource",
+    "title": "Scope an effect to a store",
+    "intro": "Write a title and read it back in the same process. This console example uses the local BEAM store. It has no persistent database.",
+    "source": "main!Print,Read<pages>,Write<pages> =\n  key = pages.key(\"7\")\n  _ = pages.put(key,\"Map\")\n  key |> pages.get title print\n\ntitle result = case result\n  Ok(value) -> value\n  Error(Nil) -> \"missing\"\n",
+    "output": "Map",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/store/pages,aiv/store/users grants='Print,Read<pages>,Write<pages>'\n"
+    },
+    "lines": [
+      [
+        "Read<pages>",
+        "The effect row and grants identify one store. Importing users makes its key type available without authorizing writes there."
+      ],
+      [
+        "pages.key",
+        "A key belongs to a particular resource. The same text can identify a different item in another store."
+      ],
+      [
+        "pages.get",
+        "Match Ok(value) for a hit and Error(Nil) for a miss."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "resource-effect",
+        "title": "Scope a write",
+        "canonical": "main!Print,Read<pages>,Write<pages>",
+        "note": "Declare the write effect for the same resource that the operation changes.",
+        "variants": [
+          {
+            "code": "main!Print,Read<pages>",
+            "kind": "rejected",
+            "error": "E201"
+          },
+          {
+            "code": "main!Print,Read<pages>,Write",
+            "kind": "rejected",
+            "note": "An effect without a resource does not cover this store.",
+            "error": "E201"
+          },
+          {
+            "code": "main!Print,Read<pages>,Write<users>",
+            "kind": "rejected",
+            "error": "E201"
+          },
+          {
+            "code": "main!Print, Read<pages>, Write<pages>",
+            "kind": "spacing"
+          },
+          {
+            "code": "main!Print,Write<pages>,Read<pages>",
+            "kind": "corrected",
+            "note": "List the effects in alphabetical order."
+          }
+        ]
+      },
+      {
+        "id": "resource-key",
+        "title": "Use the right key type",
+        "canonical": "pages.put(key,\"Map\")",
+        "note": "The first input must be a pages key. A users key cannot identify a page.",
+        "variants": [
+          {
+            "code": "pages.put(\"7\",\"Map\")",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "\"7\" |> users.key pages.put(\"Map\")",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "\"8\" |> pages.key pages.put(\"Map\")",
+            "kind": "different",
+            "note": "The later read still looks up key 7.",
+            "output": "missing"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "view-generation",
+    "title": "Reject a late reply",
+    "intro": "Reopen generation 4 as generation 5. The same answer succeeds when the caller reports 5 and expires when the caller reports 4.",
+    "source": "main!Print = print(show(5) <> \" / \" <> show(4))\n\nshow current = case answer(4,current)\n  Ok(text) -> text\n  Error(Expired) -> \"expired\"\n\nanswer generation current =\n  old = protocol.open(\"screen\",generation)\n  fresh = protocol.reopen(old)\n  ticket = protocol.ask(fresh)\n  result = protocol.reply(fresh,ticket,current,\"applied\")\n  _ = protocol.close(fresh)\n  result\n",
+    "output": "applied / expired",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main,answer imports=aiv/console,aiv/protocol grants=Print\n"
+    },
+    "lines": [
+      [
+        "protocol.reopen",
+        "Opening the next generation invalidates the old view and any requests it issued."
+      ],
+      [
+        "protocol.ask",
+        "The request belongs to the new view. Reply consumes it, then close releases the view."
+      ],
+      [
+        "current",
+        "This example supplies both generations locally. A real caller must provide a trustworthy current generation. The check covers one invocation."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "open-request",
+        "title": "Request from a live view",
+        "canonical": "protocol.ask(fresh)",
+        "note": "Reopening invalidates old. Ask the view that will receive the reply.",
+        "variants": [
+          {
+            "code": "protocol.ask(old)",
+            "kind": "rejected",
+            "error": "L003"
+          },
+          {
+            "code": "protocol.ask(\"screen\")",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "protocol.ask( fresh )",
+            "kind": "spacing"
+          }
+        ]
+      },
+      {
+        "id": "reply-request",
+        "title": "Use a ticket once",
+        "canonical": "protocol.reply(fresh,ticket,current,\"applied\")",
+        "note": "A reply uses the issuing view and the request, then checks the supplied generation at runtime.",
+        "variants": [
+          {
+            "code": "protocol.reply(old,ticket,current,\"applied\")",
+            "kind": "rejected",
+            "error": "L003"
+          },
+          {
+            "code": "protocol.reply(fresh,ticket,current,\"applied\")\n  _ = case protocol.reply(fresh,ticket,current,\"again\")\n    Ok(_) -> Nil\n    Error(_) -> Nil",
+            "kind": "rejected",
+            "note": "The first reply consumed the request. The second use fails even though both outcomes are matched.",
+            "error": "L003"
+          },
+          {
+            "code": "protocol.reply(fresh,ticket,generation,\"applied\")",
+            "kind": "different",
+            "note": "Supplying the generation from before reopen causes both replies to expire.",
+            "output": "expired / expired"
+          },
+          {
+            "code": "protocol.reply(fresh,ticket,current,\"applied\")\n  other = protocol.reply(fresh,ticket,current,\"again\")",
+            "kind": "rejected",
+            "note": "An unused Result fails checking before the lifetime check can report the repeated request.",
+            "error": "T004"
+          }
+        ]
+      }
+    ]
+  }
+]

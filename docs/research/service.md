@@ -56,7 +56,7 @@ Fifteen HTTP operations ran three warmups and thirty timed samples each. The can
 
 ## Can an unfamiliar author implement a gate?
 
-Two separate GPT-6.3 Astra Ultra sessions received the [same product requirement](../../bench/service/brief.txt) and one generated instruction card each. They were instructed to use no other context and received no feedback before submission. The sessions were separate. An external sandbox did not enforce author isolation. Each answer was installed with `fill` and tested against an independent predicate.
+Two separate GPT-6.3 Astra Ultra sessions received the [same product requirement](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/service/brief.txt) and one generated instruction card each. They were instructed to use no other context and received no feedback before submission. The sessions were separate. An external sandbox did not enforce author isolation. Each answer was installed with `fill` and tested against an independent predicate.
 
 | Message tokens with o200k_base | Original card | Short card |
 |---|---:|---:|
@@ -70,13 +70,13 @@ The shorter format prints the imported spelling and its inferred signature once.
 
 The [replay](../../bench/service/check.py) runs 3,920 decisions per answer. The original grid is biased toward invalid inputs, so 800 additional cases cover every valid order size at equality, one short, one extra and disabled. Each answer committed 411 times, refused 209 shortages and 220 disabled requests, and rejected 3,080 malformed combinations.
 
-Three more fresh sessions received a separate [catalogue access task](../../bench/service/access/brief.txt). Each got the same product text and one card. The [replay](../../bench/service/access/replay.py) checks strict JSON types, expiry boundaries, stale grants and operation names against an independent predicate. All three first answers passed 2,555 cases each, with 1,236 permits. The checker ran before the stock Gleam build. The experiment used fresh contexts in the same workspace and one model family. Authors were instructed to read only the supplied file. The reference cases were public after the trial.
+Three more fresh sessions received a separate [catalogue access task](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/service/access/brief.txt). Each got the same product text and one card. The [replay](../../bench/service/access/replay.py) checks strict JSON types, expiry boundaries, stale grants and operation names against an independent predicate. All three first answers passed 2,555 cases each, with 1,236 permits. The checker ran before the stock Gleam build. The experiment used fresh contexts in the same workspace and one model family. Authors were instructed to read only the supplied file. The reference cases were public after the trial.
 
 | First answer | Requirement | Card | Body | Visible total |
 |---|---:|---:|---:|---:|
-| [Aiv](../../bench/service/access/aiv-body.txt) | 134 | 315 | 352 | 801 |
-| [Gleam with policy](../../bench/service/access/gleam-body.txt) | 134 | 317 | 424 | 875 |
-| [Aiv with selected signatures](../../bench/service/access/selection-body.txt) | 134 | 197 | 334 | 665 |
+| [Aiv](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/service/access/aiv-body.txt) | 134 | 315 | 352 | 801 |
+| [Gleam with policy](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/service/access/gleam-body.txt) | 134 | 317 | 424 | 875 |
+| [Aiv with selected signatures](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/service/access/selection-body.txt) | 134 | 197 | 334 | 665 |
 
 For the third author the coordinator manually retained seven relevant JSON functions. The replay verifies that extraction against the compiler. Selection effort is excluded. It remains unknown whether the system can select a similarly useful subset without already knowing the solution. Across these two tasks, first-pass success shows that an unfamiliar author can use a small checked interface. It does not show that an agent can design and deliver this backend from a natural-language request in isolation.
 

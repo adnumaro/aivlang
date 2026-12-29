@@ -1,0 +1,10 @@
+main = pick(3)
+
+pick units =
+  r = Error("bad")
+  units > 5 -> 0
+  _ -> settle(r)
+
+settle r = case r
+  Ok(n) -> n
+  Error(_) -> 1

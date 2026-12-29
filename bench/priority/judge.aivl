@@ -1,21 +1,22 @@
 main row =
-  let profile = row@profile("")
-  let active = row@a(False)
-  let b = row@b(False)
-  let vote = run(profile,row,b)
-  let earlier = projection.main(row)
-  #{profile: profile, vote: vote, model: oracle.main(row), compact: compact.main(row),
-    clean: run("prior",earlier,earlier@b(False)), flawed: run("flawed",earlier,earlier@b(False)),
-    clean_anchor: prior.offer(1,1,True,1,False) == 1,
-    flawed_anchor: flawed.offer(1,1,True,1,False) == 1,
-    same: !active || !b || vote == run(profile,row,False),
-    priority: !active || !b || vote != 2}
+  profile = row@profile("")
+  active = row@a(False)
+  b = row@b(False)
+  vote = run(profile,row,b)
+  earlier = projection.main(row)
+  clean = run("prior",earlier,earlier@b(False))
+  bad = run("flawed",earlier,earlier@b(False))
+  same = !active || !b || vote == run(profile,row,False)
+  first = !active || !b || vote != 2
+  clean_anchor = prior.offer(1,1,True,1,False) == 1
+  flawed_anchor = flawed.offer(1,1,True,1,False) == 1
+  #{profile: profile, vote: vote, model: oracle.main(row), compact: compact.main(row), clean: clean, flawed: bad, clean_anchor: clean_anchor, flawed_anchor: flawed_anchor, same: same, priority: first}
 
 run profile row b =
-  let f = row@free(0)
-  let x = row@first(0)
-  let a = row@a(False)
-  let y = row@second(0)
+  f = row@free(0)
+  x = row@first(0)
+  a = row@a(False)
+  y = row@second(0)
   case profile
     "prior" -> prior.offer(f,x,a,y,b)
     "flawed" -> flawed.offer(f,x,a,y,b)

@@ -1,13 +1,1 @@
-edition = 4
 entry = "main"
-
-[modules.main]
-exports = ["main", "allowed"]
-imports = ["domain", "aiv/dict", "aiv/console"]
-grants = ["Print"]
-
-[modules.domain]
-exports = []
-
-[inputs]
-"main.allowed" = ["chapter:domain.Chapter", "policy:domain.Policy"]

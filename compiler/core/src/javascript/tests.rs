@@ -230,6 +230,7 @@ pub fn compile_js(src: &str, deps: Vec<(&str, &str, &str)>) -> String {
         stdlib_package,
         path: Utf8Path::new("src/module.gleam"),
         project_root: "project/root".into(),
+        kept: &Default::default(),
     });
 
     output.replace(
@@ -251,6 +252,7 @@ pub fn compile_js_with_source_map(src: &str, deps: Vec<(&str, &str, &str)>) -> (
         stdlib_package,
         path: Utf8Path::new("src/module.gleam"),
         project_root: "project/root".into(),
+        kept: &Default::default(),
     });
     let source_map = source_map.expect("source map should always be present");
 

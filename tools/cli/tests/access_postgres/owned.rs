@@ -1,22 +1,12 @@
 //! Exercise the private collection through independent listeners over one ledger.
 use super::*;
 
-const BASE: &str = "/tasks";
+const BASE: &str = "/projects";
 
 pub(super) fn project(f: &Fixture) -> (PathBuf, Value) {
-    project_with_quota(f, 2)
+    related::deploy_narrative(f, 2)
 }
 
-fn project_with_quota(f: &Fixture, quota: u8) -> (PathBuf, Value) {
-    deploy_tasks(f, |root| {
-        let path = root.join("aiv.toml");
-        let text = fs::read_to_string(&path).unwrap().replace(
-            "[web]",
-            &format!("[web]\ncollection = true\nowned = {quota}"),
-        );
-        fs::write(path, text).unwrap();
-    })
-}
 
 pub(super) fn directory(f: &Fixture, policy: &Value) -> Value {
     let (a, b) = (secret(), secret());
@@ -28,7 +18,7 @@ pub(super) fn directory(f: &Fixture, policy: &Value) -> Value {
 }
 
 fn creation(id: &str) -> Value {
-    json!({"id":id,"value":{"title":"Private task","status":"Open","effort":9,"notes":PRIVATE}})
+    json!({"id":id,"value":related::seed()})
 }
 
 fn create(url: &str, token: &str, body: &Value, status: u16) -> Value {
@@ -119,14 +109,12 @@ fn two_hosts_serialize_retries_and_the_final_slot_per_owner() {
     assert!(!key.contains(grants["owners"][0].as_str().unwrap()));
     ledger(&mut f, 1, 1);
     let path = format!("{BASE}/{key}");
-    let query = format!("{path}/estimate");
     let mut done = creation("finish");
     done["version"] = json!(1);
-    done["value"]["status"] = json!("Done");
+    done["value"]["title"] = json!("Finished");
     let update = done.to_string();
     assert_eq!(request(b, &f.editor, "GET", BASE, "", 200), empty);
     request(b, &f.editor, "GET", &path, "", 403);
-    request(b, &f.editor, "POST", &query, CAPACITY, 403);
     request(b, &f.editor, "PUT", &path, &update, 403);
 
     // Reusing the exact same ID and body as another subject must create an
@@ -140,7 +128,7 @@ fn two_hosts_serialize_retries_and_the_final_slot_per_owner() {
     );
     request(a, &f.owner, "GET", &format!("{BASE}/{other_key}"), "", 403);
     let mut conflict = body.clone();
-    conflict["value"]["notes"] = json!("different");
+    conflict["value"]["title"] = json!("different");
     create(a, &f.owner, &conflict, 403);
     let mut reused = done.clone();
     reused["id"] = json!("shared");
@@ -186,15 +174,11 @@ fn two_hosts_serialize_retries_and_the_final_slot_per_owner() {
         request(a, &f.owner, "GET", &path, "", 200),
         json!({"key":key,"version":2,"value":done["value"]})
     );
-    assert_eq!(
-        request(a, &f.owner, "POST", &query, CAPACITY, 200),
-        json!({"key":key,"version":2,"value":{"completed":true,"days":0}})
-    );
     create(a, &f.owner, &creation("finish"), 403);
     let [last, _] = race(&f, a, b, "last", "overflow");
     assert_eq!(created(&last, "last", "02"), next);
     assert_eq!(
-        request(b, &f.owner, "GET", "/tasks?limit=1", "", 200),
+        request(b, &f.owner, "GET", "/projects?limit=1", "", 200),
         json!({"items":[{"key":key,"version":2}],"next":key})
     );
     assert_eq!(
@@ -217,7 +201,7 @@ fn two_hosts_serialize_retries_and_the_final_slot_per_owner() {
 #[test]
 fn maximum_quota_pages_across_decimal_boundaries_and_preserves_receipts() {
     let mut f = Fixture::new();
-    let (project, policy) = project_with_quota(&f, 64);
+    let (project, policy) = related::deploy_narrative(&f, 64);
     f.replace_directory(&directory(&f, &policy));
     f.activate(&project, 0);
     let host = f.start(&project);
@@ -340,7 +324,7 @@ fn no_implicit_owners_and_no_commit_or_receipt_after_revocation() {
         url,
         &f.owner,
         "POST",
-        "/tasks?limit=1",
+        "/projects?limit=1",
         &body.to_string(),
         400,
     );

@@ -1,0 +1,18 @@
+main!Print,Read,Write =
+  _ = print(cover)
+  _ = print(sums)
+  first = arrive()
+  second = arrive()
+  print(f"$first:d $second:d " <> state(second))
+
+cover = catalog.title <> " / " <> catalog.title
+sums =
+  a = prices.inside
+  b = prices.named
+  c = prices.passed
+  f"$a:d $b:d $c:d"
+arrive!Read,Write = visits.visit()
+state seen!Read = case visits.full()
+  True -> full(seen, visits.limit)
+  False -> "open"
+full seen most = f"full at $seen:d of $most:d"

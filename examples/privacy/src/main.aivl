@@ -1,1 +1,1 @@
-main viewer:privacy.Principal email:privacy.Email = privacy.reply(viewer,email)
+main viewer email = privacy.reply(viewer,email)

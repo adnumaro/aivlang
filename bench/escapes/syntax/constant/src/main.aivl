@@ -1,0 +1,5 @@
+main!Print = "guest" |> allow print
+admin = "root"
+allow name = case name
+  admin -> "admin"
+  _ -> "denied"

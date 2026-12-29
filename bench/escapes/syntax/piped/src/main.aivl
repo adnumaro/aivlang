@@ -1,0 +1,9 @@
+main!Print = [1, 2] |> sum show print
+
+show n = f"$n:d"
+
+add a b = a + b
+
+sum xs = case xs
+  [] -> 0
+  [x, ..rest] -> xs |> sum add(x)

@@ -1,0 +1,155 @@
+main = machine.store(machine.base,machine.base+16)
+
+mark = machine.load(machine.base)
+
+reset p =
+  p < machine.base+16 || p > mark || p % 8 != 0 -> halt(119)
+  _ -> machine.store(machine.base,p)
+
+alloc n =
+  p = mark
+  n < 0 || n > machine.base+134217728-p -> full
+  _ -> reserve(p,(n+7)/8*8)
+
+reserve p n =
+  _ = machine.store(machine.base,p+n)
+  p
+
+full = stop("Out of memory. An Aiv process on ARM64 can hold 128 MiB.\n",120)
+
+overflow = stop("A number got too large. An Int on ARM64 has 64 bits.\n",123)
+
+stop note code =
+  _ = say(note)
+  halt(code)
+
+halt code = machine.sys(94,code,0,0,0,0,0)
+
+copy dst src n =
+  _ = case dst > src && dst < src+n
+    True -> backwards(dst,src,n)
+    False -> forwards(dst,src,n)
+  dst
+
+forwards dst src n =
+  n >= 8 -> move_word(dst,src,n)
+  n > 0 -> move_byte(dst,src,n)
+  _ -> dst
+
+move_word dst src n =
+  _ = machine.store(dst,machine.load(src))
+  forwards(dst+8,src+8,n-8)
+
+move_byte dst src n =
+  _ = machine.put(dst,machine.byte(src))
+  forwards(dst+1,src+1,n-1)
+
+backwards dst src n =
+  n == 0 -> dst
+  _ -> previous(dst,src,n-1)
+
+previous dst src n =
+  _ = machine.put(dst+n,machine.byte(src+n))
+  backwards(dst,src,n)
+
+join left right =
+  a = machine.ptr(left)
+  b = machine.ptr(right)
+  x = machine.load(a)
+  y = machine.load(b)
+  p = alloc(9+x+y)
+  fill(p,a,b,x,y)
+
+fill p a b x y =
+  _ = machine.store(p,x+y)
+  _ = copy(p+8,a+8,x)
+  _ = copy(p+8+x,b+8,y)
+  _ = machine.put(p+8+x+y,0)
+  machine.str(p)
+
+length p = count(p,0)
+
+count p n =
+  p == 0 -> n
+  _ -> count(machine.load(p+8),n+1)
+
+println s =
+  p = machine.ptr(s)
+  _ = write(p+8,machine.load(p))
+  _ = write(machine.ptr("\n")+8,1)
+  0
+
+write p n =
+  n <= 0 -> 0
+  _ -> advance(p,n,machine.sys(64,1,p,n,0,0,0))
+
+advance p n written =
+  written == 0-4 -> write(p,n)
+  written == 0-32 -> halt(141)
+  written <= 0 -> halt(121)
+  _ -> write(p+written,n-written)
+
+open value name =
+  before = machine.load(machine.base+8)
+  _ = case before
+    0 -> 0
+    _ -> machine.store(before+16,value)
+  machine.load(value) != 0 -> needs_itself(value)
+  _ -> begin(value,name,before)
+
+begin value name before =
+  _ = machine.store(value,name)
+  _ = machine.store(value+8,before)
+  machine.store(machine.base+8,value)
+
+close value =
+  _ = machine.store(value,0)
+  machine.store(machine.base+8,machine.load(value+8))
+
+needs_itself first =
+  next = machine.load(first+16)
+  bare = in_main(first,first)
+  next == first -> say_last(first,bare," needs itself, so it cannot be computed. Remove this use.\n")
+  machine.load(next+16) == first -> say_each(first,first,bare,", so neither can be computed. Remove one of these uses.\n")
+  _ -> say_each(first,first,bare,", so none of them can be computed. Remove one of these uses.\n")
+
+say_last value bare end_text =
+  _ = say_name(value,bare)
+  _ = say(end_text)
+  halt(117)
+
+say_each first value bare end_text =
+  next = machine.load(value+16)
+  _ = say_name(value,bare)
+  _ = say(" needs ")
+  next == first -> say_last(first,bare,end_text)
+  _ -> say_more(first,next,bare,end_text)
+
+say_more first next bare end_text =
+  _ = say_name(next,bare)
+  _ = case machine.load(next+16) == first
+    True -> say(", and ")
+    False -> say(", ")
+  say_each(first,next,bare,end_text)
+
+say text =
+  p = machine.ptr(text)
+  say_bytes(p+8,machine.load(p))
+
+say_name value bare =
+  p = machine.load(value)
+  bare -> say_bytes(p+13,machine.load(p) - 5)
+  _ -> say_bytes(p+8,machine.load(p))
+
+say_bytes p n =
+  written = machine.sys(64,2,p,n,0,0,0)
+  written == 0-4 -> say_bytes(p,n)
+  written > 0 && written < n -> say_bytes(p+written,n-written)
+  _ -> 0
+
+in_main first value =
+  p = machine.load(value)
+  next = machine.load(value+16)
+  !(machine.byte(p+8) == 109 && machine.byte(p+9) == 97 && machine.byte(p+10) == 105 && machine.byte(p+11) == 110 && machine.byte(p+12) == 46) -> False
+  next == first -> True
+  _ -> in_main(first,next)

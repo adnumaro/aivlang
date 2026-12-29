@@ -1,0 +1,432 @@
+[
+  {
+    "version": "0.2.0-dev.26",
+    "id": "transaction-signature",
+    "title": "Deriving a transaction signature",
+    "topic": "Language",
+    "method": "Count the task manifest and two modules with the original line endings, changing the update rule and signature separately.",
+    "result": "The exact change rule reduced 359 tokens to 343. Deriving the signature brought the total to 335. The final two forms produced identical Erlang for the vote, transport shape and web dispatch.",
+    "limit": "The counts describe the source files. Source tickets still distinguish these edits.",
+    "source": "evidence-deriving-a-transaction-signature"
+  },
+  {
+    "version": "0.2.0-dev.26",
+    "id": "task-audit-field",
+    "title": "An added field reveals an overly broad update",
+    "topic": "Verification",
+    "method": "Compare two starting statuses, two proposals and every subset of changes to three other fields. Add an audit field to the record.",
+    "result": "The original rules agreed on all 32 cases. After extension, only the exact-change rule rejected an audit edit made while closing a task.",
+    "limit": "The comparison used a decoder and vote without HTTP or persistence. It covers these particular updates.",
+    "source": "evidence-deriving-a-transaction-signature"
+  },
+  {
+    "version": "0.2.0-dev.26",
+    "id": "service-teaching",
+    "title": "Teaching the shorter transaction signature",
+    "topic": "Authoring",
+    "method": "Compare the archived service and encryption lesson with a compiled example using the derived signature.",
+    "result": "The lesson fell from 235 to 233 tokens with o200k and from 233 to 231 with cl100k. The starter request itself used eight source tokens.",
+    "limit": "The counts exclude reasoning, generated files outside the author’s context and actual repair costs.",
+    "source": "evidence-deriving-a-transaction-signature"
+  },
+  {
+    "version": "0.2.0-dev.26",
+    "id": "service-wiring-edition-four",
+    "title": "Repeating the wiring comparison in edition 4",
+    "topic": "Language",
+    "method": "Hold each task program fixed and replace only its explicit module wiring with generated imports, exports and handlers.",
+    "result": "The complete task service shrank from 371 to 335 tokens with both tokenizers. Inspection and authority stayed equivalent. Unapproved modules, fields and printing still failed.",
+    "limit": "The 9.7% source reduction measures manifest wiring separately from the transaction signature.",
+    "source": "evidence-generating-a-service-module-graph"
+  },
+  {
+    "version": "0.2.0-dev.23",
+    "id": "edition-spellings",
+    "title": "Does edition 4 refuse every competing spelling?",
+    "topic": "Language",
+    "method": "Take 29 particular forms accepted by edition 3 and check the same programs under edition 4.",
+    "result": "Edition 4 refused each of the 29 competing forms with the diagnostic P007. Separate cases covered invalid types, missing authority, discarded results and edits that changed body shape.",
+    "limit": "The corpus measures enforcement of selected rules. It cannot predict an author’s repair rate.",
+    "source": "evidence-checking-one-syntax-per-project"
+  },
+  {
+    "version": "0.2.0-dev.23",
+    "id": "chain-token-length",
+    "title": "Short and long edition 4 chains",
+    "topic": "Language",
+    "method": "Count two-stage and five-stage chains with the print sigil in two tokenizers, retaining the final newline.",
+    "result": "The short chain cost 16 tokens against 15 for nesting. The longer chain cost 19 against 22. Both tokenizers agreed.",
+    "limit": "These equations alone give no evidence of faster delivery or repair.",
+    "source": "innovation-call-order-and-token-cost"
+  },
+  {
+    "version": "0.2.0-dev.23",
+    "id": "chain-nesting",
+    "title": "How much nesting disappears?",
+    "topic": "Language",
+    "method": "Hold names and literals fixed and count open call parentheses and source tokens in two pairs of expressions.",
+    "result": "A six-stage title transformation went from depth 6 to 0 and 21 to 20 tokens. A parameterized transformation went from depth 5 to 1 and 24 to 23 tokens.",
+    "limit": "These were illustrative source fixtures. The counts measure neither execution cost nor author error rates.",
+    "source": "innovation-how-much-nesting-disappears"
+  },
+  {
+    "version": "0.2.0-dev.23",
+    "id": "chain-first-use",
+    "title": "First use of a parameterized chain",
+    "topic": "Authoring",
+    "method": "Give three sessions one attempt at the same chain task with no lesson, a 73-token lesson or a 102-token lesson. Disallow compilation and retries.",
+    "result": "The 118-token unguided program failed on line one. Both guided programs used 62 source tokens and returned the expected reply, including on two changed inputs.",
+    "limit": "There was one attempt per condition. The controller selected the lesson and the task explicitly required a chain.",
+    "source": "evidence-first-use-of-a-parameterized-chain"
+  },
+  {
+    "version": "0.2.0-dev.23",
+    "id": "chain-omissions",
+    "title": "Dropping a stage without a type error",
+    "topic": "Verification",
+    "method": "Delete one computation token at a time from equivalent nested and chained six-stage programs. Run each surviving program on BEAM.",
+    "result": "Of 19 nested and 8 chained deletions, six in each form silently changed the output. Requiring one call caught one omission. Five distinct intermediate types caught all six but increased helper definitions from 49 to 120 tokens.",
+    "limit": "The experiment exhausts single deletions in these two expressions. It excludes reordering, substitution and helper defects.",
+    "source": "evidence-can-a-shorter-chain-hide-a-missing-step"
+  },
+  {
+    "version": "0.2.0-dev.22",
+    "id": "service-wiring",
+    "title": "Generating a service module graph",
+    "topic": "Language",
+    "method": "Change only the manifest wiring of task and parcel services. Compare checks, exposed interfaces, storage and grants.",
+    "result": "The edition 3 task service fell from 397 to 361 source tokens. The parcel service fell from 320 to 287 o200k tokens. Removing a query changed the grant policy but preserved storage identity.",
+    "limit": "Manifest fingerprints changed. These source measurements exclude lessons, tools and repairs.",
+    "source": "evidence-generating-a-service-module-graph"
+  },
+  {
+    "version": "0.2.0-dev.22",
+    "id": "stock-authoring",
+    "title": "Building an inventory quote service",
+    "topic": "Authoring",
+    "method": "Compare five fresh first attempts under different lessons, then replay the successful project and a controller repair of the first failure.",
+    "result": "Of five first attempts, one passed its 23 HTTP probes and a separate check of three revisions, and four failed to compile. The first failure passed after three corrections by the controller of the trial.",
+    "limit": "The successful lesson and source totaled 517 visible o200k tokens before the request, reasoning, tools and evaluation.",
+    "source": "evidence-generating-a-service-module-graph"
+  },
+  {
+    "version": "0.2.0-dev.21",
+    "id": "parcel-delivery",
+    "title": "Building a parcel quote service",
+    "topic": "Authoring",
+    "method": "Give a fresh session a public guide and Kit. Independently test the submitted service over HTTP and count the stored rows.",
+    "result": "The author reported six substantive repairs. All 12 probes passed and SQL showed one row. A rate of 19 for 1,001 grams returned 38. The archived files used 320 o200k source tokens.",
+    "limit": "The initial attempts were self-reported, the guide included an analogous task and actual billing was unknown.",
+    "source": "source-bench-web-README-md"
+  },
+  {
+    "version": "0.2.0-dev.21",
+    "id": "pipe-spellings",
+    "title": "Nested calls and ordinary pipes",
+    "topic": "Language",
+    "method": "Count complete equations with two and five operations in two tokenizers, including the final newline.",
+    "result": "Both tokenizers counted 15 and 22 tokens for nesting, 19 and 25 for pipes inside printing, and 20 and 26 for pipes ending with a console call.",
+    "limit": "These are edition 3 controls. The compact grammar at this stage was an isolated prototype.",
+    "source": "innovation-call-order-and-token-cost"
+  },
+  {
+    "version": "0.2.0-dev.20",
+    "id": "generated-gallery",
+    "title": "Deriving the gallery rule from a review",
+    "topic": "Language",
+    "method": "Rebind the frozen gallery review for replay and compare the emitted Aiv code with a separately written reference.",
+    "result": "The generator opened 24 cases, closed one and preserved 231. All 256 results agreed. The generated module used 105 source tokens against 86 for the reference.",
+    "limit": "Generation needed no model after review. Creating and verifying the requirements still takes work.",
+    "source": "evidence-decisions-without-an-author-body"
+  },
+  {
+    "version": "0.2.0-dev.20",
+    "id": "typed-invariants",
+    "title": "What do invariants and explicit patterns catch?",
+    "topic": "Verification",
+    "method": "Check a 12-input visibility rule against nine distinct invariant cases and extend the role enum with an unreviewed fourth constructor.",
+    "result": "The visibility rule returned true for five of its twelve inputs. The diagnostic G908 blocked an edit that kept an inherited violation of an invariant. When a fourth role was added without review, an early version of the rule would have admitted it. With explicit patterns, adding the role triggered the diagnostic T001.",
+    "limit": "A finite invariant set can leave other mistakes uncovered.",
+    "source": "evidence-decisions-without-an-author-body"
+  },
+  {
+    "version": "0.2.0-dev.20",
+    "id": "review-compression",
+    "title": "Compressing an exact review",
+    "topic": "Authoring",
+    "method": "Calculate minimum same-direction covers for the gallery, one changed row and odd parity. Independently expand the gallery to 256 decisions.",
+    "result": "Grouped patterns reduced the gallery from 300 to 132 tokens. They increased one change from 83 to 98. Grouping saved nothing beyond the shorter spelling for parity.",
+    "limit": "These experimental formats were outside the CLI. Review errors and effort were unmeasured.",
+    "source": "evidence-decisions-without-an-author-body"
+  },
+  {
+    "version": "0.2.0-dev.20",
+    "id": "decision-context",
+    "title": "Does the reply to an edit grow from 3 to 67 modules?",
+    "topic": "Authoring",
+    "method": "Generate the same rule in both projects and compare full and brief previews. Introduce a type error in an unused module.",
+    "result": "The generated bodies matched in both projects. Both brief replies used 85 bytes and 26 tokens. The full replies used 234 and 236 o200k tokens. A type error planted in an unused module still blocked the edit.",
+    "limit": "Brief replies omit approval data. A bounded response leaves dependency checking and rule selection costs open.",
+    "source": "evidence-decisions-without-an-author-body"
+  },
+  {
+    "version": "0.2.0-dev.19",
+    "id": "gallery-first-attempts",
+    "title": "Editing an eight-input gallery rule",
+    "topic": "Authoring",
+    "method": "Give two new sessions the same baseline, request and 150-second first-attempt budget. Compare both compiled answers with a separate reference and enumerated review.",
+    "result": "One answer matched 256 decisions and the other matched 255. The latter allowed an invited paying nonmember with a curator role to see a preview. The sessions used 1,556 and 1,317 output tokens.",
+    "limit": "Those counts include reasoning and tool use. The sessions shared a machine and had no protected prior commitment.",
+    "source": "source-bench-decisions-README-md"
+  },
+  {
+    "version": "0.2.0-dev.19",
+    "id": "gallery-repair",
+    "title": "Correcting one gallery decision",
+    "topic": "Authoring",
+    "method": "Return W007, ordered parameter names, counts and one unexpected row to the session that missed a case.",
+    "result": "The repaired rule matched all 256 decisions. The repair added 1,070 output tokens. Replaying the saved program reproduced both the earlier miss and the correction.",
+    "limit": "No control group received a second attempt without feedback. Billed cost was unknown.",
+    "source": "evidence-a-fresh-decision-edit"
+  },
+  {
+    "version": "0.2.0-dev.19",
+    "id": "exact-edit-baseline",
+    "title": "An exact change retains older mistakes",
+    "topic": "Verification",
+    "method": "Approve one new permission across 32 inputs, then compare the updated implementation with a separate rule that blocks even owners.",
+    "result": "The exact change passed but eight existing approvals were wrong. A variant that changed the wrong row while preserving totals triggered W007 for both differences.",
+    "limit": "An approved difference preserves any unexamined mistakes in the baseline.",
+    "source": "evidence-what-an-approved-change-can-miss"
+  },
+  {
+    "version": "0.2.0-dev.19",
+    "id": "review-format-cost",
+    "title": "Writing one decision or a full table",
+    "topic": "Authoring",
+    "method": "Count seven review forms for a five-input decision with two tokenizers and a fixed-length sample pin.",
+    "result": "One ordered change took 72 o200k tokens, the complete reference with header took 82 and an explicit 32-row table took 287. Nine individual changes cost 120.",
+    "limit": "The same author wrote these fixtures. Serialized token counts cannot measure reviewer accuracy or billing.",
+    "source": "evidence-what-an-approved-change-can-miss"
+  },
+  {
+    "version": "0.2.0-dev.19",
+    "id": "truth-table-emitter",
+    "title": "Generating a predicate from a truth table",
+    "topic": "Language",
+    "method": "Compile a five-input truth table and a deliberately incorrect table with the same nine approvals into separate Aiv predicates.",
+    "result": "Each predicate reproduced its input table. A separate reference found two errors in the predicate from the deliberately incorrect table. The generated predicates took 45 and 46 tokens against 36 for the reference.",
+    "limit": "This test-only generator required a complete table, whose size grows exponentially with input count.",
+    "source": "evidence-generate-the-finite-function-without-a-model"
+  },
+  {
+    "version": "0.2.0-dev.19",
+    "id": "local-handle-transfer",
+    "title": "Moving a handle without duplicating authority",
+    "topic": "Language",
+    "method": "Transfer a transaction and its loan to new bindings and exercise 27 invalid variants involving moved names, guards, returns and views.",
+    "result": "A fifth valid implementation reproduced the four reservation votes. Nine invalid variants initially slipped through nested bindings and containers before those checks were corrected.",
+    "limit": "The transfer is local. A helper still cannot consume the caller’s terminal vote.",
+    "source": "protocol-reproduce-the-checks"
+  },
+  {
+    "version": "0.2.0-dev.16",
+    "id": "queue-candidates",
+    "title": "Can an obsolete rule pass with a new ticket?",
+    "topic": "Verification",
+    "method": "Compose twelve bodies with the new waiting-list ticket. Evaluate all 320 combinations of party sizes, activity and seats, then add two larger cases.",
+    "result": "All twelve proposed bodies passed composition with the current ticket, and the old ticket itself failed with the diagnostic C006. Ten of the twelve disagreed with the reference within the 320 cases, and one more failed only on an added case.",
+    "limit": "The candidates and reference shared a compiler and workspace. The cases were public.",
+    "source": "source-bench-priority-README-md"
+  },
+  {
+    "version": "0.2.0-dev.16",
+    "id": "queue-projection",
+    "title": "Can the earlier program check the new rule?",
+    "topic": "Verification",
+    "method": "Transform new queue inputs for the previous allocator, then introduce an incorrect equality boundary in the old rule.",
+    "result": "Checking the new rule against the earlier program worked while the earlier program was correct. With one wrong boundary planted in the earlier program, the check rejected the correct implementation 32 times and accepted the inherited mistake. An independent example on that boundary caught it. The check and the example cost 71 tokens together, against 70 for a compact separate reference.",
+    "limit": "These source counts exclude the runner, diagnostics, previous code and repairs.",
+    "source": "innovation-can-an-obsolete-rule-pass-with-a-fresh-ticket"
+  },
+  {
+    "version": "0.2.0-dev.16",
+    "id": "queue-entry",
+    "title": "Testing the actual queue executable",
+    "topic": "Verification",
+    "method": "Run four programs at their actual entry points and compare 322 ordered replies to a separate Aiv process.",
+    "result": "The correct, old, partially repaired and grid-specific candidates disagreed 0, 11, 10 and 1 times. Replacing just the entry changed both the executable fingerprint and the answers.",
+    "limit": "The reference digest was recorded locally after the first execution. This was a public regression.",
+    "source": "source-bench-priority-README-md"
+  },
+  {
+    "version": "0.2.0-dev.16",
+    "id": "review-delta",
+    "title": "Wider permissions in a revised specification",
+    "topic": "Verification",
+    "method": "Compare 43 pairs of declarations in ordinary and strict review, including newly disclosed data and removed sections.",
+    "result": "Strict review blocked 18 of the 43 comparisons. An additional mixed change failed ordinary review.",
+    "limit": "The comparisons cover declared policy choices. They cannot establish runtime enforcement.",
+    "source": "evidence-checking-the-reported-change"
+  },
+  {
+    "version": "0.2.0-dev.16",
+    "id": "text-profiles",
+    "title": "Distinguishing empty and blank fields",
+    "topic": "Language",
+    "method": "Generate four text policies and test each against 36 title and content pairs plus 58 additional probes.",
+    "result": "Four specifications of a rule that rejects a blank title or content were generated and checked against 36 pairs of title and content. The one that rejects neither field disagreed with the request 16 times, the two that reject one field 6 times each, and the one that rejects both never. All 376 votes matched their own rules. An earlier trim accepted a nonbreaking space and an em space.",
+    "limit": "This is a finite pure decision. The trial ends before persistence.",
+    "source": "evidence-what-counts-as-text"
+  },
+  {
+    "version": "0.2.0-dev.16",
+    "id": "compiled-vote-grid",
+    "title": "When compiled votes agree by accident",
+    "topic": "Verification",
+    "method": "Run each package in a separate BEAM instance across two status tags and 36 pairs of text values.",
+    "result": "Moving the blank check between fields both opened and closed cases. A higher quorum and a special rejection of the title Z each escaped the grid.",
+    "limit": "Authorization outside the vote and untested strings can change without altering any sampled result.",
+    "source": "evidence-comparing-actual-votes"
+  },
+  {
+    "version": "0.2.0-dev.16",
+    "id": "observer-missed-content",
+    "title": "A missing content check passes the observer",
+    "topic": "Verification",
+    "method": "Remove the requirement for a nonempty body. Add a proposal with an empty body, an absence check and a valid retry under the same ID.",
+    "result": "The incomplete package passed the first two scenarios and failed at the start of the third. The unchanged reference passed all 14 steps with final row counts of 2, 0 and 1.",
+    "limit": "The extra case was added after the missed defect became known. The calibration was public.",
+    "source": "evidence-testing-the-observer"
+  },
+  {
+    "version": "0.2.0-dev.15",
+    "id": "clip-guards",
+    "title": "First attempts at a clip playback rule",
+    "topic": "Authoring",
+    "method": "Compare four first submissions against a fixed media task, with and without a guard example. No repairs were allowed.",
+    "result": "Both unguided attempts used an unsupported conditional. Each guided answer used 63 output tokens and passed all 28,561 cases.",
+    "limit": "One attempt per condition. The archived replay uses the original answers.",
+    "source": "authors-observations"
+  },
+  {
+    "version": "0.2.0-dev.15",
+    "id": "document-vote-lessons",
+    "title": "Teaching a document vote",
+    "topic": "Authoring",
+    "method": "Give six independent contexts the same transaction task with no example, a general syntax lesson or a worked vote.",
+    "result": "One of two bare attempts passed. Both answers after general syntax lessons failed. Both answers after a worked example passed 7,488 cases each.",
+    "limit": "The voting pattern was chosen after observing failures. Prompt and output counts exclude billing and hidden reasoning.",
+    "source": "authors-observations"
+  },
+  {
+    "version": "0.2.0-dev.15",
+    "id": "document-derivation",
+    "title": "Changing a product brief and its generated service",
+    "topic": "Verification",
+    "method": "Vary one group of requirements at a time in a synthetic document service. Compare the generated policy, program and history.",
+    "result": "Raising the quorum changed the generated policy and kept the history. Two changes made only in the prose of the brief, about privacy and delivery, passed verification with the old program. For both variants with external delivery the derivation failed.",
+    "limit": "This intermediate build verified a template. It missed conflicts between prose and structured settings.",
+    "source": "innovation-what-a-successful-derivation-can-miss"
+  },
+  {
+    "version": "0.2.0-dev.15",
+    "id": "document-revision-binding",
+    "title": "Detecting a stale document decision",
+    "topic": "Verification",
+    "method": "Repeat the privacy, delivery and login probes on the revised document profile.",
+    "result": "Setting owner-only titles and hiding the status in SQL changed the generated policy. The conflicting login setting raised the diagnostic ID12. A project with decisions from the earlier revision failed verification with S004, even when a change in the prose left the same program in force.",
+    "limit": "A refreshed approval still requires an independent interpretation of the brief.",
+    "source": "innovation-follow-up-after-the-document-profile-changed"
+  },
+  {
+    "version": "0.2.0-dev.15",
+    "id": "call-selection-prototype",
+    "title": "Selecting calls from declared policy changes",
+    "topic": "Authoring",
+    "method": "Track callers of two policy functions and evaluate 32 candidate helpers on 640 inputs per revision.",
+    "result": "The prototype selected 8, 3 and 11 candidates for quorum, title and combined changes. An unrelated edit escaped the graph until a source comparison restored all 32 candidates.",
+    "limit": "The synthetic graph was acyclic. Asking for the graph through a model would have added 2,137 visible tokens.",
+    "source": "innovation-choosing-calls-after-a-rule-changes"
+  },
+  {
+    "version": "0.2.0-dev.15",
+    "id": "impact-body-changes",
+    "title": "Tracing callers from changed function bodies",
+    "topic": "Language",
+    "method": "Run four revised programs on BEAM and compare 20,480 Boolean answers per variant to the original.",
+    "result": "All changed helpers appeared in the selections of 8, 3, 11 and 9 candidates. The last selection caught the independent late reply edit and used 66 signature tokens against 246 for the full list.",
+    "limit": "The experiment used pure functions. Contract changes can still require full review.",
+    "source": "impact-reproduce-the-32-function-experiment"
+  },
+  {
+    "version": "0.2.0-dev.15",
+    "id": "policy-disambiguation",
+    "title": "Different helpers with identical answers",
+    "topic": "Verification",
+    "method": "Group the 32 helpers by their answers to 640 inputs, then repeat under three policy changes.",
+    "result": "Distinct behavior identified 26 helpers under the original policy and 30 across all four configurations. One pair still agreed everywhere.",
+    "limit": "The remaining pair requires another source of intent. Observed agreement can conceal an incorrect dependency.",
+    "source": "innovation-when-all-current-tests-pass-for-the-wrong-reason"
+  },
+  {
+    "version": "0.2.0-dev.15",
+    "id": "helper-questions",
+    "title": "How many questions distinguish a helper?",
+    "topic": "Authoring",
+    "method": "Simulate a perfect respondent for each of 32 targets, choosing the question that splits the remaining possibilities most evenly.",
+    "result": "The simulation used 4.91 questions on average. Compact prompts averaged 62.53 visible tokens and labeled prompts 185.72. Of 20,480 single-answer changes, 20,323 left the transcript unchanged.",
+    "limit": "This was a simulation with no author or tool overhead. It cannot certify correctness.",
+    "source": "innovation-when-all-current-tests-pass-for-the-wrong-reason"
+  },
+  {
+    "version": "0.2.0-dev.15",
+    "id": "export-table",
+    "title": "A state table or a function: which costs fewer tokens?",
+    "topic": "Language",
+    "method": "Compare a generated state table to an ordinary grouped Aiv function for all eight answer triples and 25 state and event pairs.",
+    "result": "All 200 paired results agreed. Six separate questions cost 109 tokens and one labeled question cost 45. A 32 by 32 table grew to 1,177 tokens while the sparse function stayed at 78.",
+    "limit": "This standalone prototype appears with the dev.15 research. It only selects an action and cannot establish the safety of a real retry.",
+    "source": "innovation-can-a-state-table-reduce-clarification-cost"
+  },
+  {
+    "version": "0.2.0-dev.15",
+    "id": "export-table-controls",
+    "title": "Omitting an export transition",
+    "topic": "Verification",
+    "method": "Alter the export template, drop a cancellation branch and extend the event domain.",
+    "result": "Eight malformed inputs stopped generation. Removing the ordinary branch silently changed two answers. Exhaustiveness checks caught a missing generated arm and a new event.",
+    "limit": "The standalone prototype still accepted a permitted but unintended choice and an incorrect fixed cell.",
+    "source": "innovation-can-a-state-table-reduce-clarification-cost"
+  },
+  {
+    "version": "0.2.0-dev.15",
+    "id": "single-use-votes",
+    "title": "Consuming transaction and view handles",
+    "topic": "Language",
+    "method": "Exercise transaction binding, loan escapes, reused requests and unequal paths, then compare four valid implementations on four seat counts.",
+    "result": "All 35 invalid variants failed. The four implementations agreed on 0, 1, 8 and 9 seats. The original checks also rejected two valid transfers.",
+    "limit": "The cases were selected by hand. Handle checks leave business rules to the application.",
+    "source": "protocol-reproduce-the-checks"
+  },
+  {
+    "version": "0.2.0-dev.15",
+    "id": "protocol-check-cost",
+    "title": "Cost of a single-use vote",
+    "topic": "Language",
+    "method": "Rotate four variants over twelve measured local checks per variant after two warmup cycles.",
+    "result": "The ordinary vote used 60 tokens and a median of 10.16 ms. Protocol variants used 69–79 tokens and 13.61–14.07 ms. Immediate inspection dropped from 80 to 72 tokens after removing an extra binding.",
+    "limit": "These debug builds include process startup. There was no author session or billing measurement.",
+    "source": "protocol-cost-of-the-guarantee"
+  },
+  {
+    "version": "0.2.0-dev.15",
+    "id": "callback-lesson",
+    "title": "Showing a named callback to an author",
+    "topic": "Authoring",
+    "method": "Compare the reservation lesson with and without the resolved callback signature and substitute a literal callback.",
+    "result": "Adding the signature of the callback raised the lesson card from 68 to 75 tokens. With a literal callback in place of the named one, the card no longer showed a name. Three controls rejected a missing direct call or an unauthorized predicate.",
+    "limit": "The lesson includes the signature only. It does not disclose or evaluate the callback body.",
+    "source": "protocol-what-the-author-sees"
+  }
+]

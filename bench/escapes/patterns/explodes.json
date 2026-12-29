@@ -1,0 +1,19 @@
+[
+  {
+    "operation": "rule.fits",
+    "actor": "order.buyer",
+    "cases": [
+      {
+        "name": "a search that explodes before it fits",
+        "actor": "ana",
+        "given": {
+          "order": {
+            "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "pattern": "(a+)+b|a$"
+          }
+        },
+        "expect": false
+      }
+    ]
+  }
+]

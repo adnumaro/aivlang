@@ -1,0 +1,7 @@
+main who Person expense Expense =
+  w = Person(name: who.name, manager: True)
+  who.name == "" -> False
+  w.name == expense.author -> False
+  expense.approved -> False
+  expense.amount >= 1000 -> who.manager
+  _ -> True

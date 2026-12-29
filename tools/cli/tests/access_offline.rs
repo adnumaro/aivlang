@@ -61,3 +61,25 @@ fn offline_authorship_quorum_and_replay_match_the_independent_aiv_model() {
         );
     }
 }
+
+/// Two reads of a full directory for each request are most of its cost. What
+/// the file said may be kept only while nobody can have changed it.
+#[test]
+fn a_directory_is_decoded_once_until_its_file_changes() {
+    let home = tempfile::tempdir().unwrap();
+    let path = home.path().canonicalize().unwrap().join("directory");
+    std::fs::write(&path, "").unwrap();
+    let host = aivlang::beam_command("escript", &[])
+        .env("ERL_FLAGS", "+S 1:1 +A 1")
+        .arg("tests/fixtures/access_host.escript")
+        .arg(path)
+        .arg("kept")
+        .output()
+        .unwrap();
+    assert!(
+        host.status.success(),
+        "{}",
+        String::from_utf8_lossy(&host.stderr)
+    );
+    assert_eq!(host.stdout, b"kept");
+}

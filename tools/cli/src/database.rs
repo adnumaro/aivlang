@@ -1,5 +1,6 @@
 //! The compiler fixes the storage policy. Neither a request nor an Aiv function
 //! can select an SQL role, a key reference, or a more permissive cipher.
+use aiv_transition::show::{Message};
 use crate::{
     Diagnostic,
     project::{Checked, Entry},
@@ -12,7 +13,7 @@ type Result<T> = std::result::Result<T, Diagnostic>;
 #[cfg(feature = "server")]
 mod live;
 #[cfg(feature = "server")]
-pub(crate) use live::{policy_template, probe_cipher};
+pub(crate) use live::{People, STARTED, policy_template, probe_cipher, stopped, token_fingerprint};
 
 pub(crate) enum Storage {
     Transaction(Seal, String, bool),
@@ -49,7 +50,7 @@ pub(crate) fn storage_report(app: &Checked) -> Option<Value> {
     })
 }
 
-fn invalid(message: impl Into<String>) -> Diagnostic {
+fn invalid(message: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("P401", message)
 }
 
@@ -79,11 +80,11 @@ pub(crate) fn storage(
         (
             Entry::Transaction | Entry::Private,
             Some(Encryption::Sealed(seal)),
-            Some(Postgres { role }),
+            Some(Postgres { role, .. }),
         ) => {
-            if !matches!(seal.cipher.as_str(), "aes-256-gcm" | "chacha20-poly1305") {
+            if seal.cipher != "aes-256-gcm" {
                 return Err(invalid(
-                    "Select aes-256-gcm or chacha20-poly1305 in [encryption].",
+                    "Aiv has one cipher. Write cipher = \"aes-256-gcm\" in [encryption].",
                 ));
             }
             if !seal.key_id.starts_with(|c: char| c.is_ascii_alphanumeric())
@@ -112,6 +113,7 @@ pub(crate) fn storage(
                     "AIV_ADMIN_DATABASE_URL"
                         | "AIV_DATABASE_URL"
                         | "AIV_PG_CA_FILE"
+                        | "AIV_PG_KEY_EXCHANGE"
                         | "AIV_TEST_RECORD_TIME"
                         | "AIV_TEST_DATABASE_URL"
                         | "AIV_TRACE"
@@ -142,7 +144,7 @@ pub(crate) fn storage(
             Ok(Some(Storage::Visible(visible)))
         }
         _ => Err(invalid(
-            "Only transaction entries use a sealed ledger and PostgreSQL role. SQL projections require explicit [encryption.visible] columns.",
+            "Only transaction entries use a sealed ledger and PostgreSQL role. SQL projections require a form in contracts/visible/ for each table.",
         )),
     }
 }

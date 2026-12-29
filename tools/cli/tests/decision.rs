@@ -1,5 +1,6 @@
 //! Public regression cases. A reviewer's input and the author ran under one
 //! test account. Pins here check drift, never independent approval.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 use tempfile::tempdir;
@@ -89,8 +90,8 @@ State = ["Open", "Shut"]
     assert_eq!(made["allowed"], 6);
     let source = fs::read_to_string(out.join("src/main.aivl")).unwrap();
     assert!(source.contains(" -> case "), "{source}");
-    assert!(source.contains("\n    domain."), "{source}");
-    assert!(!source.contains(['{', '}']), "{source}");
+    assert!(source.contains("\n    Shut -> "), "{source}");
+    assert!(!source.contains(['{', '}', ':', '.']), "{source}");
 }
 
 #[test]
@@ -125,7 +126,7 @@ fn pin_covers_obligations_bytes_and_the_checked_artifact() {
     check("--output", "G909");
     let main = out.join("src/main.aivl");
     let saved = fs::read_to_string(&main).unwrap();
-    assert!(saved.contains(" = case role\n  domain."), "{saved}");
+    assert!(saved.contains(" = case role\n  Guest ->"), "{saved}");
     fs::write(&main, format!("{saved}\n")).unwrap();
     check("--verify", "G911");
     fs::write(&main, saved).unwrap();
@@ -133,15 +134,9 @@ fn pin_covers_obligations_bytes_and_the_checked_artifact() {
     assert!(
         fs::read_to_string(&manifest)
             .unwrap()
-            .starts_with("edition = 4\n")
+            .starts_with("entry = \"main\"\n")
     );
-    fs::write(
-        &manifest,
-        fs::read_to_string(&manifest)
-            .unwrap()
-            .replace("[modules.main]", "[modules.main]\ngrants=['Print']"),
-    )
-    .unwrap();
+    projects::fill(&out, "modules/main", &["grants=Print"]);
     check("--verify", "G911");
 }
 
@@ -154,13 +149,8 @@ fn even_irrelevant_enums_require_review_when_the_domain_grows() {
         let out = dir.path().join(name);
         generate(&["decide", file], &out);
         let domain = out.join("src/domain.aivl");
-        fs::write(
-            &domain,
-            fs::read_to_string(&domain)
-                .unwrap()
-                .replace("Editor }", "Editor Reviewer }"),
-        )
-        .unwrap();
+        let types = fs::read_to_string(&domain).unwrap();
+        fs::write(&domain, format!("{} | Reviewer\n", types.trim_end())).unwrap();
         let err = run(&["check", path(&out), "--json"], "T001");
         assert!(err["message"].as_str().unwrap().contains("Reviewer"));
     }
@@ -209,12 +199,11 @@ fn review(root: &Path, op: &str, mut changes: Value, file: &Path) {
 fn synthesize_the_frozen_gallery_change_without_an_author_body() {
     let dir = tempdir().unwrap();
     let out = dir.path().join("candidate");
-    let root = Path::new("../../bench/decisions/old");
+    let root = Path::new("tests/fixtures/gallery");
     let file = dir.path().join("delta.json");
     let reference = dir.path().join("reference");
     let op = "main.visible";
-    let delta: Value =
-        serde_json::from_str(include_str!("../../../bench/decisions/review.json")).unwrap();
+    let delta: Value = serde_json::from_str(include_str!("fixtures/gallery/review.json")).unwrap();
     review(root, op, delta.clone(), &file);
     let result = generate(
         &["decide", op, "--from", path(root), "--expect", path(&file)],
@@ -239,11 +228,8 @@ fn synthesize_the_frozen_gallery_change_without_an_author_body() {
     assert_eq!(proof["newly_denied"], 1);
     fs::create_dir_all(reference.join("src")).unwrap();
     fs::copy(root.join("aiv.toml"), reference.join("aiv.toml")).unwrap();
-    fs::copy(
-        "../../bench/decisions/reference-first.aivl",
-        reference.join("src/main.aivl"),
-    )
-    .unwrap();
+    projects::copy(&root.join("contracts"), &reference.join("contracts"));
+    fs::copy(root.join("reference.aivl"), reference.join("src/main.aivl")).unwrap();
     let independent = run(
         &["witness", op, path(&out), "--against", path(&reference)],
         "",
@@ -270,15 +256,14 @@ fn mixed_inputs_preserve_neighbors_and_obligations_detect_inherited_errors() {
     let review_file = dir.path().join("delta.json");
     let op = "main.visible";
     fs::create_dir_all(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"),"edition=3\nentry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n").unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\ncalls=[]\n[modules.domain]\nexports=[]\n");
     fs::write(
         root.join("src/domain.aivl"),
-        "pub type Role { Guest Member Editor }\n",
+        "Role = Guest | Member | Editor\n",
     )
     .unwrap();
-    let neighbor = "private_helper s:String = s <> \"keep me\"\n";
-    let old =
-        format!("main = Nil\nvisible role:domain.Role owner:Bool paused:Bool = owner\n{neighbor}");
+    let neighbor = "private_helper s = s <> \"keep me\"\n";
+    let old = format!("main = Nil\nvisible role Role owner Bool paused Bool = owner\n{neighbor}");
     fs::write(root.join("src/main.aivl"), &old).unwrap();
     fs::write(root.join("unrelated.txt"), "do not copy").unwrap();
     review(
@@ -339,7 +324,7 @@ fn mixed_inputs_preserve_neighbors_and_obligations_detect_inherited_errors() {
     assert!(
         fs::read_to_string(out.join("src/main.aivl"))
             .unwrap()
-            .contains("case role {")
+            .contains("case role\n")
     );
     assert!(
         fs::read_to_string(out.join("src/main.aivl"))
@@ -371,11 +356,7 @@ fn no_op_preserves_bytes_and_simplification_keeps_inferred_types() {
     let file = dir.path().join("delta.json");
     let op = "main.visible";
     fs::create_dir_all(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "edition=4\nentry='main'\n[modules.main]\nexports=['main','visible']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main','visible']\n");
     let original = "main = Nil\nvisible owner paid = owner && paid\n";
     fs::write(root.join("src/main.aivl"), original).unwrap();
     let args = ["decide", op, "--from", path(&root), "--expect", path(&file)];
@@ -406,25 +387,22 @@ fn no_op_preserves_bytes_and_simplification_keeps_inferred_types() {
 
 #[test]
 fn match_returning_bare_parameters_keeps_their_inferred_boolean_type() {
+    // The generated case gives role its type, so the Kit leaves the header short.
+    check_boolean_match("", "Role = Guest | Editor", "role Role", "role", "Guest");
+}
+
+fn check_boolean_match(key: &str, domain: &str, role: &str, generated: &str, first: &str) {
     let dir = tempdir().unwrap();
     let root = dir.path().join("baseline");
     let out = dir.path().join("candidate");
     let file = dir.path().join("delta.json");
     let op = "main.visible";
     fs::create_dir_all(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "edition=4\nentry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n",
-    )
-    .unwrap();
-    fs::write(
-        root.join("src/domain.aivl"),
-        "pub type Role { Guest Editor }\n",
-    )
-    .unwrap();
+    projects::modules(&root, &format!("{key}entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\ncalls=[]\n[modules.domain]\nexports=[]\n"));
+    fs::write(root.join("src/domain.aivl"), format!("{domain}\n")).unwrap();
     fs::write(
         root.join("src/main.aivl"),
-        "main = Nil\nvisible role:domain.Role left right = left && right\n",
+        format!("main = Nil\nvisible {role} left right = left && right\n"),
     )
     .unwrap();
     review(
@@ -443,39 +421,15 @@ fn match_returning_bare_parameters_keeps_their_inferred_boolean_type() {
     );
     assert_eq!(made["cases"], 8);
     assert_eq!(made["allowed"], 4);
-    let source = fs::read_to_string(out.join("src/main.aivl")).unwrap();
-    assert!(source.contains("case role\n  domain."), "{source}");
-    assert_eq!(source.matches(" == True").count(), 1);
-}
-
-#[test]
-fn reuse_constructor_alias_and_legacy_grouping_without_new_imports() {
-    let dir = tempdir().unwrap();
-    let root = dir.path().join("baseline");
-    let file = dir.path().join("delta.json");
-    let op = "main.visible";
-    fs::create_dir_all(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"),"edition=1\nentry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n").unwrap();
-    fs::write(
-        root.join("src/domain.aivl"),
-        "pub type Role { Guest Member }\n",
-    )
-    .unwrap();
-    fs::write(root.join("src/main.aivl"), "import domain as d\npub pure main() -> Nil { Nil }\npub pure visible(role: d.Role, owner: Bool, paid: Bool, live: Bool) -> Bool { False }\n").unwrap();
-    review(
-        &root,
-        op,
-        json!({"parameters":["role","owner","paid","live"],"allow":[["Member",true,true,true]],"deny":[]}),
-        &file,
-    );
-    let args = ["decide", op, "--from", path(&root), "--expect", path(&file)];
-    let out = dir.path().join("generated");
-    let made = generate(&args, &out);
-    assert_eq!(made["allowed"], 1);
-    let body = fs::read_to_string(out.join("src/main.aivl")).unwrap();
-    assert!(body.contains("d.Member"));
     assert_eq!(
-        fs::read(root.join("aiv.toml")).unwrap(),
-        fs::read(out.join("aiv.toml")).unwrap()
+        fs::read(out.join("aiv.toml")).unwrap(),
+        fs::read(root.join("aiv.toml")).unwrap()
     );
+    let source = fs::read_to_string(out.join("src/main.aivl")).unwrap();
+    assert!(source.contains(&format!("visible {generated} left right =")));
+    assert!(
+        source.contains(&format!("case role\n  {first}")),
+        "{source}"
+    );
+    assert_eq!(source.matches(" == True").count(), 1);
 }

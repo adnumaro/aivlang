@@ -1,4 +1,5 @@
 //! Public record inputs have nominal identity. Only the result is inferred.
+mod projects;
 use serde_json::Value;
 use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
@@ -9,19 +10,15 @@ const DOMAIN: &str = include_str!("../../../examples/approval/src/domain.aivl");
 fn candidate(source: &str) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
-    fs::write(
-        dir.path().join("aiv.toml"),
-        include_str!("../../../examples/approval/aiv.toml"),
-    )
-    .unwrap();
+    projects::modules(&dir.path(), &include_str!("projects/approval.toml"));
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
     fs::write(
         dir.path().join("src/domain.aivl"),
         format!(
             "{DOMAIN}
-pub type OtherPolicy {{ OtherPolicy(minimum: Int) }}
-pub type ViewerId {{ ViewerId(String) }}
-pub type OtherChapter {{ OtherChapter(approvers: List(ApproverId)) }}"
+OtherPolicy(minimum Int)
+ViewerId(String)
+OtherChapter(approvers List(ApproverId))"
         ),
     )
     .unwrap();
@@ -57,10 +54,10 @@ fn rejected(before: &str, after: &str) {
 
 #[test]
 fn nominal_inputs_cannot_be_substituted_by_identical_shapes() {
-    rejected("domain.Policy(", "domain.OtherPolicy(");
-    rejected("domain.Chapter(", "domain.OtherChapter(");
-    rejected("domain.ApproverId(", "domain.ViewerId(");
-    rejected("allowed(chapter, policy)", "allowed(policy, chapter)");
+    rejected("= Policy(", "= OtherPolicy(");
+    rejected("= Chapter(", "= OtherChapter(");
+    rejected("= ApproverId(", "= ViewerId(");
+    rejected("chapter, policy |> allowed", "policy, chapter |> allowed");
 }
 
 #[test]
@@ -83,9 +80,7 @@ fn malformed_fields_do_not_coerce_or_default() {
 #[test]
 fn missing_contract_requires_the_original_nominal_annotations() {
     let dir = candidate(PROGRAM);
-    let path = dir.path().join("aiv.toml");
-    let config = fs::read_to_string(&path).unwrap();
-    fs::write(&path, config.split_once("[inputs]").unwrap().0).unwrap();
+    fs::remove_file(dir.path().join("contracts/modules/main.aivl")).unwrap();
     let out = kit(&dir).args(["check", "--json"]).output().unwrap();
     assert!(!out.status.success());
     assert_eq!(
@@ -94,7 +89,7 @@ fn missing_contract_requires_the_original_nominal_annotations() {
     );
     let partial = PROGRAM.replace(
         "allowed chapter policy =",
-        "allowed chapter policy:domain.Policy =",
+        "allowed chapter policy Policy =",
     );
     fs::write(dir.path().join("src/main.aivl"), partial).unwrap();
     let out = kit(&dir).args(["check", "--json"]).output().unwrap();
@@ -105,7 +100,7 @@ fn missing_contract_requires_the_original_nominal_annotations() {
     );
     let annotated = PROGRAM.replace(
         "allowed chapter policy =",
-        "allowed chapter:domain.Chapter policy:domain.Policy =",
+        "allowed chapter Chapter policy Policy =",
     );
     fs::write(dir.path().join("src/main.aivl"), annotated).unwrap();
     let out = kit(&dir).arg("check").output().unwrap();

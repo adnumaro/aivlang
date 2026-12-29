@@ -30,7 +30,11 @@ use regex::Regex;
 use src_span::{LineNumbers, SrcSpan};
 use std::collections::VecDeque;
 use std::sync::OnceLock;
-use std::{collections::HashMap, ops::Deref, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    ops::Deref,
+    sync::Arc,
+};
 
 /// This is an open runtime error to which more fields can still be added.
 #[must_use]
@@ -128,6 +132,26 @@ pub struct Generator<'a> {
     /// this in order to add the code needed by the pretty printing.
     echo_used: bool,
     features: EmissionFeatures,
+
+    /// The functions without parameters whose value the program computes once.
+    kept: &'a HashSet<String>,
+
+    /// Whether each part of a page says where the source builds it.
+    placed: bool,
+}
+
+/// The start of the class that says so. The name of the module and the offset of the call
+/// follow. Only the judge of a page asks for it, and it reads the class back.
+pub const PLACE: &str = "aiv-part:";
+
+/// The module whose functions and whose `Html` take the parts of a page in lists.
+const PAGES: &str = "aiv/html";
+
+fn is_list_of_parts(type_: Arc<Type>) -> bool {
+    let part = type_::collapse_links(type_).list_type();
+    part.is_some_and(|part| {
+        matches!(&*type_::collapse_links(part), Type::Named { module, name, .. } if module == PAGES && name == "Node")
+    })
 }
 
 /// This is a generator that takes care of generating the code for a single
@@ -165,7 +189,9 @@ struct FunctionGenerator<'a, 'generator> {
     /// the name that was given to the variable that comes from this location?"
     /// Only then we'll know what's the correct name to use for it.
     ///
-    variable_names: imbl::HashMap<SrcSpan, EcoString>,
+    /// The name in the source stands before it, to notice a second variable at one place.
+    ///
+    variable_names: imbl::HashMap<SrcSpan, (EcoString, EcoString)>,
 
     /// This keeps track of the number of generated variables that have already
     /// been generated in the current function.
@@ -208,6 +234,7 @@ impl<'a> Generator<'a> {
         module: &'a TypedModule,
         line_numbers: &'a LineNumbers,
         module_root: &'a Utf8Path,
+        kept: &'a HashSet<String>,
     ) -> Self {
         let module_source_path = module
             .type_info
@@ -224,6 +251,8 @@ impl<'a> Generator<'a> {
             line_numbers,
             echo_used: false,
             features: EmissionFeatures::default(),
+            kept,
+            placed: false,
             logical_name: ErlangModuleName::new,
         }
     }
@@ -546,6 +575,7 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
         self.variable_names
             .get(variable_origin)
             .expect("variable not in scope")
+            .1
             .clone()
     }
 
@@ -573,7 +603,9 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
     /// local_variable_name(location) // "Wibble"
     /// ```
     ///
-    ///
+    /// ## Panics
+    /// This will panic if a variable with another name stands at this location. Every use of
+    /// the first one would read the second. Only a pass that writes code of its own can do it.
     pub fn new_erlang_variable(&mut self, name: &str, location: SrcSpan) -> EcoString {
         let next = self.taken_names.get(name).map_or(0, |i| i + 1);
         let _ = self.taken_names.insert(name.to_string(), next);
@@ -581,7 +613,16 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
             0 => variable_name(name),
             _ => eco_format!("{}@{}", variable_name(name), next),
         };
-        let _ = self.variable_names.insert(location, erlang_name.clone());
+        // The same name comes again: a row with several patterns is written once for each.
+        let names = (name.into(), erlang_name.clone());
+        if let Some((other, _)) = self.variable_names.insert(location, names)
+            && other != name
+        {
+            panic!(
+                "Internal error: the variables {other} and {name} of {}.{} have one place, {}..{}. Give each its own.",
+                self.module_generator.module.name, self.function_name, location.start, location.end
+            );
+        }
         erlang_name
     }
 
@@ -624,13 +665,10 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
         builder: &mut impl ErlangBuilder<Output>,
         function: &'a TypedFunction,
     ) {
-        // We don't generate any code for unused functions.
-        if self
-            .module_generator
-            .module
-            .unused_definition_positions
-            .contains(&function.location.start)
-        {
+        // We don't generate any code for unused functions. The judge can ask for a page that
+        // the program itself does not use.
+        let unused = &self.module_generator.module.unused_definition_positions;
+        if !self.module_generator.placed && unused.contains(&function.location.start) {
             return;
         }
 
@@ -679,7 +717,11 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                     arity,
                     arguments,
                 );
-                self.statement_sequence(builder, &function.body);
+                if self.module_generator.kept.contains(self.function_name) {
+                    self.kept_value(builder, function_full_location, &function.body);
+                } else {
+                    self.statement_sequence(builder, &function.body);
+                }
                 builder.end_function(open_function);
             }
 
@@ -707,6 +749,32 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                 builder.end_function(open_function);
             }
         }
+    }
+
+    /// The first use computes the body, and every later one reads its value:
+    ///
+    /// ```erl
+    /// aiv_value:kept({aiv_value, module, name}, fun() -> ... end)
+    /// ```
+    ///
+    fn kept_value<Output>(
+        &mut self,
+        builder: &mut impl ErlangBuilder<Output>,
+        location: SrcSpan,
+        body: &'a [TypedStatement],
+    ) {
+        let module = &self.module_generator.module.name;
+        let module = (self.module_generator.logical_name)(module);
+        let call = builder.start_remote_call(location, ErlangModuleName::new("aiv_value"), "kept");
+        let key = builder.start_tuple(location);
+        builder.atom_expression(location, "aiv_value");
+        builder.atom_expression(location, module.as_str());
+        builder.atom_expression(location, self.function_name);
+        builder.end_tuple(key);
+        let compute = builder.start_anonymous_function::<&str>(location, []);
+        self.statement_sequence(builder, body);
+        builder.end_function(compute);
+        builder.end_call(call);
     }
 
     /// This generates the `-spec` attribute for a function with the given name.
@@ -1533,7 +1601,7 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                     }
 
                     BinOp::Eq => "=:=",
-                    BinOp::NotEq => "/=",
+                    BinOp::NotEq => "=/=",
                     BinOp::LtInt | BinOp::LtFloat => "<",
                     BinOp::LtEqInt | BinOp::LtEqFloat => "=<",
                     BinOp::GtInt | BinOp::GtFloat => ">",
@@ -2150,7 +2218,8 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
             // If we're building a record then we want to just output a
             // tagged tuple, there's no function call at all!
             FunctionCall::BuildRecord { name } => {
-                self.build_record(builder, call_location, name, arguments)
+                let takes_parts = self.takes_parts(fun);
+                self.build_record(builder, call_location, name, arguments, takes_parts)
             }
             // If we're calling some module function like `io.println`, `main`,
             // `list.map` then we can call the function using its name (and
@@ -2167,7 +2236,11 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                     builder.atom_expression(fun.location(), escape_erlang_existing_name(name));
                     builder.end_called_expression(call)
                 };
+                let takes_parts = self.takes_parts(fun);
                 for argument in arguments {
+                    if takes_parts {
+                        self.place(builder, call_location, &argument.value);
+                    }
                     self.maybe_block_expr(builder, &argument.value);
                 }
                 builder.end_call(call);
@@ -2259,6 +2332,7 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
         location: SrcSpan,
         record_name: &str,
         arguments: &'a [TypedCallArg],
+        takes_parts: bool,
     ) {
         if arguments.is_empty() {
             builder.atom_expression(location, &to_snake_case(record_name));
@@ -2266,10 +2340,45 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
             let tuple = builder.start_tuple(location);
             builder.atom_expression(location, &to_snake_case(record_name));
             for argument in arguments {
+                if takes_parts {
+                    self.place(builder, location, &argument.value);
+                }
                 self.maybe_block_expr(builder, &argument.value);
             }
             builder.end_tuple(tuple);
         }
+    }
+
+    /// Whether this is a function or the document of aiv/html, in a build that wants places.
+    /// A list that the application itself reads never gets one.
+    fn takes_parts(&self, fun: &TypedExpr) -> bool {
+        use ValueConstructorVariant::{ModuleFn, Record};
+        self.module_generator.placed
+            && match fun {
+                TypedExpr::ModuleSelect { module_name, .. } => module_name == PAGES,
+                TypedExpr::Var { constructor, .. } => matches!(
+                    &constructor.variant,
+                    ModuleFn { module, .. } | Record { module, .. } if module == PAGES
+                ),
+                _ => false,
+            }
+    }
+
+    /// Put `[aiv@html:class(Place) |` before a list of parts.
+    fn place<Output>(
+        &mut self,
+        builder: &mut impl ErlangBuilder<Output>,
+        location: SrcSpan,
+        argument: &TypedExpr,
+    ) {
+        if !is_list_of_parts(argument.type_()) {
+            return;
+        }
+        let place = format!("{PLACE}{}:{}", self.module_generator.module.name, location.start);
+        builder.cons_list(location);
+        let call = builder.start_remote_call(location, (self.module_generator.logical_name)(PAGES), "class");
+        builder.string(location, &place);
+        builder.end_call(call);
     }
 
     fn case<Output>(
@@ -2279,6 +2388,10 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
         subjects: &'a [TypedExpr],
         clauses: &'a [TypedClause],
     ) {
+        if let Some(table) = lookup_table(subjects, clauses) {
+            return self.lookup_table(builder, case_location, table);
+        }
+
         let case = builder.start_case(case_location);
 
         // If there's more than a single subject we will need to wrap those in a
@@ -2342,6 +2455,73 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
         builder.end_case(case);
     }
 
+    /// Rows that compare one value with literals are one case on that value:
+    ///
+    /// ```erl
+    /// case X of
+    ///     0 -> <<"zero"/utf8>>;
+    ///     1 -> <<"one"/utf8>>;
+    ///     _ -> <<"many"/utf8>>
+    /// end
+    /// ```
+    ///
+    /// erlc makes the same lookup from one case inside another per row. For
+    /// 4,900 rows it needed 3.3 seconds for that form and 0.4 for this one.
+    fn lookup_table<Output>(
+        &mut self,
+        builder: &mut impl ErlangBuilder<Output>,
+        case_location: SrcSpan,
+        table: LookupTable<'a>,
+    ) {
+        let case = builder.start_case(case_location);
+        self.maybe_block_expr(builder, table.value);
+        let case = builder.end_case_subject(case);
+
+        for (literal, clause) in table.rows {
+            let clause_pattern = builder.start_case_clause(clause.location);
+            match literal {
+                TypedExpr::Int {
+                    int_value,
+                    location,
+                    ..
+                } => builder.int_pattern(*location, int_value.clone()),
+                TypedExpr::String {
+                    value, location, ..
+                } => builder.string_pattern(*location, value),
+                _ => unreachable!("a lookup table holds integers and strings"),
+            }
+            let clause_guards = builder.end_clause_pattern(clause_pattern);
+            let clause_body = builder.end_clause_guards(clause_guards);
+            self.clause_then(builder, clause);
+            builder.end_clause_body(clause_body);
+        }
+
+        let clause_pattern = builder.start_case_clause(table.otherwise.location);
+        builder.discard_pattern(table.otherwise.location);
+        let clause_guards = builder.end_clause_pattern(clause_pattern);
+        let clause_body = builder.end_clause_guards(clause_guards);
+        self.clause_then(builder, table.otherwise);
+        builder.end_clause_body(clause_body);
+
+        builder.end_case(case);
+    }
+
+    /// The body of a clause. If the clause is followed by a single block then
+    /// we want it to be a statements sequence (and not wrapped in a
+    /// begin ... end block as we usually would when generating code for a
+    /// block expression).
+    fn clause_then<Output>(
+        &mut self,
+        builder: &mut impl ErlangBuilder<Output>,
+        clause: &'a TypedClause,
+    ) {
+        if let TypedExpr::Block { statements, .. } = &clause.then {
+            self.statement_sequence(builder, statements);
+        } else {
+            self.expression(builder, &clause.then);
+        }
+    }
+
     /// Given a pattern and the branch it belongs to this generates an Erlang
     /// case clause for that pattern.
     fn clause_branch<Output>(
@@ -2384,17 +2564,10 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
             builder.end_clause_guard(guard_ender);
         }
 
-        // Finally we can generate the clause body. If the clause is
-        // followed by a single block then we want it to be a statements
-        // sequence (and not wrapped in a begin ... end block as we usually
-        // would when generating code for a block expression).
+        // Finally we can generate the clause body.
         let clause_body = builder.end_clause_guards(clause_guards);
         self.pattern_assignments(builder, variables_to_add_later);
-        if let TypedExpr::Block { statements, .. } = &clause.then {
-            self.statement_sequence(builder, statements);
-        } else {
-            self.expression(builder, &clause.then);
-        }
+        self.clause_then(builder, clause);
         builder.end_clause_body(clause_body);
     }
 
@@ -2760,7 +2933,7 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
             BinOp::LtInt | BinOp::LtFloat => "<",
             BinOp::LtEqInt | BinOp::LtEqFloat => "=<",
             BinOp::Eq => "=:=",
-            BinOp::NotEq => "/=",
+            BinOp::NotEq => "=/=",
             BinOp::GtInt | BinOp::GtFloat => ">",
             BinOp::GtEqInt | BinOp::GtEqFloat => ">=",
             BinOp::AddInt | BinOp::AddFloat => "+",
@@ -3151,6 +3324,20 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                 location,
                 ..
             } => {
+                if matches!(
+                    operator,
+                    BinOp::DivInt | BinOp::RemainderInt | BinOp::DivFloat
+                ) && !is_non_zero_guard(right)
+                {
+                    return self.clause_guard_division(
+                        builder,
+                        *location,
+                        *operator,
+                        left,
+                        right,
+                        assignments,
+                    );
+                }
                 let operator = match operator {
                     BinOp::Or => "orelse",
                     BinOp::And => "andalso",
@@ -3208,6 +3395,93 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                 }
             }
         }
+    }
+
+    /// A division by zero gives zero, but an error in a guard makes the clause
+    /// fail, and a guard has no `case` to look at the divisor first. So the
+    /// divisor of the generated operation is never zero:
+    ///
+    /// ```erl
+    /// L rem max(abs(R), 1)
+    /// (L div max(abs(R), 1)) * min(max(R, -1), 1)
+    /// map_get(R == 0.0, #{true => R, false =>
+    ///     L / map_get(R == 0.0, #{true => 1.0, false => R})})
+    /// ```
+    ///
+    /// The remainder has the sign of its left side. A Float needs the exact
+    /// quotient and the sign of its zero, so nothing may multiply it.
+    fn clause_guard_division<Output>(
+        &mut self,
+        builder: &mut impl ErlangBuilder<Output>,
+        location: SrcSpan,
+        operator: BinOp,
+        left: &'a TypedClauseGuard,
+        right: &'a TypedClauseGuard,
+        assignments: &HashMap<EcoString, AliasedLiteral>,
+    ) {
+        if operator == BinOp::DivFloat {
+            if let ClauseGuard::Constant(_) = right {
+                // Only a zero that is written out gets here, and it has no sign.
+                return builder.float_expression(location, 0.0);
+            }
+            let result = self.start_guard_zero_choice(builder, location, right, assignments);
+            self.clause_guard(builder, right, assignments);
+            builder.map_field(location);
+            builder.atom_expression(location, "false");
+            builder.binary_operator(location, "/");
+            self.clause_guard(builder, left, assignments);
+            let divisor = self.start_guard_zero_choice(builder, location, right, assignments);
+            builder.float_expression(location, 1.0);
+            builder.map_field(location);
+            builder.atom_expression(location, "false");
+            self.clause_guard(builder, right, assignments);
+            builder.end_map(divisor.1);
+            builder.end_call(divisor.0);
+            builder.end_map(result.1);
+            builder.end_call(result.0);
+            return;
+        }
+
+        let whole = operator == BinOp::DivInt;
+        if whole {
+            builder.binary_operator(location, "*");
+        }
+        builder.binary_operator(location, if whole { "div" } else { "rem" });
+        self.clause_guard(builder, left, assignments);
+        let max = builder.start_remote_call(location, ErlangModuleName::erlang(), "max");
+        let abs = builder.start_remote_call(location, ErlangModuleName::erlang(), "abs");
+        self.clause_guard(builder, right, assignments);
+        builder.end_call(abs);
+        builder.int_expression(location, 1.into());
+        builder.end_call(max);
+        if whole {
+            let min = builder.start_remote_call(location, ErlangModuleName::erlang(), "min");
+            let max = builder.start_remote_call(location, ErlangModuleName::erlang(), "max");
+            self.clause_guard(builder, right, assignments);
+            builder.int_expression(location, (-1).into());
+            builder.end_call(max);
+            builder.int_expression(location, 1.into());
+            builder.end_call(min);
+        }
+    }
+
+    /// `map_get(Divisor == 0.0, #{true => `
+    fn start_guard_zero_choice<Output, Builder: ErlangBuilder<Output>>(
+        &mut self,
+        builder: &mut Builder,
+        location: SrcSpan,
+        divisor: &'a TypedClauseGuard,
+        assignments: &HashMap<EcoString, AliasedLiteral>,
+    ) -> (Builder::Call, Builder::Map) {
+        let call = builder.start_remote_call(location, ErlangModuleName::erlang(), "map_get");
+        // Unlike =:=, this holds for a zero of either sign.
+        builder.binary_operator(location, "==");
+        self.clause_guard(builder, divisor, assignments);
+        builder.float_expression(location, 0.0);
+        let map = builder.start_map(location);
+        builder.map_field(location);
+        builder.atom_expression(location, "true");
+        (call, map)
     }
 
     fn clause_guard_tuple_index<Output>(
@@ -3558,6 +3832,14 @@ enum HowToDivide {
     MatchOnRight { is_left_hand_side_pure: bool },
 }
 
+fn is_non_zero_guard(guard: &TypedClauseGuard) -> bool {
+    match guard {
+        ClauseGuard::Constant(Constant::Int { int_value, .. }) => int_value != &BigInt::ZERO,
+        ClauseGuard::Constant(Constant::Float { float_value, .. }) => float_value.value() != 0.0,
+        _ => false,
+    }
+}
+
 fn how_to_divide(left: &TypedExpr, right: &TypedExpr) -> HowToDivide {
     if right.is_non_zero_compile_time_number() {
         // Right can't be zero, so it's safe to just divide!
@@ -3612,7 +3894,14 @@ pub fn module<'a, Output>(
     line_numbers: &'a LineNumbers,
     root: &'a Utf8Path,
 ) -> Output {
-    module_with_names(builder, module, line_numbers, root, ErlangModuleName::new)
+    module_with_names(
+        builder,
+        module,
+        line_numbers,
+        root,
+        ErlangModuleName::new,
+        &HashSet::new(),
+    )
 }
 
 /// Keep source identities intact when a host needs its own BEAM namespace.
@@ -3622,8 +3911,9 @@ pub fn module_with_names<'a, Output>(
     line_numbers: &'a LineNumbers,
     root: &'a Utf8Path,
     logical_name: fn(&str) -> ErlangModuleName,
+    kept: &'a HashSet<String>,
 ) -> Output {
-    module_with_features(builder, module, line_numbers, root, logical_name).0
+    module_with_features(builder, module, line_numbers, root, logical_name, kept, false).0
 }
 
 /// Return the features used by this emission alongside the code they describe.
@@ -3633,9 +3923,12 @@ pub fn module_with_features<'a, Output>(
     line_numbers: &'a LineNumbers,
     root: &'a Utf8Path,
     logical_name: fn(&str) -> ErlangModuleName,
+    kept: &'a HashSet<String>,
+    placed: bool,
 ) -> (Output, EmissionFeatures) {
-    let mut generator = Generator::new(module, line_numbers, root);
+    let mut generator = Generator::new(module, line_numbers, root, kept);
     generator.logical_name = logical_name;
+    generator.placed = placed;
     generator.module(&mut builder);
     (builder.into_output(), generator.features)
 }

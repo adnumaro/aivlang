@@ -155,12 +155,13 @@ function route(){
     if(target.matches('details'))target.open=true;
   }
   chapters.forEach(el=>{el.hidden=el!==chapter});
+  chapter.tourRoute?.(target);
   get('legacy').open = chapter.hasAttribute('data-archived');
   nav.forEach(a=>a.hash==='#'+chapter.id?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   document.title=chapter.dataset.label+' · Aiv';
   closePopups();
   if(!mobile.matches)revealCurrent();
-  chapter.focus({preventScroll:true});
+  (chapter.tourRoute && target.hasAttribute('tabindex') ? target : chapter).focus({preventScroll:true});
   if(target===chapter)scrollTo(0,0);
   else target.scrollIntoView({block:'start'});
 }
@@ -189,6 +190,13 @@ all('.copy').forEach(b=>b.onclick=async()=>{
 const normal=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const index=[];
 chapters.forEach(article=>{
+  if (article.id==='tour') {
+    index.push({live:true,id:article.id,title:article.dataset.label,label:'Build',full:'Syntax inventory and diagnostics',first:true});
+    for (const node of all('.lesson,.operation',article)) {
+      index.push({live:true,id:node.id,title:one('h2,.op-title',node).textContent,label:article.dataset.label,full:node.textContent,first:false});
+    }
+    return;
+  }
   let section;
   for(const node of article.children){
     if(node.matches('.files')){

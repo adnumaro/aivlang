@@ -1,8 +1,9 @@
-//! IO, limits and scoring for two frozen Aiv references. Business rules live in cases/.
+//! IO, limits and scoring for two Aiv references. Business rules live in cases/.
 use serde_json::{Value, json};
 use std::{
     env, fs,
     io::{Read, Seek, Write},
+    os::unix::process::ExitStatusExt,
     path::Path,
     process::{Command, Stdio},
     thread,
@@ -10,17 +11,17 @@ use std::{
 };
 use tempfile::{tempdir, tempfile};
 
-const A: &str = include_str!("../../tasks/a.txt");
-const B: &str = include_str!("../../tasks/b.txt");
 fn tokens(s: &str) -> usize {
     tiktoken_rs::o200k_base_singleton().encode_ordinary(s).len()
 }
 fn file(base: &Path, rel: &str, src: &str) {
     fs::write(base.join(rel), src).unwrap()
 }
+/// A program has 60 seconds of processor time, so a busy machine changes no result.
 fn command(name: &str) -> Command {
-    let mut cmd = Command::new(name);
-    cmd.env_clear()
+    let mut cmd = Command::new("/bin/sh");
+    cmd.args(["-c", r#"ulimit -t 60 && exec "$0" "$@""#, name])
+        .env_clear()
         .env("PATH", env::var("PATH").unwrap())
         .env("LANG", "en_US.UTF-8")
         .env("ERL_FLAGS", "+S 1:1 +A 1 +SDcpu 1 +SDio 1");
@@ -41,9 +42,14 @@ fn launch(mut cmd: Command, source: &[u8]) -> Result<Vec<u8>, String> {
         .stderr(Stdio::from(errors.try_clone().unwrap()))
         .spawn()
         .unwrap();
-    let deadline = Instant::now() + Duration::from_secs(60);
+    // Only a program that waits without working gets here.
+    let deadline = Instant::now() + Duration::from_secs(1800);
     loop {
         if let Some(status) = proc.try_wait().unwrap() {
+            // SIGXCPU has this number on macOS and Linux.
+            if status.signal() == Some(24) {
+                return Err("limit".into());
+            }
             errors.rewind().unwrap();
             let mut err = String::new();
             errors
@@ -77,14 +83,45 @@ fn run(kind: &str, body: &str, inputs: &[u8]) -> Result<Vec<Value>, String> {
     let tmp = tempdir().unwrap();
     let root = tmp.path();
     fs::create_dir(root.join("src")).unwrap();
-    let (manifest, entry) = match kind {
-        "reference" => (include_str!("../config/oracle.toml"), "main"),
-        "a" => (include_str!("../config/a.toml"), "bridge"),
-        "b" => (include_str!("../config/b.toml"), "candidate"),
-        "empty" => (include_str!("../config/empty.toml"), "bridge"),
+    let candidate = "candidate exports=main imports=domain,aiv/tx";
+    let domain = "domain exports=none";
+    let (manifest, entry, forms) = match kind {
+        "reference" => (
+            include_str!("../config/oracle.toml"),
+            "main",
+            vec!["main exports=main imports=aiv/json"],
+        ),
+        "a" => (
+            include_str!("../config/a.toml"),
+            "bridge",
+            vec![
+                "bridge exports=main imports=candidate,aiv/json calls=candidate.window",
+                "candidate exports=window",
+            ],
+        ),
+        "b" => (
+            include_str!("../config/b.toml"),
+            "candidate",
+            vec![candidate, domain],
+        ),
+        "empty" => (
+            include_str!("../config/empty.toml"),
+            "bridge",
+            vec![
+                candidate,
+                "bridge exports=main imports=domain,candidate calls=candidate.main",
+                domain,
+            ],
+        ),
         _ => unreachable!(),
     };
     file(root, "aiv.toml", manifest);
+    for form in forms {
+        let mut fill = command(&kit());
+        fill.arg("form").args(format!("modules/{form}").split(' '));
+        fill.arg("--project").arg(root);
+        launch(fill, &[])?;
+    }
     if kind == "reference" {
         file(root, "src/main.aivl", body)
     } else {
@@ -184,9 +221,9 @@ fn dataset(task: &str) -> Vec<Batch> {
 }
 fn score(task: &str, body: &str, batches: &[Batch]) -> Value {
     let header = if task == "a" {
-        "window duration:Int start:Int stop:Int resume:Int ="
+        "window duration start stop resume ="
     } else {
-        "main key:String next:domain.Document prior:Result(domain.Document,Nil) ="
+        "main key next Document prior ="
     };
     let compact = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
     let declarations = body
@@ -237,7 +274,7 @@ fn main() {
     let result = score(task, &body, &dataset(task));
     println!(
         "{}",
-        json!({"task":task,"brief_tokens":tokens(if task=="a"{A}else{B}),"output_tokens":tokens(&body),"assessment":result})
+        json!({"task":task,"output_tokens":tokens(&body),"assessment":result})
     );
     if result["status"] != "pass" {
         std::process::exit(1)

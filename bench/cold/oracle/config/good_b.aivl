@@ -1,15 +1,15 @@
-main key:String next:domain.Document prior:Result(domain.Document,Nil) =
-  let allowed = case prior
-    Error(Nil) -> next.stage == domain.Draft && next.edition == 1
+main key next Document prior =
+  allowed = case prior
+    Error(Nil) -> next.stage == Draft && next.edition == 1
     Ok(last) -> valid_transition(last,next)
-  key == "" || next.title == "" || next.owner == "" || next.edition <= 0 -> tx.Reject("invalid")
-  allowed -> tx.Commit
-  _ -> tx.Reject("transition")
+  key == "" || next.title == "" || next.owner == "" || next.edition <= 0 -> Reject("invalid")
+  allowed -> Commit
+  _ -> Reject("transition")
 
-valid_transition old:domain.Document item:domain.Document =
-  let unchanged = old.title == item.title && old.edition == item.edition
+valid_transition old Document item Document =
+  unchanged = old.title == item.title && old.edition == item.edition
   old.owner != item.owner -> False
-  old.stage == domain.Released -> unchanged && item.stage == domain.Withdrawn
-  old.stage == domain.Withdrawn -> False
-  item.stage == domain.Draft -> item.title != old.title && item.edition == old.edition + 1
-  _ -> unchanged && item.stage == domain.Released
+  old.stage == Released -> unchanged && item.stage == Withdrawn
+  old.stage == Withdrawn -> False
+  item.stage == Draft -> item.title != old.title && item.edition == old.edition + 1
+  _ -> unchanged && item.stage == Released

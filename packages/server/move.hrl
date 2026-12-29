@@ -5,7 +5,7 @@ move_key(Key) -> doc_hash([<<"handoff">>, Key]).
 move_log(Key, Next) -> doc_hash([<<"delta">>, Key, integer_to_binary(Next)]).
 
 move_lock(Key, Mode, {postgres, Conn, {Schema, Seal}}) ->
-    <<Lock:32/signed, _/binary>> = seal_index(Seal, <<"move">>, [Schema, 0, Key]),
+    <<Lock:32/signed, _/binary>> = seal_index(Seal, <<"move">>, [Schema, Key]),
     {Name, Sql} = case Mode of
         shared -> {<<"aiv_shared">>, <<"SELECT pg_catalog.pg_advisory_xact_lock_shared(1095325206,$1)">>};
         exclusive -> {<<"aiv_exclusive">>, <<"SELECT pg_catalog.pg_advisory_xact_lock(1095325206,$1)">>};
@@ -67,11 +67,9 @@ move_append(Key, Value, {postgres, Conn, Storage} = Live) ->
     Cmd = #{<<"key">> => Key, <<"version">> => V, <<"value">> => Value,
             <<"id">> => doc_hash([<<"control">>, Key, integer_to_binary(V)]),
             <<"actor">> => doc_hash([<<"controller">>])},
-    Bytes = iolist_to_binary(json:encode(Cmd)),
-    true = byte_size(Bytes) =< ?MAX_FRAME,
-    pg_insert(Conn, Storage, Cmd, Bytes).
+    pg_insert(Conn, Storage, Cmd).
 
-%% Postgrex invokes the guarded callback synchronously on the request
+%% The pool invokes the guarded callback synchronously on the request
 %% process. Collect physical pointers only during warm copy. Write them
 %% under one per-project sequence lock in the *same* transaction as data.
 move_note(#{<<"key">> := Physical, <<"version">> := V}) ->

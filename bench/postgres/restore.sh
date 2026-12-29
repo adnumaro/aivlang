@@ -1,6 +1,8 @@
 #!/bin/bash
 # A dedicated cluster, synthetic data and throwaway keys. No user URL is used.
 set -euo pipefail
+export AIV_PRIVATE_TERMS=none
+unset ERL_LIBS ERL_AFLAGS ERL_ZFLAGS
 unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_SECRET
 export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 export BOOKING_PASSWORD="$(openssl rand -hex 24)"
@@ -47,10 +49,10 @@ check_history() {
 expect_error() {
     local report
     if report=$(check_history 2>&1); then exit 1; fi
-    jq -e --arg code "$1" '.code == $code' <<<"$report" >/dev/null
+    jq -e --arg part "$1" '.code == "P403" and (.message | contains($part))' <<<"$report" >/dev/null
 }
-expect_error P403
-AIV_SECRET="$other" expect_error P404
+expect_error 'Supply a random 32-byte key'
+AIV_SECRET="$other" expect_error 'is not the one that wraps the keys'
 AIV_SECRET="$root" check_history | jq -e '.ok and .history_rows == 1' >/dev/null
 test "$(probe restored)" = "$before"
 AIV_SECRET="$root" check_history | jq -e '.ok and .history_rows == 1' >/dev/null

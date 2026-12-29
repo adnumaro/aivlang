@@ -1,9 +1,11 @@
 //! Inspect the public document contract without a database or credentials.
 use serde_json::{Value, json};
-use std::{fs, path::Path, process::Command};
+use std::{path::Path, process::Command};
 
 const PROJECT: &str = "/projects/{key}";
 const FLOW: &str = "/projects/{key}/flows/{item}";
+
+mod projects;
 
 fn inspect(project: impl AsRef<Path>) -> Value {
     let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
@@ -216,18 +218,9 @@ fn references_locate_the_source_document_without_borrowing_its_revision() {
 
 #[test]
 fn independent_versions_work_without_rooms_or_partial_edits() {
-    let dir = tempfile::tempdir().unwrap();
-    let source = Path::new("../../examples/documents");
-    let config = fs::read_to_string(source.join("aiv.toml")).unwrap();
-    let strict = config
-        .lines()
-        .filter(|line| !line.trim_start().starts_with("collaborate"))
-        .collect::<Vec<_>>()
-        .join("\n");
-    fs::write(dir.path().join("aiv.toml"), strict).unwrap();
-    fs::create_dir(dir.path().join("src")).unwrap();
-    for file in ["src/domain.aivl", "src/project.aivl"] {
-        fs::copy(source.join(file), dir.path().join(file)).unwrap();
+    let dir = projects::example("documents");
+    for list in ["flows", "scenes"] {
+        projects::fill(dir.path(), &format!("collections/{list}"), &["rooms=false"]);
     }
     let api = inspect(dir.path());
     let paths = &api["paths"];

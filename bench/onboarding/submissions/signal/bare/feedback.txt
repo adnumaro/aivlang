@@ -1,6 +1,0 @@
-{"code":"P001","column":1,"file":"src/trialop.aivl","line":2,"message":"Syntax error\nGleam doesn't have if expressions\nIf you want to write a conditional expression you can use a `case`:\n\n    case condition {\n      True -> todo\n      False -> todo\n    }\n\nSee: https://tour.gleam.run/flow-control/case-expressions/","ok":false}
-# Aiv edition 2 · Kit 0.2.0-dev.5 · trialop.apply_event
-pub pure apply_event(level: Int, noise: Int, age: Int, urgent: Int) -> Int
-Return only the body. Use Gleam expressions. Parentheses can group expressions. Use let for bindings, #(a, b) for tuples and case n { 0 -> 1 _ -> n } for branches. Last expression returns. No closures or new imports.
-Pure. No I/O, panic or assert.
-Correct the original answer. Return the complete body only.

@@ -168,7 +168,38 @@ impl<A> ModuleAnalyzerConstructor<'_, A> {
         line_numbers: LineNumbers,
         src_path: Utf8PathBuf,
     ) -> Outcome<TypedModule, Vec1<Error>> {
-        ModuleAnalyzer {
+        self.infer_module_with_implicit_nullaries(module, line_numbers, src_path, false)
+    }
+
+    /// Aiv resolves bare references to zero-parameter declarations
+    /// as calls. Keep the upstream entry point and every other module explicit.
+    pub fn infer_module_with_implicit_nullaries(
+        self,
+        module: UntypedModule,
+        line_numbers: LineNumbers,
+        src_path: Utf8PathBuf,
+        implicit_nullaries: bool,
+    ) -> Outcome<TypedModule, Vec1<Error>> {
+        let probes = vec![];
+        let nullaries = implicit_nullaries;
+        self.infer_module_with_probes(module, line_numbers, src_path, nullaries, None, probes)
+            .0
+    }
+
+    /// Aiv asks what a function would be without one of its annotations. Each probe is
+    /// inferred after the module and left out of it, so the question costs that function
+    /// and not the module again. A module with an error probes nothing.
+    pub fn infer_module_with_probes(
+        self,
+        module: UntypedModule,
+        line_numbers: LineNumbers,
+        src_path: Utf8PathBuf,
+        implicit_nullaries: bool,
+        conversions: Option<&Conversions>,
+        probes: Vec<UntypedFunction>,
+    ) -> (Outcome<TypedModule, Vec1<Error>>, Probes) {
+        let mut probed = Probes::default();
+        let outcome = ModuleAnalyzer {
             target: self.target,
             ids: self.ids,
             origin: self.origin,
@@ -186,8 +217,28 @@ impl<A> ModuleAnalyzerConstructor<'_, A> {
             module_name: module.name.clone(),
             minimum_required_version: Version::new(0, 1, 0),
         }
-        .infer_module(module)
+        .infer_module(module, implicit_nullaries, conversions, probes, &mut probed);
+        (outcome, probed)
     }
+}
+
+/// What the probes of a module were.
+#[derive(Debug, Clone, Default)]
+pub struct Probes {
+    /// One for each probe, in their order. Empty if the module has an error.
+    pub functions: Vec<Probed>,
+    /// Each function of the module that uses a definition that uses it. A probe of such a
+    /// function is inferred after the others, so it can be another type than in the module.
+    pub cycles: HashSet<EcoString>,
+}
+
+/// What a function is when it is inferred after its module.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Probed {
+    /// The types of its parameters and of its result, as the module spells them.
+    pub signature: Vec<String>,
+    /// Whether the function alone has an error.
+    pub fails: bool,
 }
 
 struct ModuleAnalyzer<'a, A> {
@@ -212,7 +263,14 @@ struct ModuleAnalyzer<'a, A> {
 }
 
 impl<'a, A> ModuleAnalyzer<'a, A> {
-    pub fn infer_module(mut self, mut module: UntypedModule) -> Outcome<TypedModule, Vec1<Error>> {
+    pub fn infer_module(
+        mut self,
+        mut module: UntypedModule,
+        implicit_nullaries: bool,
+        conversions: Option<&'a Conversions>,
+        probes: Vec<UntypedFunction>,
+        probed: &mut Probes,
+    ) -> Outcome<TypedModule, Vec1<Error>> {
         if let Err(error) = validate_module_name(&self.module_name) {
             return self.all_errors(error);
         }
@@ -241,6 +299,8 @@ impl<'a, A> ModuleAnalyzer<'a, A> {
         // We process imports first so that anything imported can be referenced
         // anywhere in the module.
         let mut env = Importer::run(self.origin, env, &definitions.imports, &mut self.problems);
+        env.implicit_nullaries = implicit_nullaries;
+        env.conversions = conversions;
 
         // Register types so they can be used in constructors and functions
         // earlier in the module.
@@ -297,9 +357,13 @@ impl<'a, A> ModuleAnalyzer<'a, A> {
         for group in definition_groups {
             // A group may have multiple functions and constants that depend on
             // each other by mutual reference.
+            let cycle = group.len() > 1;
             for definition in group {
                 match definition {
                     CallGraphNode::Function(function) => {
+                        if let Some((_, name)) = function.name.as_ref().filter(|_| cycle) {
+                            let _ = probed.cycles.insert(name.clone());
+                        }
                         working_functions.push(self.infer_function(function, &mut env));
                     }
                     CallGraphNode::ModuleConstant(constant) => {
@@ -319,6 +383,10 @@ impl<'a, A> ModuleAnalyzer<'a, A> {
                     &self.module_name,
                 ));
             }
+        }
+
+        if !probes.is_empty() && !self.problems.has_errors() {
+            probed.functions = self.probe(probes, &env);
         }
 
         let typed_definitions = TypedDefinitions {
@@ -519,6 +587,39 @@ impl<'a, A> ModuleAnalyzer<'a, A> {
         }
     }
 
+    /// Infer each probe in a copy of the environment, so that the module, its unused
+    /// names and its problems stay as they are.
+    fn probe(&mut self, probes: Vec<UntypedFunction>, env: &Environment<'_>) -> Vec<Probed> {
+        let mut trial = env.clone();
+        let problems = std::mem::take(&mut self.problems);
+        let mut inferred = Vec::with_capacity(probes.len());
+        for function in probes {
+            let name = function.name.as_ref().map(|(_, name)| name.clone());
+            self.register_value_from_function(&function, &mut trial);
+            let function = self.infer_function(function, &mut trial);
+            let function = generalise_function(function, &mut trial, &self.module_name);
+            inferred.push((function, !self.problems.take_errors().is_empty()));
+            if let Some(name) = name {
+                let _ = self.value_names.remove(&name);
+                let _ = self.hydrators.remove(&name);
+            }
+        }
+        self.problems = problems;
+        // The names of the type variables are known once every link is settled.
+        trial.resolve_deferred_type_variable_aliases();
+        let probed = inferred.into_iter().map(|(function, fails)| {
+            let mut printer = type_::printer::Printer::new(&trial.names);
+            let types = function.arguments.iter().map(|argument| &argument.type_);
+            let types = types.chain([&function.return_type]);
+            let signature = types.map(|type_| printer.print_type(type_).to_string());
+            Probed {
+                signature: signature.collect(),
+                fails,
+            }
+        });
+        probed.collect()
+    }
+
     // TODO: Extract this into a class of its own! Or perhaps it just wants some
     // helper methods extracted. There's a whole bunch of state in this one
     // function, and it does a handful of things.
@@ -625,12 +726,14 @@ impl<'a, A> ModuleAnalyzer<'a, A> {
                 .remove(&name)
                 .expect("Could not find hydrator for fn");
 
+            expr_typer.list_parameters(&name, &typed_arguments);
             let (arguments, body) = expr_typer.infer_fn_with_known_types(
                 Some(name.clone()),
                 typed_arguments.clone(),
                 body,
                 Some(prereg_return_type.clone()),
             )?;
+            expr_typer.settle_parts(&name, &arguments);
             let arguments_types = arguments.iter().map(|a| a.type_.clone()).collect();
             let return_type = body
                 .last()

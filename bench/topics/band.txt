@@ -1,7 +1,0 @@
-main!Print = console.println("ok")
-add x y = x + y
-abs n =
-  n < 0 -> 0 - n
-  _ -> n
-x != 0 && (x < 2 || x >= 5)
-greet name = f"Hello, $name!"

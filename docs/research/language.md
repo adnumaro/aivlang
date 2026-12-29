@@ -1,12 +1,12 @@
 # Architecture and syntax
 
-This is the historical long-form reference through dev.11. Start with the [current language reference](reference.md), [typed operations](operations.md) and [agent handoff](handoff.md) for executable instructions.
+This is the historical long-form reference through dev.11. Start with the [current language reference](reference.md), [typed operations](operations.md) and [agent handoff](handoff.md) for executable instructions. The programs and `edition` settings on this page belong to those releases, and the Kit of today refuses them.
 
 Aiv checks two questions separately. What effects can a function cause, including through its callees? Which resources can its module access directly?
 
 ## Edition 3
 
-Read [equations and properties](equations.md) for the grammar and [lesson selection](topics.md) for task-specific examples. A new project uses edition 3. Aiv determines visibility from the policy. A qualified reference can select one approved import. The existing expression checker still supplies much of the type and pattern system. The function forms in earlier chapters describe ordinary modules. Use one declaration style per module.
+Read [equations and properties](equations.md) for the grammar and [lesson selection](topics.md) for task-specific examples. A new project of that release used edition 3. Aiv has no editions today, and the Kit refuses a manifest with an `edition` line (A000). Aiv determines visibility from the policy. A qualified reference can select one approved import. The existing expression checker still supplies much of the type and pattern system. The function forms in earlier chapters describe ordinary modules. Use one declaration style per module.
 
 ```sh
 ./bin/aivk teach --function --loops --conditions
@@ -23,7 +23,7 @@ Read [equations and properties](equations.md) for the grammar and [lesson select
 
 For a short type query, `describe --signature` prints only the inferred signature including effects. It can inspect private helpers without authorizing edits. Use `--json` separately for the full graph and intent. Optional `[inputs]` in `aiv.toml` ties a specific equation to ordered nominal parameters. The [input checks](../../tools/cli/src/inputs.rs) run before and after type inference. Use `aivk teach --error D002` for a mismatch. A layout match uses a single header line and aligned arm rows with spaces. See `aivk teach --error P006` for indentation errors.
 
-A function returns its last expression. Named fields require a known record type. The [approval rule](../../examples/approval/src/main.aivl) accepts distinct nominal input types even when another record has identical fields. [The sigil example](../../examples/sigils/src/main.aivl) returns a recoverable `Result`, handles it with `case` and optionally records its shape. See [equations](equations.md) for permissions and failure modes.
+A function returns its last expression. Named fields require a known record type. The [approval rule](../../examples/approval/src/main.aivl) accepts distinct nominal input types even when another record has identical fields. [The sigil example](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/examples/sigils/src/main.aivl) returns a recoverable `Result`, handles it with `case` and optionally records its shape. See [equations](equations.md) for permissions and failure modes.
 
 Use `json.has(v,k)` to check key presence on a JSON value, including explicit null. It returns false for a missing key or non-object. `json.get(v,k)` returns null for either a missing or explicitly null field.
 
@@ -202,7 +202,7 @@ This returns `#(Ok("draft"), 0)`. Replacing the tuple key in the lookup with a s
 
 ### Editions and grouping
 
-Omitting `edition` or setting `edition = 1` in the top level of `aiv.toml` selects the stable grammar of this preview. New projects specify 1. Any unsupported value fails with `A000`. Experimental edition 2 accepts a single parenthesized expression in a body or clause guard, including nested groups. For example, `(5 - 2) * 4` evaluates to 12. Tuples retain `#(x, y)`. Empty groups, comma groups and statement sequences in parentheses produce `P001`. Grouping cannot conceal a forbidden effect or change type checking.
+Omitting `edition` or setting `edition = 1` in the top level of `aiv.toml` selected the stable grammar of that preview. New projects specified 1. The Kit of today refuses any `edition` line with `A000`. Experimental edition 2 accepted a single parenthesized expression in a body or clause guard, including nested groups. For example, `(5 - 2) * 4` evaluates to 12. Tuples retain `#(x, y)`. Empty groups, comma groups and statement sequences in parentheses produce `P001`. Grouping cannot conceal a forbidden effect or change type checking.
 
 In edition 2, put the opening parenthesis of a call on the same line as the callee. A group on the next line starts a new expression, so a binding such as `let x = 1` can precede `(x + 2) * 3`. Recheck multi-line calls before opting in. The [standard Gleam parser](../../compiler/core/src/parse.rs) remains available unchanged through its original entry point. The [archived first-draft replay](../../bench/edition/README.md) measures the limited benefit.
 
@@ -216,7 +216,7 @@ In edition 2, put the opening parenthesis of a call on the same line as the call
 
 Each `start` is a zero-based UTF-8 byte offset in the original file. Verify `from` before applying an edit. A valid project yields an empty `edits` list.
 
-The [implementation](../../tools/cli/src/suggestions.rs) handles up to 16 groups per invocation. Each must fit on one line with an arithmetic, comparison, equality or Boolean operator. The parser must identify each opening delimiter as a grouping error. Real call and tuple parentheses remain intact, including inside a condition. If any error remains after the supported edits, the command returns a diagnostic on standard error and withholds all edits. The [tests](../../tools/cli/tests/suggestions.rs) include a later type error and a forbidden effect. Passing the checks does not prove that the calculation matches the requirement.
+The [implementation](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/src/suggestions.rs) handles up to 16 groups per invocation. Each must fit on one line with an arithmetic, comparison, equality or Boolean operator. The parser must identify each opening delimiter as a grouping error. Real call and tuple parentheses remain intact, including inside a condition. If any error remains after the supported edits, the command returns a diagnostic on standard error and withholds all edits. The [tests](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/suggestions.rs) include a later type error and a forbidden effect. Passing the checks does not prove that the calculation matches the requirement.
 
 ### Edit one operation
 

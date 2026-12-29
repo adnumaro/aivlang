@@ -1,4 +1,0 @@
-pub pure gate(action: Int, role: Int, locked: Int) -> Int { 99 }
-
-// These operations are independently assignable even though they share a file.
-pub pure units(action: Int, packs: Int) -> Int { 0 }

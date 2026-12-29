@@ -1,2 +1,0 @@
-main r = #{result:scan(json.items(r@items), 0)}
-

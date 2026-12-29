@@ -50,11 +50,11 @@ The token test counts complete Aiv source files including their final newline. T
 
 | Source | o200k_base | cl100k_base |
 | --- | ---: | ---: |
-| Ordered-list reference | 111 | 107 |
+| Ordered-list reference | 110 | 106 |
 | Compact control | 70 | 68 |
-| Projection | 58 | 57 |
+| Projection | 56 | 55 |
 | Independent boundary expression | 13 | 11 |
 
-Adding the separately counted projection and boundary check gives 71 and 68 tokens, comparable to the compact control. The calculation excludes the runner, the previous implementation, generated inputs, ticket, diagnostics and model retries. This is a source-size comparison. It gives no evidence of lower billed cost.
+Adding the separately counted projection and boundary check gives 69 and 66 tokens, comparable to the compact control. The calculation excludes the runner, the previous implementation, generated inputs, ticket, diagnostics and model retries. This is a source-size comparison. It gives no evidence of lower billed cost.
 
 Use a projected previous behavior only when the change admits a reviewed transformation and independent examples check the assumptions carried forward. The small public corpus, hand-written variants and shared compiler limit the result. The same researcher wrote both the variants and the separate reference. There is no blind trial, proof beyond the finite inputs or automatic interpretation of the requirement here.

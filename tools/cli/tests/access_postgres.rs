@@ -6,6 +6,7 @@ mod grant_load;
 #[path = "access_postgres/issuer.rs"]
 mod issuer;
 mod observer;
+mod projects;
 #[path = "access_postgres/publication.rs"]
 mod publication;
 #[path = "access_postgres/recipient.rs"]
@@ -58,6 +59,8 @@ struct Fixture {
     owner: String,
     editor: String,
     member: String,
+    /// Somebody whom the service knows, without a role on any record.
+    stranger: String,
     key: String,
 }
 impl Drop for Fixture {
@@ -107,6 +110,7 @@ impl Fixture {
             owner: secret(),
             editor: secret(),
             member: secret(),
+            stranger: secret(),
             key: secret(),
         }
     }
@@ -130,7 +134,7 @@ impl Fixture {
     }
     fn directory(&self, policy: &Value, v: i64, approvals: &[&str], revoke: bool) {
         let token = |token: &str| digest(token);
-        let mut tokens = json!({(token(&self.owner)):"alice",(token(&self.editor)):"bob",(token(&self.member)):"reader"});
+        let mut tokens = json!({(token(&self.owner)):"alice",(token(&self.editor)):"bob",(token(&self.member)):"reader",(token(&self.stranger)):"eve"});
         if revoke {
             tokens.as_object_mut().unwrap().remove(&token(&self.editor));
         }
@@ -158,16 +162,11 @@ impl Fixture {
             config.replace("AIV_EDITORIAL_KEY", "AIV_OLD_EDITORIAL_KEY"),
         )
         .unwrap();
-        fs::write(
-            path,
-            config
-                .replace("v1", "v2")
-                .replace("aes-256-gcm", "chacha20-poly1305"),
-        )
-        .unwrap();
+        fs::write(path, config.replace("v1", "v2")).unwrap();
         let old_key = std::mem::replace(&mut self.key, secret());
         let mut command = self.cli(project, "migrate");
         command
+            .arg("--leaked")
             .arg("--from")
             .arg(previous)
             .env("AIV_OLD_EDITORIAL_KEY", old_key);
@@ -183,6 +182,7 @@ impl Fixture {
             .arg(project)
             .args(["--postgres", &self.ns])
             .env("AIV_EDITORIAL_KEY", &self.key)
+            .env("AIV_PRIVATE_TERMS", "none")
             .env("ERL_FLAGS", "+S 1:1 +A 1")
             .env_remove("AIV_DATABASE_URL")
             .env_remove("AIV_ADMIN_DATABASE_URL")
@@ -360,9 +360,10 @@ fn publish(k: &str) -> Value {
 }
 
 // Observe the actual lock queue. Each filter uses only fixture-created
-// schema names, PostgreSQL process IDs and fixed lock names.
+// schema names, PostgreSQL process IDs and fixed lock names. A command of the operator builds
+// the host first, which takes 7 seconds on a busy computer.
 fn blocked(tx: &mut postgres::Transaction<'_>, filter: &str) -> i32 {
-    wait_for_lock(tx, filter, Duration::from_secs(4))
+    wait_for_lock(tx, filter, Duration::from_secs(40))
 }
 
 fn wait_for_lock(tx: &mut postgres::Transaction<'_>, filter: &str, budget: Duration) -> i32 {
@@ -478,6 +479,57 @@ fn guarded_http_revalidates_current_authority_replays_receipts_and_rotates_proje
         .unwrap();
     post(&new.address, &f.owner, &read, 403);
     output(f.cli(&b, "audit").args(["--deep", "--json"]), false);
+}
+
+/// The address is all that a service prints. Whoever fixed the port knows it already, and
+/// without a fixed one nobody could find the service.
+#[test]
+fn a_service_with_a_fixed_port_starts_without_a_reader_of_its_address() {
+    let f = Fixture::new();
+    let (project, policy) = f.generate(2);
+    output(&mut f.cli(&project, "deploy"), true);
+    f.directory(&policy, 1, &["bob", "cam"], false);
+    f.activate(&project, 0);
+    let closed = || {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        Stdio::from(writer)
+    };
+    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = free.local_addr().unwrap();
+    drop(free);
+    let mut serve = f.cli(&project, "serve");
+    // The same command with the port that is free now.
+    let mut fixed = Command::new(serve.get_program());
+    let port = address.port().to_string();
+    let args = serve.get_args().map(|arg| match arg == "0" {
+        true => port.as_ref(),
+        false => arg,
+    });
+    fixed.args(args);
+    for (key, value) in serve.get_envs() {
+        match value {
+            Some(value) => fixed.env(key, value),
+            None => fixed.env_remove(key),
+        };
+    }
+    let child = fixed.stdin(Stdio::null()).stdout(closed());
+    let mut host = Host {
+        child: child.stderr(Stdio::null()).spawn().unwrap(),
+        address: address.to_string(),
+    };
+    let limit = Instant::now() + Duration::from_secs(20);
+    while std::net::TcpStream::connect(address).is_err() {
+        assert!(host.child.try_wait().unwrap().is_none(), "it ended");
+        assert!(Instant::now() < limit, "it never listened");
+        thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(post(&host.address, &f.owner, &draft("a"), 200)["version"], 1);
+    assert!(host.child.try_wait().unwrap().is_none());
+
+    let out = serve.stdin(Stdio::null()).stdout(closed()).output();
+    let out = out.unwrap();
+    assert_eq!(out.status.code(), Some(74), "{out:?}");
 }
 
 #[test]

@@ -1,8 +1,0 @@
-route crate limits =
-  crate.length <= 0 || crate.width <= 0 || crate.height <= 0 || crate.mass <= 0 -> "invalid"
-  limits.max_mass <= 0 || limits.max_side <= 0 || limits.max_girth <= 0 || limits.flat_edge <= 0 -> "invalid"
-  crate.mass > limits.max_mass -> "freight"
-  measure.longest(crate) > limits.max_side || measure.girth(crate) > limits.max_girth -> "bulky"
-  crate.fragile -> "manual"
-  measure.shortest(crate) <= limits.flat_edge -> "flat"
-  _ -> "standard"

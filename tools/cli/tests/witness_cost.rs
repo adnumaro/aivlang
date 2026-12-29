@@ -2,13 +2,14 @@
 //! Run with cargo test --offline --locked --test witness_cost -- --nocapture.
 //! Counts are visible source tokens. They exclude authoring, review, tool calls,
 //! setup, reasoning, retries and billing. These synthetic fixtures share a single author.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
 
 const OP: &str = "main.allow";
 const PARAMETERS: [&str; 5] = ["owner", "member", "invited", "verified", "blocked"];
-const HEADER: &str = "allow owner:Bool member:Bool invited:Bool verified:Bool blocked:Bool";
+const HEADER: &str = "allow owner member invited verified blocked";
 // A product rule written separately from the changed expression. A block
 // takes precedence even for an owner. No grant provider or host is involved.
 const REFERENCE: &str = "
@@ -19,20 +20,12 @@ const REFERENCE: &str = "
 // Check this independent fixture against compiled Aiv below before costing it.
 const ANSWERS: &str = "00000000000000101010101010101010";
 
-fn project(body: &str) -> TempDir {
+fn project(rule: &str) -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main','allow']\n",
-    )
-    .unwrap();
-    fs::write(
-        root.join("src/main.aivl"),
-        format!("main = Nil\n{HEADER} ={body}\n"),
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main','allow']\n");
+    fs::write(root.join("src/main.aivl"), format!("main = Nil\n{rule}\n")).unwrap();
     dir
 }
 
@@ -72,9 +65,12 @@ fn compare(old: &Path, new: &Path, allow: Option<Value>) -> Value {
 fn the_reviewed_change_can_preserve_eight_wrong_baseline_answers() {
     // The existing rule wrongly lets blocked owners through. The reviewer
     // authorizes only an invited, verified, unblocked non-owner member.
-    let old = project(" owner");
-    let candidate = project(" owner || { member && invited && verified && !blocked }");
-    let reference = project(REFERENCE);
+    let old =
+        project("allow owner Bool member Bool invited Bool verified Bool blocked Bool = owner");
+    let candidate = project(&format!(
+        "{HEADER} = owner || (member && invited && verified && !blocked)"
+    ));
+    let reference = project(&format!("{HEADER} ={REFERENCE}"));
     let delta = compare(
         old.path(),
         candidate.path(),
@@ -121,8 +117,9 @@ fn compare_sparse_dense_named_and_executable_reviews() {
         .map(|(x, _)| x)
         .collect::<Vec<_>>();
     let full = compare(
-        project(" False").path(),
-        project(REFERENCE).path(),
+        project("allow owner Bool member Bool invited Bool verified Bool blocked Bool = False")
+            .path(),
+        project(&format!("{HEADER} ={REFERENCE}")).path(),
         Some(json!(allowed)),
     );
     assert_eq!(full["expectation"]["status"], "match");
@@ -203,7 +200,7 @@ fn compare_sparse_dense_named_and_executable_reviews() {
         (
             "standalone Aiv predicate without pin",
             format!("{HEADER} ={REFERENCE}\n"),
-            (36, 36),
+            (26, 26),
         ),
         ("nine positional changes from all false", nine, (120, 119)),
     ] {

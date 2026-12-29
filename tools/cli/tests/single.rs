@@ -1,4 +1,5 @@
 //! The console profile consumes only the submitted bytes and a fixed policy.
+mod projects;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -34,7 +35,7 @@ fn reject(dir: &TempDir, source: &[u8], code: &str) -> Value {
 #[test]
 fn single_runs_one_source_and_check_never_executes() {
     let dir = tempdir().unwrap();
-    let source = r#"main!Print = ~p(greeting("Aiv"))
+    let source = r#"main!Print = "Aiv" |> greeting print
 greeting name = f"Hello, $name!""#
         .as_bytes();
     let checked = single(&dir, &["--check", "--json"], source);
@@ -57,53 +58,84 @@ greeting name = f"Hello, $name!""#
 }
 
 #[test]
+fn single_input_keeps_the_console_ceiling() {
+    let dir = tempdir().unwrap();
+    let source = b"main!Print = print(ready)\nready = \"All aboard\"\n";
+    let flags = ["--check", "--json"];
+    // The Kit corrects what it knows here too.
+    let old = b"main!Print = ~p(ready())\nready = \"All aboard\"\n";
+    assert!(single(&dir, &flags, old).status.success());
+    assert_eq!(single(&dir, &[], old).stdout, b"All aboard\n");
+    let checked = single(&dir, &flags, source);
+    assert!(checked.status.success(), "{checked:?}");
+    let info: Value = serde_json::from_slice(&checked.stdout).unwrap();
+    assert_eq!(
+        info["effects"],
+        json!({"main.main":["Print"], "main.ready":[]})
+    );
+    let output = single(&dir, &[], source);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(output.stdout, b"All aboard\n");
+    for (source, code) in [
+        ("main = clock.now", "A002"),
+        ("main!Clock = clock.now", "E301"),
+        ("main = ready()\nready!Print = print(\"no\")", "E201"),
+        ("main = todo", "P003"),
+        ("main = True\nf x:: = x", "P003"),
+    ] {
+        let out = single(&dir, &flags, source.as_bytes());
+        assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
+        let diag: Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(diag["code"], code, "{source} {diag}");
+        assert_eq!(diag["file"], "<stdin>");
+    }
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+}
+
+#[test]
 fn single_never_adopts_project_authority_or_sibling_code() {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/helper.aivl"), "value = 7").unwrap();
-    fs::write(dir.path().join("aiv.toml"),
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['helper','aiv/clock']\ngrants=['Clock']\n[modules.helper]\nexports=['value']\n").unwrap();
+    projects::modules(&dir.path(), &"entry='main'\n[modules.main]\nexports=['main']\nimports=['helper','aiv/clock']\ncalls=['any']\ngrants=['Clock']\n[modules.helper]\nexports=['value']\n");
     for (source, code) in [
         ("main = helper.value()", "T001"),
-        ("main = clock.now()", "T001"),
+        ("main = clock.now()", "A002"),
         ("main!Clock = clock.now()", "E301"),
-        ("main = Nil\nunused!Write = Nil", "E301"),
+        ("main = Nil\nunused!Abort = panic", "E301"),
         ("main!Abort = 1", "E301"),
-        ("main = ~p\"no\"", "E201"),
-        ("main!Print = console.println(\"no\")", "P007"),
-        ("main = other()\nother!Print = ~p\"no\"", "E201"),
+        ("main = print(\"no\")", "E201"),
+        ("main = other()\nother!Print = print(\"no\")", "E201"),
         ("main = panic", "E301"),
         ("main = 1 } fn helper() { 2", "P007"),
         (
             "import aiv/console\npub command main() ! {Print} { console.println(\"no\") }",
             "P007",
         ),
-        ("pub pure main() { 42 }", "P007"),
         ("helper = 42", "A006"),
         ("main x = x", "A009"),
         ("", "P003"),
     ] {
         reject(&dir, source.as_bytes(), code);
     }
-    let out = single(&dir, &["--check"], b"main = 42");
-    assert!(out.status.success(), "{out:?}");
+    // The Kit drops an effect that a private function names and does not have.
+    for source in ["main = 42", "main = Nil\nunused!Write = Nil"] {
+        let out = single(&dir, &["--check"], source.as_bytes());
+        assert!(out.status.success(), "{out:?}");
+    }
     assert!(!dir.path().join("build").exists());
 }
 
 #[test]
 fn stdin_limits_and_diagnostics_are_deterministic() {
     let dir = tempdir().unwrap();
-    reject(&dir, &[255, b'!'], "P003");
+    reject(&dir, &[255, b'!'], "IO03");
     let mut input = b"main = 1".to_vec();
     input.resize(64 * 1024, b' ');
     assert!(single(&dir, &["--check"], &input).status.success());
     input.push(b' ');
-    reject(&dir, &input, "P003");
-    let d = reject(
-        &dir,
-        "main = x()\nx = #(\"ñλ\", 1 + True)".as_bytes(),
-        "T001",
-    );
+    reject(&dir, &input, "IO03");
+    let d = reject(&dir, "main = x\nx = #(\"ñλ\", 1 + True)".as_bytes(), "T001");
     assert_eq!(d["line"], 2);
     assert_eq!(d["column"], 17);
     let human = single(&dir, &["--check"], b"main = 1 + True");

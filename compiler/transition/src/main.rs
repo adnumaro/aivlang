@@ -3,7 +3,7 @@
 
 //! A standalone compiler for one manifest-bound transition.
 //! It has no access to the application runtime, FFI or a project's build scripts.
-use aiv_transition::{Diagnostic, manifest};
+use aiv_transition::{Diagnostic, configuration, form::lower::Forms, manifest, show};
 use clap::{Args, Parser, Subcommand};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -86,9 +86,9 @@ fn build(header: &str, output: &Path) -> Result<(), Diagnostic> {
         .arg("-o")
         .arg(&target)
         .status()
-        .map_err(|e| Diagnostic::project("N002", format!("Could not launch clang++ · {e}")))?;
+        .map_err(|e| Diagnostic::project("R013", format!("Could not launch clang++ · {e}")))?;
     if !status.success() {
-        return Err(Diagnostic::project("N002", "The native toolchain failed."));
+        return Err(Diagnostic::project("R013", "The native toolchain failed."));
     }
     target.persist_noclobber(output).map_err(|e| io(e.error))?;
     Ok(())
@@ -103,16 +103,22 @@ fn execute(cmd: Action) -> Result<(), Diagnostic> {
         | Action::Build { target: t, .. } => t,
     };
     let root = &target.project;
-    let config = manifest(&file(&root.join("aiv.toml"))?)?;
+    let own = file(&root.join("aiv.toml"))?;
+    configuration(&own)?;
+    // A service outside the program is nothing that a transition can reach.
+    let tables = Forms::read(root)?.tables();
+    let tables = tables.map_err(|wrong| wrong.into_iter().next().expect("something is wrong"))?;
+    let config = manifest(&format!("{own}\n{tables}"))?;
     let op = &target.operation;
     let schema = config.transitions.get(op).ok_or_else(|| {
         Diagnostic::project("R010", "Select a declared transition as module.function.")
     })?;
     let (module, name) = op.split_once('.').expect("validated transition");
     if matches!(cmd, Action::Teach(_)) {
-        print!("{}", schema.lesson(op));
-        println!(
+        show::page(&schema.lesson(op));
+        show::say(
             "Native only · signed 64-bit inputs and intermediate values. Reject overflow. Row order is balances, metadata, inputs. Output replaces inputs with status."
+                .into(),
         );
         return Ok(());
     }
@@ -131,10 +137,7 @@ fn execute(cmd: Action) -> Result<(), Diagnostic> {
     if let Action::Witness { limit, .. } = &cmd {
         let next = std::io::read_to_string(std::io::stdin().lock())
             .map_err(|e| Diagnostic::project("IO01", e.to_string()))?;
-        println!(
-            "{}",
-            schema.witness(module, name, &body, &next, *limit as usize)?
-        );
+        show::json(&serde_json::json!(schema.witness(module, name, &body, &next, *limit as usize)?));
         return Ok(());
     }
     let header = if matches!(cmd, Action::Cpp { compact: true, .. }) {
@@ -144,23 +147,21 @@ fn execute(cmd: Action) -> Result<(), Diagnostic> {
     };
     match &cmd {
         Action::Teach(_) | Action::Witness { .. } => unreachable!(),
-        Action::Check(_) => println!(
-            "{}",
-            serde_json::json!({"ok":true,"target":"checked-i64","operation":op})
-        ),
-        Action::Cpp { .. } => print!("{header}"),
+        Action::Check(_) => {
+            show::json(&serde_json::json!({"ok":true,"target":"checked-i64","operation":op}));
+        }
+        Action::Cpp { .. } => show::exact(&header),
         Action::Build { output, .. } => build(&header, output)?,
     }
     Ok(())
 }
 
 fn main() -> ExitCode {
-    if let Err(d) = execute(Cli::parse().cmd) {
-        eprintln!(
-            "{}",
-            serde_json::json!({"ok":false,"code":d.code,"message":d.message,"module":d.module,"byte":d.offset})
+    if let Err(d) = execute(show::arguments::<Cli>(std::env::args_os().collect()).0.cmd) {
+        show::json_error(
+            &serde_json::json!({"ok":false,"code":d.code,"message":d.message,"module":d.module,"byte":d.offset}),
         );
-        return ExitCode::FAILURE;
+        return show::ended(false);
     }
-    ExitCode::SUCCESS
+    show::ended(true)
 }

@@ -1,0 +1,4 @@
+You are an author in a trial. Read all of this before you start. The task is in TASK.txt beside this file.
+
+Your directory is @DIR@. Create the project inside it. Your shell starts in some other directory at every call, so use absolute paths.
+

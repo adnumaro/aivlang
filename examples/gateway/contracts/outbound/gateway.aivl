@@ -1,0 +1,10 @@
+Ticket(String)
+Order(String)
+
+Status = Succeeded | Failed
+Charge(id String, status Status, amount Int, currency String, order String)
+Page(charges List(Charge))
+ApiError(kind String, code Result(String, Nil))
+
+ChargeInput(key Ticket, amount Int, currency String, order Order, delivery Ticket)
+SearchInput(delivery Ticket)

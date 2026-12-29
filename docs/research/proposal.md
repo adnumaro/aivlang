@@ -2,7 +2,7 @@
 
 **The first question Aiv should be able to answer is “What entitles me to say this operation ended this way?”** Current permissions tell us which calls may occur. They would allow a function to report success before committing. This proposal connects what is allowed, what must already have happened and what remains pending when each result is returned.
 
-This is a design hypothesis. All the code in this chapter illustrates semantics that remain to be implemented. The [lab examples](results.md) define the scope of the first tests. [Prior work](prior-art.md) establishes that typestate, effects, contracts and trace analysis are all existing ideas in their own right.
+This is a design hypothesis. All the code in this chapter illustrates semantics that remained to be implemented, in a syntax that Aiv no longer has. The [lab examples](results.md) define the scope of the first tests. [Prior work](prior-art.md) establishes that typestate, effects, contracts and trace analysis are all existing ideas in their own right.
 
 ## 1. Start with the failure and choose the smallest tool
 
@@ -40,7 +40,7 @@ The agent implementing the editorial policy needs only the pure function for its
 allowed chapter policy = distinct_count(chapter.approvers) >= policy.minimum
 ```
 
-This [executable rule](../../examples/approval/src/main.aivl) is available in edition 3. The [domain](../../examples/approval/src/domain.aivl) declares `approvers: List(ApproverId)` and `minimum: Int`. The [manifest](../../examples/approval/aiv.toml) supplies the nominal types by name and position. The compiler infers a Boolean result and an empty effect row. A record with identical fields under a different type name fails. Run `./bin/aivk describe main.allowed examples/approval --json`. The surrounding publication protocol remains a proposal.
+This [executable rule](../../examples/approval/src/main.aivl) compiles today. The [domain](../../examples/approval/src/domain.aivl) declares `approvers List(ApproverId)` and `minimum Int`. The [manifest](../../examples/approval/aiv.toml) supplies the nominal types by name and position. The compiler infers a Boolean result and an empty effect row. A record with identical fields under a different type name fails. Run `./bin/aivk describe main.allowed examples/approval --json`. The surrounding publication protocol remains a proposal.
 
 This decision could be wrong if it counts approvals from another revision. A general checker cannot infer the rule. In this domain I would make `approvers` represent only valid approvals for the candidate revision and add a test for a change of revision. If the contract already includes the `Reviewed -> Published` transition, the state check is generated once.
 

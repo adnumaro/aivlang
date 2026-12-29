@@ -1,0 +1,7 @@
+# Synthetic. The provider states 2000000 bytes and max_bytes is 4096.
+[find.long]
+origin = "written"
+expect = "Answered"
+status = 200
+headers = { content-length = "2000000" }
+body = '{"id":"ord-1001","status":"shipped","units":2}'

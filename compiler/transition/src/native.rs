@@ -10,7 +10,7 @@ use std::fmt::Write;
 fn literal(value: &str) -> Result<i64, Diagnostic> {
     value.parse::<i64>().map_err(|_| {
         Diagnostic::project(
-            "N001",
+            "R012",
             "Native transition literals, routes and status codes must fit a signed 64-bit integer.",
         )
     })

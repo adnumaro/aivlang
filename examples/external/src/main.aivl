@@ -1,8 +1,8 @@
 main!External,Print =
-  let total = display(decimal.add("0.1","0.2"))
-  let label = display(gleam_string.uppercase("straße"))
-  let sample = display(gleam_string.reverse("abc"))
-  ~p"$label $total $sample"
+  total = "0.1","0.2" |> decimal.add display
+  label = "straße" |> gleam_string.uppercase display
+  sample = "abc" |> gleam_string.reverse display
+  print(f"$label $total $sample")
 
 display result = case result
   Ok(text) -> text

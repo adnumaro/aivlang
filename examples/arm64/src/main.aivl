@@ -1,0 +1,4 @@
+main!Machine,Print =
+  pid = machine.sys(172,0,0,0,0,0,0)
+  pid > 0 -> print("Hello from Aiv on Linux ARM64")
+  _ -> print("getpid failed")

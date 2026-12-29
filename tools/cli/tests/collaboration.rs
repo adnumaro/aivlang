@@ -2,20 +2,21 @@
 use serde_json::{Value, json};
 use std::{fs, process::Command};
 
-const DOMAIN: &str = r#"pub type Label { Label(id: String, name: String) }
-pub type Point { Point(x: Int, y: Int) }
-pub type Card { Card(id: String, title: String, label: Result(String, Nil), position: Point, done: Bool) }
-pub type Note { Note(id: String, text: String) }
-pub type Board { Board(title: String, cards: List(Card), labels: List(Label), notes: List(Note)) }
+mod projects;
+
+const DOMAIN: &str = r#"Label(id String, name String)
+Point(x Int, y Int)
+Card(id String, title String, label Result(String, Nil), position Point, done Bool)
+Note(id String, text String)
+Board(title String, cards List(Card), labels List(Label), notes List(Note))
 "#;
 
-const SERVICE: &str = r#"main key:String next:domain.Board prior:Result(domain.Board,Nil) =
-  next.title == "" -> tx.Reject("empty")
-  _ -> tx.Commit
+const SERVICE: &str = r#"main key next Board prior =
+  next.title == "" -> Reject("empty")
+  _ -> Commit
 "#;
 
-const BASE: &str = r#"edition = 4
-[encryption]
+const BASE: &str = r#"[encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
 key_env = "AIV_BOARD_KEY"
@@ -49,9 +50,12 @@ fn inspect_domain(config: &str, flag: &str, ok: bool, domain: &str) -> Value {
     let dir = tempfile::tempdir().unwrap();
     let src = dir.path().join("src");
     fs::create_dir(&src).unwrap();
-    fs::write(dir.path().join("aiv.toml"), config).unwrap();
     fs::write(src.join("domain.aivl"), domain).unwrap();
     fs::write(src.join("board.aivl"), SERVICE).unwrap();
+    if let Err(issue) = projects::offered(dir.path(), config) {
+        assert!(!ok, "{issue}\n{config}");
+        return issue;
+    }
     let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
         .env_clear()
         .current_dir(dir.path())
@@ -90,9 +94,9 @@ fn delayed_subscriptions_cannot_cross_room_deletion_and_reuse() {
 #[test]
 fn room_selection_binds_grants_in_both_manifest_forms_without_migrating_records() {
     let config = rooms("['labels','cards']");
-    let explicit = config.replace("service = \"board\"", "").replace(
-        "edition = 4",
-        "edition = 4\nentry = 'board'\n[modules.domain]\n[modules.board]\nimports = ['domain', 'aiv/tx']\nexports = ['main']"
+    let explicit = format!(
+        "entry = 'board'\n[modules.domain]\ncalls = []\n[modules.board]\nimports = ['domain', 'aiv/tx']\nexports = ['main']\ncalls = []\n{}",
+        config.replace("service = \"board\"", "")
     );
     let report = |config: &str| inspect(config, "--json", true);
     let ordinary = report(BASE);
@@ -134,37 +138,18 @@ fn diagnostics_explain_invalid_room_selection_without_echoing_input() {
         assert_eq!(error["code"], code, "{error}");
         let message = error["message"].as_str().unwrap();
         assert!(
-            message.contains("collaborate") && message.contains(hint),
+            message.contains("rooms=true") && message.contains(hint),
             "{error}"
         );
         assert!(!message.contains("private_marker"));
     };
-    for (value, hint) in [
-        ("[]", "at least one"),
-        ("['cards','cards']", "duplicate"),
-        ("['cards','']", "Entry 2"),
-        ("['private_marker']", "declared"),
-        ("['cards/a']", "field name"),
-        ("['*']", "field name"),
-        ("['notes']", "Owner-only"),
-    ] {
-        reject(&rooms(value), "H001", hint);
-    }
+    reject(&rooms("['notes']"), "H001", "only the owner can read notes");
     let config = rooms("['cards']");
-    reject(
-        config.split("[web.collections.").next().unwrap(),
-        "H001",
-        "web.collections",
-    );
     reject(
         &config.replace("[web]", "[web]\nowned = 2"),
         "H001",
-        "web.owned",
+        "Take it out, or owned",
     );
-    for value in ["true", "'private_marker'", "['cards', 3]"] {
-        reject(&rooms(value), "A000", "array");
-    }
-    reject(&format!("{BASE}collaborate = ['labels']"), "A000", "Move");
 }
 
 #[test]
@@ -254,7 +239,7 @@ fn id_only_rooms_have_presence_without_impossible_edit_operations() {
         .unwrap()
         .replace("cards = \"editor\", ", "")
         + "[web.collections.labels]\nlimit = 4\n";
-    let domain = "pub type Label { Label(id: String) }\npub type Board { Board(title: String, labels: List(Label)) }\n";
+    let domain = "Label(id String)\nBoard(title String, labels List(Label))\n";
     let doc = inspect_domain(&config, "--web", true, domain);
     let paths = &doc["paths"];
     assert!(paths["/boards/{key}/labels/{item}/presence"]["post"].is_object());

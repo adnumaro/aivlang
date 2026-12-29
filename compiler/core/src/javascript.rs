@@ -106,6 +106,7 @@ pub struct Generator<'a> {
     /// Relative path to the module, surrounded in `"`s to make it a string, and with `\`s escaped
     /// to `\\`.
     src_path: EcoString,
+    kept: &'a HashSet<String>,
 }
 
 impl<'a, 'doc> Generator<'a> {
@@ -119,6 +120,7 @@ impl<'a, 'doc> Generator<'a> {
             src: _,
             path: _,
             project_root,
+            kept,
         } = config;
         let current_module_name_segments_count = module.name.split('/').count();
 
@@ -148,6 +150,7 @@ impl<'a, 'doc> Generator<'a> {
                 None
             },
             stdlib_package,
+            kept,
         }
     }
 
@@ -1226,8 +1229,28 @@ impl<'a, 'doc> Generator<'a> {
             function.arguments.as_slice(),
         );
 
+        // The first use computes the value. The host links `$once`, and no name of a program
+        // has a `$` at the start or before a letter.
+        let (once, body) = if self.kept.contains(name.as_str()) {
+            let module = &self.module.name;
+            let once = docvec![
+                arena,
+                eco_format!(
+                    "const {name}$once = /* @__PURE__ */ $once(\"{module}\", \"{name}\", () => {{"
+                ),
+                docvec![arena, LINE_DOCUMENT, body].nest(arena, INDENT),
+                LINE_DOCUMENT,
+                "});",
+                LINE_DOCUMENT,
+            ];
+            (once, eco_format!("return {name}$once();").to_doc(arena))
+        } else {
+            (EMPTY_DOCUMENT, body)
+        };
+
         Some(docvec![
             arena,
+            once,
             function_doc,
             function_source_mapping,
             head,
@@ -1346,12 +1369,27 @@ pub struct ModuleConfig<'a> {
     pub stdlib_package: StdlibPackage,
     pub path: &'a Utf8Path,
     pub project_root: &'a Utf8Path,
+    /// The functions without parameters whose value the program computes once.
+    pub kept: &'a HashSet<String>,
 }
 
 pub fn module(config: ModuleConfig<'_>) -> (String, Option<SourceMap>) {
+    generate(Generator::new(config))
+}
+
+/// Numbers behave as on the Erlang virtual machine. A Float that gets too large stops the
+/// program, a zero with a sign is another value than one without, and an Int has no such
+/// zero. The host links the functions that this needs: `$int`, `$finite`, `$divide`,
+/// `$equal` and `$holds`.
+pub fn module_with_erlang_numbers(config: ModuleConfig<'_>) -> (String, Option<SourceMap>) {
+    let mut generator = Generator::new(config);
+    generator.tracker.erlang_numbers = true;
+    generate(generator)
+}
+
+fn generate(mut generator: Generator<'_>) -> (String, Option<SourceMap>) {
     let (output, sourcemap_builder) = {
         let arena = DocumentArena::new();
-        let mut generator = Generator::new(config);
         let document = generator.compile(&arena).to_pretty_string(80);
         let builder = generator.source_map_builder;
         (document, builder)
@@ -1565,6 +1603,8 @@ fn maybe_escape_property(label: &str) -> EcoString {
 
 #[derive(Debug, Default)]
 pub(crate) struct UsageTracker {
+    /// Not a use but a choice of the host, see `module_with_erlang_numbers`.
+    pub erlang_numbers: bool,
     pub ok_used: bool,
     pub to_list_used: bool,
     pub list_empty_class_used: bool,

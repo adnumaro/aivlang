@@ -47,11 +47,18 @@ impl Generator {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Disclosure {
+    Omitted,
+    Explicit,
+    Pii,
+}
+
 struct Field {
     line: usize,
     name: String,
     ty: String,
-    exposed: bool,
+    disclosure: Disclosure,
 }
 
 struct Entity {
@@ -161,7 +168,7 @@ fn parse(source: &str) -> Result<Vec<Entity>> {
             }
             continue;
         }
-        let Some((name, mut ty)) = words.split_first() else {
+        let Some((name, ty)) = words.split_first() else {
             return Err(err("Expected a field and its type."));
         };
         if !identifier(name)
@@ -173,10 +180,23 @@ fn parse(source: &str) -> Result<Vec<Entity>> {
         {
             return Err(err("Invalid, reserved or duplicate field name."));
         }
-        let exposed = ty.last() == Some(&"Exp");
-        if exposed {
-            ty = &ty[..ty.len() - 1];
-        }
+        // PII was already a legal enum tag. Preserve it on either side of
+        // a bar regardless of spacing, including "A| PII Exp".
+        let marker = ty.iter().enumerate().position(|(i, &word)| {
+            word == "PII"
+                && !ty[..i].last().is_some_and(|s| s.ends_with('|'))
+                && !ty[i + 1..].first().is_some_and(|s| s.starts_with('|'))
+        });
+        let (ty, disclosure) = if let Some(i) = marker {
+            if i == 0 || i + 1 != ty.len() || ty.contains(&"Exp") {
+                return Err(err("Use one final PII after a data type without Exp."));
+            }
+            (&ty[..i], Disclosure::Pii)
+        } else if let Some(ty) = ty.strip_suffix(&["Exp"]) {
+            (ty, Disclosure::Explicit)
+        } else {
+            (ty, Disclosure::Omitted)
+        };
         if ty.is_empty() || ty.contains(&"Exp") {
             return Err(err("Use one type and at most one final Exp."));
         }
@@ -184,7 +204,7 @@ fn parse(source: &str) -> Result<Vec<Entity>> {
             line: n,
             name: (*name).into(),
             ty: ty.join(" "),
-            exposed,
+            disclosure,
         });
     }
     if entities.is_empty() {
@@ -200,7 +220,13 @@ impl Entity {
             .iter()
             .find(|f| f.name == "id")
             .ok_or_else(|| problem(self.line, "Declare id Id on the entity."))?;
-        if id.exposed {
+        if id.disclosure == Disclosure::Pii {
+            return Err(problem(
+                id.line,
+                "An identity is visible in SQL. PII requires an omitted data field.",
+            ));
+        }
+        if id.disclosure == Disclosure::Explicit {
             return Err(problem(
                 id.line,
                 "An identity is already visible. Remove Exp.",
@@ -257,6 +283,14 @@ fn scalar(field: &Field) -> Result<(String, bool)> {
                 }
                 options.push(format!("'{tag}'"));
             }
+            // A stray bar in "String | PII" would drop the classification.
+            if seen.contains("PII")
+                && ["String", "Bool", "Bytes", "Int16", "Int32", "Int64"]
+                    .iter()
+                    .any(|ty| seen.contains(ty))
+            {
+                return Err(err("Remove the bar before PII, as in String PII."));
+            }
             (
                 format!(
                     "TEXT COLLATE \"C\" CHECK (\"{name}\" IN ({}))",
@@ -297,7 +331,13 @@ pub(super) fn compile(source: &str) -> Result<(Storage, Value)> {
             let (sql, visibility) = if name == "id" {
                 (e.generator()?.primary(), "identity")
             } else if let Some((target, kind)) = identities.get(&f.ty) {
-                if f.exposed {
+                if f.disclosure == Disclosure::Pii {
+                    return Err(problem(
+                        f.line,
+                        "A reference is visible in SQL. PII requires an omitted data field.",
+                    ));
+                }
+                if f.disclosure == Disclosure::Explicit {
                     return Err(problem(
                         f.line,
                         "A reference is already visible. Remove Exp.",
@@ -307,21 +347,31 @@ pub(super) fn compile(source: &str) -> Result<(Storage, Value)> {
                 (format!("{} NOT NULL", kind.sql()), "reference")
             } else {
                 let (ty, indexable) = scalar(f)?;
-                if f.exposed
-                    && !indexable
-                    && let Some(line) = e.indexes.get(name)
-                {
-                    return Err(problem(
-                        *line,
-                        "Index a reference, fixed-width scalar, enum or String(n) with n <= 512.",
-                    ));
+                if let Some(&line) = e.indexes.get(name) {
+                    if f.disclosure == Disclosure::Pii {
+                        return Err(problem(
+                            line,
+                            "Remove the SQL index on the omitted PII field.",
+                        ));
+                    }
+                    if f.disclosure == Disclosure::Explicit && !indexable {
+                        return Err(problem(
+                            line,
+                            "Index a reference, fixed-width scalar, enum or String(n) with n <= 512.",
+                        ));
+                    }
                 }
-                (
-                    format!("{ty} NOT NULL"),
-                    if f.exposed { "explicit" } else { "omitted" },
-                )
+                let projection = match f.disclosure {
+                    Disclosure::Explicit => "explicit",
+                    Disclosure::Omitted | Disclosure::Pii => "omitted",
+                };
+                (format!("{ty} NOT NULL"), projection)
             };
-            fields.insert(name, json!({"type":f.ty,"projection":visibility}));
+            let mut field = json!({"type":f.ty,"projection":visibility});
+            if f.disclosure == Disclosure::Pii {
+                field["classification"] = json!("PII");
+            }
+            fields.insert(name, field);
             if visibility != "omitted" {
                 columns.insert(name.clone(), f.ty.clone());
                 clauses.push(format!("\"{name}\" {sql}"));

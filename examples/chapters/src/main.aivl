@@ -1,15 +1,7 @@
-import narrative/publish
-import aiv/console
+main!Print,Read,Write =
+  _ = publish.run() |> describe print
+  publish.run() |> describe print
 
-// The contract includes the effects of run. Only this module can print.
-pub fn main() -> Nil ! {Read, Write, Print} {
-  console.println(describe(publish.run()))
-  console.println(describe(publish.run()))
-}
-
-pure describe(result: Result(String, publish.PublishError)) -> String {
-  case result {
-    Ok(title) -> "Chapter published: " <> title
-    Error(publish.AlreadyPublished) -> "This revision has already been published."
-  }
-}
+describe result = case result
+  Ok(title) -> "Chapter published: " <> title
+  Error(_) -> "This revision has already been published."

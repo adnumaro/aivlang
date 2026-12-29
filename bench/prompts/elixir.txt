@@ -1,1 +1,0 @@
-Elixir. Files fee.ex and ledger.ex. Define defmodule Fee with fee(km, items, priority) and defmodule Ledger with step(state, id, expected, op, qty). Use tuples for input and output states. No dependencies.

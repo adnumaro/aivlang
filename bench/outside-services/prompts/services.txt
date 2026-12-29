@@ -1,0 +1,1 @@
+- You may use curl against the three services of the task to see what they answer. Send the User-Agent of the task. Keep all live requests, yours and the program's, under 200 in total.

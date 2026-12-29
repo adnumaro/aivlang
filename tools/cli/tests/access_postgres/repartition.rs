@@ -32,19 +32,9 @@ impl Pair {
         drop(host);
 
         let documents = new.root.path().join("documents");
-        fs::create_dir_all(documents.join("src")).unwrap();
-        for file in ["src/domain.aivl", "src/project.aivl"] {
-            fs::copy(
-                Path::new("../../examples/documents").join(file),
-                documents.join(file),
-            )
-            .unwrap();
-        }
-        let config = fs::read_to_string("../../examples/documents/aiv.toml")
-            .unwrap()
-            .replace("aiv_documents", &new.login)
-            .replace("AIV_DOCUMENTS_KEY", "AIV_EDITORIAL_KEY");
-        fs::write(documents.join("aiv.toml"), config).unwrap();
+        projects::place("documents", &documents);
+        projects::edit(&documents, "aiv.toml", "aiv_documents", &new.login);
+        projects::edit(&documents, "aiv.toml", "AIV_DOCUMENTS_KEY", "AIV_EDITORIAL_KEY");
         let policy = output(
             Command::new(KIT)
                 .arg("inspect")
@@ -66,14 +56,8 @@ impl Pair {
         // The two service fixtures both use AIV_EDITORIAL_KEY. Give the
         // old environment reference a separate name for the combined tool.
         let from = self.old.root.path().join("original");
-        fs::create_dir_all(from.join("src")).unwrap();
-        for file in ["src/domain.aivl", "src/project.aivl"] {
-            fs::copy(self.aggregate.join(file), from.join(file)).unwrap();
-        }
-        let config = fs::read_to_string(self.aggregate.join("aiv.toml"))
-            .unwrap()
-            .replace("AIV_EDITORIAL_KEY", "AIV_ORIGINAL_KEY");
-        fs::write(from.join("aiv.toml"), config).unwrap();
+        projects::copy(&self.aggregate, &from);
+        projects::edit(&from, "aiv.toml", "AIV_EDITORIAL_KEY", "AIV_ORIGINAL_KEY");
         let mut cmd = Command::new(KIT);
         cmd.arg("repartition")
             .arg(from)
@@ -256,6 +240,12 @@ fn split_and_rollback_keep_every_receipt_and_fence_both_grants() {
         p.receipt
     );
     assert_eq!(before, history(&mut p.old));
+    // Every number has its row, also the ones that the split and the way back gave to a closed side.
+    for (f, project, last) in [(&p.old, &p.aggregate, 5), (&p.new, &p.documents, 3)] {
+        let said = activations::history(f, project);
+        let closed = said.matches(" · Closed for everybody.\n").count();
+        assert!(said.contains(&format!("\n{last} · ")) && closed == 3 - usize::from(last == 3), "{said}");
+    }
     // The catalog permits the exact restriction, never a lookalike.
     let forged = format!(
         "ALTER TABLE aiv_tx_{}.contract DROP CONSTRAINT aiv_split_fence,
@@ -464,12 +454,13 @@ fn aggregate_links_must_still_resolve_inside_the_new_document() {
     let mut p = Pair::new();
     // In this source application a graph edge may reach a node in a
     // sibling flow. Both endpoint IDs exist in the aggregate's node list.
-    let path = p.aggregate.join("src/project.aivl");
-    let source = fs::read_to_string(&path).unwrap().replace(
-        "in_flow(edge.target, edge.flow, nodes)",
-        "in_flow(edge.target, \"side\", nodes) || in_flow(edge.target, edge.flow, nodes)",
+    let target = "any(nodes, is_node(edge.target, edge.flow))";
+    projects::edit(
+        &p.aggregate,
+        "src/project.aivl",
+        target,
+        &format!("any(nodes, is_node(edge.target, \"side\")) || {target}"),
     );
-    fs::write(&path, source).unwrap();
     let host = p.old.start(&p.aggregate);
     let cross = json!({"id":"cross","version":2,"changes":[edge("second","d","go","entry")]});
     assert_eq!(

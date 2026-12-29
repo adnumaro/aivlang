@@ -1,9 +1,0 @@
-pub pure decide(stock: Int, amount: Int) -> Result(Int, Int) {
-  case amount < 1 || amount > 20 {
-    True -> Error(13)
-    False -> case amount > stock {
-      True -> Error(14)
-      False -> Ok(stock - amount)
-    }
-  }
-}

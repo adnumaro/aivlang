@@ -1,2 +1,1 @@
-main row =
-  #{offer: waitlist.offer(row@free(0),row@first(0),row@a(False),row@second(0),row@b(False))}
+main row = #{offer: waitlist.offer(row@free(0),row@first(0),row@a(False),row@second(0),row@b(False))}

@@ -1,5 +1,0 @@
-pub pure step(
-  state: #(Int, Int, Int, Int, Int, Int, Int, Int),
-  id: Int, expected: Int, op: Int, qty: Int
-) -> #(Int, Int, Int, Int, Int, Int, Int, Int, Int) {
-  let #(available, reserved, shipped, returned, version, last_id, last_op, last_qty) = state

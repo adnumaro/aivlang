@@ -1,12 +1,11 @@
-answer generation:Int current:Int =
-  let old = protocol.open("screen",generation)
-  let fresh = protocol.reopen(old)
-  let ticket = protocol.ask(fresh)
-  let outcome = protocol.reply(fresh,ticket,current,"applied")
-  let closed = protocol.close(fresh)
+answer generation current =
+  old = protocol.open("screen",generation)
+  fresh = protocol.reopen(old)
+  ticket = protocol.ask(fresh)
+  outcome = protocol.reply(fresh,ticket,current,"applied")
+  closed = protocol.close(fresh)
   outcome
 
-main!Print =
-  case answer(4,5), answer(4,4)
-    Ok(text), Error(protocol.Expired) -> console.println(text)
-    _, _ -> console.println("unexpected")
+main!Print = case answer(4,5), answer(4,4)
+  Ok(text), Error(Expired) -> print(text)
+  _, _ -> print("unexpected")

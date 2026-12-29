@@ -1,4 +1,5 @@
 //! Observe physical writes in the packaged example, independently of its return values.
+mod projects;
 use std::{fs, path::Path, process::Command};
 use tempfile::tempdir;
 
@@ -40,6 +41,7 @@ fn concurrent_and_sequential_requests_match_physical_writes_and_fail_closed_on_o
         fs::create_dir_all(dest.parent().unwrap()).unwrap();
         fs::copy(example.join(file), dest).unwrap();
     }
+    projects::copy(&example.join("contracts"), &temp.path().join("contracts"));
     let build = Command::new(CLI)
         .arg("build")
         .arg(temp.path())

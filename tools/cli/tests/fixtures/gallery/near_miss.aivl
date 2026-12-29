@@ -1,0 +1,3 @@
+main = Nil
+
+visible owner member invited curator preview paid archived paused = !archived && ((paused && owner && preview) || (!paused && (owner || (preview && ((paid && (invited || curator)) || (!paid && (invited != curator)))) || (!preview && ((member && paid) || (invited && curator && (member || paid)))))))

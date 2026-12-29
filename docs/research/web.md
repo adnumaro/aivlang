@@ -1,6 +1,10 @@
 # Typed HTTP services
 
-Use the [web starter](starter.md) to create a new application. Add [collection access](collection.md) only if readers may discover the keys of existing records. Build a [single executable](bundle.md) to run the application on another OTP host.
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Your first web service](../guide/pages/first-web-service.md) and [Transactions and votes](../guide/pages/transactions-and-votes.md).
+
+Use the [web starter](starter.md) to create a new application. Add [collection access](collection.md) only if readers may discover the keys of existing records. The server Kit embeds the [Aiv PostgreSQL client](../../packages/postgres/README.md) in each generated service. Build a [single executable](bundle.md) to run the application on another OTP host.
+
+The optional [web UI](ssr.md) renders HTML on this same listener. A supplied `Origin` must match the configured scheme and authority. The host rejects cross-site and same-site cross-origin Fetch Metadata. Browser forms additionally require an explicit origin and a CSRF token. A session cookie never authorizes a JSON operation.
 
 ## Choose a transaction boundary
 
@@ -32,10 +36,9 @@ Run `just tasks` with the [local toolchain](../../README.md#build-and-run), Dock
 
 Run `bin/aivk teach --service --encryption` for an example. Append the encryption and PostgreSQL sections to `aiv.toml`, replacing the example key reference and role with operator-approved settings. Keep the actual key out of the project. The [lesson check](../../tools/cli/tests/teaching.rs) compiles the printed sections and inspects the generated contract.
 
-For the [explicit task service](../../examples/tasks/aiv.toml), keep the `[access]`, `[encryption]` and `[postgres]` sections and replace the rest of the manifest with these lines. Remove the `pub type Summary` line from the domain. The [starter](starter.md) already makes both changes.
+For the [explicit task service](../../examples/tasks/aiv.toml), keep the `[access]`, `[encryption]` and `[postgres]` sections and replace the rest of the manifest with these lines. Remove the `Summary(effort Int, status Status)` line from the domain. The [starter](starter.md) already makes both changes.
 
 ```toml
-edition = 4
 [web]
 service = "task"
 base = "/tasks"
@@ -50,21 +53,21 @@ The short and explicit forms produce [identical API and access reports](evidence
 
 ## Generate the query record
 
-In edition 4, `queries.estimate` fixes the ordered fields for one route. The proposal in `main` names the stored type `domain.Task`. The first parameter of `estimate` names a fresh type `domain.Summary`. Keep the [function](../../examples/tasks/src/task.aivl) unchanged.
+`queries.estimate` fixes the ordered fields for one route. The proposal in `main` names the stored type `Task`. The first parameter of `estimate` names a fresh type `Summary`. Keep the [function](../../examples/tasks/src/task.aivl) unchanged.
 
 ```aiv
-estimate task:domain.Summary request:domain.Estimate =
+estimate task Summary request Estimate =
   let hours = request.hours_per_day
-  hours <= 0 -> ~e(domain.InvalidCapacity("hours_per_day"))
-  task.status == domain.Done -> Ok(domain.Plan(0, True))
-  _ -> Ok(domain.Plan((task.effort + hours - 1) / hours, False))
+  hours <= 0 -> Error(InvalidCapacity("hours_per_day"))
+  task.status == Done -> Ok(Plan(days: 0, completed: True))
+  _ -> Ok(Plan(days: (task.effort + hours - 1) / hours, completed: False))
 ```
 
 The [compiler](../../tools/cli/src/web/projection.rs) copies the selected field annotations into a new domain record before inference. Its constructor follows selection order, even when the stored record lists `status` first. The ordinary web checker then verifies the exact field set, nominal types and member access. See the [two independent queries](../../examples/shipments/aiv.toml) for nested records, lists and nullable values.
 
 ```sh
 bin/aivk teach shipment.track examples/shipments
-bin/aivk discover shipment.track examples/shipments --name domain.History
+bin/aivk discover shipment.track examples/shipments --name History
 bin/aivk inspect examples/shipments --json
 bin/aivk inspect examples/shipments --web
 ```
@@ -100,6 +103,8 @@ bin/aivk inspect examples/tasks --web
 bin/aivk evidence examples/tasks
 ```
 
+`aivk evidence` needs a [declaration of private terms](terms.md#declare-the-terms) on the command.
+
 `--json` includes static routes and their permitted field sets. `--web` emits a local [OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) document. It describes the accepted bodies, each role's read projection and the typed success and rejection responses. It is an operator artifact and includes field names across roles. The listener serves no documentation route. The evidence command records a digest of the compact JSON document without the trailing newline and a query count. Neither proves which binary is running.
 
 ## Authority and recovery
@@ -114,33 +119,33 @@ Result | Return the snapshot revision and a typed response or refusal
 Trace | Record the final HTTP status separately from the authorized storage read
 ```
 
-A write takes a request ID, expected version and exact proposed value. The path supplies the sole key. Owner writes pass through the existing guarded PostgreSQL transaction, including receipt checks and grant revalidation. The task vote permits creation in `Open` and only the change to `Done`, preserving title, effort and notes. A project with a reviewed publication rule also gets `POST /base/{key}/publish` using only ID and version. The host applies the [existing quorum](access.md#who-can-publish). The old HTTP `POST /` handler is absent on a web resource. The separate authenticated pipe remains available.
+A write takes a request ID, expected version and exact proposed value. The path supplies the sole key. Owner writes pass through the existing guarded PostgreSQL transaction, including receipt checks and grant revalidation. The task vote permits creation in `Open` and only the change to `Done`, preserving title, effort and notes. A project with a reviewed publication rule also gets `POST /base/{key}/publish` using only ID and version. The host applies the [existing quorum](access.md#who-can-publish). A web resource has no HTTP `POST /` handler. The separate authenticated pipe remains available.
 
 Use the [directory protocol](access.md#activate-a-directory) for a persistent test database. Changing routes, their handler bindings, wire shapes or access policy requires a matching directory and activation. Changing only a handler body still requires application review. The storage identity stays stable for a route-only change. The authenticated read finishes before query execution. A later update or revocation cannot recall that snapshot. Its version is included so the client can detect stale results.
 
 ## Measured boundaries
 
-`just tasks-check` issued eight concurrent identical PUTs for the initial task. Every response confirmed the same first version. An independent SQL count found one row in the encrypted ledger. A member read omitted private notes and estimated three days. This is a retry check under contention on a disposable host. It provides no sustained throughput estimate.
+`just tasks-check` issues eight concurrent identical PUTs for the initial task. Every response must confirm the same first version. An independent SQL count must find one row in the encrypted ledger. A member read omits private notes and the estimate is three days. This is a retry check under contention on a disposable host. It provides no sustained throughput estimate.
 
-The two Aiv sources and explicit manifest occupy 1,330 bytes and 371 tokens using either o200k_base or cl100k_base, including newlines. [The derived manifest](evidence.md#generating-a-service-module-graph) reduces the total to 335. [Generating the query record](evidence.md#generating-query-records) reduces it to 325. [Grouping the approved reads](evidence.md#grouping-read-approvals) brings it to 318. OpenAPI costs 1,266 and 1,209 tokens on the two encoders. Keep the generated document with the controller unless the author needs to inspect it. These counts exclude product prose, deliberation, tools and repairs.
+The two Aiv sources and explicit manifest occupy 1,142 bytes and 318 tokens using either o200k_base or cl100k_base, including newlines. [The derived manifest](evidence.md#generating-a-service-module-graph) reduces the total to 282. [Generating the query record](evidence.md#generating-query-records) reduces it to 279. [Grouping the approved reads](evidence.md#grouping-read-approvals) brings it to 272. OpenAPI costs 1,266 and 1,209 tokens on the two encoders. Keep the generated document with the controller unless the author needs to inspect it. These counts exclude product prose, deliberation, tools and repairs.
 
 Swagger Parser 12.1.0 accepted the document. Hyperjump 1.18.1 accepted its structure against the [OpenAPI 3.1 schema](https://spec.openapis.org/oas/3.1/schema/2025-09-15). Six representative request and response instances passed their schemas and six mutations failed. An earlier direct Ajv 8.17.1 run with that meta-schema required a parameter object inside its own `schema` attribute. The two independent tools accepted the original document unchanged. This check covers a sample of the transport, with authorization and domain rules still enforced at execution.
 
 ## Build a different service
 
-The [parcel delivery trial](../../bench/web/README.md) used the same compiler and host. Run `just parcels-check` to replay it. To change the domain, review these names together.
+The [parcel delivery trial](../../bench/web/README.md) used the same compiler and host. [Replay it from its tag](../../bench/README.md#replay-an-old-trial). To change the domain, review these names together.
 
-1. The manifest `entry` names the module containing `main`. List the domain module too. Export `main` and the named query. Grant the vote module imports for `domain` and `aiv/tx` if it uses `tx.Commit`.
-2. In edition 4 write `main key next:domain.Parcel prior =`. The saved edition 3 trial has a fully annotated header. Use an indented `case prior` with branches for `Error(Nil)` and `Ok(old)`. Extract a helper if a branch has several decision rows.
+1. The manifest `entry` names the module containing `main`. List the domain module too. Export `main` and the named query. Grant the vote module imports for `domain` and `aiv/tx` if it uses `Commit`.
+2. Write `main key next Parcel prior =`. The saved trial has a fully annotated header in the syntax of its release. Use an indented `case prior` with branches for `Error(Nil)` and `Ok(old)`. Bind a Boolean or extract a helper if a branch has several decision rows.
 3. Keep the allowed fields, route bindings and deployment identity under separate review. Check with `aivk inspect PROJECT --json`. Only then activate an identity directory. The [private operator setup](access.md#activate-a-directory) and the [disposable launcher](../../packages/postgres/web-demo.sh) serve different purposes.
 
 ## An inventory service
 
-The [inventory trial](../../bench/web/stock.md) exercises owner-only creation and updates, a private cost field, and a typed quote for an order that may exceed current stock. Run `just stock-check` to exercise the repaired application and [an independent submission that worked on the first attempt](../../bench/web/stock-d/src/stock.aivl). Four of the five original submissions failed to compile. H002 caught the use of an entire stored record as a quote input. H004 now flags an unsupported `access.write` declaration without printing its value. Stop and review the requirement if owner-only writes are insufficient.
+The [inventory trial](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md) exercises owner-only creation and updates, a private cost field, and a typed quote for an order that may exceed current stock. It keeps the repaired application and [an independent submission that worked on the first attempt](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock-d/src/stock.aivl). Four of the five original submissions failed to compile. H002 caught the use of an entire stored record as a quote input. H004 flags an unsupported `access.write` declaration without printing its value. Stop and review the requirement if owner-only writes are insufficient.
 
-The [HTTP worker](../../packages/http/web.hrl) now receives only the fields in the checked projection. Previously the authenticated read could copy additional fields into the worker before filtering them for the Aiv function. The [generated selector](../../tools/cli/src/web.rs) filters before starting the process. The worker still validates the closed shape. The task grant fingerprint stays the same because the visible field set and the operation have not changed.
+The [HTTP worker](../../packages/http/web.hrl) receives only the fields in the checked projection. The [generated selector](../../tools/cli/src/web.rs) filters before starting the process. The worker also validates the closed shape.
 
-The [additional contention test](../../bench/web/stock.md#additional-contention-check) uses eight distinct requests for the same version. Both inventory implementations recorded one additional revision. A different actor or proposed value could not recover the winning receipt. An identical retry by the same actor could.
+The [additional contention test](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md#additional-contention-check) uses eight distinct requests for the same version. Both inventory implementations recorded one additional revision. A different actor or proposed value could not recover the winning receipt. An identical retry by the same actor could.
 
 ## What this preview covers
 

@@ -290,6 +290,7 @@ impl<'a> JavaScript<'a> {
             typescript: self.typescript,
             source_map: self.source_map,
             stdlib_package,
+            kept: &Default::default(),
         });
         tracing::debug!(name = ?js_name, "Generated js module");
         writer.write(&path, &output)?;

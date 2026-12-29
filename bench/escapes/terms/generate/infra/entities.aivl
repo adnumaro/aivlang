@@ -1,0 +1,17 @@
+entity Workspace
+  id Id
+
+entity User
+  id Id(UUID)
+
+entity Document
+  id Id
+  workspace WorkspaceId
+  owner UserId
+  title String(160) Exp
+  content String Exp
+  editor_note String
+  status Draft | Published Exp
+
+storage
+  index workspace

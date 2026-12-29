@@ -1,18 +1,26 @@
 //! Exercise the task service through its real loopback listener and PostgreSQL.
 use super::*;
 
+#[path = "activations.rs"]
+mod activations;
+#[path = "acts.rs"]
+mod acts;
 #[path = "collection.rs"]
 mod collection;
 #[path = "owned.rs"]
 mod owned;
 #[path = "owned_storage.rs"]
 mod owned_storage;
+#[path = "pages.rs"]
+mod pages;
 #[path = "query.rs"]
 mod query;
 #[path = "records.rs"]
 mod records;
 #[path = "related.rs"]
 mod related;
+#[path = "request_ids.rs"]
+mod request_ids;
 #[path = "transport.rs"]
 mod transport;
 
@@ -32,17 +40,10 @@ fn tasks_with(f: &Fixture, customize: impl FnOnce(&Path)) -> (PathBuf, Value) {
 }
 
 fn deploy_tasks(f: &Fixture, customize: impl FnOnce(&Path)) -> (PathBuf, Value) {
-    let source = Path::new("../../examples/tasks");
     let project = f.root.path().join("tasks");
-    fs::create_dir_all(project.join("src")).unwrap();
-    for file in ["src/task.aivl", "src/domain.aivl"] {
-        fs::copy(source.join(file), project.join(file)).unwrap();
-    }
-    let config = fs::read_to_string(source.join("aiv.toml"))
-        .unwrap()
-        .replace("aiv_tasks", &f.login)
-        .replace("AIV_TASKS_KEY", "AIV_EDITORIAL_KEY");
-    fs::write(project.join("aiv.toml"), config).unwrap();
+    projects::place("tasks", &project);
+    projects::edit(&project, "aiv.toml", "aiv_tasks", &f.login);
+    projects::edit(&project, "aiv.toml", "AIV_TASKS_KEY", "AIV_EDITORIAL_KEY");
     customize(&project);
     let policy = output(
         Command::new(KIT).arg("inspect").arg(&project).arg("--json"),
@@ -91,7 +92,7 @@ fn request(url: &str, token: &str, method: &str, path: &str, body: &str, status:
     if status == 405 {
         assert!(header(match path {
             TASK => "Allow: GET, PUT",
-            "/tasks" if method == "PUT" => "Allow: GET, POST",
+            "/projects" if method == "PUT" => "Allow: GET, POST",
             "/tasks" => "Allow: GET",
             _ => "Allow: POST",
         }));
@@ -259,6 +260,122 @@ fn task_routes_filter_fields_check_typed_requests_and_preserve_receipts() {
     assert_eq!(audit["history_rows"], 2);
 }
 
+/// An approval is for one version and no other. The owner changes a field that nobody else reads, and
+/// nothing goes out until editors have approved again. The number of a member has not moved.
+#[test]
+fn an_approval_ends_with_every_change() {
+    let mut f = Fixture::new();
+    let (project, _) = f.generate(2);
+    projects::fill(&project, "access/document", &["content=owner"]);
+    projects::fill(&project, "web/articles", &["list=true"]);
+    let policy = output(Command::new(KIT).arg("inspect").arg(&project).arg("--json"), true);
+    output(&mut f.cli(&project, "deploy"), true);
+    f.directory(&policy, 1, &["bob", "cam"], false);
+    f.activate(&project, 0);
+    let host = f.start(&project);
+    let ask = |token: &str, method: &str, path: &str, body: Value, status: u16| {
+        let body = if body.is_null() { String::new() } else { body.to_string() };
+        request(&host.address, token, method, path, &body, status)
+    };
+    let write = |path: &str, number: i64, title: &str, content: &str| {
+        let body = json!({"id":format!("w{number}"),"version":number,"value":{"status":"Draft","title":title,"content":content}});
+        ask(&f.owner, "PUT", path, body, 200)["version"].clone()
+    };
+    let numbers = |path: &str| [&f.owner, &f.editor, &f.member].map(|token| ask(token, "GET", path, Value::Null, 200)["version"].as_i64().unwrap());
+    let publish = |path: &str, number: i64, status: u16| {
+        ask(&f.editor, "POST", &format!("{path}/publish"), json!({"id":"approve","version":number}), status)
+    };
+    let path = "/articles/a";
+    assert_eq!((write(path, 0, "One", "First"), numbers(path)), (json!(1), [1, 1, 1]));
+    // Both have approved version 1. Now it is version 2 for whoever approves, and the title is the same.
+    assert_eq!((write(path, 1, "One", "Second"), numbers(path)), (json!(2), [2, 2, 1]));
+    for number in [1, 2, 3] {
+        publish(path, number, 403);
+    }
+    // The same article once more is no change, so it ends nothing.
+    f.directory(&policy, 2, &["bob", "cam"], false);
+    f.activate(&project, 1);
+    assert_eq!((write(path, 2, "One", "Second"), numbers(path)), (json!(2), [2, 2, 1]));
+    publish(path, 1, 403);
+    let receipt = publish(path, 2, 200);
+    assert_eq!(receipt, json!({"commit":true,"id":"approve","key":"a","version":3}));
+    assert_eq!((publish(path, 2, 200), numbers(path)), (receipt, [3, 3, 2]));
+    // The same id with another number is another request, and that id has its receipt already.
+    publish(path, 1, 403);
+    publish(path, 3, 403);
+    assert_eq!(f.count(), 4);
+}
+
+/// Bob and Cam approve, and Dan publishes. A request that comes again has its first answer, whatever has
+/// happened to the article since then. While other forms ask for no approvals, editors do not hear of
+/// a change that they cannot read. It ends the approvals all the same.
+#[test]
+fn a_third_editor_publishes_what_two_have_approved() {
+    let mut f = Fixture::new();
+    let (project, _) = f.generate(2);
+    projects::fill(&project, "access/document", &["content=owner"]);
+    projects::fill(&project, "web/articles", &["list=true"]);
+    output(&mut f.cli(&project, "deploy"), true);
+    let (path, dan) = ("/articles/a", secret());
+    let mut epoch = 0;
+    // The service with forms that ask for approvals, which both have given to this version, or for none.
+    let mut serve = |approved: Option<i64>| {
+        let forms = match approved {
+            Some(_) => ["publish.field=status", "publish.minimum=2"],
+            None => ["publish.field=none", "publish.minimum=none"],
+        };
+        projects::fill(&project, "access/document", &forms);
+        let policy = output(Command::new(KIT).arg("inspect").arg(&project).arg("--json"), true);
+        f.directory(&policy, approved.unwrap_or(0), &["bob", "cam"], false);
+        let mut file: Value = serde_json::from_slice(&fs::read(f.root.path().join("directory")).unwrap()).unwrap();
+        file["tokens"][digest(&dan)] = json!("dan");
+        f.replace_directory(&file);
+        f.activate(&project, epoch);
+        epoch += 1;
+        f.start(&project)
+    };
+    let write = |host: &Host, number: i64, content: &str| {
+        let body = json!({"id":format!("w{number}"),"version":number,"value":{"status":"Draft","title":"One","content":content}});
+        request(&host.address, &f.owner, "PUT", path, &body.to_string(), 200)["version"].as_i64().unwrap()
+    };
+    let publish = |host: &Host, token: &str, id: &str, number: i64, status: u16| {
+        request(&host.address, token, "POST", "/articles/a/publish", &json!({"id":id,"version":number}).to_string(), status)
+    };
+    let numbers = |host: &Host| [&f.owner, &dan, &f.member].map(|token| request(&host.address, token, "GET", path, "", 200)["version"].as_i64().unwrap());
+
+    let host = serve(Some(1));
+    assert_eq!((write(&host, 0, "First"), write(&host, 1, "Second"), numbers(&host)), (1, 2, [2, 2, 1]));
+    for number in [1, 2] {
+        publish(&host, &dan, "out", number, 403);
+    }
+    let host = serve(Some(2));
+    let receipt = publish(&host, &dan, "out", 2, 200);
+    assert_eq!(receipt, json!({"commit":true,"id":"out","key":"a","version":3}));
+    assert_eq!((publish(&host, &dan, "out", 2, 200), numbers(&host)), (receipt.clone(), [3, 3, 2]));
+    // Bob had the same idea a moment later.
+    for number in [2, 3] {
+        publish(&host, &f.editor, "out", number, 403);
+    }
+
+    // The owner takes the article back and changes it. The first request of Dan does not publish that.
+    let host = serve(None);
+    assert_eq!((write(&host, 3, "Third"), numbers(&host)), (4, [4, 4, 3]));
+    let host = serve(Some(4));
+    assert_eq!((publish(&host, &dan, "out", 2, 200), numbers(&host)), (receipt, [4, 4, 3]));
+    // Both approved this version, and then the owner changes what they do not read.
+    let host = serve(None);
+    assert_eq!((write(&host, 4, "Fourth"), numbers(&host)), (5, [5, 4, 3]));
+    let host = serve(Some(4));
+    for number in [4, 5] {
+        publish(&host, &dan, "late", number, 403);
+    }
+    assert_eq!(numbers(&host), [5, 5, 3]);
+    let host = serve(Some(5));
+    assert_eq!(publish(&host, &dan, "late", 5, 200)["version"], 6);
+    assert_eq!(numbers(&host), [6, 6, 4]);
+    assert_eq!(f.count(), 6);
+}
+
 #[test]
 fn article_publish_is_a_status_only_operation_bound_to_current_access() {
     const ARTICLE: &str = "/articles/a";
@@ -266,11 +383,7 @@ fn article_publish_is_a_status_only_operation_bound_to_current_access() {
     const SUBMIT: &str = r#"{"id":"approve","version":1}"#;
     let mut f = Fixture::new();
     let (project, original) = f.generate(2);
-    let mut manifest = OpenOptions::new()
-        .append(true)
-        .open(project.join("aiv.toml"))
-        .unwrap();
-    writeln!(manifest, "\n[web]\nbase = \"/articles\"\ncollection = true").unwrap();
+    projects::fill(&project, "web/articles", &["list=true"]);
     let policy = output(
         Command::new(KIT).arg("inspect").arg(&project).arg("--json"),
         true,

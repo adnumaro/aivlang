@@ -1,0 +1,6 @@
+# Synthetic. One reply whose name draws two more in the listing.
+[place."accepted · Answered\n  place.duplicate · Refused\n  place.shipped"]
+origin = "written"
+expect = "Answered"
+status = 200
+body = '{"id":"a","status":"accepted","units":2}'

@@ -8,18 +8,19 @@ use std::{fs, path::Path};
 const POLICY: &str = "entry='app'
 [modules.app]
 exports=['main','add']
+imports=['aiv/console']
 grants=['Print']
 [modules.other]
 exports=['value']
 ";
-const APP: &str = "// λ\r\npub pure main() -> Int { 42 }\r\nfn hidden() { 789 }\r\npub pure add(n: Int) -> Int { n + 12345 }\r\n";
-const OTHER: &str = "pub pure value() -> Int { 6 }";
+const APP: &str = "hidden = \"λ\"\r\nmain = 42\r\nadd n = n + 12345\r\n";
+const OTHER: &str = "value = 6";
 
 fn project() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), POLICY).unwrap();
+    projects::modules(&root, &POLICY);
     fs::write(root.join("src/app.aivl"), APP).unwrap();
     fs::write(root.join("src/other.aivl"), OTHER).unwrap();
     dir
@@ -72,8 +73,10 @@ fn compose(root: &Path, allow: &[&str], batch: Value) -> Output {
     run(root, &args, &batch.to_string())
 }
 
+mod projects;
+
 fn unchanged(root: &Path) {
-    assert_eq!(fs::read_to_string(root.join("aiv.toml")).unwrap(), POLICY);
+    assert_eq!(fs::read_to_string(root.join("aiv.toml")).unwrap(), "entry='app'\n");
     assert_eq!(fs::read_to_string(root.join("src/app.aivl")).unwrap(), APP);
     assert_eq!(
         fs::read_to_string(root.join("src/other.aivl")).unwrap(),
@@ -104,13 +107,7 @@ fn tickets_bind_the_checked_project_to_the_compiler_card() {
     rejected(run(root, &["ticket", "app.hidden"], ""), "C002");
     unchanged(root);
 
-    fs::write(
-        root.join("src/app.aivl"),
-        APP.replace("main() -> Int", "main()"),
-    )
-    .unwrap();
-    rejected(run(root, &["ticket", "app.main"], ""), "C003");
-    fs::write(root.join("src/other.aivl"), OTHER.replace("6", "True")).unwrap();
+    fs::write(root.join("src/other.aivl"), OTHER.replace("6", "6 + True")).unwrap();
     rejected(run(root, &["ticket", "app.add"], ""), "T001");
 }
 
@@ -119,13 +116,13 @@ fn same_module_edits_preserve_surrounding_bytes_in_either_order() {
     let dir = project();
     let root = dir.path();
     let base = &ticket(root, "app.main")["base"];
-    let body = "add(12) // β }";
+    let body = "case \"β }\"\n  \"\" -> 1\n  _ -> add(12)";
     let main = propose(base, "app.main", body);
     let add = propose(base, "app.add", "n");
     let first = compose(root, &["app.main", "app.add"], json!([main, add]));
     let expected = APP
-        .replace(" 42 ", &format!("\n{body}\n"))
-        .replace(" n + 12345 ", "\nn\n");
+        .replace("42", body)
+        .replace("add n = n + 12345", "add n Int = n");
     assert_eq!(
         success(&first),
         json!({"ok":true,"base":base,"modules":{"app":expected}})
@@ -141,10 +138,15 @@ fn stale_manifest_unrelated_source_and_mixed_bases_abort_the_batch() {
     let root = dir.path();
     let old = &ticket(root, "app.main")["base"];
     let main = propose(old, "app.main", "1");
-    fs::write(root.join("aiv.toml"), format!("{POLICY}# revised\n")).unwrap();
+    fs::write(root.join("aiv.toml"), "entry='app'\n# revised\n").unwrap();
     rejected(compose(root, &["app.main"], json!([main])), "C006");
 
-    fs::write(root.join("aiv.toml"), POLICY).unwrap();
+    // A form is part of the base too.
+    projects::modules(&root, &POLICY);
+    projects::fill(root, "modules/app", &["grants=none"]);
+    rejected(compose(root, &["app.main"], json!([main])), "C006");
+
+    projects::modules(&root, &POLICY);
     fs::write(root.join("src/other.aivl"), format!("{OTHER}\n")).unwrap();
     rejected(compose(root, &["app.main"], json!([main])), "C006");
     let current = &ticket(root, "app.add")["base"];
@@ -205,9 +207,11 @@ fn no_partial_output_on_failed_typing_authority_or_body_escape() {
     let base = &ticket(root, "app.main")["base"];
     let add = propose(base, "app.add", "n + 1");
     for (body, code) in [
-        ("True", "T001"),
+        ("True", "C008"),
+        ("1 + True", "T001"),
         (" ", "C004"),
-        ("echo 8", "E201"),
+        ("_ = print(\"8\")\n8", "E201"),
+        ("1\nrogue = 3", "C004"),
         ("1 } fn rogue() -> Int { 3", "C004"),
     ] {
         let bad = propose(base, "app.main", body);
@@ -225,12 +229,12 @@ fn no_partial_output_on_failed_typing_authority_or_body_escape() {
 fn reachable_effects_must_hold_both_alone_and_together() {
     let dir = project();
     let root = dir.path();
-    let commands = "pub command main() -> Int ! {Print} { echo 1 }
-pub command add(n: Int) -> Int ! {Print} { echo n }";
+    let commands = "main!Print = print(\"1\")
+add n!Print = print(n)";
     fs::write(root.join("src/app.aivl"), commands).unwrap();
     let base = &ticket(root, "app.main")["base"];
-    let main = propose(base, "app.main", "add(1)");
-    let add = propose(base, "app.add", "main()");
+    let main = propose(base, "app.main", "add(\"1\")");
+    let add = propose(base, "app.add", "_ = main()\n\"2\"");
     success(&compose(root, &["app.main"], json!([main])));
     success(&compose(root, &["app.add"], json!([add])));
     // Both authors delegate printing to the other, leaving no reachable print.
@@ -240,12 +244,15 @@ pub command add(n: Int) -> Int ! {Print} { echo n }";
     // The pair would pass together. Changing main alone would drop printing.
     fs::write(
         root.join("src/app.aivl"),
-        commands.replace("echo n", "main()"),
+        commands.replace(
+            "add n!Print = print(n)",
+            "add n String!Print =\n  _ = main()\n  \"2\"",
+        ),
     )
     .unwrap();
     let base = &ticket(root, "app.main")["base"];
-    let main = propose(base, "app.main", "add(1)");
-    let add = propose(base, "app.add", "echo n");
+    let main = propose(base, "app.main", "add(\"1\")");
+    let add = propose(base, "app.add", "print(n)");
     rejected(compose(root, &both, json!([main, add])), "C005");
 }
 
@@ -253,15 +260,15 @@ pub command add(n: Int) -> Int ! {Print} { echo n }";
 fn a_transition_and_an_ordinary_operation_share_one_checked_base() {
     let dir = project();
     let root = dir.path();
-    let policy = "edition=2\nentry='app'
+    let policy = "entry='app'
 [modules.app]
 exports=['main','add']
 [modules.other]
-exports=['step']
-[transitions.\"other.step\"]
-balances=['free','held']
-inputs=['qty']";
-    fs::write(root.join("aiv.toml"), policy).unwrap();
+exports=['step']";
+    projects::modules(&root, &policy);
+    projects::fill(root, "transitions/other", &["balances=free, held"]);
+    let types = "State(free Int, held Int)\nStepInput(qty Int)\n";
+    fs::write(root.join("contracts/transitions/other.aivl"), types).unwrap();
     let file = root.join("src/other.aivl");
     fs::write(&file, "").unwrap();
     rejected(run(root, &["ticket", "other.step"], ""), "R009");
@@ -282,7 +289,7 @@ inputs=['qty']";
     assert_eq!(
         success(&out),
         json!({"ok":true,"base":base,
-        "modules":{"app":APP.replace(" 42 ", "\n(8 + 1) * 2\n"),"other":clauses}})
+        "modules":{"app":APP.replace("42", "(8 + 1) * 2"),"other":clauses}})
     );
     assert_eq!(fs::read_to_string(file).unwrap(), original);
 }
@@ -292,17 +299,13 @@ fn gleam_sidecar_controls_ticket_and_compose() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='app'
+    projects::modules(&root, &"entry='app'
 [modules.app]
 exports=['main','add']
 grants=['Print']
 [modules.app.effects]
 main=['Print']
-add=[]",
-    )
-    .unwrap();
+add=[]");
     let source = "pub fn main() -> Int { echo 7 }\npub fn add(n: Int) -> Int { n }";
     fs::write(root.join("src/app.gleam"), source).unwrap();
     let issued = success(&run(root, &["ticket", "app.main", ".", "--gleam"], ""));
@@ -340,20 +343,22 @@ fn edits_cannot_specialize_an_untouched_public_function_through_mutual_recursion
         fs::create_dir(root.join("src")).unwrap();
         let mut config =
             "entry='app'\n[modules.app]\nexports=['main','value','keep']\n".to_string();
-        let mut source="pub pure main() -> Int { value(1) }\npub pure value(n: Int) -> Int { n }\npub pure keep(x) { value(0) x }".to_string();
+        let mut source =
+            "main = value(1)\nvalue n Int = n\nkeep x =\n  _ = value(0)\n  x\n".to_string();
+        let mut body = "case n\n  0 -> 0\n  _ -> keep(n)";
         let mut issue = vec!["ticket", "app.value"];
         let mut fill = vec!["fill", "app.value"];
         let mut merge = vec!["compose", "--allow", "app.value"];
         if profile == "gleam" {
-            source = source.replace("pub pure", "pub fn");
+            source = "pub fn main() -> Int { value(1) }\npub fn value(n: Int) -> Int { n }\npub fn keep(x) { value(0) x }".to_string();
+            body = "case n { 0 -> 0 _ -> keep(n) }";
             config.push_str("[modules.app.effects]\nmain=[]\nvalue=[]\nkeep=[]\n");
             issue.push("--gleam");
             fill.push("--gleam");
             merge.push("--gleam");
         }
-        fs::write(root.join("aiv.toml"), config).unwrap();
+        projects::modules(&root, &config);
         fs::write(root.join(format!("src/app.{profile}")), source).unwrap();
-        let body = "case n { 0 -> 0 _ -> keep(n) }";
         success(&run(root, &fill, "n + 1"));
         let base = success(&run(root, &issue, ""));
         let err = rejected(run(root, &fill, body), "C008");
@@ -368,16 +373,8 @@ fn comment_only_replies_cannot_become_implicit_abort_bodies() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='app'\n[modules.app]\nexports=['main']\ngrants=['Abort']",
-    )
-    .unwrap();
-    fs::write(
-        root.join("src/app.aivl"),
-        "pub command main() -> Int ! {Abort} { panic }",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='app'\n[modules.app]\nexports=['main']\ngrants=['Abort']");
+    fs::write(root.join("src/app.aivl"), "main!Abort = panic").unwrap();
     let proposed = "// TODO\n  // no code\n";
     let issued = ticket(root, "app.main");
     rejected(run(root, &["fill", "app.main"], proposed), "C004");
@@ -441,25 +438,19 @@ fn a_query_body_cannot_expand_its_view_or_follow_a_changed_selection() {
     let op = "task.estimate";
     let card = ticket(&root, op);
     let submit = |body: &str| compose(&root, &[op], json!([propose(&card["base"], op, body)]));
-    let body = "task.effort == 0 -> ~e(domain.InvalidCapacity(\"effort\"))\n_ -> Ok(domain.Plan(1, False))";
+    let body = "task.effort == 0 -> Error(InvalidCapacity(\"effort\"))\n_ -> Ok(Plan(days: 1, completed: False))";
     let ok = success(&submit(body));
     assert_eq!(ok["modules"].as_object().unwrap().len(), 1);
     assert!(
         ok["modules"]["task"]
             .as_str()
             .unwrap()
-            .contains("task:domain.Summary")
+            .contains("task Summary")
     );
     let wider = body.replace("task.effort == 0", "task.title == \"\"");
     rejected(submit(&wider), "T001");
 
-    let manifest = root.join("aiv.toml");
-    let data = fs::read_to_string(&manifest).unwrap();
-    fs::write(
-        &manifest,
-        data.replace("[\"effort\",", "[\"title\", \"effort\","),
-    )
-    .unwrap();
+    projects::fill(&root, "queries/estimate", &["reads+=title"]);
     rejected(submit(&wider), "C006");
     let fresh = ticket(&root, op);
     success(&compose(

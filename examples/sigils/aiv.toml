@@ -1,7 +1,0 @@
-edition = 3
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/observe"]
-grants = ["Print", "Trace"]

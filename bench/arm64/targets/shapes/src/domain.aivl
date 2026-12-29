@@ -1,0 +1,8 @@
+Project(archived Bool, quota Int, closes_at Int)
+Status = Draft | Sent
+Label(text String, weight Int)
+Task(title String, approved Bool, effort Int, tags List(String), sizes List(Int), status Status, label Label)
+Time(now Int)
+Review(now Int, actor String, author String)
+Title(title String, effort Int, tags List(String), status Status)
+Approval(confirm Bool)

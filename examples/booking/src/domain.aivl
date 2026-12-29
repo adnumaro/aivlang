@@ -1,3 +1,3 @@
-pub type Stage { Held Paid Cancelled }
-pub type Item { Item(sku: String, units: Int) }
-pub type Reservation { Reservation(stage: Stage, items: List(Item)) }
+Stage = Held | Paid | Cancelled
+Item(sku String, units Int)
+Reservation(stage Stage, items List(Item))

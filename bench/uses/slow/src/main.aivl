@@ -1,0 +1,2 @@
+main!Print = 8 |> price.sum line print
+line sum = f"$sum:d euros"

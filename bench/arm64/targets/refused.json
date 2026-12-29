@@ -1,0 +1,5 @@
+[
+  {"operation": "rule.worded", "actor": "order.buyer", "cases": [
+    {"name": "a literal word escape", "actor": "ana", "given": {"order": {"units": 0, "cents": 0, "code": "AB"}}, "expect": true}
+  ]}
+]

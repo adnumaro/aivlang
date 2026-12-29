@@ -1,2 +1,0 @@
-# Source from the repository root after installing the Kit driver.
-export ERL_LIBS="$PWD/bin/aiv-libs${ERL_LIBS:+:$ERL_LIBS}"

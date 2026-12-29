@@ -1,0 +1,35 @@
+load p = p + 0
+store p v = p + v
+byte p = p + 0
+put p v = p + v
+ptr s = case s
+  "" -> 0
+  _ -> 1
+str p = f"$p:d"
+sys number a b c d e f = number + a + b + c + d + e + f
+stack = 0
+base = 1
+alloc n = n + 0
+mark = 2
+reset p = p + 0
+copy dst src n = dst + src + n
+parse s = json.value(s <> "")
+dump x = json.kind(x)
+f32 p = case p
+  0 -> 0.0
+  _ -> 1.0
+bf16 p = f32(p)
+put_f32 p x = f32(p) +. x
+sqrt x = x *. 1.0
+float n = f32(n)
+trunc x = case x >. 0.0
+  True -> 1
+  False -> 0
+to_bits x = trunc(x)
+from_bits n = f32(n)
+dot_bf16 w x n = f32(w + x + n)
+dot_f32 a b n = f32(a + b + n)
+weighted_sum64 dst weights rows stride count = dst + weights + rows + stride + count
+bf16_block w x = f32(w + x)
+f32_block a b = f32(a + b)
+f32_block64 a b = f32(a + b)

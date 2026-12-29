@@ -1,0 +1,4 @@
+Language and tools
+- Write the program in Aiv @VERSION@, a language you have not seen before. Its command-line Kit is the file @KIT@. Run it by that path.
+- Learn the language from the Kit itself: its help, its `teach` command and what its commands print. Ask for the topics you need, when you need them.
+- The language's public repository is https://github.com/adnumaro/aivlang. The tag @TAG@ is your version. You may read its documentation and examples at that tag, and at no other version, with curl, as in: curl -s https://raw.githubusercontent.com/adnumaro/aivlang/@TAG@/README.md

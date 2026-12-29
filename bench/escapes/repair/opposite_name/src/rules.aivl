@@ -1,0 +1,2 @@
+quorum count minimum = count >= min_votes(minimum)
+max_votes n = n * 2

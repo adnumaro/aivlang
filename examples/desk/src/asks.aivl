@@ -1,0 +1,1 @@
+Act = Add(title String, effort Int, status Status, notes Result(String, Nil)) | Change(key task.Key, title String, effort Int) | Finish(key task.Key, status Status)

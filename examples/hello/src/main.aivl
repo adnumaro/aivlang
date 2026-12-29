@@ -1,9 +1,3 @@
-import aiv/console
+main!Print = "Aiv" |> greeting print
 
-pub command main() -> Nil ! {Print} {
-  console.println(greeting("Aiv"))
-}
-
-pure greeting(name: String) -> String {
-  "Hello, " <> name <> "!"
-}
+greeting name = f"Hello, $name!"

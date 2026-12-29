@@ -25,7 +25,6 @@ use num_bigint::BigInt;
 use src_span::SrcSpan;
 use vec1::Vec1;
 
-#[expect(dead_code)]
 pub trait UntypedModuleFolder: TypeAstFolder + UntypedExprFolder {
     /// You probably don't want to override this method.
     fn fold_module(&mut self, mut module: UntypedModule) -> UntypedModule {
@@ -167,7 +166,6 @@ pub trait UntypedModuleFolder: TypeAstFolder + UntypedExprFolder {
     }
 }
 
-#[expect(dead_code)]
 pub trait TypeAstFolder {
     /// Visit a node and potentially replace it with another node using the
     /// `fold_*` methods. Afterwards, the `walk` method is called on the new
@@ -242,7 +240,6 @@ pub trait TypeAstFolder {
     }
 }
 
-#[expect(dead_code)]
 pub trait UntypedExprFolder: TypeAstFolder + UntypedConstantFolder + PatternFolder {
     /// Visit a node and potentially replace it with another node using the
     /// `fold_*` methods. Afterwards, the `walk` method is called on the new
@@ -951,7 +948,6 @@ pub trait UntypedExprFolder: TypeAstFolder + UntypedConstantFolder + PatternFold
     }
 }
 
-#[expect(dead_code)]
 pub trait UntypedConstantFolder {
     /// You probably don't want to override this method.
     fn fold_constant(&mut self, constant: UntypedConstant) -> UntypedConstant {
@@ -1352,7 +1348,6 @@ pub trait UntypedConstantFolder {
     }
 }
 
-#[expect(dead_code)]
 pub trait PatternFolder {
     /// You probably don't want to override this method.
     fn fold_pattern(&mut self, pattern: UntypedPattern) -> UntypedPattern {

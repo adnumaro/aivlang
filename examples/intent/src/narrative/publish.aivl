@@ -1,5 +1,1 @@
-import aiv/once/chapters
-
-pub command run(request: chapters.Request) -> Result(chapters.Receipt, chapters.Failure) ! {Read<chapters>, Write<chapters>} {
-  chapters.commit(request)
-}
+run request!Read<chapters>,Write<chapters> = chapters.commit(request)

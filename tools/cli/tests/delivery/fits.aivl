@@ -1,0 +1,9 @@
+fits n = n,"" |> digits json.value json.text("") text.matches("\\d+-|!$")
+
+digits n s = case n
+  0 -> f"$s!"
+  _ -> digits(n - 1,f"1$s")
+
+said n = case fits(n)
+  True -> "yes"
+  False -> "no"

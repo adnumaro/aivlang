@@ -1,1 +1,0 @@
-C++23. Files fee.cpp and ledger.cpp. Use #include <array> and #include <cstdint>. Define int64_t fee(int64_t km, int64_t items, int64_t priority) and std::array<int64_t, 9> step(std::array<int64_t, 8> state, int64_t id, int64_t expected, int64_t op, int64_t qty).

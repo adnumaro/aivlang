@@ -166,29 +166,25 @@ related_ops(Changes, Role, Spec) ->
     end, #{}, Changes),
     Ops.
 
-related_write(Key, Id, V, Changes, Ops, Actor, StoredId, Live) ->
+related_write(Key, Id, V, Changes, Ops, Actor, StoredId, {postgres, Conn, Storage} = Live) ->
     %% A rebased receipt stores the actual prior revision. Bind its original
-    %% base to the intent as well. Preserve existing strict batch receipts.
+    %% base to the intent as well.
     HasEdit = lists:any(fun({_, _, Op}) -> is_tuple(Op) end, Ops),
-    Intent = case HasEdit of
-        true -> [<<"aiv/related/v1/edits">>, 0, <<V:64>>];
-        false -> [<<"aiv/related/v1/changes">>, 0]
-    end,
-    Patch = binary:encode_hex(crypto:hash(sha256,
-        [Intent, term_to_binary(Changes, [deterministic])]), lowercase),
-    case prior(StoredId, Key, Live) of
-        #{<<"key">> := Key, <<"version">> := Base, <<"actor">> := Actor, <<"patch">> := Patch} = Saved
+    Ask = case HasEdit of true -> {edits, V, Changes}; false -> {changes, Changes} end,
+    case pg_receipt(Conn, Storage, StoredId, Key) of
+        {#{<<"key">> := Key, <<"version">> := Base, <<"actor">> := Actor, <<"asked">> := Asked} = Saved, [_, Part]}
                 when HasEdit orelse V =:= Base ->
+            gate_require(Asked =:= seal_asked(Part, Ask)),
             {receipt(Saved#{<<"id">> := Id}), replay};
         none ->
-            {Current, Previous} = row(Key, Live),
+            {Current, Previous, _} = Last = gate_row(Key, Live),
             case related_base(Ops, Key, V, Current, Previous, Live) of
                 conflict -> {#{<<"error">> => <<"conflict">>, <<"version">> => Current}, conflict};
                 ok ->
                     Next = lists:foldl(fun related_apply/2, Previous, Ops),
                     Command = #{<<"key">> => Key, <<"id">> => Id, <<"version">> => Current, <<"value">> => Next},
-                    Bound = Command#{<<"id">> := StoredId, <<"actor">> => Actor, <<"patch">> => Patch},
-                    gate_commit(Command, Bound, Previous, Live)
+                    Bound = Command#{<<"id">> := StoredId, <<"actor">> => Actor, <<"asked">> => Ask},
+                    gate_commit(owner, Command, Bound, Last, Live)
             end;
         _ -> throw(aiv_denied)
     end.
@@ -204,7 +200,7 @@ related_op(#{<<"collection">> := Name, <<"edit">> := Id, <<"set">> := Fields} = 
 related_op(_) -> throw(aiv_denied).
 
 %% Only partial edits can move forward. The same request and root locks
-%% acquired by prior/3 cover the history check, the new vote and the write.
+%% acquired by pg_receipt cover the history check, the new vote and the write.
 related_base(Ops, Key, V, Current, Previous, Live) ->
     case lists:all(fun({_, _, Op}) -> is_tuple(Op) end, Ops) of
         false -> gate_require(V =:= Current);
@@ -241,15 +237,7 @@ related_history(Key, V, Current, Ops, Fields, Live) ->
     Fields =:= related_fields(Ops, related_revision(Key, V, Live)) andalso
         related_history(Key, V + 1, Current, Ops, Fields, Live).
 
-related_revision(Key, V, {postgres, Conn, {Schema, Seal}}) ->
-    Entity = seal_index(Seal, <<"entity">>, Key),
-    #{rows := [Frame]} = pg_cached(Conn, <<"aiv_edit_revision">>, <<
-        "SELECT request_id,entity_key,revision,frame FROM ", Schema/binary,
-        ".ledger WHERE entity_key=$1 AND revision=$2"
-    >>, [Entity, V]),
-    {Command, _} = pg_auth_frame(Seal, Frame),
-    {V, AtVersion} = pg_value(Key, Command),
-    AtVersion.
+related_revision(Key, V, Live) -> pg_revision(Key, V, Live).
 
 %% Replacing an item preserves the application's list order. New items
 %% append in request order. Only page reads sort by ID.

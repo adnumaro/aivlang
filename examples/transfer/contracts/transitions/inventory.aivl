@@ -1,0 +1,2 @@
+State(free Int, held Int, sent Int, revision Int, previous Int)
+StepInput(action Int, qty Int, expected Int)

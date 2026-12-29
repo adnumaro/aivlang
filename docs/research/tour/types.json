@@ -1,0 +1,785 @@
+[
+  {
+    "id": "explicit-parameters",
+    "title": "Take two typed inputs",
+    "intro": "Each parameter has one type. Here the joins already say that both inputs are Strings, so the header holds only their names. The caller passes values. Aiv infers the return type from the expression.",
+    "source": "main!Print = print(\"Next: \" <> board(\"Lima\",\"B2\"))\n\nboard town gate = town <> \" at \" <> gate\n",
+    "output": "Next: Lima at B2",
+    "lines": [
+      [
+        "town gate",
+        "Two parameters, separated by a space. A type would follow its name, as in town String."
+      ],
+      [
+        "<>",
+        "Both joins require Strings. They give town and gate their type."
+      ],
+      [
+        "P010",
+        "The Kit refuses an annotation that changes nothing and prints the shorter header."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "both-strings",
+        "title": "Declare two String inputs",
+        "canonical": "board town gate = town <> \" at \" <> gate",
+        "note": "aivk build takes away an annotation that says what the body already says.",
+        "variants": [
+          {
+            "code": "board town String gate String = town <> \" at \" <> gate",
+            "kind": "corrected",
+            "note": "This is how a type is written. Here the joins make both of them redundant."
+          },
+          {
+            "code": "board town String gate = town <> \" at \" <> gate",
+            "kind": "corrected"
+          },
+          {
+            "code": "board town: String gate: String = town <> \" at \" <> gate",
+            "kind": "corrected"
+          },
+          {
+            "code": "board town::String gate::String = town <> \" at \" <> gate",
+            "kind": "corrected"
+          },
+          {
+            "code": "board(town: String, gate: String) = town <> \" at \" <> gate",
+            "kind": "corrected"
+          },
+          {
+            "code": "board town gate -> String = town <> \" at \" <> gate",
+            "kind": "corrected"
+          }
+        ]
+      },
+      {
+        "id": "typed-call",
+        "title": "Pass values to typed parameters",
+        "canonical": "board(\"Lima\",\"B2\")",
+        "note": "Both arguments match the inputs in order.",
+        "variants": [
+          {
+            "code": "board(\"Lima\", \"B2\")",
+            "kind": "spacing"
+          },
+          {
+            "code": "board (\"Lima\",\"B2\")",
+            "kind": "corrected"
+          },
+          {
+            "code": "board(\"Lima\",\"B2\",)",
+            "kind": "corrected"
+          },
+          {
+            "code": "board(town: \"Lima\",gate: \"B2\")",
+            "kind": "corrected",
+            "note": "Only the fields of a constructor have names."
+          },
+          {
+            "code": "board(\"Lima\",2)",
+            "kind": "different",
+            "output": "Next: Lima at 2",
+            "note": "The gate is a String, so the Kit writes this Int as \"2\"."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mixed-parameters",
+    "title": "Combine different types",
+    "intro": "Each argument has its own role. The operators tell the compiler that the three inputs are a Boolean flag, a ticket count and a decimal fare.",
+    "source": "main!Print = True,2,1.5 |> fare print\n\nfare student count price =\n  student && count > 0 && price >. 0.0 -> \"reduced\"\n  _ -> \"regular\"\n",
+    "output": "reduced",
+    "lines": [
+      [
+        "student && …",
+        "The operator needs a Boolean on each side."
+      ],
+      [
+        "count > 0",
+        "The plain > compares Ints."
+      ],
+      [
+        "price >. 0.0",
+        "The dotted >. compares Floats. Even a whole fare needs a decimal point here."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "scalar-annotations",
+        "title": "Infer three scalar types",
+        "canonical": "fare student count price =",
+        "note": "Each operator fixes one type.",
+        "variants": [
+          {
+            "code": "fare student Bool count Int price Float =",
+            "kind": "corrected",
+            "note": "All three types follow from the first row."
+          },
+          {
+            "code": "fare student: Bool count: Int price: Float =",
+            "kind": "corrected"
+          },
+          {
+            "code": "fare student count price Int =",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "The dotted comparison needs a Float."
+          },
+          {
+            "code": "fare student Boolean count price =",
+            "kind": "corrected"
+          }
+        ]
+      },
+      {
+        "id": "mixed-call",
+        "title": "Pass a flag, count and fare",
+        "canonical": "True,2,1.5",
+        "note": "Check argument order and the numeric kind of each literal.",
+        "variants": [
+          {
+            "code": "True, 2, 1.5",
+            "kind": "spacing"
+          },
+          {
+            "code": "False,2,1.5",
+            "kind": "different",
+            "output": "regular",
+            "note": "The discount also requires the student flag."
+          },
+          {
+            "code": "True,2,1",
+            "kind": "different",
+            "output": "reduced",
+            "note": "The fare is a Float, so the Kit writes this Int as 1.0."
+          },
+          {
+            "code": "2,True,1.5",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "\"True\",2,1.5",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "typed-pair",
+    "title": "Give a tuple its shape",
+    "intro": "A dot followed by a number reads a tuple slot. In this helper, the compiler needs the tuple size before it can check the access. The header must give it.",
+    "source": "main!Print = #(\"C\",7) |> row print\n\nrow seat #(String, Int) = seat.0\n",
+    "output": "C",
+    "lines": [
+      [
+        "#(String, Int)",
+        "The type specifies two slots in order. The first is a String and the second is an Int."
+      ],
+      [
+        "#(\"C\",7)",
+        "The value has the same outline as its type."
+      ],
+      [
+        "seat.0",
+        "The index starts at zero. Without the type in the header this fails with T001, even though main supplies a pair."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "pair-annotation",
+        "title": "Give a parameter a tuple type",
+        "canonical": "row seat #(String, Int) =",
+        "note": "The leading # and the number of slots matter.",
+        "variants": [
+          {
+            "code": "row seat #(String,Int) =",
+            "kind": "spacing"
+          },
+          {
+            "code": "row seat =",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "The tuple size is unknown, even though main supplies a pair."
+          },
+          {
+            "code": "row seat: #(String, Int) =",
+            "kind": "corrected"
+          },
+          {
+            "code": "row seat (String, Int) =",
+            "kind": "corrected",
+            "note": "A tuple type starts with #."
+          },
+          {
+            "code": "row seat Tuple(String, Int) =",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "row seat #(Int, String) =",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      },
+      {
+        "id": "pair-argument",
+        "title": "Pass two values as one pair",
+        "canonical": "#(\"C\",7) |>",
+        "note": "The pair is one input of the pipe.",
+        "variants": [
+          {
+            "code": "#(\"C\", 7) |>",
+            "kind": "spacing"
+          },
+          {
+            "code": "\"C\",7 |>",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "These are two inputs, not one pair."
+          },
+          {
+            "code": "#(\"C\",\"7\") |>",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "#(\"C\",7,True) |>",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "type-variables",
+    "title": "Reuse one helper for several types",
+    "intro": "A helper that never looks inside its elements works for every element type. Each new call can choose a different one.",
+    "source": "main!Print =\n  town = first([\"Lima\"],\"?\")\n  n = first([],2)\n  town,n |> label print\n\nfirst xs fallback = case xs\n  [] -> fallback\n  [x, ..] -> x\n\nlabel town n =\n  n == 2 -> town\n  _ -> \"unknown\"\n",
+    "output": "Lima",
+    "lines": [
+      [
+        "first([\"Lima\"],\"?\")",
+        "This call uses the helper with Strings."
+      ],
+      [
+        "first([],2)",
+        "The fallback fixes the element type even for the empty list. This call uses Ints."
+      ],
+      [
+        "[x, ..] -> x",
+        "The arm returns an element, so the other arm must return the same type."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "generic-list",
+        "title": "Relate a list to its fallback",
+        "canonical": "first xs fallback =",
+        "note": "Both arms return the same type, so the fallback has the type of the elements. The Kit describes the helper as first(xs List(a),fallback a)->a.",
+        "variants": [
+          {
+            "code": "first xs List(a) fallback =",
+            "kind": "equivalent",
+            "note": "A lowercase name in a type stands for any type. The case arms already say this."
+          },
+          {
+            "code": "first xs List(a) fallback a =",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "After a parameter, a lowercase name is one more parameter. The two calls then lack an argument."
+          },
+          {
+            "code": "first xs: List(a) fallback: a =",
+            "kind": "corrected",
+            "note": "A type follows its name after a space."
+          },
+          {
+            "code": "first xs List<a> fallback =",
+            "kind": "corrected"
+          },
+          {
+            "code": "first xs [a] fallback =",
+            "kind": "corrected"
+          },
+          {
+            "code": "first xs List(String) fallback =",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "The second call passes an Int."
+          }
+        ]
+      },
+      {
+        "id": "generic-invocation",
+        "title": "Use the helper with strings",
+        "canonical": "first([\"Lima\"],\"?\")",
+        "note": "Supply ordinary values in the call. The compiler determines a from the list and the fallback.",
+        "variants": [
+          {
+            "code": "first([\"Lima\"], \"?\")",
+            "kind": "spacing"
+          },
+          {
+            "code": "first(String,[\"Lima\"],\"?\")",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "A type is never an argument."
+          },
+          {
+            "code": "first([\"Lima\"],0)",
+            "kind": "different",
+            "output": "Lima",
+            "note": "The list holds Strings, so the Kit writes this Int as \"0\"."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "typed-result",
+    "title": "Type success and failure",
+    "intro": "A Result carries either a successful value or a failure payload. The helper reads a field of the success, so its header names the type of both.",
+    "source": "Seat(row String, number Int)\n\nmain!Print =\n  ticket = Ok(Seat(row: \"C\", number: 7))\n  missing = Error(Nil)\n  print(show(ticket) <> \" / \" <> show(missing))\n\nshow item Result(Seat, Nil) = case item\n  Ok(seat) -> seat.row\n  Error(Nil) -> \"missing\"\n",
+    "output": "C / missing",
+    "lines": [
+      [
+        "Result(Seat, Nil)",
+        "The first type describes success. The second describes failure."
+      ],
+      [
+        "Nil",
+        "This type has one value, also named Nil. Use it when the failure needs no additional detail."
+      ],
+      [
+        "seat.row",
+        "Reading a field needs a known type. The header gives it."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "result-input",
+        "title": "Type a fallible lookup",
+        "canonical": "show item Result(Seat, Nil) =",
+        "note": "Write the success type first, followed by the error type.",
+        "variants": [
+          {
+            "code": "show item Result(Seat,Nil) =",
+            "kind": "spacing"
+          },
+          {
+            "code": "show item =",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "The Kit cannot know which record has the field."
+          },
+          {
+            "code": "show item: Result(Seat, Nil) =",
+            "kind": "corrected"
+          },
+          {
+            "code": "show item Result(Seat) =",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "show item Result(Nil, Seat) =",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "show item Option(Seat) =",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "A value that can be absent is a Result with Nil."
+          }
+        ]
+      },
+      {
+        "id": "result-argument",
+        "title": "Supply a failure with no detail",
+        "canonical": "missing = Error(Nil)",
+        "note": "The payload here must have type Nil.",
+        "variants": [
+          {
+            "code": "missing = Error( Nil )",
+            "kind": "spacing"
+          },
+          {
+            "code": "missing = Ok(Seat(row: \"D\", number: 2))",
+            "kind": "different",
+            "output": "C / D",
+            "note": "The second call now matches the success arm."
+          },
+          {
+            "code": "missing = ~e(Nil)",
+            "kind": "corrected",
+            "note": "The sigil of older releases."
+          },
+          {
+            "code": "missing = Error(\"missing\")",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "missing = Nil",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "typed-dictionary",
+    "title": "Type keys and stored values",
+    "intro": "An imported module can declare a type with parameters. This dictionary maps a gate code to a list of passengers.",
+    "source": "Passenger(name String, seat Int)\n\nmain!Print =\n  d = dict.insert(dict.new,\"A\",[Passenger(name: \"Bo\", seat: 7)])\n  d |> next print\n\nnext d Dict(String, List(Passenger)) = case dict.get(d,\"A\")\n  Ok([p, ..]) -> p.name\n  _ -> \"empty\"\n",
+    "output": "Bo",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/dict grants=Print\n"
+    },
+    "lines": [
+      [
+        "Dict",
+        "The form of the module imports aiv/dict. Its type needs no module name because no other module declares a Dict."
+      ],
+      [
+        "String, List(Passenger)",
+        "Keys are Strings. Each lookup can return a whole list."
+      ],
+      [
+        "Ok([p, ..])",
+        "This pattern needs both a successful lookup and a nonempty list."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "dictionary-input",
+        "title": "Name a nested dictionary type",
+        "canonical": "next d Dict(String, List(Passenger)) =",
+        "note": "The outer type takes a key type and a value type. The inner List takes a single element type.",
+        "variants": [
+          {
+            "code": "next d Dict(String,List(Passenger)) =",
+            "kind": "spacing"
+          },
+          {
+            "code": "next d =",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "The type of p is unknown, so p.name cannot be read."
+          },
+          {
+            "code": "next d dict.Dict(String, List(Passenger)) =",
+            "kind": "corrected",
+            "note": "A module stands before a type only when two modules declare it."
+          },
+          {
+            "code": "next d Map(String, List(Passenger)) =",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "next d Dict(String) =",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "next d Dict(String, Passenger) =",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "next d Dict(Int, List(Passenger)) =",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      },
+      {
+        "id": "dictionary-value",
+        "title": "Store a list of passengers",
+        "canonical": "[Passenger(name: \"Bo\", seat: 7)]",
+        "note": "The value must match the nested type even for one passenger.",
+        "variants": [
+          {
+            "code": "[]",
+            "kind": "different",
+            "output": "empty",
+            "note": "A stored empty list falls through to the last arm."
+          },
+          {
+            "code": "Passenger(name: \"Bo\", seat: 7)",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "[\"Bo\"]",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "named-parameters",
+    "title": "Keep two record types distinct",
+    "intro": "A hall and a gate each carry a code. The type in the header tells Aiv which declaration owns the field. The local variant selects the message.",
+    "source": "Mode = Open | Closed\n\nmain!Print = Gate(\"B2\"),Open |> sign print\n\nsign gate Gate mode = case mode\n  Open -> gate.code\n  Closed -> \"closed\"\n",
+    "output": "B2",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "src/domain.aivl": "Gate(code String)\nHall(code String)\n",
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,domain grants=Print\naivk form modules/domain exports=none\n"
+    },
+    "lines": [
+      [
+        "gate Gate",
+        "The type follows the name of the parameter. It gives gate.code a meaning."
+      ],
+      [
+        "mode",
+        "The patterns Open and Closed identify the local variant. The header does not repeat it."
+      ],
+      [
+        "Hall",
+        "The same field layout does not make a Hall a Gate."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "nominal-input",
+        "title": "Identify the record for a field read",
+        "canonical": "sign gate Gate mode =",
+        "note": "A field name alone cannot identify the record type.",
+        "variants": [
+          {
+            "code": "sign gate mode =",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "Gate and Hall both have a code."
+          },
+          {
+            "code": "sign gate: Gate mode =",
+            "kind": "corrected"
+          },
+          {
+            "code": "sign gate domain.Gate mode =",
+            "kind": "corrected",
+            "note": "Only one module declares a Gate."
+          },
+          {
+            "code": "sign gate Hall mode =",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "sign Gate mode =",
+            "kind": "rejected",
+            "error": "P003",
+            "note": "The parameter has no name."
+          }
+        ]
+      },
+      {
+        "id": "local-variant-input",
+        "title": "Match a private variant",
+        "canonical": "case mode\n  Open -> gate.code",
+        "note": "Open and Closed belong to one type, so the patterns give mode its type.",
+        "variants": [
+          {
+            "code": "case mode\n  True -> gate.code",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "case mode\n  \"Open\" -> gate.code",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      },
+      {
+        "id": "nominal-call",
+        "title": "Supply the expected record type",
+        "canonical": "Gate(\"B2\")",
+        "note": "A constructor with one field takes the value alone.",
+        "variants": [
+          {
+            "code": "Gate( \"B2\" )",
+            "kind": "spacing"
+          },
+          {
+            "code": "domain.Gate(\"B2\")",
+            "kind": "corrected"
+          },
+          {
+            "code": "Gate(code: \"B2\")",
+            "kind": "corrected",
+            "note": "Only a constructor with two or more fields takes names."
+          },
+          {
+            "code": "Hall(\"B2\")",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "\"B2\"",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "codepoint-types",
+    "title": "Decode a single UTF-8 code point",
+    "intro": "A BitArray holds encoded data. A pattern can decode exactly one UTF-8 code point and pass it to another helper.",
+    "source": "main!Print = <<\"A\":utf8>> |> code print\n\ncode bytes = case bytes\n  <<c:utf8_codepoint>> -> describe(c)\n  _ -> \"unknown\"\n\ndescribe c =\n  <<c:utf8_codepoint>> == <<\"A\":utf8>> -> \"letter A\"\n  _ -> \"other\"\n",
+    "output": "letter A",
+    "lines": [
+      [
+        "<<\"A\":utf8>>",
+        "Encode the string as a BitArray. A colon in a segment is followed by its encoding."
+      ],
+      [
+        "<<c:utf8_codepoint>>",
+        "The pattern binds one decoded code point, a UtfCodepoint. Extra bytes make this pattern fail."
+      ],
+      [
+        "describe",
+        "The helper encodes that value again so it can compare the bytes."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "bits-input",
+        "title": "Accept encoded bytes",
+        "canonical": "code bytes =",
+        "note": "The bit array pattern gives bytes its type.",
+        "variants": [
+          {
+            "code": "code bytes BitArray =",
+            "kind": "corrected"
+          },
+          {
+            "code": "code bytes Bytes =",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "code bytes String =",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      },
+      {
+        "id": "codepoint-input",
+        "title": "Accept a single decoded code point",
+        "canonical": "describe c =",
+        "note": "The utf8_codepoint segment gives c its type.",
+        "variants": [
+          {
+            "code": "describe c UtfCodepoint =",
+            "kind": "corrected"
+          },
+          {
+            "code": "describe c Char =",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "describe c Int =",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      },
+      {
+        "id": "encode-text",
+        "title": "Encode one ASCII letter",
+        "canonical": "<<\"A\":utf8>> |> code print",
+        "note": "The letter A has byte value 65 in UTF-8.",
+        "variants": [
+          {
+            "code": "<<65>> |> code print",
+            "kind": "equivalent",
+            "note": "This byte literal has the same bits for A."
+          },
+          {
+            "code": "<<\"AB\":utf8>> |> code print",
+            "kind": "different",
+            "output": "unknown",
+            "note": "Two code points do not fit the single-segment pattern."
+          },
+          {
+            "code": "\"A\" |> code print",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "select-policy",
+    "title": "Switch a policy by value",
+    "intro": "There are five seats and a group needs four. Try the same rule with two policies. A Standard booking can use every seat. Hold(2) keeps two in reserve.",
+    "source": "Policy = Standard | Hold(Int)\n\nmain!Print = print(quote(Standard) <> \" / \" <> quote(Hold(2)))\n\nquote policy =\n  free(policy,5) >= 4 -> \"book\"\n  _ -> \"wait\"\n\nfree policy seats = case policy\n  Standard -> seats\n  Hold(n) -> seats - n\n",
+    "output": "book / wait",
+    "lines": [
+      [
+        "Policy",
+        "A closed set of choices carries exactly the data for each strategy. The match in free handles every case."
+      ],
+      [
+        "quote",
+        "The caller selects a strategy by passing a constructor. Neither variant grants permission to access a resource."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "policy-value",
+        "title": "Choose a reservation rule",
+        "canonical": "quote(Hold(2))",
+        "note": "A policy is a value here. Changing the value changes the local decision, without changing the grants of the module.",
+        "variants": [
+          {
+            "code": "quote(Hold(1))",
+            "kind": "different",
+            "output": "book / book",
+            "note": "Holding just one seat leaves four."
+          },
+          {
+            "code": "quote(2)",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "quote(\"Standard\")",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "quote(Hold)",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "The number of seats is missing."
+          }
+        ]
+      }
+    ]
+  }
+]

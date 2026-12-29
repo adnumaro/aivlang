@@ -1,10 +1,12 @@
 # Storage and audit
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Storage, keys and audit](../guide/pages/storage-keys-and-audit.md).
+
 The standalone entity projection, protected contact reader and typed ledger have different boundaries. Use [identity and access](access.md) for role-filtered document transactions. The delivery worker has [its own credentials and limits](dispatch.md).
 
 ## Entity projections
 
-The [example](../../examples/entities/infra/entities.aivl) decides which values PostgreSQL can see. Keep `infra/entities.aivl` under separate review. An implementation agent must never gain SQL visibility by adding an index, widening a role or changing a function.
+The [entity example](../../examples/entities/infra/entities.aivl) decides which values PostgreSQL can see. This variant adds a contact address to the document. Keep `infra/entities.aivl` under separate review. An implementation agent must never gain SQL visibility by adding an index, widening a role or changing a function.
 
 ```aiv
 entity Workspace
@@ -20,11 +22,14 @@ entity Document
   title String(160) Exp
   content String Exp
   editor_note String
+  contact_email String PII
   status Draft | Published Exp
 
 storage
   index workspace
 ```
+
+The commands below use the original example. To inspect the classification, run them against a copy of the project containing the extra field.
 
 ```sh
 bin/aivk teach --entity --ids --columns
@@ -34,10 +39,18 @@ bin/aivk generate examples/entities
 
 The [compiler](../../tools/cli/src/infra/entities.rs) resolves references in two passes and emits `schema.sql`, `storage.json`, `entities.json` and `manifest.json` under `examples/entities/build/aiv_infra`. Inspect the per-field decisions before installing anything. The [adapter](../../packages/postgres/src/lib.rs) checks the schema on initialization. See [compiler cases](../../tools/cli/tests/entity_contract.rs) and [PostgreSQL cases](../../tools/cli/tests/entity_storage.rs).
 
-- `Exp` means the field appears in plaintext in this SQL projection. It grants no reader or HTTP rights. `editor_note` is omitted entirely. This projection does **not** save it elsewhere. Encrypted transaction history is a separate facility. For a typed transaction, [access fields](access.md) can opt into a separate atomic projection in the encrypted ledger. This does not populate entity tables.
+- **Default.** The compiler omits unmarked data fields such as `editor_note` from SQL. This is the baseline protection.
+- **PII.** Mark personally identifiable information directly on the field to require stronger protection. For `contact_email`, `inspect --json` and `entities.json` report `projection` as `omitted` and `classification` as `PII`. Only marked fields carry the classification. The projection neither stores nor encrypts omitted values. It keeps no history of reads.
+- **Exp.** The projection includes the field in plaintext. Existing database grants and application checks still apply. The marker grants no reader or HTTP rights. Aiv cannot account for each direct SQL read. A [typed transaction](access.md) can separately project approved fields in its encrypted ledger. Its deep audit checks retained revisions and projections. It does not populate entity tables.
 - Only a primary identity or a resolved entity reference gets automatic visibility. `external_id String` stays private. `owner UserId` must reference `User.id`, inherits its SQL type and never generates a user. An arbitrary request key in an encrypted ledger still uses a keyed index. Visible IDs reveal links between rows.
-- The [spelling test](../../tools/cli/tests/visibility_tokens.rs) adds three markers to a fixed fragment. With o200k_base and cl100k_base the original costs 29 and 28 tokens. `Exp` gives 32 and 31. Both `Expose` and `Exps` give 35 and 34. Only `Exp` is accepted. This measures spelling alone. Comprehension and repair cost remain unmeasured.
-- A projection cannot mix with other infrastructure plans or a second visibility list. An unmarked field cannot be indexed. `visible status` and general `access` blocks fail with I007. Use the separate manifest-level access policy for a typed document service.
+- The [spelling test](../../tools/cli/tests/visibility_tokens.rs) adds three markers to a fixed fragment. With o200k_base and cl100k_base the original costs 29 and 28 tokens. `Exp` gives 32 and 31. Both `Expose` and `Exps` give 35 and 34. Only `Exp` requests plaintext. This measures spelling alone. Comprehension and repair cost remain unmeasured.
+- A projection cannot mix with other infrastructure plans or a second visibility list. An omitted field cannot be indexed. `visible status` and general `access` blocks fail with I007. Use the separate manifest-level access policy for a typed document service.
+
+Use one final `PII` on a scalar field, including an enum. Combining it with `Exp` in either order, repeating it, marking an identity or reference, or indexing the field fails with `I007`. So does a stray bar such as `String | PII`, which would otherwise read as an enum and lose the classification. Existing uses of `PII` as an entity name or enum tag retain their meaning.
+
+**Review before deployment.** For a classified plan the PostgreSQL adapter includes the marked fields and their types in the existing `aiv_contract` digest check. Adding, removing, moving, renaming or retyping a marked field can leave the SQL unchanged and still invalidate the installed contract. Review the change and plan a migration or use a fresh schema. No Kit command installs or migrates an entity projection yet. Only the Rust adapter does, and it refuses the changed contract. For a plan without classified fields the digest covers only the SQL schema. This check detects drift. Anyone who controls the plan producer or the database remains inside the trust boundary.
+
+**Service boundary.** The marker requires no separate permissions block and implies no role, consent or authorization. A [separate service contract](roadmap.md#protect-confidential-fields-and-audit-access) must cover encryption, verifiable consent for the specific operation and a durable access history. Deny the operation by default when those guarantees are missing.
 
 ### Identity and storage types
 
@@ -68,10 +81,12 @@ Both text tables occupied 6,029,312 heap bytes. Random inserts can change index 
 
 ## Owner-only email replies
 
-The protected email profile has **one purpose**. An authenticated person may ask for their own stored email. The [Aiv rule](../../examples/privacy/src/main.aivl) can narrow that right by returning `privacy.deny()`. It cannot grant access to another person's value.
+The [offline privacy example](Aiv-tour.html#tour-privacy) checks a copy of the rule, an explicit denial and three invalid replacements.
+
+The protected email profile has **one purpose**. An authenticated person may ask for their own stored email. The [Aiv rule](../../examples/privacy/src/main.aivl) can narrow that right by returning `privacy.deny`. It cannot grant access to another person's value.
 
 ```aiv
-main viewer:privacy.Principal email:privacy.Email = privacy.reply(viewer,email)
+main viewer email = privacy.reply(viewer,email)
 ```
 
 ```diagram
@@ -84,17 +99,16 @@ Release check | Match the original recipient and address, reread the revision, r
 Private response | Return the authorized address or one uniform denial
 ```
 
-The [opaque types](../../packages/core/privacy.gleam) provide no unwrapping function. Importing `aiv/privacy` activates a [whole-project check](../../tools/cli/src/privacy.rs). The entry must have the nominal signature above. All functions must be pure, including unused helpers. Printing, tracing, writing, aborting, converting the email to JSON or returning an arbitrary string fails at compile time. This also rejects harmless logs. Ordinary strings in other programs have no confidentiality label. Inspect [negative examples](../../tools/cli/tests/privacy.rs).
+The [opaque types](../../packages/core/privacy.gleam) provide no unwrapping function. Importing `aiv/privacy` activates a [whole-project check](../../tools/cli/src/privacy.rs). The entry must have the signature `main(Principal, Email)->Reply`. All functions must be pure, including unused helpers. Printing, tracing, writing, aborting, converting the email to JSON or returning an arbitrary string fails at compile time. This also rejects harmless logs. Ordinary strings in other programs have no confidentiality label. Inspect [negative examples](../../tools/cli/tests/privacy.rs).
 
 The [reader](../../runtime/beam/privacy.erl) authenticates **every request**. It limits the voting process to one second and a maximum heap setting of 262,144 words. It verifies the bound reply against the original request, then reloads the record and credential. A change to the revision or address, revocation, timeout, malformed request or denial produces `{"error":"denied"}`. Only a successful reply contains `{"email":"a@example.invalid"}`. Timing is observable. The final checks and pipe write are separate operations. Revocation cannot retract data already delivered.
 
 ### Reproduce a protected read
 
-Use a fresh local PostgreSQL 19 instance with separate admin and reader connections as in the [setup guide](../../README.md#run-a-postgresql-service). Create the dedicated `aiv_contact_reader` login. Supply a separate random `AIV_CONTACT_SECRET` following the [manifest](../../examples/privacy/aiv.toml). The name lives in the manifest, the value stays outside PostgreSQL. Do not mix the contact namespace with another service.
+`aivk deploy` needs a [declaration of private terms](terms.md#declare-the-terms) on the command. Use a fresh local PostgreSQL 19 instance with separate admin and reader connections as in the [setup guide](../../README.md#run-a-postgresql-service). Create the dedicated `aiv_contact_reader` login. Supply a separate random `AIV_CONTACT_SECRET` following the [manifest](../../examples/privacy/aiv.toml). The name lives in the manifest, the value stays outside PostgreSQL. Do not mix the contact namespace with another service.
 
 ```sh
-just driver
-. packages/postgres/env
+just kit
 bin/aivk teach --privacy --provision
 bin/aivk discover main.main examples/privacy --all
 bin/aivk deploy examples/privacy --postgres contacts --dry-run
@@ -115,18 +129,9 @@ The [integration tests](../../tools/cli/tests/privacy_postgres.rs) cover two peo
 
 ### Protected read measurements
 
-Run `just postgres-privacy-bench` on the same disposable setup as the [other PostgreSQL trials](../../bench/README.md). Each round used a new process and a two-person identity file. Within a round a single client alternated a valid self request and a second valid token asking for the same owner's address. We warmed up with 32 pairs, then checked every reply and stderr across 512 measured pairs. The [observations](../../bench/postgres/dev14.json) include 1,536 validated self reads and 1,536 validated denials over a local pipe.
-
-| Round | Self p50 / p95 in ms | Denied p50 / p95 in ms |
-|---|---:|---:|
-| 1, concurrent workspace tests | 2.282 / 10.620 | 0.735 / 4.449 |
-| 2 | 1.969 / 2.886 | 0.624 / 0.939 |
-| 3 | 2.116 / 2.714 | 0.699 / 0.913 |
+Run `just postgres-privacy-bench` on the same disposable setup as the [other PostgreSQL trials](../../bench/README.md). The [test](../../tools/cli/tests/privacy_postgres.rs) uses one new process and a two-person identity file. A single client alternates a valid self request and a second valid token asking for the same owner's address. It warms up with 32 pairs, then checks every reply across 512 measured pairs over a local pipe and prints the p50, p95 and p99 of each operation.
 
 The self path checks the file and reads the encrypted record twice. Cross-owner requests stop before PostgreSQL. Uniform error bodies do not make those paths indistinguishable by time. No HTTP, multi-client capacity or large-directory claim follows. Measure lookup cost with realistic identity providers and revocation latency before optimizing.
-
-The same evidence file includes one repeat of the ordinary transaction HTTP and migration tests while other checks ran. The 1,024-row cipher change took 1,728 ms and verified 1,024 receipts. Deep audit took 1,384 ms. The HTTP and pipe workloads use different transports, operations and authorization. Their timing difference cannot isolate the cost of confidentiality.
-
 
 ## Where encryption runs
 
@@ -141,21 +146,12 @@ The [local probe](../../runtime/beam/crypto_check.escript) uses the selected alg
 
 ### Measuring encryption changes
 
-The [recorded samples](../../bench/postgres/dev20.json) cover two isolated experiments and four series of real HTTP requests on this development machine. These experiments changed neither the stored frame format nor the released encryption path.
+The [recorded samples](../../bench/postgres/dev20.json) include two isolated experiments on one development machine. These experiments changed neither the stored frame format nor the released encryption path.
 
 1. `just postgres-prepared-bench` compares the current API with [prepared OTP handles](https://www.erlang.org/doc/apps/crypto/crypto.html#crypto_one_time_aead/4). Prepared calls append the tag to the ciphertext. Converting to the existing order costs work. At 1 KiB the paired median change in seal and open time was −4.3% and −1.4% with AES, and −3.8% and −2.7% with ChaCha. At 512 KiB opening took 1.9% and 1.7% longer respectively. Both readers opened both writers' frames and rejected all 192 negative checks in this run.
 2. `just postgres-lookup-bench` stages a [request-scoped index experiment](../../bench/postgres/reuse.patch) in a temporary directory. For a 63-byte synthetic AES request the medians of eight round means changed from 7.54 to 3.85 microseconds for the local write work and from 5.27 to 4.11 for a read. These include index derivation, with a fresh nonce on each write. They exclude SQL, transport, authorization and durability.
 
-The [HTTP test](../../tools/cli/tests/native_host.rs) used AES-256-GCM and a fresh namespace per run. Each run checked 32 warmups and 512 requests per cell for three operations at one and eight clients. All 28 runs checked 1,056 stored commits each. The 86,016 timed requests exclude warmups. Each series compared the unchanged implementation to the indicated variant, with balanced order, on its own disposable loopback PostgreSQL 19.0 cluster. Values are changes in arithmetic mean requests per second relative to the control in the same series.
-
-| Variant | Runs | Commit 1 / 8 | Replay 1 / 8 | Read 1 / 8 |
-|---|---:|---:|---:|---:|
-| Reuse indexes | 4 | −14.0% / +3.0% | +9.7% / −0.8% | +6.5% / +3.2% |
-| Reuse indexes, repeat | 8 | −13.4% / +0.1% | +0.4% / −1.6% | +3.2% / −8.9% |
-| Reuse and combine lookups | 8 | +3.1% / +2.6% | −5.6% / −3.1% | −9.0% / −3.2% |
-| Combine lookups only | 8 | −1.6% / +8.5% | −8.6% / −4.8% | −5.3% / −2.2% |
-
-The [query variant](../../bench/postgres/query.patch) selects a receipt or the latest revision in one statement after acquiring both transaction locks. With eight clients all four paired commit rates improved and mean p95 fell from 7,782 to 7,460 microseconds. All four replay rates fell. Even the unchanged standalone read path fluctuated by several percent. The data do not establish the cause of these movements or a general end-to-end gain. Keep the existing implementation and repeat on a controlled host with a preselected workload and tail latency budget. The [reproduction notes](../../bench/postgres/dev20.md) retain each treatment separately.
+Over HTTP neither experiment showed a general gain, so the released path stays as it is. The [reproduction notes](../../bench/postgres/dev20.md) keep each treatment.
 
 ## Storage contract and key custody
 
@@ -184,13 +180,13 @@ The [host](../../packages/server/seal.hrl) uses [OTP authenticated encryption](h
 | PostgreSQL | Namespace, role, shape identifier, algorithm, key label, confirmation, two keyed equality indexes, revision, size, ciphertext, access patterns and fields explicitly disclosed by the access policy |
 | Outcome trace | Operation outcome, HTTP status and duration, without record values, ids or keys |
 
-The Kit starts [BEAM subprocesses](../../packages/postgres/src/lib.rs) with a small environment. The compiler and packager receive no storage credentials. Key confirmation receives the active key. Verification receives the active key and service URL. Rotation needs both keys and the deployment URL. The service drops its key and URL from the BEAM environment after opening storage. These measures reduce inheritance. They cannot guarantee erasure from memory, prevent access by a privileged OS user or protect a compromised authorized service. Direct escript launches inherit the caller's environment. Supply only the required inputs.
+The Kit starts [BEAM subprocesses](../../runtime/beam/src/lib.rs) with a small environment. The compiler and packager receive no storage credentials. Key confirmation receives the active key. Verification receives the active key and service URL. Rotation needs both keys and the deployment URL. The service drops its key and URL from the BEAM environment after opening storage. The entry runs in that process, so the packager [checks its compiled modules](outbound.md#keep-the-program-away-from-the-credentials) and stops with N105 if one could read a file, start a program or reach another process. These measures reduce inheritance. They cannot guarantee erasure from memory, prevent access by a privileged OS user or protect a compromised authorized service. Direct escript launches inherit the caller's environment. Supply only the required inputs.
 
-**Database transport.** The Kit forwards `AIV_PG_CA_FILE` only to driver processes that receive a PostgreSQL connection. Use a protected, absolute path to the deployment CA bundle. This is separate from the encryption key. The [connection guide](transport.md#connect-to-a-postgresql-host) explains server identity verification, reconnects and how to keep the local preview. The legacy native read adapter remains loopback-only.
+**Database transport.** The embedded client reads `AIV_PG_CA_FILE` when configuring each PostgreSQL pool. Use a protected, absolute path to the deployment CA bundle. This is separate from the encryption key. The [connection guide](transport.md#connect-to-a-postgresql-host) explains server identity verification, reconnects and how to keep the local preview. The legacy native read adapter remains loopback-only.
 
 **Production direction.** Private environment injection is a local integration. [OWASP describes process inheritance, dump and logging risks](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html). Prefer workload identity with an external key management service. With [envelope encryption](https://docs.cloud.google.com/kms/docs/envelope-encryption), only a wrapped data key could live beside the ciphertext. Rewrapping could change the master key without rewriting the payload. A compromised data key or a changed data cipher still requires a full rewrite. KMS support, automatic lifetime limits, client certificates and independent history checkpoints remain open. No production security certification is implied.
 
-**Legacy SQL visibility.** Projects using `storage.toml` still use a manifest list instead of the entity form above. The separate [read adapter](../../packages/postgres/src/lib.rs) can only use intentionally visible SQL projections. Each column must be named once under `[encryption.visible]`, for example `books = "id title"`. New fields, missing entries and wildcards fail compilation and bundle loading. See the [example](../../examples/notebook/aiv.toml) and [boundary tests](../../tools/cli/tests/storage_policy.rs). Projection columns are plaintext. They are outside the managed ledger audit and migration. Keep private records in a transaction history. The file journal also encrypts records and rejects old formats. There is no file conversion tool.
+**Legacy SQL visibility.** Projects using `storage.toml` still use a manifest list instead of the entity form above. The separate [read adapter](../../packages/postgres/src/lib.rs) can only use intentionally visible SQL projections. Each column must be named once under `[encryption.visible]`, for example `books = "id title"`. New fields, missing entries and wildcards fail compilation and bundle loading. See the [example](../../examples/notebook/aiv.toml) and [boundary tests](../../tools/cli/tests/storage_policy.rs). Projection columns are plaintext. They are outside the managed ledger audit and migration. Keep private records in a transaction history. The file journal also encrypts records and rejects other formats. There is no file conversion tool.
 
 ## Generated PostgreSQL policies and audit
 
@@ -226,7 +222,7 @@ Isolation is per service namespace. Ordinary services rely on trusted clients. T
 
 ```diagram
 Trusted local client | Submit stable id, key, expected version and exact proposal
-Postgrex pool | Bind a write to the installed contract on one of four connections
+Aiv connection pool | Bind a write to the installed contract on one of four connections
 Transaction locks | Lock the request id and then the record key using opaque indexes
 Existing receipt | Replay an identical request or refuse conflicting reuse
 Current state | Authenticate and decode prior state, check the proposed revision
@@ -234,7 +230,9 @@ Aiv vote | Commit the exact proposal or reject it without a write
 Durable acknowledgement | Return the receipt only after PostgreSQL commits
 ```
 
-The [BEAM adapter](../../packages/server/postgres.hrl) calls [Postgrex](https://hexdocs.pm/postgrex/0.23.1/Postgrex.html) directly. Static statements use bound parameters and a per-connection cache. [Transaction-level locks](https://www.postgresql.org/docs/19/explicit-locking.html) coordinate processes. Collisions can delay unrelated work. The runtime verifies decoded identities after lookup. Rejected requests do not reserve an id. After an ambiguous disconnect retry the same envelope with the same id. The receipt and revision derive from the same immutable proposal.
+The [Aiv pool](../../packages/server/postgres.hrl) lends a connection for the entire transaction. The [embedded client](../../packages/postgres/query.hrl) sends generated statements and typed binary values separately. If a transaction fails or its caller exits, the pool discards the connection. The client never retries a write automatically.
+
+[Transaction-level locks](https://www.postgresql.org/docs/19/explicit-locking.html) coordinate processes. Collisions can delay unrelated work. The runtime verifies decoded identities after lookup. Rejected requests do not reserve an id. After an ambiguous disconnect retry the same envelope with the same id. The receipt and revision derive from the same immutable proposal.
 
 In an ordinary service a standalone read checks the login, session settings and key binding and obtains the latest frame in a single SELECT, using one snapshot. Version zero requires a matching contract and an absent record. Writes hold a shared contract lock through commit. A stale service rejects new requests after rotation, including lookups of unknown keys. A read already in flight can finish from its earlier snapshot. The binding enforces wire compatibility and key identity. Changed business intent can remain undetected.
 
@@ -251,6 +249,6 @@ A manifest edit alone cannot rewrite an installed database. The Kit fails closed
 
 A failure before commit rolls back the rewrite. If the connection drops during COMMIT, audit both manifests with their matching keys to determine the installed state before retrying. A post-commit catalog error requires inspection. An interrupted migration restarts from the beginning. No online switch, automatic rollback after commit, compaction, arbitrary SQL conversion or cross-namespace atomicity is promised. One update per frame and a long exclusive lock limit large installations. A future online variant needs a second versioned history, a bounded catch-up pass, an audited cutover and a recovery plan.
 
-**Restore rehearsal.** The [backup trial](../../bench/postgres/restore.sh) streamed a real PostgreSQL 19 logical dump into a second database of the same disposable cluster. An audit without a key failed with P403. A different valid key failed with P404. The original key recovered the original response and receipt, and a second audit confirmed a single row after retry. This check covers a logical restore where the service login already exists. It does not test cluster failover or recovery of an external key store. Run `just postgres-restore` with Docker, Bash, openssl and jq.
+**Restore rehearsal.** Run `just postgres-restore` with Docker, Bash, openssl and jq. The [backup trial](../../bench/postgres/restore.sh) streams a real PostgreSQL 19 logical dump into a second database of the same disposable cluster. An audit without a key must fail with P403 and a different valid key with P404. The original key must recover the original response and receipt, and a second audit must confirm a single row after the retry. This check covers a logical restore where the service login already exists. It does not test cluster failover or recovery of an external key store.
 
-**Trusted dev.12 import.** Retire all old processes and credentials first. Run `bin/aivk migrate examples/booking --postgres reservations --import-v1` against the original database with the new manifest, key and owner URL. The [import test](../../tools/cli/tests/history_import.rs) checks refusal on corruption, untouched neighboring data, two imported revisions and replay of the original receipt. Legacy CRC checks consistency only. The import removes legacy rows for the selected namespace and leaves a retired shape marker. Old pages, WAL and backups may retain plaintext. Protect and expire those copies separately.
+**Trusted 0.2.0-dev.12 import.** Retire all old processes and credentials first. Run `bin/aivk migrate examples/booking --postgres reservations --import-v1` against the original database with the new manifest, key and owner URL. The [import test](../../tools/cli/tests/history_import.rs) checks refusal on corruption, untouched neighboring data, two imported revisions and replay of the original receipt. Legacy CRC checks consistency only. The import removes legacy rows for the selected namespace and leaves a retired shape marker. Old pages, WAL and backups may retain plaintext. Protect and expire those copies separately.

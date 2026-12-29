@@ -33,10 +33,21 @@ check_elf() {
 }
 check_elf "$(command -v aivk)"
 check_elf "$(command -v aivc)"
-erl -noshell -eval '{ok, _} = application:ensure_all_started(postgrex), halt().'
+test ! -e /usr/local/bin/aiv-libs
+erl -noshell -eval '
+    false = os:getenv("ERL_LIBS"),
+    {error,bad_name} = code:lib_dir(postgrex),
+    {error,bad_name} = code:lib_dir(elixir),
+    halt().'
+aivk new workshop --web
+aivk prepare workshop >report
+grep -Fq '"required":[]' report
+grep -Fq '"installed":[]' report
+AIV_PRIVATE_TERMS=none aivk bundle workshop --out service
+test "$(escript service/app.escript --check)" = OK
 
 cp -R /opt/aiv/examples/equations .
-aivk single --check --json < equations/src/main.aivl | grep '"edition":4'
+aivk single --check --json < equations/src/main.aivl | grep '"ok":true'
 test "$(aivk run equations)" = 'Hello, Aiv!'
 # Exercise the exact same program under every advisory decision with networking
 # disabled. The operator's copy stays strict. Only this test copy can change.
@@ -52,20 +63,20 @@ for policy in warn skip; do
         warn) expected=unknown ;;
         skip) expected=skipped ;;
     esac
-    sed "s/^policy = \"strict\"$/policy = \"$policy\"/" /opt/aiv/examples/external/aiv.toml > external/aiv.toml
+    aivk form modules/main --project external advisories="$policy"
     aivk inspect external --json > report 2> diagnosis
     test "$(grep -c '^WARNING ' diagnosis)" -eq 2
     test "$(grep -o "\"status\":\"$expected\"" report | wc -l)" -eq 2
     test "$(aivk run external 2> diagnosis)" = 'STRASSE 0.3 cba'
     test "$(grep -c '^WARNING ' diagnosis)" -eq 2
 done
-grep -q '^policy = "strict"$' /opt/aiv/examples/external/aiv.toml
+aivk form modules/main --project /opt/aiv/examples/external | grep -q '^advisories=strict'
 echo 'External release policies passed without network access.'
 aivc build inventory.step /opt/aiv/examples/transfer -o inventory
 check_elf ./inventory
 test "$(echo '10 0 0 9 2 1 4 9' | ./inventory)" = '6 4 0 10 9 0'
 CHECK
-echo "Verified $image with OTP, edition 4 and a native inventory transition."
+echo "Verified $image with OTP, a program and a native inventory transition."
 if [ "${2:-}" = --service ]; then
     packaging/linux/service-smoke.sh "$image"
 fi

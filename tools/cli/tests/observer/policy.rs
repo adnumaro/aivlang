@@ -27,6 +27,7 @@ pub(super) fn audit(report: &Value, ns: &str, epoch: u64, rows: usize) -> Result
         "history_rows": rows,
         "scope": "transaction ledger",
         "storage": storage,
+        "key_exchange": "none",
         "grants": {"epoch": epoch, "enabled": true},
         "active_directory_match": true
     });
@@ -38,19 +39,11 @@ pub(super) fn audit(report: &Value, ns: &str, epoch: u64, rows: usize) -> Result
 
 // Offline inspection of the public edition 3 profile. No sockets or database.
 #[test]
-fn equivalent_read_tables_pass_and_extra_disclosure_fails() {
-    use std::{fs, path::Path};
-
-    let source = Path::new("../../examples/review");
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    fs::create_dir(root.join("src")).unwrap();
-    for file in ["src/domain.aivl", "src/review.aivl"] {
-        fs::copy(source.join(file), root.join(file)).unwrap();
-    }
-    let manifest = fs::read_to_string(source.join("aiv.toml")).unwrap();
-    let inspect = |input: &str| {
-        fs::write(root.join("aiv.toml"), input).unwrap();
+fn the_approved_readers_pass_and_extra_disclosure_fails() {
+    let inspect = |values: &[&str]| {
+        let dir = crate::projects::example("review");
+        let root = dir.path();
+        crate::projects::fill(root, "access/document", values);
         let actual = super::output(
             aivlang::beam_command(super::KIT, &[])
                 .arg("inspect")
@@ -60,21 +53,10 @@ fn equivalent_read_tables_pass_and_extra_disclosure_fails() {
         );
         check(&actual)
     };
-    assert_eq!(inspect(&manifest), Ok(()));
-    let (prefix, _) = manifest.split_once("read = ").unwrap();
-    let reordered = format!(
-        "{prefix}read = {{ content = 'editor', title = 'member', status = 'member Exp' }}\n"
-    );
-    let table = format!(
-        "{prefix}\n[access.read]\ntitle = 'member'\nstatus = 'member Exp'\ncontent = 'editor'\n"
-    );
-    assert_eq!(inspect(&reordered), Ok(()));
-    assert_eq!(inspect(&table), Ok(()));
-    for widened in [
-        table.replace("content = 'editor'", "content = 'member'"),
-        table.replace("title = 'member'", "title = 'member Exp'"),
-    ] {
-        assert_eq!(inspect(&widened), Err(Error::Mismatch));
+    assert_eq!(inspect(&[]), Ok(()));
+    assert_eq!(inspect(&["title=member", "status=member"]), Ok(()));
+    for widened in ["content=member", "sql.plaintext=status, title"] {
+        assert_eq!(inspect(&[widened]), Err(Error::Mismatch));
     }
 }
 
@@ -87,8 +69,8 @@ fn the_complete_contract_is_required_even_with_a_matching_policy_digest() {
         ("/access/sql_plaintext", json!(["status", "title"])),
         ("/storage/sql_plaintext", json!(["status", "title"])),
         ("/transaction/namespace_shape", json!("other")),
-        ("/effects/review.main", json!(["External"])),
-        ("/modules/review/grants", json!(["External"])),
+        ("/effects/document.main", json!(["External"])),
+        ("/modules/document/grants", json!(["External"])),
     ] {
         let mut candidate = approved();
         *candidate.pointer_mut(path).unwrap() = replacement;
@@ -104,7 +86,7 @@ fn an_active_audit_must_match_the_observed_ledger_and_approved_storage() {
     let report = json!({
         "ok": true, "namespace": "review", "scope": "transaction ledger",
         "role": "aiv_review", "cipher": "aes-256-gcm", "key_id": "v1",
-        "issues": [], "history_rows": 2, "storage": approved()["storage"],
+        "issues": [], "history_rows": 2, "storage": approved()["storage"], "key_exchange": "none",
         "grants": {"epoch": 3, "enabled": true}, "active_directory_match": true
     });
     assert_eq!(audit(&report, "review", 3, 2), Ok(()));

@@ -1,23 +1,24 @@
-//! Local development with the same generated service and PostgreSQL policy
-//! used in deployment. Never inherit a deployment URL, identity file or key.
+//! Local development with the same host of pages, or the same generated service and
+//! PostgreSQL policy, as in deployment. Never inherit a deployment URL, identity file or key.
+use aiv_transition::{show, shown};
 use crate::{
     Diagnostic, database,
     devdb::{self, DevDb},
-    infra, project, runtime,
+    infra, pages, project, runtime,
 };
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
-    fs::OpenOptions,
+    fs::{self, OpenOptions},
     io::{BufRead, BufReader, Read, Write},
-    path::Path,
-    process::{Child, Stdio},
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
     sync::{
         atomic::{AtomicBool, Ordering},
         mpsc,
     },
     thread,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 type Result<T> = std::result::Result<T, Diagnostic>;
@@ -28,7 +29,7 @@ pub(crate) fn stopped() -> bool {
     STOP.load(Ordering::Relaxed)
 }
 
-fn fail(message: &str) -> Diagnostic {
+fn fail(message: &'static str) -> Diagnostic {
     Diagnostic::project("P425", message)
 }
 
@@ -119,6 +120,21 @@ fn identity(dir: &Path, policy: &str, clients: Clients) -> Result<Value> {
     Ok(paths)
 }
 
+/// People as rows, for a service that has them there. If it has records that nobody can create,
+/// `main` of each is there with an owner, an editor and a member. The second owner has no role
+/// but in what they create.
+fn residents(dir: &Path, started: bool) -> Result<(Value, Vec<(&'static str, String)>)> {
+    let mut paths = json!({});
+    let mut people = Vec::new();
+    let staff: &[_] = if started { &["editor", "member"] } else { &[] };
+    for name in ["owner", "second_owner"].iter().chain(staff).copied() {
+        let path = dir.join(format!("{name}.curl"));
+        people.push((name, credential(&path)?));
+        paths[name] = json!(path);
+    }
+    Ok((paths, people))
+}
+
 struct Server(Child);
 impl Drop for Server {
     fn drop(&mut self) {
@@ -136,7 +152,13 @@ fn bound_address(line: &str) -> Option<String> {
     (port > 0).then(|| format!("http://127.0.0.1:{port}"))
 }
 
-fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
+/// Start a version and wait for its address. Nothing if somebody stopped the command meanwhile.
+/// `broken` says what to look at if it ends by itself.
+fn start(cmd: &mut Command, broken: &'static str) -> Result<Option<(Server, String)>> {
+    cmd.env("AIV_DEV", "1").stdin(Stdio::null()).stdout(Stdio::piped());
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(cmd, 0);
+    let mut server = Server(cmd.spawn()?);
     let output = server.0.stdout.take().expect("piped server stdout");
     let (send, ready) = mpsc::sync_channel(1);
     thread::spawn(move || {
@@ -150,27 +172,12 @@ fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
         }
     });
     let started = Instant::now();
-    let mut listening = false;
     while !stopped() {
-        if server.0.try_wait()?.is_some() {
-            if stopped() {
-                break;
-            }
-            return Err(fail(
-                "The development service exited. Check OTP and the installed PostgreSQL driver.",
-            ));
+        if server.0.try_wait()?.is_some() && !stopped() {
+            return Err(fail(broken));
         }
-        if listening {
-            thread::sleep(Duration::from_millis(100));
-            continue;
-        }
-        match ready.recv_timeout(Duration::from_millis(100)) {
-            Ok(address) => {
-                info["disposable"] = json!(true);
-                info["url"] = json!(format!("{address}{route}"));
-                writeln!(std::io::stdout().lock(), "{info}")?;
-                listening = true;
-            }
+        match ready.recv_timeout(Duration::from_millis(50)) {
+            Ok(address) => return Ok(Some((server, address))),
             Err(mpsc::RecvTimeoutError::Timeout) if started.elapsed() < Duration::from_secs(30) => {
             }
             _ => {
@@ -180,48 +187,224 @@ fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
             }
         }
     }
+    Ok(None)
+}
+
+/// Every file that the program is built from, with its last change and its size.
+fn seen(root: &Path) -> BTreeMap<PathBuf, (Option<SystemTime>, u64)> {
+    let mut found = BTreeMap::new();
+    let all = ["src", "static", "contracts", "aiv.toml"];
+    let mut open: Vec<_> = all.iter().map(|name| root.join(name)).collect();
+    while let Some(path) = open.pop() {
+        let Ok(meta) = path.symlink_metadata() else { continue };
+        if meta.is_dir() {
+            let entries = fs::read_dir(&path).into_iter().flatten().flatten();
+            // An editor keeps its own files under such a name.
+            let own = |entry: &fs::DirEntry| !entry.file_name().as_encoded_bytes().starts_with(b".");
+            open.extend(entries.filter(own).map(|entry| entry.path()));
+        } else {
+            found.insert(path, (meta.modified().ok(), meta.len()));
+        }
+    }
+    found
+}
+
+/// Each version has a folder of its own, and the one that runs keeps it: it can have to start
+/// again. `before` in it says where the version before was compiled.
+fn folder(dir: &Path, version: usize, running: Option<&Path>) -> Result<PathBuf> {
+    let own = dir.join(version.to_string());
+    fs::create_dir(&own)?;
+    if let Some(running) = running {
+        fs::write(own.join(runtime::BEFORE), running.as_os_str().as_encoded_bytes())?;
+    }
+    Ok(own)
+}
+
+/// Serve until somebody stops the command, and put the next version in the place of this one
+/// when a file changes. `next` builds it for the same port. If it cannot, this one stays.
+fn serve(
+    root: &Path,
+    dir: &Path,
+    mut cmd: Command,
+    route: &str,
+    mut info: Value,
+    site: bool,
+    broken: &'static str,
+    mut next: impl FnMut(&Path, &str, &mut BTreeMap<String, String>) -> Result<Command>,
+) -> Result<()> {
+    let mut running = dir.join("0");
+    let mut known = seen(root);
+    let mut last = known.clone();
+    let Some((mut server, address)) = start(&mut cmd, broken)? else {
+        return Ok(());
+    };
+    info["url"] = json!(format!("{address}{route}"));
+    for (_, base) in info.get_mut("addresses").and_then(Value::as_object_mut).into_iter().flatten() {
+        *base = json!(format!("{address}{}", base.as_str().unwrap_or_default()));
+    }
+    if site {
+        info["site"] = json!(address);
+    }
+    show::json(&info);
+    let port = address.rsplit(':').next().expect("a bound address").to_owned();
+    let mut version = 0;
+    // Without the answer nobody knows the address, so nobody can use the service.
+    while show::intact() && !stopped() {
+        if server.0.try_wait()?.is_some() && !stopped() {
+            return Err(fail(broken));
+        }
+        let look = Instant::now();
+        let now = seen(root);
+        thread::sleep(Duration::from_millis(100).max(look.elapsed() * 10));
+        // A command can write several files, so wait until nothing changes any more.
+        let still = now == last;
+        last = now;
+        if !still || last == known {
+            continue;
+        }
+        known = last.clone();
+        version += 1;
+        let own = folder(dir, version, Some(&running))?;
+        let mut sources = BTreeMap::new();
+        let started = Instant::now();
+        let refused = match next(&own, &port, &mut sources) {
+            Err(refused) => refused,
+            Ok(mut new) => {
+                drop(server);
+                match start(&mut new, broken) {
+                    Ok(None) => return Ok(()),
+                    Ok(Some((newer, _))) => {
+                        (server, cmd) = (newer, new);
+                        let _ = fs::remove_dir_all(std::mem::replace(&mut running, own));
+                        let took = started.elapsed().as_millis() as usize;
+                        show::warn(shown!["Built again · ", took, " ms"]);
+                        continue;
+                    }
+                    Err(refused) => {
+                        let Some((own, _)) = start(&mut cmd, broken)? else {
+                            return Ok(());
+                        };
+                        server = own;
+                        refused
+                    }
+                }
+            }
+        };
+        let _ = fs::remove_dir_all(own);
+        refused.report(&sources, false, crate::EXT, false);
+        show::warn("The version from before this change keeps running.".into());
+    }
     Ok(())
 }
 
-pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<()> {
-    *sources = project::load(root)?;
-    let app = project::check(root, sources)?;
-    if !app.shards().is_empty() {
-        return Err(fail(
-            "Development mode starts one temporary database. Use deploy, grants and serve for web.shards.",
-        ));
-    }
-    let (Some(web), Some(gate)) = (&app.web, &app.gate) else {
-        return Err(fail(
-            "Use a guarded [web] project. Start one with aivk new NAME --web.",
-        ));
-    };
-    if !infra::inputs(root)?.is_empty() {
-        return Err(fail(
-            "Development mode requires a single [web] service without separate infrastructure.",
-        ));
-    }
-    let base = web.report["base"]
-        .as_str()
-        .ok_or_else(|| fail("Missing web route."))?;
-    let (seal, role) = database::contract(&app)?;
+/// A private folder for one run, which ends with Ctrl-C.
+fn prepared() -> Result<tempfile::TempDir> {
     ctrlc::set_handler(|| STOP.store(true, Ordering::Relaxed))
         .map_err(|_| fail("Could not install the development shutdown handler."))?;
     let mut builder = tempfile::Builder::new();
     #[cfg(unix)]
     builder.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700));
-    let work = builder.prefix("aiv-dev-").tempdir()?;
+    Ok(builder.prefix("aiv-dev-").tempdir()?)
+}
+
+/// A site has no database, no people and no key, so it needs no Docker.
+fn site(root: &Path, app: &project::Checked) -> Result<()> {
+    let work = prepared()?;
     let dir = work.path().canonicalize()?;
-    let program = runtime::compile(&app, &dir)?;
-    let service = crate::bundle::link(&dir)?;
-    let clients = Clients::for_service(gate, web);
-    let route = if clients == Clients::Owned {
-        base.to_owned()
-    } else {
-        format!("{base}/demo")
+    let build = |app: &project::Checked, own: &Path, port: &str| -> Result<Command> {
+        runtime::site(app, own)?;
+        let mut cmd = runtime::service_command(&["AIV_TRACE"]);
+        cmd.arg(crate::bundle::link(own)?)
+            .args(["--site", "--port", port])
+            .current_dir(own);
+        Ok(cmd)
     };
-    let paths = identity(&dir, &gate.digest, clients)?;
+    let first = build(app, &folder(&dir, 0, None)?, "0")?;
+    let broken = "The site stopped. Check OTP, and that the page in failed can be built.";
+    serve(root, &dir, first, "", json!({}), false, broken, |own, port, sources| {
+        *sources = project::load(root)?;
+        let app = project::check(root, sources)?;
+        if !pages::sited(&app) {
+            return Err(fail("This project is not only a site any more. Start aivk dev again."));
+        }
+        build(&app, own, port)
+    })?;
+    work.close()?;
+    Ok(())
+}
+
+/// What the database of this run was made for. Another record needs another one.
+fn stored(app: &project::Checked) -> Result<String> {
+    let (seal, role) = database::contract(app)?;
+    let shape = runtime::contract_shape(app);
+    let kinds: Vec<_> = app.rows.iter().flat_map(|_| &app.kinds).map(|kind| (kind.tag(), kind.answers())).collect();
+    Ok(json!([shape, role, seal.cipher, seal.key_id, seal.key_env, kinds, bases(app)]).to_string())
+}
+
+/// The address of each kind of record.
+fn bases(app: &project::Checked) -> BTreeMap<&str, &str> {
+    let one = app.web.iter().filter_map(|web| web.report["base"].as_str()).map(|base| ("", base));
+    let kinds = app.kinds.iter().filter_map(|kind| Some((kind.name.as_str(), kind.served.as_ref()?.base.as_str())));
+    one.chain(kinds).collect()
+}
+
+/// What an operator would activate again, or deploy once more.
+fn rules(app: &project::Checked) -> String {
+    let gate = app.gate.as_ref().map(|gate| (&gate.digest, gate.owned));
+    let rows = app.rows.as_ref().map(|rows| &rows.digest);
+    json!([gate, rows, crate::web::sessions(app)]).to_string()
+}
+
+pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<()> {
+    *sources = project::load(root)?;
+    let app = project::check(root, sources)?;
+    if pages::sited(&app) {
+        return site(root, &app);
+    }
+    if !app.shards().is_empty() {
+        return Err(fail(
+            "Development mode starts one temporary database. Use deploy, grants and serve for postgres.shards.",
+        ));
+    }
+    if app.web.is_none() && app.rows.is_none() {
+        return Err(fail(
+            "Use a project with a form in contracts/pages/ or in contracts/web/. Start a service with aivk new NAME --web.",
+        ));
+    }
+    if !infra::inputs(root)?.is_empty() {
+        return Err(fail(
+            "Development mode requires a single web service without separate infrastructure.",
+        ));
+    }
+    let (seal, role) = database::contract(&app)?;
+    let work = prepared()?;
+    let dir = work.path().canonicalize()?;
+    let build = |app: &project::Checked, own: &Path| -> Result<(PathBuf, PathBuf)> {
+        Ok((runtime::compile(app, own)?, crate::bundle::link(own)?))
+    };
+    let (program, service) = build(&app, &folder(&dir, 0, None)?)?;
+    let all = bases(&app);
+    let own = app.kinds.iter().find(|kind| all.contains_key(kind.name.as_str()));
+    let begun = |kind: &crate::kinds::Kind| kind.within.is_none() && kind.owned().is_none();
     let file = dir.join("identity.json");
+    let (route, paths, people) = match (&app.web, &app.gate) {
+        (Some(web), Some(gate)) => {
+            let clients = Clients::for_service(gate, web);
+            let base = all.values().next().ok_or_else(|| fail("Missing web route."))?;
+            let route = if clients == Clients::Owned { (*base).to_owned() } else { format!("{base}/demo") };
+            (route, identity(&dir, &gate.digest, clients)?, None)
+        }
+        _ => {
+            let own = own.ok_or_else(|| fail("Missing web route."))?;
+            let base = all[own.name.as_str()];
+            let route = if begun(own) { format!("{base}/{}", database::STARTED) } else { base.to_owned() };
+            let (mut paths, people) = residents(&dir, app.kinds.iter().any(begun))?;
+            if app.kinds.len() > 1 {
+                paths["addresses"] = json!(all);
+            }
+            (route, paths, Some(people))
+        }
+    };
     let key = devdb::random_hex(32)?;
     if stopped() {
         return Ok(());
@@ -232,27 +415,72 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
             path: root.to_owned(),
             postgres: NAMESPACE.into(),
         };
-        target.prepare_dev(&app, &program, &db, &key, &file)?;
+        let mut epoch = 0;
+        let mut prepare = |app: &project::Checked, program: &Path| -> Result<()> {
+            match &people {
+                Some(people) => target.prepare_dev_people(app, program, &db, &key, people, epoch)?,
+                None => target.prepare_dev(app, program, &db, &key, &file, epoch)?,
+            }
+            epoch += 1;
+            Ok(())
+        };
+        prepare(&app, &program)?;
         if stopped() {
             return Ok(());
         }
-        let mut cmd = aivlang::beam_command("escript", &[]);
-        cmd.env_remove("ERL_LIBS")
-            .arg(service)
-            .args(["--postgres", NAMESPACE, "--port", "0"])
-            .current_dir(&dir)
-            .env("AIV_DATABASE_URL", db.service_url())
-            .env("AIV_IDENTITY_FILE", &file)
-            .env(&seal.key_env, key)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped());
-        #[cfg(unix)]
-        std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
-        serve(Server(cmd.spawn()?), &route, paths)
+        let command = |service: &Path, port: &str| {
+            let mut cmd = runtime::service_command(&["AIV_TRACE"]);
+            cmd.arg(service)
+                .args(["--postgres", NAMESPACE, "--port", port])
+                .current_dir(&dir)
+                .env("AIV_DATABASE_URL", db.service_url())
+                .env(&seal.key_env, &key);
+            if people.is_none() {
+                cmd.env("AIV_IDENTITY_FILE", &file);
+            }
+            cmd
+        };
+        let mut info = paths;
+        info["disposable"] = json!(true);
+        let broken = "The development service exited. Check OTP and PostgreSQL availability.";
+        let first = command(&service, "0");
+        let (held, mut active) = (stored(&app)?, rules(&app));
+        serve(root, &dir, first, &route, info, app.pages.is_some(), broken, |own, port, sources| {
+            *sources = project::load(root)?;
+            let app = project::check(root, sources)?;
+            if app.web.is_none() && app.rows.is_none() {
+                return Err(fail("This project is no web service any more. Start aivk dev again."));
+            }
+            if stored(&app)? != held {
+                return Err(fail(
+                    "The record, its storage or the address of the service changed, and the database of this run holds the earlier one. Start aivk dev again. That begins with an empty database.",
+                ));
+            }
+            let (program, service) = build(&app, own)?;
+            if rules(&app) != active {
+                if let Some(gate) = app.gate.as_ref().filter(|_| people.is_none()) {
+                    permit(&file, &gate.digest)?;
+                }
+                prepare(&app, &program)?;
+                active = rules(&app);
+            }
+            Ok(command(&service, port))
+        })
     })();
     db.close()?;
     work.close()?;
     result
+}
+
+/// The same people under the rules of a new version.
+fn permit(file: &Path, policy: &str) -> Result<()> {
+    let mut directory: Value = serde_json::from_slice(&fs::read(file)?)
+        .map_err(|_| fail("The list of people of this run is damaged. Start aivk dev again."))?;
+    directory["policy"] = json!(policy);
+    let next = file.with_extension("next");
+    private(&next, &directory.to_string())?;
+    fs::rename(next, file)?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -323,7 +551,7 @@ mod tests {
         ] {
             let config = project::config(root).unwrap();
             let clients = |config: &str| {
-                let app = project::check_config(config, &mut project::load(root).unwrap()).unwrap();
+                let app = project::check_config(config, &mut project::load(root).unwrap(), &Default::default()).unwrap();
                 Clients::for_service(app.gate.as_ref().unwrap(), app.web.as_ref().unwrap())
             };
             let strict = config

@@ -1,0 +1,2 @@
+safe!Print = print("safe")
+secret!Print = print("internal")

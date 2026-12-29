@@ -54,6 +54,12 @@ impl Problems {
         self.warnings.push(warning);
     }
 
+    /// Whether an error was registered and nobody took it.
+    ///
+    pub fn has_errors(&self) -> bool {
+        !self.errors.is_empty()
+    }
+
     /// Take all the errors, leaving an empty vector in its place.
     ///
     pub fn take_errors(&mut self) -> Vec<Error> {
@@ -344,6 +350,12 @@ pub enum Error {
 
     NotATuple {
         location: SrcSpan,
+        given: Arc<Type>,
+    },
+
+    InvalidTemplateSlot {
+        location: SrcSpan,
+        decimal: bool,
         given: Arc<Type>,
     },
 
@@ -1423,6 +1435,7 @@ impl Error {
             | Error::DuplicateVarInPattern { location, .. }
             | Error::OutOfBoundsTupleIndex { location, .. }
             | Error::NotATuple { location, .. }
+            | Error::InvalidTemplateSlot { location, .. }
             | Error::NotATupleUnbound { location, .. }
             | Error::RecordAccessUnknownType { location, .. }
             | Error::RecordUpdateInvalidConstructor { location, .. }

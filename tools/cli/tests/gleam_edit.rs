@@ -1,4 +1,5 @@
 //! Exercise the scoped editor on unmodified Gleam files with a fixed policy.
+mod projects;
 use serde_json::{Value, json};
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
@@ -17,7 +18,7 @@ fn project(policy: &str, source: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), policy).unwrap();
+    projects::modules(&root, &policy);
     fs::write(root.join("src/app.gleam"), source).unwrap();
     dir
 }
@@ -66,7 +67,7 @@ fn gleam_focus_exposes_one_typed_public_function_and_its_policy() {
     assert!(out.status.success(), "{out:?}");
     assert_eq!(
         serde_json::from_slice::<Value>(&out.stdout).unwrap(),
-        json!({"operation":"app.main","source":"pub fn main() -> Int { 42 }","grants":["Print"],"effects":[],"imports":[],"calls":null})
+        json!({"operation":"app.main","source":"pub fn main() -> Int { 42 }","grants":["Print"],"effects":[],"imports":[],"calls":[]})
     );
     rejected(edit(dir.path(), &["focus", "app.hidden"], None), "C002");
     let untyped = project(POLICY, "pub fn main() -> List(_) { [1] }");

@@ -2,7 +2,7 @@
 //! variables may be instantiated. Caller type variables remain rigid.
 use super::{Scope, invalid};
 use crate::{Diagnostic, operation::InterfaceType as Ty};
-use aiv_core::type_::{PRELUDE_MODULE_NAME, PRELUDE_PACKAGE_NAME, Type};
+use aiv_core::type_::{self, PRELUDE_MODULE_NAME, PRELUDE_PACKAGE_NAME, Type};
 use std::collections::BTreeMap;
 
 type Bindings = BTreeMap<usize, Ty>;
@@ -103,6 +103,13 @@ fn resolve(scope: &Scope<'_>, selector: &str) -> Option<Ty> {
             .map(|t| (i.module.as_str(), t.name.as_str()))
     }) {
         imported
+    } else if let Some((name, path)) = scope
+        .app
+        .bare
+        .get(scope.caller)
+        .and_then(|bare| bare.get_key_value(name))
+    {
+        (path.as_str(), name.as_str())
     } else if owner.type_info.types.contains_key(name) {
         (scope.caller, name)
     } else {
@@ -151,6 +158,37 @@ pub(super) struct Filter {
 }
 
 impl Filter {
+    /// No function turns an Int into a String. A template does.
+    pub(super) fn template(&self) -> Option<String> {
+        let ty = |ty: &type_::Type| Ty::of(ty, &mut BTreeMap::new());
+        let (int, string) = (ty(&type_::int()), ty(&type_::string()));
+        if self.returns.as_ref() != Some(&string) {
+            return None;
+        }
+        let args = match &self.inputs {
+            Inputs::Exact(args) => args.as_slice(),
+            Inputs::Any(args) if !args.contains(&int) => return None,
+            _ => std::slice::from_ref(&int),
+        };
+        // One name for each input, as an equation around this String would have.
+        let slot = |(i, arg): (usize, &Ty)| {
+            let name = match args.len() {
+                1 => 'n',
+                _ => char::from(b'a' + i as u8),
+            };
+            match arg {
+                arg if *arg == int => Some((format!("{name} Int"), format!("${name}:d"))),
+                arg if *arg == string => Some((format!("{name} String"), format!("${name}"))),
+                _ => None,
+            }
+        };
+        let slots = args.iter().take(26).enumerate().map(slot);
+        let slots = slots.collect::<Option<Vec<_>>>()?;
+        let (inputs, slots): (Vec<_>, Vec<_>) = slots.into_iter().unzip();
+        (!inputs.is_empty())
+            .then(|| format!("f\"{}\" {}->String", slots.join(" "), inputs.join(" ")))
+    }
+
     pub(super) fn new(scope: &Scope<'_>, query: &super::Query) -> Result<Self, Diagnostic> {
         let read = |s: &str| {
             resolve(scope,s.trim()).ok_or_else(||invalid(format!(

@@ -8,7 +8,7 @@ case "${1:-check}" in
     *) echo 'Expected check, moves or load.' >&2; exit 64 ;;
 esac
 unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_SHARD
-. packages/postgres/env
+unset ERL_LIBS ERL_AFLAGS ERL_ZFLAGS
 east=
 west=
 cleanup_shards() {

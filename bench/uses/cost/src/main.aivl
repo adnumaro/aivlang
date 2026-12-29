@@ -1,0 +1,9 @@
+main!Print = print("ok")
+step n = n + 1
+climb n sum = case n
+  0 -> sum
+  _ -> climb(n - 1, sum + n)
+fares seats = fill(seats, dict.new)
+fill seat table = case seat
+  0 -> table
+  _ -> fill(seat - 1, dict.insert(table, seat, seat * 8))

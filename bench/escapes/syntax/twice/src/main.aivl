@@ -1,0 +1,2 @@
+main!Print = print("a")
+Shape = Round | Paid | Flat

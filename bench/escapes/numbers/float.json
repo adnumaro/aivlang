@@ -1,0 +1,38 @@
+[
+  {
+    "operation": "rule.agrees",
+    "actor": "order.buyer",
+    "cases": [
+      {
+        "name": "one tenth and two tenths",
+        "actor": "ana",
+        "given": {
+          "order": {
+            "probe": 1
+          }
+        },
+        "expect": false
+      },
+      {
+        "name": "a share divided by zero",
+        "actor": "ana",
+        "given": {
+          "order": {
+            "probe": 2
+          }
+        },
+        "expect": false
+      },
+      {
+        "name": "zero times minus one",
+        "actor": "ana",
+        "given": {
+          "order": {
+            "probe": 3
+          }
+        },
+        "expect": false
+      }
+    ]
+  }
+]

@@ -1,0 +1,365 @@
+[
+  {
+    "id": "json-worker",
+    "title": "Read one JSON line at a time",
+    "intro": "A pure main that takes and returns a JSON Value can run as a worker. Feed one JSON value per line. The Kit writes each answer on its own line.",
+    "source": "main request =\n  key = request@field(\"gate\")\n  #{found:json.has(request,key)}\n",
+    "output": "{\"found\":true}\n{\"found\":false}\n{\"found\":true}",
+    "operations": [
+      {
+        "id": "worker-entry",
+        "title": "Receive one JSON value",
+        "canonical": "main request =",
+        "note": "The worker receives one parameter and returns JSON. Write a type only where the equation needs it.",
+        "variants": [
+          {
+            "code": "main request Value =",
+            "kind": "corrected",
+            "note": "The field read already gives this type."
+          },
+          {
+            "code": "main request:json.Value =",
+            "kind": "corrected",
+            "note": "A type follows its name after a space, without a colon."
+          },
+          {
+            "code": "main request String =",
+            "kind": "rejected",
+            "note": "A String has no JSON fields.",
+            "error": "T001"
+          }
+        ]
+      },
+      {
+        "id": "json-presence",
+        "title": "Check whether a dynamic key exists",
+        "canonical": "json.has(request,key)",
+        "note": "Use has when an absent key and a present null must produce different answers.",
+        "variants": [
+          {
+            "code": "json.has(request, key)",
+            "kind": "spacing"
+          },
+          {
+            "code": "json.get(request,key) != json.null",
+            "kind": "different",
+            "note": "The comparison loses the distinction between an absent field and a present null.",
+            "output": "{\"found\":false}\n{\"found\":false}\n{\"found\":true}"
+          },
+          {
+            "code": "json.has(request)",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "json.has(request,request@field)",
+            "kind": "rejected",
+            "note": "Without a default, the read gives a Value. The key must be a String.",
+            "error": "T001"
+          }
+        ]
+      }
+    ],
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/json\n"
+    },
+    "lines": [
+      [
+        "main request",
+        "One invocation receives one decoded value. The field read shows the Kit that request is a Value. The worker needs no Print grant."
+      ],
+      [
+        "json.has(request,key)",
+        "A field with value null still exists. The third input selects a different field by name."
+      ]
+    ],
+    "stdin": "{\"gate\":null}\n{}\n{\"field\":\"row\",\"row\":\"C\"}"
+  },
+  {
+    "id": "list-module",
+    "title": "Count items in a JSON array",
+    "intro": "The JSON module unwraps an array into a List. The list module can count its elements without inspecting their values.",
+    "source": "main row =\n  names = json.items(row@names)\n  #{count:list.length(names)}\n",
+    "output": "{\"count\":2}\n{\"count\":0}\n{\"count\":0}",
+    "operations": [
+      {
+        "id": "json-items",
+        "title": "Extract the elements of a JSON array",
+        "canonical": "json.items(row@names)",
+        "note": "Read the field as raw JSON before asking for its elements.",
+        "variants": [
+          {
+            "code": "json.items( row@names )",
+            "kind": "spacing"
+          },
+          {
+            "code": "row@names",
+            "kind": "rejected",
+            "note": "list.length takes a List. The field read gives one Value.",
+            "error": "T001"
+          },
+          {
+            "code": "json.items(row@names([]))",
+            "kind": "rejected",
+            "note": "An empty list is no default for a read. json.items already gives an empty list.",
+            "error": "P004"
+          },
+          {
+            "code": "json.items(row@names(\"\"))",
+            "kind": "rejected",
+            "note": "A default of \"\" turns the read into a String.",
+            "error": "T001"
+          }
+        ]
+      },
+      {
+        "id": "list-count",
+        "title": "Count list elements",
+        "canonical": "list.length(names)",
+        "note": "Pass the list to the length function of aiv/list.",
+        "variants": [
+          {
+            "code": "list.length( names )",
+            "kind": "spacing"
+          },
+          {
+            "code": "json.size(row@names)",
+            "kind": "different",
+            "note": "json.size also counts the characters of a string. The second input now contributes two.",
+            "output": "{\"count\":2}\n{\"count\":2}\n{\"count\":0}"
+          },
+          {
+            "code": "names.length",
+            "kind": "rejected",
+            "note": "A list has no fields.",
+            "error": "T001"
+          },
+          {
+            "code": "list.size(names)",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "list.length(row@names)",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      }
+    ],
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/json,aiv/list\n"
+    },
+    "lines": [
+      [
+        "json.items",
+        "The value becomes a List(Value). Non-array inputs give an empty list."
+      ],
+      [
+        "list.length",
+        "The imported function works with any element type. A JSON string stays one value until you choose how to read it."
+      ]
+    ],
+    "stdin": "{\"names\":[\"Ada\",\"Bo\"]}\n{\"names\":\"Cy\"}\n{}"
+  },
+  {
+    "id": "text-module",
+    "title": "Clean a gate code",
+    "intro": "Use aiv/text for whitespace and pattern checks. This helper accepts a single uppercase letter followed by one or more digits.",
+    "source": "main!Print = \"  B12  \" |> gate print\n\ngate raw =\n  code = text.trim(raw)\n  !text.nonblank(raw) -> \"missing\"\n  text.matches(code,\"^[A-Z][0-9]+$\") -> code\n  _ -> \"invalid\"\n",
+    "output": "B12",
+    "operations": [
+      {
+        "id": "trim-text",
+        "title": "Remove surrounding whitespace",
+        "canonical": "text.trim(raw)",
+        "note": "Pass one string to trim.",
+        "variants": [
+          {
+            "code": "text.trim( raw )",
+            "kind": "spacing"
+          },
+          {
+            "code": "raw",
+            "kind": "different",
+            "note": "The surrounding spaces prevent this code from matching.",
+            "output": "invalid"
+          },
+          {
+            "code": "raw.trim()",
+            "kind": "rejected",
+            "note": "A String has no methods. Call the function of the module.",
+            "error": "T001"
+          },
+          {
+            "code": "text.strip(raw)",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      },
+      {
+        "id": "regex-match",
+        "title": "Check a text pattern",
+        "canonical": "text.matches(code,\"^[A-Z][0-9]+$\")",
+        "note": "The second argument is a pattern string.",
+        "variants": [
+          {
+            "code": "text.matches(code, \"^[A-Z][0-9]+$\")",
+            "kind": "spacing"
+          },
+          {
+            "code": "text.matches(\"^[A-Z][0-9]+$\",code)",
+            "kind": "different",
+            "note": "Swapping two strings still checks. The pattern B12 does not occur inside the first argument.",
+            "output": "invalid"
+          },
+          {
+            "code": "text.matches(code)",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "code.matches(\"^[A-Z][0-9]+$\")",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      }
+    ],
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/text grants=Print\n"
+    },
+    "lines": [
+      [
+        "text.trim",
+        "Remove surrounding whitespace and return the resulting String."
+      ],
+      [
+        "text.nonblank",
+        "A Boolean tells you whether a string contains a character outside the whitespace set."
+      ],
+      [
+        "text.matches",
+        "Use ^ and $ to anchor the pattern. Without anchors a substring could match."
+      ]
+    ]
+  },
+  {
+    "id": "pure-flow",
+    "title": "Replay an event in memory",
+    "intro": "flow.run processes a list in order. The first addition produces two and the next raises the total to five. A retry of the first event returns its saved reply.",
+    "source": "Event = Add(id Int, rev Int, by Int)\n\nmain!Print =\n  a = Add(id: 1, rev: 0, by: 2)\n  b = Add(id: 2, rev: 1, by: 3)\n  events = [a,b,a]\n  codes = Codes(success: \"ok\", conflict: \"conflict\", stale: \"stale\")\n  events,0,key,gate,add,show,codes |> flow.run join print\n\nkey _event = \"A\"\n\ngate _n event = case event\n  Add(id, rev, ..) -> Change(id, rev)\n\nadd n event _rev = case event\n  Add(by, ..) -> Ok(n + by)\n\nshow n _rev code =\n  code != \"ok\" -> code\n  n == 2 -> \"two\"\n  n == 5 -> \"five\"\n  _ -> \"unexpected\"\n\njoin rows = case rows\n  [a,b,c] -> a <> \" / \" <> b <> \" / \" <> c\n  _ -> \"unexpected\"\n",
+    "output": "two / five / two",
+    "operations": [
+      {
+        "id": "flow-callbacks",
+        "title": "Supply four named pure callbacks",
+        "canonical": "events,0,key,gate,add,show,codes |> flow.run join print",
+        "note": "Pass the list and starting state first, then the four named steps and the status codes.",
+        "variants": [
+          {
+            "code": "events, 0, key, gate, add, show, codes |> flow.run join print",
+            "kind": "spacing"
+          },
+          {
+            "code": "print(join(flow.run(events,0,key,gate,add,show,codes)))",
+            "kind": "corrected",
+            "note": "Three calls in a row are one pipe."
+          },
+          {
+            "code": "events,0,key(),gate,add,show,codes |> flow.run join print",
+            "kind": "rejected",
+            "note": "flow.run needs the function. The parentheses call it here.",
+            "error": "T001"
+          },
+          {
+            "code": "events,0,gate,key,add,show,codes |> flow.run join print",
+            "kind": "rejected",
+            "note": "The swapped callbacks have the wrong types.",
+            "error": "T001"
+          },
+          {
+            "code": "events,0,fn(e) { key(e) },gate,add,show,codes |> flow.run join print",
+            "kind": "rejected",
+            "note": "A callback is a named equation. There are no anonymous functions.",
+            "error": "P007"
+          }
+        ]
+      },
+      {
+        "id": "flow-replay",
+        "title": "Retry the first addition",
+        "canonical": "[a,b,a]",
+        "note": "The last element reuses the first event after the second addition has succeeded.",
+        "variants": [
+          {
+            "code": "[a,b,Add(id: 1, rev: 0, by: 2)]",
+            "kind": "equivalent",
+            "note": "Repeating the original constructor gives the same event value."
+          },
+          {
+            "code": "[a,b,Add(id: 1, rev: 0, by: 4)]",
+            "kind": "different",
+            "note": "The same identifier now carries a different amount.",
+            "output": "two / five / conflict"
+          },
+          {
+            "code": "[a,b,Add(id: 3, rev: 0, by: 2)]",
+            "kind": "different",
+            "note": "The new identifier asks for an outdated revision.",
+            "output": "two / five / stale"
+          },
+          {
+            "code": "[a,b,Add(1,0,2)]",
+            "kind": "rejected",
+            "note": "Two integers could swap in silence. Three fields take their names.",
+            "error": "P009"
+          }
+        ]
+      },
+      {
+        "id": "flow-purity",
+        "title": "Keep the partition key pure",
+        "canonical": "key _event = \"A\"",
+        "note": "The callback can read its argument. Only the surrounding main command may print here.",
+        "variants": [
+          {
+            "code": "key _event=\"A\"",
+            "kind": "spacing"
+          },
+          {
+            "code": "key _event!Print =\n  _ = print(\"seen\")\n  \"A\"",
+            "kind": "rejected",
+            "error": "E207"
+          }
+        ]
+      }
+    ],
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/flow grants=Print\n"
+    },
+    "lines": [
+      [
+        "Add(id Int, rev Int, by Int)",
+        "Each event has an identifier, an expected revision and an amount. The key function puts all three events into partition A."
+      ],
+      [
+        "key,gate,add,show",
+        "These four callback positions accept named pure functions. The caller prints only after the run."
+      ],
+      [
+        "Change(id, rev)",
+        "Within one run, the same partition and identifier replay the saved reply for an identical event. A changed event with the same identifier conflicts."
+      ],
+      [
+        "Codes",
+        "The three status values stand for success, a reused identifier with different input and a stale revision. The receipts live only for this call."
+      ]
+    ]
+  }
+]

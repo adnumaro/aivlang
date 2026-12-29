@@ -1,6 +1,7 @@
 //! Point-in-time observations. Only allowlisted facts cross this boundary.
 //! Never forward compiler output, project prose, identifiers or database errors.
-use crate::{Diagnostic, EXT, advice, compose, database, evidence, infra, project, runtime};
+use aiv_transition::show;
+use crate::{Diagnostic, EXT, advice, compose, database, evidence, infra, project, runtime, terms};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -148,7 +149,7 @@ fn storage(app: &project::Checked, bundle: &infra::Bundle) -> Value {
         }),
         Some(database::Storage::Transaction(seal, _, read_only)) => json!({
             "status":"declared", "mode":"sealed", "cipher":seal.cipher,
-            "read_only":read_only, "guarded":app.gate.is_some(),
+            "read_only":read_only, "guarded":app.guarded(),
             "plaintext_fields":app.gate.as_ref().map_or(0, |g| g.exposed.len())
         }),
     }
@@ -173,15 +174,16 @@ fn observe(args: &Args, root: &Path, report: &mut Value) -> Result<(), Diagnosti
     report["decision_sha256"] = json!(decision);
     let config = project::config(root)?;
     let mut sources = project::load(root)?;
-    let inputs = infra::inputs(root)?;
-    report["inputs_sha256"] = json!(program_id(&config, &sources, &inputs));
+    let beside = project::Beside::read(root)?;
+    let inputs = &beside.infra;
+    report["inputs_sha256"] = json!(program_id(&config, &sources, inputs));
     if valid_metadata {
         let base = compose::input_base(
             EXT,
             &config,
             product.as_deref(),
             decision.as_deref(),
-            &inputs,
+            inputs,
             &sources,
         );
         if let Some(expected) = &args.require_base {
@@ -193,21 +195,24 @@ fn observe(args: &Args, root: &Path, report: &mut Value) -> Result<(), Diagnosti
         }
         report["base"] = json!(base);
     }
-    let app = project::check_config(&config, &mut sources)?;
-    let bundle = infra::compile(&inputs, &app)?;
+    let app = project::check_config(&config, &mut sources, &beside)?;
+    let bundle = &app.bundle;
     let controls = &mut report["controls"];
     controls["compiler"] = json!({
         "status":"pass","modules":app.policies.len(),"transitions":app.transitions.len(),
         "infrastructure_files":inputs.len(),
     });
+    app.replies.report(&app, &mut controls["compiler"]);
     if !app.external.is_empty() {
         controls["external"] = external(&app.external);
     }
-    controls["storage"] = storage(&app, &bundle);
-    if let Some(web) = &app.web {
+    controls["storage"] = storage(&app, bundle);
+    if app.service() {
+        let one = app.web.iter().filter_map(|web| web.report["queries"].as_object()).map(|own| own.len());
+        let kinds = app.kinds.iter().filter_map(|kind| kind.served.as_ref()).map(|web| web.post.len());
         controls["compiler"]["web"] = json!({
             "guarded": true,
-            "queries":web.report["queries"].as_object().unwrap().len(),
+            "queries":one.chain(kinds).sum::<usize>(),
             "contract_sha256":crate::runtime::shape_id(&crate::web::document(&app)?.to_string())
         });
     }
@@ -228,7 +233,7 @@ fn observe(args: &Args, root: &Path, report: &mut Value) -> Result<(), Diagnosti
             path: root.into(),
             postgres: namespace.clone(),
         };
-        let guarded = app.gate.is_some();
+        let guarded = app.guarded();
         controls["postgres"] = if !app.shards().is_empty() {
             match target.observe_cluster(&app, true, true) {
                 Ok(report) => {
@@ -245,7 +250,7 @@ fn observe(args: &Args, root: &Path, report: &mut Value) -> Result<(), Diagnosti
                 Err(d) => failed(d),
             }
         } else {
-            match target.observe(&app, true, guarded) {
+            match target.observe(&app, true, guarded, None) {
                 Ok(obs) => json!({
                     "status":"pass", "history_rows":obs.history_rows,
                     "grant_epoch":obs.grants.map(|(epoch, _)| epoch),
@@ -276,7 +281,13 @@ fn observe(args: &Args, root: &Path, report: &mut Value) -> Result<(), Diagnosti
                         };
                         counts[name] = json!(count);
                     }
-                    if counts["dead"] != 0 {
+                    // Only a queue for an external call reports outcomes.
+                    for name in ["sending", "refused", "unknown", "escalated"] {
+                        if let Some(count) = observed[name].as_u64() {
+                            counts[name] = json!(count);
+                        }
+                    }
+                    if counts["dead"] != 0 || counts["escalated"].as_u64().is_some_and(|n| n > 0) {
                         counts["status"] = json!("fail");
                         counts["code"] = json!("Q503");
                     }
@@ -346,6 +357,9 @@ fn passed(controls: &Value) -> bool {
         && matches!(status("inbox"), Some("pass" | "not_requested"))
 }
 
+/// The folders of a project that a build reads.
+const INPUTS: [&str; 4] = ["src", "infra", "contracts", "samples"];
+
 fn save(root: &Path, path: &Path, bytes: &[u8]) -> io::Result<()> {
     let dir = path
         .parent()
@@ -362,9 +376,9 @@ fn save(root: &Path, path: &Path, bytes: &[u8]) -> io::Result<()> {
         if (dir == project
             && matches!(
                 name.as_str(),
-                "aiv.toml" | "product.toml" | "decision.json" | "src" | "infra"
-            ))
-            || ["src", "infra"].iter().any(|d| {
+                "aiv.toml" | "product.toml" | "decision.json"
+            ) || dir == project && INPUTS.contains(&name.as_str()))
+            || INPUTS.iter().any(|d| {
                 project
                     .join(d)
                     .canonicalize()
@@ -413,10 +427,13 @@ fn output(args: &Args) -> Value {
         return verify(file, args.sha256.as_deref().unwrap_or_default())
             .unwrap_or_else(|| json!({"ok":false,"integrity":"unverified","code":"V002"}));
     }
+    let root = args.path.as_deref().unwrap_or_else(|| Path::new("."));
+    if let Err(d) = terms::project(root, true) {
+        return json!({"ok":false,"code":d.code,"message":d.message});
+    }
     let report = collect(args);
     let Some(file) = &args.out else { return report };
     let text = format!("{report}\n");
-    let root = args.path.as_deref().unwrap_or_else(|| Path::new("."));
     if save(root, file, text.as_bytes()).is_err() {
         return json!({"ok":false,"code":"V001"});
     }
@@ -425,11 +442,8 @@ fn output(args: &Args) -> Value {
 
 pub(crate) fn run(args: &Args) -> ExitCode {
     let result = output(args);
-    if writeln!(io::stdout().lock(), "{result}").is_ok() && result["ok"] == true {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
-    }
+    show::json(&result);
+    show::ended(result["ok"] == true)
 }
 
 #[cfg(test)]

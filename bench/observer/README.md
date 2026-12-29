@@ -13,7 +13,7 @@ For a signed decision, use [independent acceptance](../../docs/research/independ
 just build
 bin/aivk build examples/review
 git rev-parse HEAD
-shasum -a 256 bin/aivk examples/review/build/review.escript
+shasum -a 256 bin/aivk examples/review/build/document.escript
 ```
 
 3. After the observer reveals the file, pass the **previously recorded** program digest and plaintext case digest in that order. Keep the reveal outside the repository. Only run trusted, locally built artifacts. A hash provides an identity check. It cannot establish authorship, confidentiality or isolation from another process under the same account.

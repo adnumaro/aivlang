@@ -1,5 +1,7 @@
 # PUB-02 · One publication across HTTP processes
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Access and roles](../guide/pages/access-and-roles.md).
+
 The [publication requirement](specification.md#publication-and-acceptance-controls) uses one
 PostgreSQL namespace per project. Chapter `42` is terminal once published.
 The [public tests](../../tools/cli/tests/access_postgres/publication.rs) check
@@ -12,16 +14,14 @@ Use a disposable PostgreSQL 19 primary on loopback. Follow the [test database
 setup](../../README.md#inspect-and-test) and set
 `AIV_TEST_DATABASE_URL` privately to its administrative connection. The fixture
 creates its own service and sender logins. From the workspace root with the
-driver dependencies cached, run
+Rust dependencies cached, run
 
 ```sh
-export RUSTUP_TOOLCHAIN=stable CARGO_NET_OFFLINE=true HEX_OFFLINE=1
-just driver
-. packages/postgres/env
+export RUSTUP_TOOLCHAIN=stable CARGO_NET_OFFLINE=true
 cargo test --locked --offline -p aivlang --test access_postgres publication:: -- --test-threads=1
 ```
 
-Cargo's offline flag controls dependency access. Both tests require sockets
+Cargo's offline flag controls dependency access. All publication tests require sockets
 and PostgreSQL and belong to `access_postgres`, outside `just offline`.
 They use randomly generated credentials. Never use a production database.
 
@@ -31,7 +31,7 @@ The owner saves seven drafts. Ana and Luis approve revision 7. Eva and Sol
 are eligible editors with separate tokens. Both submit chapter `42`, version
 `7` and `publish=true`. Eva uses `r17`, Sol uses `r18`. The app and its access
 policy come from the verified review generator. Only status is projected to
-SQL. An [Edition 4 Aiv oracle](../../tools/cli/tests/access_postgres/publication/oracle/src/main.aivl)
+SQL. An [Aiv oracle](../../tools/cli/tests/access_postgres/publication/oracle/src/main.aivl)
 specifies the expected receipt, refusals, read views and history. It receives
 the scheduled first ID and synthetic draft fields before the requests run.
 
@@ -51,12 +51,9 @@ role. Its outcome cannot satisfy a retry in the first project.
 
 ## Observed results
 
-On the workspace based on `9814c13` with these tests, both publication cases
-passed together on a fresh PostgreSQL 19.0 primary using OTP 29 and stable
-Rust 1.100.1. The final run used two test threads. The existing dispatch
-control also passed against that primary. The previous grant activation and
-projection rotation controls passed in a separate run. The commands below
-select those checks with the same setup.
+The first command below runs the three publication cases with the dispatch
+control. The second runs the grant activation and projection rotation controls. Use the
+setup above.
 
 ```sh
 cargo test --locked --offline -p aivlang --test dispatch --test access_postgres publication:: -- --test-threads=2 protected_publication_derives_its_selector_and_rechecks_quorum_at_execution
@@ -92,3 +89,42 @@ These are public regression cases on one primary with controlled lock orders.
 The restart is a service restart. There is no claim about primary failover,
 an external identity issuer, delivery to followers, or independently held
 release acceptance cases.
+
+## Live quorum changes
+
+The [round trip](../../tools/cli/tests/access_postgres/publication/revision.rs)
+keeps two HTTP processes running on one disposable primary. They use distinct
+local directories and the same history format. The [Aiv oracle](../../tools/cli/tests/access_postgres/publication/revision/src/main.aivl)
+specifies the grants, requests, responses, private outcomes and expected
+ledger changes before either host starts. Rust supplies ephemeral credentials,
+switches the active directory, cuts one reply and compares the observations.
+Run this case alone with the setup above.
+
+```sh
+cargo test --locked --offline -p aivlang --test access_postgres publication::revision:: -- --test-threads=1
+```
+
+| Grant epoch | Minimum | Required observation | Ledger rows |
+| --- | --- | --- | --- |
+| 1 | 2 | Save three distinct drafts. Eva publishes Harbour with two approvals. The inactive host refuses the same request. | 4 |
+| 2 | 3 | Eva recovers Harbour's original receipt. Two approvals leave Cove in draft. Reef has three approvals and commits. The relay discards the full success response and the client receives zero bytes. | 5 |
+| 3 | 3 | Sol replaces Eva as editor. Eva's credential still works for a member view. Sol can read the content. Neither can recover Reef's receipt. Kim also loses editor access, leaving two current approvals on Reef. | 5 |
+| 4 | 3 | Restore Eva's editor role with a new credential. Only Eva with that credential recovers the discarded receipt. Sol's request to publish Cove still fails. | 5 |
+| 5 | 2 | Keep epoch 4's grants. Sol's identical request publishes Cove and the retry returns its receipt. Both earlier receipts replay. The owner sees each original title and content with only the status changed. | 6 |
+
+After every activation and request the observer compares all ledger columns
+and row transaction IDs. It binds each opaque entity key to the isolated
+draft insert and checks the revision and status projection on every append.
+Each epoch ends with an active deep audit. Returning to two approvals also
+checks that a stale operator cannot activate the original file (`P421`) and
+that auditing those bytes against the current directory fails (`P422`).
+The inactive listener must report `stale_directory` on each policy switch.
+
+The five audits match the row counts above. The final history holds three
+drafts and three publications. Neither retries nor policy changes rewrite any
+earlier row.
+
+The first oracle check reported P007 for a standalone expression on the line
+after `=`. Moving that expression onto the function header fixed the syntax.
+This is a public regression for a running service with local grants. It does
+not measure autonomous authoring, external identity propagation or failover.

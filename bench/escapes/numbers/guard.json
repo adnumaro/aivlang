@@ -1,0 +1,18 @@
+[
+  {
+    "operation": "rule.agrees",
+    "actor": "order.buyer",
+    "cases": [
+      {
+        "name": "a division by zero in a guard",
+        "actor": "ana",
+        "given": {
+          "order": {
+            "probe": 4
+          }
+        },
+        "expect": false
+      }
+    ]
+  }
+]

@@ -1,0 +1,69 @@
+digest 0a0d626509779f205579559cf91e4234842a0348ddfa6028052e0e5391e86390
+
+authority
+  host=localhost
+  port=8443
+  timeout_ms=3000
+  max_bytes=16384
+  secret_env=GATEWAY_KEY
+  test_loopback=true
+  body=form
+  fixed=gateway-version "2026-11-01"
+  charge.method=POST
+  charge.path=/v1/charges
+  charge.sequence=1
+  search.method=GET
+  search.path=/v1/charges?delivery={delivery}
+  search.sequence=1
+
+reads
+  keep=request-id
+  error=ApiError
+  charge.inputs=ChargeInput
+  charge.reply=Charge
+  charge.accept=200
+  charge.refuse=400, 402
+  search.inputs=SearchInput
+  search.reply=Page
+  search.accept=200
+  search.refuse=none
+
+places
+  ApiError.code=error.code
+  ApiError.kind=error.type
+  Charge.order=metadata.order
+  ChargeInput.delivery=metadata.delivery
+  ChargeInput.key=header idempotency-key
+  ChargeInput.order=metadata.order
+  Page.charges=data
+
+types
+  ApiError(kind String, code Result(String, Nil))
+  Charge(id String, status Status, amount Int, currency String, order String)
+  ChargeInput(key Ticket, amount Int, currency String, order Order, delivery Ticket)
+  Order(String)
+  Page(charges List(Charge))
+  SearchInput(delivery Ticket)
+  Status = Succeeded | Failed
+  Ticket(String)
+
+project
+  queue/payment.on stage
+  queue/payment.deadline_seconds 86400
+  queue/payment.people none
+  queue/payment.Pending.send gateway.charge key key request adapter.charge
+  queue/payment.Pending.lookup gateway.search key delivery request adapter.search
+
+claims
+  Status.failed
+  charge.refuse 400
+
+samples
+  charge.declined recorded 92d1efb550834656a86c27bc151939c1f543bd521292073e1872c4a28d255475
+  charge.failed written 1b954f1b1ec243d22b0008ea4b2e68a7c1f02f864989ba82cfa6430bb76e9f4e
+  charge.invalid written 158fc3d63f8c039122f1b793b88257b938768f1fbca6fca22fc8aa5e1e7c566e
+  charge.processing written 2f1aa5534532c0ca8da628f930ede974084cd041542cacca622f9d34cec9e58e
+  charge.proxy written ed34c0af4f465bea2b1cccab52ca7f59e19da9776f3ec201d5febeb53404cd14
+  charge.succeeded recorded f4a0e8843d54bbbaf3612351a0cd07af8e87ff437d34e4c41eff560028851937
+  search.none recorded cac6ae3bbe380721b8a5ca293fbd49828986dcf787c19fdacc3da8fde470632f
+  search.one recorded 9d0f2cb163bb6fc26ff5564dd368dfc3ac4acec1608b722f5e65b32d1abd4444

@@ -1,0 +1,37 @@
+stack,model,effort,gross_input,gross_cached_input_subset,gross_output,gross_total,stop_reason
+AiV,Model A,Low,72681,63955,2176,74857,Voluntary
+AiV,Model A,High,133588,120934,3630,137218,Voluntary
+AiV,Model A,Ultra,303685,281809,8530,312215,Input limit
+AiV,Model B,Low,246709,231084,4628,251337,Voluntary
+AiV,Model B,High,327680,286536,20960,348640,Input limit
+AiV,Model B,Ultra,323403,288026,14593,337996,Input limit
+Axum,Model A,Low,38199,30290,4909,43108,Voluntary
+Axum,Model A,High,61453,51195,7070,68523,Voluntary
+Axum,Model A,Ultra,323467,296522,22100,345567,Input limit
+Axum,Model B,Low,307538,283288,19635,327173,Input limit
+Axum,Model B,High,344539,295371,48917,393456,Input limit
+Axum,Model B,Ultra,362391,295108,57626,420017,Input limit
+Django,Model A,Low,41351,32019,6725,48076,Voluntary
+Django,Model A,High,201286,185900,11916,213202,Voluntary
+Django,Model A,Ultra,312873,291452,17071,329944,Input limit
+Django,Model B,Low,285374,262825,18927,304301,Voluntary
+Django,Model B,High,325281,278600,41227,366508,Input limit
+Django,Model B,Ultra,354820,297013,52845,407665,Input limit
+Laravel,Model A,Low,80992,71815,5524,86516,Voluntary
+Laravel,Model A,High,249527,234465,9396,258923,Voluntary
+Laravel,Model A,Ultra,309968,283208,20805,330773,Input limit
+Laravel,Model B,Low,308712,282515,20317,329029,Input limit
+Laravel,Model B,High,347527,295785,47245,394772,Input limit
+Laravel,Model B,Ultra,312382,248271,57890,370272,Input limit
+Phoenix,Model A,Low,138151,124844,6331,144482,Voluntary
+Phoenix,Model A,High,171139,154436,8446,179585,Voluntary
+Phoenix,Model A,Ultra,317647,288853,17491,335138,Input limit
+Phoenix,Model B,Low,306549,281771,18195,324744,Input limit
+Phoenix,Model B,High,324137,272036,44122,368259,Input limit
+Phoenix,Model B,Ultra,327493,268557,49868,377361,Input limit
+Wisp,Model A,Low,154008,142131,4790,158798,Voluntary
+Wisp,Model A,High,110937,98962,7250,118187,Voluntary
+Wisp,Model A,Ultra,302050,274513,14416,316466,Input limit
+Wisp,Model B,Low,327188,299243,21081,348269,Input limit
+Wisp,Model B,High,331527,275538,46543,378070,Input limit
+Wisp,Model B,Ultra,357861,298493,46791,404652,Input limit

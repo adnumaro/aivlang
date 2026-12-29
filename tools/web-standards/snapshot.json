@@ -1,0 +1,12 @@
+{
+  "html": "dfb63a41172a0a91253f9165cf6db69cd6a396ca",
+  "css": "https://www.w3.org/TR/2026/NOTE-css-2026-20260622/",
+  "baseline": {
+    "grid-template-columns.repeat": {"chrome":"57","firefox":"76","safari":"10.1"},
+    "grid-template-columns.minmax": {"chrome":"57","firefox":"52","safari":"10.1"}
+  },
+  "modern": {
+    "@container": {"chrome":"105","firefox":"110","safari":"16"},
+    "container-type.inline-size": {"chrome":"105","firefox":"110","safari":"16"}
+  }
+}

@@ -1,2 +1,2 @@
-main!Print = ~p(greeting("Aiv"))
+main!Print = "Aiv" |> greeting print
 greeting name = f"Hello, $name!"

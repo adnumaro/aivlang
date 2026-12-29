@@ -3,6 +3,7 @@
 //! can rewrite history during rotation. No key material belongs in the DDL.
 mod catalog;
 mod issuer;
+mod people;
 
 use postgres::{Client, IsolationLevel, Transaction};
 
@@ -13,10 +14,19 @@ pub struct Plan<'a> {
     pub read_only: bool,
     pub projected: bool,
     pub guarded: bool,
+    /// People and their grants are rows of this namespace, and no file of the operator.
+    pub people: bool,
+    /// People sign in to the pages of this service with a browser.
+    pub sessions: bool,
     pub shape: &'a str,
-    pub cipher: &'a str,
-    pub key_id: &'a str,
     pub proof: &'a str,
+}
+
+/// The keys of the service, wrapped with the root key. Only its host can open them. `mark` says
+/// which root it was.
+pub struct Wrapped {
+    pub mark: Vec<u8>,
+    pub sealed: Vec<u8>,
 }
 
 fn checked_schema(namespace: &str, role: &str) -> Result<String, String> {
@@ -38,12 +48,19 @@ pub fn guard(
     read_only: bool,
     projected: bool,
     guarded: bool,
+    people: bool,
+    sessions: bool,
 ) -> Result<String, String> {
     let schema = checked_schema(namespace, role)?;
-    Ok(format!(
-        "SELECT NOT EXISTS ({})",
-        catalog::issues(&schema, role, read_only, projected, guarded)
-    ))
+    let fits = |sessions| {
+        let issues = catalog::issues(&schema, role, read_only, projected, guarded, people, sessions);
+        format!("NOT EXISTS ({issues})")
+    };
+    // The namespace keeps its sessions when a later version has no pages.
+    Ok(match sessions || !guarded {
+        true => format!("SELECT {}", fits(sessions)),
+        false => format!("SELECT {} OR {}", fits(false), fits(true)),
+    })
 }
 
 impl Plan<'_> {
@@ -51,8 +68,8 @@ impl Plan<'_> {
         checked_schema(self.namespace, self.role)
     }
 
-    fn contract(&self) -> [&(dyn postgres::types::ToSql + Sync); 4] {
-        [&self.shape, &self.cipher, &self.key_id, &self.proof]
+    fn contract(&self) -> [&(dyn postgres::types::ToSql + Sync); 2] {
+        [&self.shape, &self.proof]
     }
 }
 
@@ -66,18 +83,32 @@ const CONTRACT: &[Column] = &[
         "text",
         "((shape = 'raw'::text) OR (shape ~ '^[0-9a-f]{64}$'::text))",
     ),
-    (
-        "cipher",
-        "text",
-        "((cipher = 'aes-256-gcm'::text) OR (cipher = 'chacha20-poly1305'::text))",
-    ),
-    (
-        "key_id",
-        "text",
-        "(key_id ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$'::text)",
-    ),
     ("proof", "text", "(proof ~ '^[0-9a-f]{64}$'::text)"),
 ];
+/// The random keys that seal everything else, wrapped with the root key that the operator keeps.
+/// The service reads its row when it starts and never writes it. `holder` says whose keys they
+/// are: a byte for the sort of holder and 16 that say which one. 1 is the service, 2 a person, and 3
+/// a record that stands for a person. Only the row of the service has a mark, because a key of the
+/// service seals the others. Every row has the same size, so none says how long a name is.
+const KEPT: &str = "keys";
+const KEY: &[Column] = &[
+    ("holder", "bytea", "(octet_length(holder) = 17)"),
+    (
+        "mark",
+        "bytea",
+        "((octet_length(mark) = 0) OR (octet_length(mark) = 8))",
+    ),
+    (
+        "sealed",
+        "bytea",
+        "((octet_length(sealed) >= 297) AND (octet_length(sealed) <= 1065))",
+    ),
+];
+/// The holder of the row that every namespace has.
+const SERVICE: &[u8] = &[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+/// The host seals what stands in these tables, and rounds every length up (packages/server/seal.hrl).
+/// A frame has a head and a part of 104 bytes at least. It has room for a command of 1 MiB, rounded
+/// up, and for more than one part.
 const LEDGER: &[Column] = &[
     ("request_id", "bytea", "(octet_length(request_id) = 32)"),
     ("entity_key", "bytea", "(octet_length(entity_key) = 32)"),
@@ -85,7 +116,7 @@ const LEDGER: &[Column] = &[
     (
         "frame",
         "bytea",
-        "((octet_length(frame) >= 29) AND (octet_length(frame) <= 1048604))",
+        "((octet_length(frame) >= 212) AND (octet_length(frame) <= 1310720))",
     ),
 ];
 const VISIBLE: Column = ("visible", "text", "(octet_length(visible) <= 1048576)");
@@ -103,9 +134,79 @@ const GRANTS: &[Column] = &[
 fn grants(guarded: bool) -> impl Iterator<Item = Column> {
     GRANTS.iter().copied().filter(move |_| guarded)
 }
-const TABLES: &[(&str, &[Column])] = &[("contract", CONTRACT), ("ledger", LEDGER)];
-const KEYS: &[(&str, &str, &str)] = &[
+const TABLES: &[(&str, &[Column])] = &[("contract", CONTRACT), (KEPT, KEY), ("ledger", LEDGER)];
+/// The browsers that have signed in. The service keeps the SHA-256 of what a cookie holds, and
+/// seals whose session it is. It can add and delete a row, and never change one.
+const SESSIONS: &str = "sessions";
+const SESSION: &[Column] = &[
+    ("id", "bytea", "(octet_length(id) = 32)"),
+    ("ends", "timestamp with time zone", "(ends IS NOT NULL)"),
+    (
+        "sealed",
+        "bytea",
+        "((octet_length(sealed) >= 105) AND (octet_length(sealed) <= 1065))",
+    ),
+];
+fn session_index(schema: &str) -> String {
+    format!("CREATE INDEX sessions_ends ON {schema}.{SESSIONS} USING btree (ends)")
+}
+/// What each number of the contract stood for, and when. The host seals it
+/// (packages/server/maintenance.hrl). Only an operator reads it or adds a row, in the transaction
+/// that makes the activation, and nothing deletes one.
+const ACTIVATIONS: &str = "activations";
+const ACTIVATION: &[Column] = &[
+    ("epoch", "bigint", "(epoch > 0)"),
+    ("at", "timestamp with time zone", "(at IS NOT NULL)"),
+    (
+        "sealed",
+        "bytea",
+        "((octet_length(sealed) >= 105) AND (octet_length(sealed) <= 1310720))",
+    ),
+];
+/// The tables of a namespace, each with its columns in order.
+fn tables(
+    projected: bool,
+    guarded: bool,
+    people: bool,
+    sessions: bool,
+) -> impl Iterator<Item = (&'static str, Vec<Column>)> {
+    let rows = people.then_some(people::TABLES).into_iter().flatten();
+    let past = guarded.then_some(&(ACTIVATIONS, ACTIVATION));
+    let own = sessions.then_some(&(SESSIONS, SESSION));
+    TABLES.iter().chain(rows).chain(past).chain(own).map(move |&(table, columns)| {
+        let mut columns = columns.to_vec();
+        match table {
+            "ledger" => columns.extend(projections(projected)),
+            KEPT => columns.extend(people.then_some(people::NAME)),
+            "contract" => {
+                columns.extend(grants(guarded));
+                columns.extend(people.then_some(people::CONTRACT).into_iter().flatten());
+            }
+            _ => {}
+        }
+        (table, columns)
+    })
+}
+type Key = (&'static str, &'static str, &'static str);
+fn keys(people: bool, guarded: bool, sessions: bool) -> impl Iterator<Item = &'static Key> {
+    const PAST: &Key = &(ACTIVATIONS, "activations_pkey", "PRIMARY KEY (epoch)");
+    const OWN: &Key = &(SESSIONS, "sessions_pkey", "PRIMARY KEY (id)");
+    KEYS.iter()
+        .chain(people.then_some(people::KEYS).into_iter().flatten())
+        .chain(guarded.then_some(PAST))
+        .chain(sessions.then_some(OWN))
+}
+fn readable(table: &str) -> bool {
+    matches!(table, "contract" | KEPT | "ledger" | SESSIONS) || people::READ.contains(&table)
+}
+/// Where the functions of the service read and write. To the keys they only add somebody, and to
+/// what operators have activated they have no way.
+fn called(table: &str) -> bool {
+    !matches!(table, KEPT | ACTIVATIONS)
+}
+const KEYS: &[Key] = &[
     ("contract", "contract_pkey", "PRIMARY KEY (singleton)"),
+    (KEPT, "keys_pkey", "PRIMARY KEY (holder)"),
     ("ledger", "ledger_pkey", "PRIMARY KEY (request_id)"),
     (
         "ledger",
@@ -125,40 +226,26 @@ const SETUP: &[&str] = &[
     "SET LOCAL lock_timeout = '5s'",
 ];
 
-fn ddl(schema: &str, role: &str, read_only: bool, projected: bool, guarded: bool) -> Vec<String> {
+fn ddl(
+    schema: &str,
+    role: &str,
+    read_only: bool,
+    projected: bool,
+    guarded: bool,
+    people: bool,
+    sessions: bool,
+) -> Vec<String> {
     let mut statements = vec![
         format!("CREATE SCHEMA {schema}"),
         format!("REVOKE ALL ON SCHEMA {schema} FROM PUBLIC"),
         format!(r#"GRANT USAGE ON SCHEMA {schema} TO "{role}""#),
     ];
-    let allowed = service(role);
-    for &(table, columns) in TABLES {
-        let name = format!("{schema}.{table}");
-        let fields = columns
-            .iter()
-            .copied()
-            .chain(projections(projected && table == "ledger"))
-            .chain(grants(guarded && table == "contract"))
-            .map(|(column, ty, check)| {
-                let collation = if ty == "text" { r#" COLLATE "C""# } else { "" };
-                format!("{column} {ty}{collation} NOT NULL CHECK ({check})")
-            });
-        let keys = KEYS
-            .iter()
-            .filter(|k| k.0 == table)
-            .map(|&(_, key, def)| format!("CONSTRAINT {key} {def}"));
-        let fields = fields.chain(keys).collect::<Vec<_>>().join(",\n    ");
-        statements.extend([
-            format!("CREATE TABLE {name} (\n    {fields}\n)"),
-            format!("REVOKE ALL ON TABLE {name} FROM PUBLIC"),
-            format!("ALTER TABLE {name} ENABLE ROW LEVEL SECURITY"),
-            format!("ALTER TABLE {name} FORCE ROW LEVEL SECURITY"),
-            format!("CREATE POLICY deployment ON {name} FOR ALL TO CURRENT_USER USING {OWNER} WITH CHECK {OWNER}"),
-            format!(r#"CREATE POLICY service_read ON {name} FOR SELECT TO "{role}" USING {allowed}"#),
-            format!(r#"GRANT SELECT ON TABLE {name} TO "{role}""#),
-        ]);
-    }
-    if !read_only {
+    let all = tables(projected, guarded, people, sessions);
+    statements.extend(all.flat_map(|(table, columns)| create(schema, role, people, table, &columns)));
+    if people {
+        statements.extend(people::ddl(schema, role));
+    } else if !read_only {
+        let allowed = service(role);
         statements.extend([
             format!(r#"CREATE POLICY service_append ON {schema}.ledger FOR INSERT TO "{role}" WITH CHECK {allowed}"#),
             format!(r#"GRANT INSERT ON TABLE {schema}.ledger TO "{role}""#),
@@ -167,15 +254,81 @@ fn ddl(schema: &str, role: &str, read_only: bool, projected: bool, guarded: bool
     statements
 }
 
-fn insert(schema: &str, guarded: bool) -> String {
-    let (columns, values) = if guarded {
+/// One table with everything that belongs to it alone.
+fn create(schema: &str, role: &str, people: bool, table: &str, columns: &[Column]) -> Vec<String> {
+    let mut statements = Vec::new();
+    let allowed = service(role);
+    let name = format!("{schema}.{table}");
+    let fields = columns.iter().map(|&(column, ty, check)| {
+        let collation = if ty == "text" { r#" COLLATE "C""# } else { "" };
+        format!("{column} {ty}{collation} NOT NULL CHECK ({check})")
+    });
+    let keys = keys(people, true, true)
+        .filter(|k| k.0 == table)
+        .map(|&(_, key, def)| format!("CONSTRAINT {key} {def}"));
+    let fields = fields.chain(keys).collect::<Vec<_>>().join(",\n    ");
+    statements.extend([
+        format!(
+            "CREATE TABLE {name} (\n    {fields}\n){}",
+            if table == people::HISTORY { " PARTITION BY RANGE (at)" } else { "" }
+        ),
+        format!("REVOKE ALL ON TABLE {name} FROM PUBLIC"),
+        format!("ALTER TABLE {name} ENABLE ROW LEVEL SECURITY"),
+        format!("ALTER TABLE {name} FORCE ROW LEVEL SECURITY"),
+        format!("CREATE POLICY deployment ON {name} FOR ALL TO CURRENT_USER USING {OWNER} WITH CHECK {OWNER}"),
+    ]);
+    if readable(table) {
+        statements.extend([
+            format!(
+                r#"CREATE POLICY service_read ON {name} FOR SELECT TO "{role}" USING {allowed}"#
+            ),
+            format!(r#"GRANT SELECT ON TABLE {name} TO "{role}""#),
+        ]);
+    }
+    if people {
+        let caller = people::caller(role);
+        statements.extend(match table {
+            KEPT => vec![
+                // ANALYZE would copy rows into the catalog, and the old row of somebody who is erased opens what
+                // was about them. It has to be so before the first one, because nothing takes them out again.
+                format!("ALTER TABLE {name} ALTER COLUMN sealed SET STATISTICS 0, ALTER COLUMN name SET STATISTICS 0"),
+                format!("CREATE POLICY service_function ON {name} FOR SELECT TO CURRENT_USER USING {caller}"),
+                format!("CREATE POLICY service_person ON {name} FOR INSERT TO CURRENT_USER WITH CHECK {}", people::newcomer(role)),
+            ],
+            _ if called(table) => vec![format!("CREATE POLICY service_function ON {name} FOR ALL TO CURRENT_USER USING {caller} WITH CHECK {caller}")],
+            _ => vec![],
+        });
+    }
+    if table == SESSIONS {
+        statements.extend([
+            session_index(schema),
+            format!(r#"CREATE POLICY service_open ON {name} FOR INSERT TO "{role}" WITH CHECK {allowed}"#),
+            format!(r#"CREATE POLICY service_close ON {name} FOR DELETE TO "{role}" USING {allowed}"#),
+            format!(r#"GRANT INSERT, DELETE ON TABLE {name} TO "{role}""#),
+        ]);
+    }
+    statements
+}
+
+fn insert(schema: &str, guarded: bool, people: bool) -> String {
+    let (columns, values) = if people {
+        (
+            ", grant_epoch, grant_digest, people",
+            ", 0, '', 'rows'",
+        )
+    } else if guarded {
         (", grant_epoch, grant_digest", ", 0, ''")
     } else {
         ("", "")
     };
     format!(
-        "INSERT INTO {schema}.contract (singleton, shape, cipher, key_id, proof{columns}) VALUES (true, $1, $2, $3, $4{values})"
+        "INSERT INTO {schema}.contract (singleton, shape, proof{columns}) VALUES (true, $1, $2{values})"
     )
+}
+
+fn hold(schema: &str, people: bool) -> String {
+    let (column, value) = if people { (", name", ", ''") } else { ("", "") };
+    format!("INSERT INTO {schema}.{KEPT} (holder, mark, sealed{column}) VALUES ($1, $2, $3{value})")
 }
 
 /// Review text only. The key confirmation is always bound separately.
@@ -188,20 +341,25 @@ pub fn sql(plan: &Plan<'_>) -> Result<String, String> {
         plan.read_only,
         plan.projected,
         plan.guarded,
+        plan.people,
+        plan.sessions,
     )
     .join(";\n");
-    let bind = insert(&schema, plan.guarded);
+    let bind = insert(&schema, plan.guarded, plan.people);
+    let hold = hold(&schema, plan.people);
     Ok(format!(
         "-- Review only. Deploy checks the live catalog before commit.\n\
          BEGIN;\n{setup};\n{create};\n\
-         -- Bound parameters are shape, cipher, key id and key confirmation.\n\
-         {bind};\nCOMMIT;\n"
+         -- Bound parameters are shape and key confirmation.\n\
+         {bind};\n\
+         -- Bound parameters are the service, the mark of the root key and the wrapped keys.\n\
+         {hold};\nCOMMIT;\n"
     ))
 }
 
-/// The legacy importer owns the transaction and locks. Postgrex prepares
-/// each statement separately, checks the penultimate result, then binds
-/// the same four contract parameters as a new deployment.
+/// The legacy importer owns the transaction and locks. The Aiv driver prepares
+/// each statement separately and checks the result of the last but two. Then it binds
+/// the contract and the wrapped keys as a new deployment does.
 pub fn import_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
     let schema = plan.schema()?;
     let mut statements: Vec<_> = SETUP.iter().map(|s| s.to_string()).collect();
@@ -211,6 +369,8 @@ pub fn import_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
         plan.read_only,
         plan.projected,
         plan.guarded,
+        plan.people,
+        plan.sessions,
     ));
     statements.push(guard(
         plan.namespace,
@@ -218,8 +378,11 @@ pub fn import_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
         plan.read_only,
         plan.projected,
         plan.guarded,
+        plan.people,
+        plan.sessions,
     )?);
-    statements.push(insert(&schema, plan.guarded));
+    statements.push(insert(&schema, plan.guarded, plan.people));
+    statements.push(hold(&schema, plan.people));
     Ok(statements)
 }
 
@@ -238,26 +401,91 @@ fn configure(tx: &mut Transaction<'_>) -> Result<(), String> {
     tx.batch_execute(&SETUP.join("; ")).map_err(failure)
 }
 
-fn findings(
-    tx: &mut Transaction<'_>,
-    plan: &Plan<'_>,
-    schema: &str,
-) -> Result<Vec<String>, String> {
+/// Only whether something has the name of the table. The audit says whether it is the table.
+fn has(tx: &mut Transaction<'_>, schema: &str, table: &str) -> Result<bool, String> {
+    tx.query_one(
+        "SELECT EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = $1 AND c.relname = $2)",
+        &[&schema, &table],
+    )
+    .map(|row| row.get(0))
+    .map_err(failure)
+}
+
+/// What the tables are, without a look at what is in them.
+fn drift(tx: &mut Transaction<'_>, plan: &Plan<'_>, schema: &str) -> Result<Vec<String>, String> {
+    if plan.sessions && !has(tx, schema, SESSIONS)? {
+        return Ok(vec!["This service has pages now, and its namespace has no table for their sessions. Run aivk deploy once more, which adds it.".into()]);
+    }
+    installed(tx, plan, schema)
+}
+
+/// The same for a namespace that can still lack a table which the next deployment adds.
+fn installed(tx: &mut Transaction<'_>, plan: &Plan<'_>, schema: &str) -> Result<Vec<String>, String> {
+    // The namespace keeps its sessions when a later version has no pages.
+    let sessions = plan.guarded && has(tx, schema, SESSIONS)?;
     let query = catalog::issues(
         schema,
         plan.role,
         plan.read_only,
         plan.projected,
         plan.guarded,
+        plan.people,
+        sessions,
     );
-    let mut issues: Vec<String> = tx
-        .query(&query, &[])
-        .map_err(failure)?
-        .into_iter()
-        .map(|row| row.get(0))
-        .collect();
+    let rows = tx.query(&query, &[]).map_err(failure)?;
+    Ok(rows.into_iter().map(|row| row.get(0)).collect())
+}
+
+/// The keys of a namespace as they are stored, for its host to open. Nothing if there is no
+/// namespace or if its tables are not the ones of the Kit. What is wrong then, the next step says.
+pub fn wrapped(db: &mut Client, plan: &Plan<'_>) -> Result<Option<Wrapped>, String> {
+    Ok(kept(db, plan, "holder", SERVICE)?.map(|row| row.keys))
+}
+
+/// Somebody who is there, by the keyed digest of their name. Only the host can say whose row it is.
+pub fn person(db: &mut Client, plan: &Plan<'_>, name: &[u8]) -> Result<Option<Kept>, String> {
+    kept(db, plan, "name", name)
+}
+
+/// Which of these holders have a row in `keys`. Each is a number in hexadecimal digits.
+pub fn holders(db: &mut Client, plan: &Plan<'_>, all: &[String]) -> Result<Vec<String>, String> {
+    let schema = plan.schema()?;
+    let mut tx = db.build_transaction().read_only(true).start().map_err(failure)?;
+    configure(&mut tx)?;
+    let sql = format!("SELECT encode(k.holder, 'hex') FROM unnest($1::text[]) AS x(holder) JOIN {schema}.{KEPT} k ON k.holder = decode(x.holder, 'hex')");
+    let rows = tx.query(&sql, &[&all]).map_err(failure)?;
+    tx.commit().map_err(failure)?;
+    Ok(rows.iter().map(|row| row.get(0)).collect())
+}
+
+/// A row of `keys`.
+pub struct Kept {
+    pub holder: Vec<u8>,
+    pub keys: Wrapped,
+}
+
+fn kept(db: &mut Client, plan: &Plan<'_>, column: &str, value: &[u8]) -> Result<Option<Kept>, String> {
+    let schema = plan.schema()?;
+    let mut tx = db.build_transaction().read_only(true).start().map_err(failure)?;
+    configure(&mut tx)?;
+    if !installed(&mut tx, plan, &schema)?.is_empty() {
+        return Ok(None);
+    }
+    let row = tx.query_opt(&format!("SELECT holder, mark, sealed FROM {schema}.{KEPT} WHERE {column}=$1"), &[&value]);
+    let row = row.map_err(failure)?;
+    tx.commit().map_err(failure)?;
+    Ok(row.map(|row| Kept { holder: row.get(0), keys: Wrapped { mark: row.get(1), sealed: row.get(2) } }))
+}
+
+fn findings(
+    tx: &mut Transaction<'_>,
+    plan: &Plan<'_>,
+    schema: &str,
+) -> Result<Vec<String>, String> {
+    let mut issues = drift(tx, plan, schema)?;
     // A view, rule or a compromised policy must never be executed as the
-    // administrator. Only inspect the row after checking the entire catalog.
+    // administrator. Only inspect the rows after checking the entire catalog.
     if issues.is_empty() {
         let grants = if plan.guarded {
             " AND (grant_epoch > 0 OR grant_digest = '')"
@@ -265,14 +493,15 @@ fn findings(
             ""
         };
         let sql = format!(
-            "SELECT singleton AND shape=$1 AND cipher=$2 AND key_id=$3 AND proof=$4{grants} FROM {schema}.contract"
+            "SELECT singleton AND shape=$1 AND proof=$2{grants} FROM {schema}.contract"
         );
         let rows = tx.query(&sql, &plan.contract()).map_err(failure)?;
         if rows.len() != 1 || !rows[0].get::<_, bool>(0) {
-            issues.push(
-                "Missing or incompatible contract, shape, cipher, key id, key confirmation or grant epoch."
-                    .into(),
-            );
+            issues.push("Missing or incompatible contract, shape, key confirmation or grant epoch.".into());
+        }
+        let held = tx.query_opt(&format!("SELECT FROM {schema}.{KEPT} WHERE holder=$1"), &[&SERVICE]);
+        if held.map_err(failure)?.is_none() {
+            issues.push("The keys of the service are gone, and without them nobody opens a record. Take the table keys from a backup.".into());
         }
     }
     Ok(issues)
@@ -293,6 +522,8 @@ pub struct GrantState {
     pub epoch: i64,
     pub split_fenced: bool,
     digest: String,
+    /// With the people in the database: what it says about each kind of record.
+    rules: Option<Vec<KindRow>>,
 }
 
 impl GrantState {
@@ -301,11 +532,25 @@ impl GrantState {
             epoch,
             digest,
             split_fenced: false,
+            rules: None,
         }
     }
 
     pub fn enabled(&self) -> bool {
         !self.split_fenced && self.epoch > 0 && !self.digest.is_empty()
+    }
+
+    /// The rules beside the digest of these forms are the ones of the forms.
+    pub fn keeps(&self, forms: &Forms<'_>) -> bool {
+        let same = |rows: &Vec<KindRow>| {
+            forms.kinds.iter().all(|own| rows.iter().any(|row| row.rules() == own.rules()))
+        };
+        self.digest != forms.digest || self.rules.as_ref().is_some_and(same)
+    }
+
+    /// The kinds with records that these forms show to others or name in another way.
+    pub fn others(&self, forms: &Forms<'_>) -> Vec<i64> {
+        said_otherwise(self.rules.as_deref().unwrap_or_default(), forms)
     }
 
     pub fn matches(&self, fingerprint: &str) -> bool {
@@ -355,6 +600,9 @@ pub fn audit_state(db: &mut Client, plan: &Plan<'_>) -> Result<Audit, String> {
         let row = tx.query_one(&query, &[]).map_err(failure)?;
         let mut state = GrantState::new(row.get(0), row.get(1));
         state.split_fenced = row.get(2);
+        if plan.people {
+            state.rules = Some(kind_rows(&mut tx, &schema)?);
+        }
         Some(state)
     } else {
         None
@@ -394,13 +642,20 @@ fn lock_grants<'a>(
     Ok(tx)
 }
 
-pub fn activate(
-    db: &mut Client,
-    plan: &Plan<'_>,
-    expected: i64,
-    digest: &str,
-) -> Result<i64, String> {
-    activate_directory(db, plan, expected, digest, None)
+/// The row that remembers an activation. Only the host of the service can seal it, for the number
+/// after the one that the operator expects.
+pub struct Activation {
+    pub at: i64,
+    pub sealed: Vec<u8>,
+}
+
+fn remember(tx: &mut Transaction<'_>, schema: &str, epoch: i64, row: &Activation) -> Result<(), String> {
+    let sql = format!(
+        "INSERT INTO {schema}.{ACTIVATIONS} (epoch, at, sealed) VALUES ($1, {}, $2)",
+        people::moment("$3::bigint")
+    );
+    tx.execute(&sql, &[&epoch, &row.sealed, &row.at]).map_err(failure)?;
+    Ok(())
 }
 
 /// A deployment-owned registration pins this single-primary namespace.
@@ -411,6 +666,7 @@ pub fn activate_directory(
     expected: i64,
     digest: &str,
     issuer: Option<&str>,
+    own: &Activation,
 ) -> Result<i64, String> {
     let schema = plan.schema()?;
     let mut tx = lock_grants(db, plan, &schema)?;
@@ -445,48 +701,9 @@ pub fn activate_directory(
         .query_opt(&sql, &[&digest, &expected])
         .map_err(failure)?
         .ok_or("Grant epoch changed. Audit before retrying.")?;
+    remember(&mut tx, &schema, row.get(0), own)?;
     tx.commit().map_err(failure)?;
     Ok(row.get(0))
-}
-
-// This changes only the SQL protocol binding. Existing sealed frames,
-// request indexes and dispatch identities deliberately keep their format.
-pub fn upgrade_access(db: &mut Client, plan: &Plan<'_>, old_shape: &str) -> Result<(), String> {
-    let schema = plan.schema()?;
-    let mut tx = lock_grants(db, plan, &schema)?;
-    tx.batch_execute(&format!(
-        "LOCK TABLE ONLY {schema}.ledger IN ACCESS EXCLUSIVE MODE"
-    ))
-    .map_err(failure)?;
-    let old = Plan {
-        guarded: false,
-        shape: old_shape,
-        ..*plan
-    };
-    if !findings(&mut tx, &old, &schema)?.is_empty() {
-        return Err("Expected the original guarded schema, role, shape and key binding.".into());
-    }
-    for (column, ty, check) in GRANTS {
-        let (collation, default) = if *ty == "text" {
-            (r#" COLLATE "C""#, "''")
-        } else {
-            ("", "0")
-        };
-        tx.batch_execute(&format!(
-            "ALTER TABLE ONLY {schema}.contract ADD COLUMN {column} {ty}{collation} NOT NULL DEFAULT {default} CHECK ({check});
-             ALTER TABLE ONLY {schema}.contract ALTER COLUMN {column} DROP DEFAULT"
-        )).map_err(failure)?;
-    }
-    tx.execute(
-        &format!("UPDATE ONLY {schema}.contract SET shape=$1 WHERE singleton"),
-        &[&plan.shape],
-    )
-    .map_err(failure)?;
-    let issues = findings(&mut tx, plan, &schema)?;
-    if !issues.is_empty() {
-        return Err(issues.join(" "));
-    }
-    tx.commit().map_err(failure)
 }
 
 fn legacy(tx: &mut Transaction<'_>, namespace: &str) -> Result<bool, String> {
@@ -517,13 +734,15 @@ fn legacy(tx: &mut Transaction<'_>, namespace: &str) -> Result<bool, String> {
     Ok(false)
 }
 
-pub fn deploy(db: &mut Client, plan: &Plan<'_>) -> Result<(), String> {
-    deploy_with_issuer(db, plan, None)
+pub fn deploy(db: &mut Client, plan: &Plan<'_>, keys: Option<&Wrapped>) -> Result<(), String> {
+    deploy_with_issuer(db, plan, keys, None)
 }
 
+/// `keys` are new ones, for a namespace that is not there yet. One that is there keeps its own.
 pub fn deploy_with_issuer(
     db: &mut Client,
     plan: &Plan<'_>,
+    keys: Option<&Wrapped>,
     issuer: Option<&str>,
 ) -> Result<(), String> {
     let schema = plan.schema()?;
@@ -554,6 +773,21 @@ pub fn deploy_with_issuer(
         )
         .map_err(failure)?
         .get(0);
+    let installed = exists
+        .then(|| namespace_people(&mut tx, plan.namespace))
+        .transpose()?;
+    if installed.is_some_and(|people| people != plan.people) {
+        return Err(elsewhere(plan.people).into());
+    }
+    if exists && plan.people {
+        tx.batch_execute(&people::months(&schema))
+            .map_err(failure)?;
+    }
+    // The first version with pages.
+    if exists && plan.sessions && !has(&mut tx, &schema, SESSIONS)? {
+        let table = create(&schema, plan.role, plan.people, SESSIONS, SESSION);
+        tx.batch_execute(&table.join("; ")).map_err(failure)?;
+    }
     if !exists {
         if legacy(&mut tx, plan.namespace)? {
             return Err(
@@ -568,12 +802,15 @@ pub fn deploy_with_issuer(
                 plan.read_only,
                 plan.projected,
                 plan.guarded,
+                plan.people,
+                plan.sessions,
             )
             .join("; "),
         )
         .map_err(failure)?;
-        tx.execute(&insert(&schema, plan.guarded), &plan.contract())
-            .map_err(failure)?;
+        let keys = keys.ok_or("The namespace was removed while this command ran. Run it again.")?;
+        tx.execute(&insert(&schema, plan.guarded, plan.people), &plan.contract()).map_err(failure)?;
+        tx.execute(&hold(&schema, plan.people), &[&SERVICE, &keys.mark, &keys.sealed]).map_err(failure)?;
         if let Some(role) = issuer {
             issuer::install(&mut tx, plan, role)?;
         } else if plan.guarded {
@@ -587,4 +824,468 @@ pub fn deploy_with_issuer(
         return Err(issues.join(" "));
     }
     tx.commit().map_err(failure)
+}
+
+/// What stops a project whose forms keep the people in another place than its namespace.
+pub fn elsewhere(rows: bool) -> &'static str {
+    match rows {
+        true => "This namespace reads its people from the file of the operator, and the forms of this project keep them in the database. Choose a new namespace.",
+        false => "This namespace keeps its people in the database, and the forms of this project keep them in a file. Choose a new namespace.",
+    }
+}
+
+/// Whether this namespace keeps its people as rows. The column says so also while
+/// all access is closed.
+pub fn namespace_people(
+    db: &mut impl postgres::GenericClient,
+    namespace: &str,
+) -> Result<bool, String> {
+    db.query_one(
+        "SELECT EXISTS (SELECT FROM pg_catalog.pg_attribute a
+            JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
+            JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'aiv_tx_' || $1::text AND c.relname = 'contract'
+                AND a.attname = 'people' AND NOT a.attisdropped)",
+        &[&namespace],
+    )
+    .map(|row| row.get(0))
+    .map_err(failure)
+}
+
+/// One kind of record: its number, the one of the kind above or 0, the lowest role that
+/// changes a record, the lowest that shares one, and how many a person can own. Only the host
+/// can seal its name and its type.
+#[derive(Clone, PartialEq, Eq)]
+pub struct KindRow {
+    pub kind: i64,
+    pub parent: i64,
+    pub lowest: i16,
+    pub share: String,
+    pub owned: i32,
+    /// Empty if no value says who may see a record or what its name is.
+    pub said: Vec<u8>,
+    pub sealed: Vec<u8>,
+}
+
+impl KindRow {
+    fn rules(&self) -> (i64, i64, i16, &str, i32) {
+        (self.kind, self.parent, self.lowest, &self.share, self.owned)
+    }
+}
+
+fn kind_rows(tx: &mut Transaction<'_>, schema: &str) -> Result<Vec<KindRow>, String> {
+    let query = format!("SELECT kind, parent, lowest, share, owned, said, sealed FROM {schema}.kinds ORDER BY kind");
+    let rows = tx.query(&query, &[]).map_err(failure)?;
+    let one = |row: postgres::Row| KindRow {
+        kind: row.get(0),
+        parent: row.get(1),
+        lowest: row.get(2),
+        share: row.get(3),
+        owned: row.get(4),
+        said: row.get(5),
+        sealed: row.get(6),
+    };
+    Ok(rows.into_iter().map(one).collect())
+}
+
+/// What the forms of a project say about its people and records. An operator activates it.
+pub struct Forms<'a> {
+    pub digest: &'a str,
+    pub kinds: &'a [KindRow],
+}
+
+/// What these forms say about a record that the table has in another way: whether everybody may
+/// see it, and the digest of its name. `key` is for the operator alone.
+pub struct Said {
+    pub entity: Vec<u8>,
+    pub shown: bool,
+    pub name: Vec<u8>,
+    /// Its place with `shown` in the seal, or nothing if that stays.
+    pub sealed: Vec<u8>,
+    pub key: String,
+}
+
+/// Why an activation has changed nothing.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Unchanged {
+    /// The operator can do something about it.
+    Refused(String),
+    Failed(String),
+}
+
+impl<T: Into<String>> From<T> for Unchanged {
+    fn from(why: T) -> Self {
+        Self::Failed(why.into())
+    }
+}
+
+/// Open the service for exactly these forms. Every request waits for the change. `leave` has the
+/// kinds that the operator gives up: their records stay, and nobody reaches them. A kind that
+/// has records and is neither in the forms nor given up stops the change. Other forms can say
+/// another thing about a record that is there. `said` reads that from the values of these kinds,
+/// which only the host opens, while nobody can write.
+pub fn activate_people(
+    db: &mut Client,
+    plan: &Plan<'_>,
+    expected: i64,
+    forms: &Forms<'_>,
+    own: &Activation,
+    leave: &[i64],
+    said: impl FnOnce(&[i64]) -> Result<Vec<Said>, String>,
+) -> Result<i64, Unchanged> {
+    let schema = plan.schema()?;
+    let mut tx = lock_grants(db, plan, &schema)?;
+    let issues = findings(&mut tx, plan, &schema)?;
+    if !issues.is_empty() {
+        return Err(issues.join(" ").into());
+    }
+    let kinds: Vec<_> = forms.kinds.iter().map(|kind| kind.kind).collect();
+    // A kind is a number of 64 bits here, and 0 is none. Two kinds with one number would be one.
+    let mut known = std::collections::BTreeSet::from([0]);
+    if !kinds.iter().all(|kind| known.insert(*kind)) {
+        return Err(Unchanged::Refused("Two kinds of record get the same number in the database with this key, so nothing has changed. Give one of them another name.".into()));
+    }
+    tx.execute(
+        &format!(
+            "DELETE FROM {schema}.kinds c WHERE c.kind <> ALL ($1::bigint[]) AND (c.kind = ANY ($2::bigint[])
+               OR NOT EXISTS (SELECT FROM {schema}.records r WHERE r.kind = c.kind))"
+        ),
+        &[&kinds, &leave],
+    )
+    .map_err(failure)?;
+    let others = tx
+        .query_one(
+            &format!("SELECT EXISTS (SELECT FROM {schema}.kinds c WHERE c.kind <> ALL ($1::bigint[]))"),
+            &[&kinds],
+        )
+        .map_err(failure)?;
+    if others.get(0) {
+        return Err("A kind of record without a form has got records. Look again.".into());
+    }
+    let before = kind_rows(&mut tx, &schema)?;
+    for kind in forms.kinds {
+        tx.execute(
+            &format!(
+                "INSERT INTO {schema}.kinds (kind, parent, lowest, share, owned, said, sealed) VALUES ($1, $2, $3, $4, $5, $6, $7)
+                 ON CONFLICT (kind) DO UPDATE SET parent = EXCLUDED.parent, lowest = EXCLUDED.lowest,
+                   share = EXCLUDED.share, owned = EXCLUDED.owned, said = EXCLUDED.said, sealed = EXCLUDED.sealed"
+            ),
+            &[&kind.kind, &kind.parent, &kind.lowest, &kind.share, &kind.owned, &kind.said, &kind.sealed],
+        )
+        .map_err(failure)?;
+    }
+    let row = tx
+        .query_opt(
+            &format!(
+                "UPDATE ONLY {schema}.contract SET grant_epoch=grant_epoch+1, grant_digest=$1
+                 WHERE singleton AND grant_epoch=$2 RETURNING grant_epoch"
+            ),
+            &[&forms.digest, &expected],
+        )
+        .map_err(failure)?
+        .ok_or("Grant epoch changed. Audit before retrying.")?;
+    let others = said_otherwise(&before, forms);
+    if !others.is_empty() {
+        say_again(&mut tx, &schema, &said(&others)?)?;
+    }
+    remember(&mut tx, &schema, row.get(0), own)?;
+    tx.commit().map_err(failure)?;
+    Ok(row.get(0))
+}
+
+/// Reading every record takes time, and most changes of the forms are about something else.
+fn said_otherwise(before: &[KindRow], forms: &Forms<'_>) -> Vec<i64> {
+    let other = |kind: &&KindRow| before.iter().any(|old| old.kind == kind.kind && old.said != kind.said);
+    forms.kinds.iter().filter(other).map(|kind| kind.kind).collect()
+}
+
+/// How many records of each of these kinds everybody would see after a change that nobody could
+/// see before, and how many no longer. What lies in a record that comes or goes is among them.
+pub fn seen(db: &mut Client, plan: &Plan<'_>, said: &[Said], open: &[i64]) -> Result<Vec<(i64, i64, i64)>, String> {
+    let schema = plan.schema()?;
+    let entities: Vec<_> = said.iter().map(|one| one.entity.clone()).collect();
+    let shown: Vec<_> = said.iter().map(|one| one.shown).collect();
+    let sql = format!(
+        "WITH s AS (SELECT r.entity_key, r.shown AS was, coalesce(x.shown, r.shown) AS now FROM {schema}.records r
+           LEFT JOIN unnest($1::bytea[], $2::boolean[]) AS x(entity, shown) ON x.entity = r.entity_key),
+         p AS (SELECT r.kind, bool_and(s.was) AS was, bool_and(s.now) AS now FROM {schema}.records r
+           CROSS JOIN unnest(r.above || r.entity_key) AS e(entity) JOIN s ON s.entity_key = e.entity
+           WHERE r.kind = ANY ($3::bigint[]) GROUP BY r.entity_key, r.kind)
+         SELECT kind, count(*) FILTER (WHERE now AND NOT was), count(*) FILTER (WHERE was AND NOT now) FROM p GROUP BY kind"
+    );
+    let rows = db.query(&sql, &[&entities, &shown, &open]).map_err(failure)?;
+    Ok(rows.iter().map(|row| (row.get(0), row.get(1), row.get(2))).collect())
+}
+
+fn say_again(tx: &mut Transaction<'_>, schema: &str, said: &[Said]) -> Result<(), Unchanged> {
+    let column = |own: fn(&Said) -> Vec<u8>| said.iter().map(own).collect::<Vec<_>>();
+    let (entities, names) = (column(|one| one.entity.clone()), column(|one| one.name.clone()));
+    let sealed = column(|one| one.sealed.clone());
+    let shown: Vec<_> = said.iter().map(|one| one.shown).collect();
+    // A new name can be the old one of another record.
+    tx.execute(&format!("UPDATE {schema}.records SET name = '' WHERE entity_key = ANY ($1::bytea[])"), &[&entities])
+        .map_err(failure)?;
+    // PostgreSQL would refuse the second one without saying which it is.
+    let taken = tx
+        .query(&format!("SELECT name FROM {schema}.records WHERE name = ANY ($1::bytea[]) AND octet_length(name) = 32"), &[&names])
+        .map_err(failure)?;
+    let mut known: std::collections::BTreeSet<Vec<u8>> = taken.iter().map(|row| row.get(0)).collect();
+    if let Some(one) = said.iter().find(|one| !one.name.is_empty() && !known.insert(one.name.clone())) {
+        return Err(Unchanged::Refused(format!(
+            "name.field · {} has the same name as another record in the same one, so nothing has changed. Give one of them another text there first, in the service that runs.",
+            one.key
+        )));
+    }
+    let set = format!(
+        "UPDATE {schema}.records r SET shown = x.shown, name = x.name, sealed = CASE x.sealed WHEN '' THEN r.sealed ELSE x.sealed END
+         FROM unnest($1::bytea[], $2::boolean[], $3::bytea[], $4::bytea[]) AS x(entity, shown, name, sealed) WHERE r.entity_key = x.entity"
+    );
+    tx.execute(&set, &[&entities, &shown, &names, &sealed]).map_err(failure)?;
+    Ok(())
+}
+
+/// Somebody by their number. If nobody has their name yet, the host has made a row for `keys`
+/// that goes in together with whatever they get.
+pub struct Person {
+    pub number: Vec<u8>,
+    pub row: Known,
+}
+
+/// The row of a person in `keys`.
+pub enum Known {
+    New(Named),
+    /// The sealed keys as the Kit has read them. Whoever gets something still has the same ones.
+    There(Vec<u8>),
+}
+
+/// The sealed keys of a person, and the keyed digest of the name in them.
+pub struct Named {
+    pub sealed: Vec<u8>,
+    pub name: Vec<u8>,
+}
+
+fn arrive(tx: &mut Transaction<'_>, schema: &str, person: &Person) -> Result<(), String> {
+    let holder = people::holder("$1::bytea");
+    match &person.row {
+        Known::New(Named { sealed, name }) => {
+            let sql = people::arrive(schema, [&holder, "$2::bytea", "$3::bytea"]);
+            match tx.execute(&sql, &[&person.number, sealed, name]).map_err(failure)? {
+                1 => Ok(()),
+                _ => Err("Somebody else has just added this person or changed the key, so nothing has changed here. Run the command again.".into()),
+            }
+        }
+        Known::There(sealed) => same(tx, schema, &holder, &person.number, sealed),
+    }
+}
+
+/// Refuse a change that rests on a row of `keys` which is another one by now.
+fn same(tx: &mut Transaction<'_>, schema: &str, holder: &str, whose: &[u8], sealed: &[u8]) -> Result<(), String> {
+    let sql = format!("SELECT FROM {schema}.{KEPT} WHERE holder = {holder} AND sealed = $2");
+    match tx.query_opt(&sql, &[&whose, &sealed]).map_err(failure)? {
+        Some(_) => Ok(()),
+        None => Err("Somebody whom this is about has just been closed, erased or renamed, so nothing has changed here. Run the command again.".into()),
+    }
+}
+
+/// A record that an operator starts, with its owner. The host has sealed every part.
+pub struct Start<'a> {
+    pub entity: &'a [u8],
+    pub kind: i64,
+    pub record: &'a [u8],
+    pub person: &'a Person,
+    pub grant: &'a [u8],
+    pub history: &'a [u8],
+    /// When, as the host has sealed it.
+    pub at: i64,
+    /// 3 for its owner. `aivk dev` also gives the lower roles.
+    pub role: i16,
+    /// The row of `keys` of a record that stands for a person: its holder, the sealed keys and the
+    /// digest that finds it. All three are empty for another one.
+    pub stands: [Vec<u8>; 3],
+    /// The last version that the host has seen, or 0. Nothing if nobody has looked.
+    pub seen: Option<i64>,
+    /// One version more, in which what was about the former owner has the key of this one: its
+    /// request and the version itself.
+    pub passed: Option<[Vec<u8>; 2]>,
+    /// Whose keys seal that version, each with the row of `keys` as the host has read it.
+    pub keys: Vec<[Vec<u8>; 2]>,
+}
+
+/// Give a record without a parent to a person, and make it if it is not there. It has no value
+/// before its owner stores one. Whoever owned it before has no role in it any more. The answer
+/// says whether it is new.
+pub fn own_record(db: &mut Client, plan: &Plan<'_>, start: &Start<'_>) -> Result<bool, String> {
+    let schema = plan.schema()?;
+    let mut tx = change_people(db, plan, &schema)?;
+    let rules = tx
+        .query_opt(
+            &format!("SELECT parent, owned FROM {schema}.kinds WHERE kind = $1"),
+            &[&start.kind],
+        )
+        .map_err(failure)?
+        .ok_or("The forms of this project are not active. Run aivk grants first.")?;
+    if (rules.get::<_, i64>(0), rules.get::<_, i32>(1)) != (0, 0) {
+        return Err("People create such a record in the service, so an operator gives none away.".into());
+    }
+    let made = tx
+        .execute(
+            &format!(
+                "INSERT INTO {schema}.records (entity_key, kind, parent, above, seq, shown, name, sealed)
+                 VALUES ($1, $2, '', '{{}}', nextval('{schema}.{}'), false, '', $3) ON CONFLICT DO NOTHING",
+                people::SEQUENCE
+            ),
+            &[&start.entity, &start.kind, &start.record],
+        )
+        .map_err(failure)?;
+    tx.execute(
+        &format!("DELETE FROM {schema}.grants WHERE entity_key = $1 AND ((role = 3 AND $3::smallint = 3) OR person = $2)"),
+        &[&start.entity, &start.person.number, &start.role],
+    )
+    .map_err(failure)?;
+    // After the roles, as in the function that shares. The other way round two could wait for each other.
+    arrive(&mut tx, &schema, start.person)?;
+    let [holder, sealed, found] = &start.stands;
+    if !holder.is_empty() {
+        let sql = people::arrive(&schema, ["$1::bytea", "$2::bytea", "$3::bytea"]);
+        tx.execute(&sql, &[holder, sealed, found]).map_err(failure)?;
+    }
+    if let Some(seen) = start.seen {
+        // A change that somebody has just begun ends first.
+        tx.execute(&people::lock("$1::bytea"), &[&start.entity]).map_err(failure)?;
+        let last = format!("SELECT coalesce(max(revision), 0) FROM {schema}.ledger WHERE entity_key = $1");
+        if tx.query_one(&last, &[&start.entity]).map_err(failure)?.get::<_, i64>(0) != seen {
+            return Err("Somebody has changed this record at this moment, so nothing has changed here. Run the command again.".into());
+        }
+        for [holder, sealed] in &start.keys {
+            same(&mut tx, &schema, "$1::bytea", holder, sealed)?;
+        }
+        if let Some([request, frame]) = &start.passed {
+            let sql = format!("INSERT INTO {schema}.ledger (request_id, entity_key, revision, frame) VALUES ($1, $2, $3, $4)");
+            tx.execute(&sql, &[request, &start.entity, &(seen + 1), frame]).map_err(failure)?;
+        }
+    }
+    tx.execute(
+        &format!(
+            "INSERT INTO {schema}.grants (entity_key, person, kind, parent, role, seq, sealed)
+             VALUES ($1, $2, $3, '', $5, nextval('{schema}.{}'), $4)",
+            people::SEQUENCE
+        ),
+        &[&start.entity, &start.person.number, &start.kind, &start.grant, &start.role],
+    )
+    .map_err(failure)?;
+    tx.execute(
+        &format!(
+            "INSERT INTO {schema}.{} (at, entity_key, person, role, actor, sealed) VALUES ({}, $1, $2, $4, $2, $3)",
+            people::HISTORY,
+            people::moment("$5::bigint")
+        ),
+        &[&start.entity, &start.person.number, &start.history, &start.role, &start.at],
+    )
+    .map_err(failure)?;
+    tx.commit().map_err(failure)?;
+    Ok(made == 1)
+}
+
+/// The rows of a token, which only the host of the service can seal.
+pub struct Token<'a> {
+    pub token: &'a [u8],
+    pub person: &'a Person,
+    pub sealed: &'a [u8],
+}
+
+/// What somebody has besides a token that they get now.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Before {
+    pub tokens: i64,
+    pub records: i64,
+    pub roles: i64,
+}
+
+fn change_people<'a>(
+    db: &'a mut Client,
+    plan: &Plan<'_>,
+    schema: &str,
+) -> Result<Transaction<'a>, String> {
+    let mut tx = db.transaction().map_err(failure)?;
+    configure(&mut tx)?;
+    // Every command that changes `keys` waits for the others, and so does a deployment. Requests go on.
+    tx.query_one("SELECT pg_advisory_xact_lock(1095325200, hashtext($1))", &[&plan.namespace]).map_err(failure)?;
+    tx.batch_execute(&format!(
+        "SET LOCAL synchronous_commit = on; LOCK TABLE ONLY {schema}.contract IN ACCESS SHARE MODE"
+    ))
+    .map_err(failure)?;
+    let issues = findings(&mut tx, plan, schema)?;
+    if !issues.is_empty() {
+        return Err(issues.join(" "));
+    }
+    Ok(tx)
+}
+
+/// Another token of the person, and what they had before. Nothing if it belongs to somebody else.
+pub fn add_token(db: &mut Client, plan: &Plan<'_>, row: &Token<'_>) -> Result<Option<Before>, String> {
+    let schema = plan.schema()?;
+    let mut tx = change_people(db, plan, &schema)?;
+    arrive(&mut tx, &schema, row.person)?;
+    let added = tx
+        .execute(
+            &format!(
+                "INSERT INTO {schema}.tokens AS t (token, person, sealed) VALUES ($1, $2, $3)
+                 ON CONFLICT (token) DO UPDATE SET sealed = EXCLUDED.sealed WHERE t.person = EXCLUDED.person"
+            ),
+            &[&row.token, &row.person.number, &row.sealed],
+        )
+        .map_err(failure)?;
+    if added == 0 {
+        return Ok(None);
+    }
+    let had = tx
+        .query_one(
+            &format!(
+                "SELECT (SELECT count(*) FROM {schema}.tokens WHERE person = $1 AND token <> $2),
+                    count(*) FILTER (WHERE role = 3), count(*) FILTER (WHERE role < 3) FROM {schema}.grants WHERE person = $1"
+            ),
+            &[&row.person.number, &row.token],
+        )
+        .map_err(failure)?;
+    tx.commit().map_err(failure)?;
+    Ok(Some(Before { tokens: had.get(0), records: had.get(1), roles: had.get(2) }))
+}
+
+/// Another name for somebody, in their row as it was read. Nobody notices but whoever looks for a
+/// name. False if the row is another one by now, or if somebody has the new name.
+pub fn rename(db: &mut Client, plan: &Plan<'_>, old: &Kept, new: &Named) -> Result<bool, String> {
+    let schema = plan.schema()?;
+    let mut tx = change_people(db, plan, &schema)?;
+    let changed = tx
+        .execute(
+            &format!(
+                "UPDATE {schema}.{KEPT} k SET sealed = $1, name = $2 WHERE k.holder = $3 AND k.sealed = $4
+                   AND NOT EXISTS (SELECT FROM {schema}.{KEPT} o WHERE o.name = $2)"
+            ),
+            &[&new.sealed, &new.name, &old.holder, &old.keys.sealed],
+        )
+        .map_err(failure)?;
+    tx.commit().map_err(failure)?;
+    Ok(changed == 1)
+}
+
+/// Remove one token of the person or all of them. What the person owns stays.
+pub fn remove_tokens(
+    db: &mut Client,
+    plan: &Plan<'_>,
+    person: &[u8],
+    token: Option<&[u8]>,
+) -> Result<u64, String> {
+    let schema = plan.schema()?;
+    let mut tx = change_people(db, plan, &schema)?;
+    let removed = tx
+        .execute(
+            &format!(
+                "DELETE FROM {schema}.tokens WHERE person = $1 AND ($2::bytea IS NULL OR token = $2)"
+            ),
+            &[&person, &token],
+        )
+        .map_err(failure)?;
+    tx.commit().map_err(failure)?;
+    Ok(removed)
 }

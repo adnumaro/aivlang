@@ -2,23 +2,23 @@
 
 ## Call order and token cost
 
-The [spelling test](../../tools/cli/tests/pipes.rs) counts complete equations in o200k_base and cl100k_base. Both agree. Costs include the final newline. The edition 3 alternatives are saved controls. The [edition 4 tests](../../tools/cli/tests/chains.rs) check execution, scoped edits, effects and type errors.
+**Dev.21 result.** The [spelling test](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/pipes.rs) counted complete equations in o200k_base and cl100k_base. Both agree. Costs include the final newline. The first three forms are controls that the Kit refuses. The [chain tests](../../tools/cli/tests/chains.rs) check execution, scoped edits, effects and type errors.
 
 | Form | Two operations | Five operations |
 |---|---:|---:|
-| Nested calls inside `~p(...)` | 15 | 22 |
-| Ordinary pipes inside `~p(...)` | 19 | 25 |
+| Nested calls inside the print call | 15 | 22 |
+| Ordinary pipes inside the print call | 19 | 25 |
 | Ordinary pipes ending in `console.println` | 20 | 26 |
-| Edition 4 chain with a trailing sigil | 16 | 19 |
+| Chain that ends in the print call | 16 | 19 |
 | Unimplemented prefix spelling with an explicit innermost call | 15 | 18 |
 
-The [dev.21 prototype](../../bench/pipes/compact.patch) preceded the [edition 4 implementation](../../tools/cli/src/equations/chain.rs). The live grammar uses `main!Print = [1,2],0 |> sum label ~p`. A single physical separator starts a series of two or more named functions. Grouping and stage order are deterministic. The Kit lowers the expression to checked calls. The final sigil still needs the Print capability.
+The [dev.21 prototype](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/compact.patch) preceded the [chain of the language](../../tools/cli/src/equations/chain.rs). The chain `main!Print = [1,2],0 |> sum label print` costs 15 tokens with its newline in this Kit, and one with five operations costs 18. A single physical separator starts a series of two or more stages. Grouping and stage order are deterministic. The Kit lowers the expression to checked calls. The final `print` still needs the Print capability.
 
-The short chain ties the nested form before LF and costs one more token with LF. Five functions save three with LF. Edition 4 chooses a stable rule across both lengths. Keep a single stage as a direct call. Line breaks delimit bindings and decisions. No experiment here establishes that a model would implement or repair the program faster. Compare fresh authors on unseen cases before claiming a net gain.
+In dev.21 the short chain tied the nested form before LF and cost one more token with LF. Five functions saved three with LF. Aiv keeps one rule across both lengths. Keep a single stage as a direct call. Line breaks delimit bindings and decisions. No experiment here establishes that a model would implement or repair the program faster. Compare fresh authors on unseen cases before claiming a net gain.
 
 ### How much nesting disappears?
 
-The [source fixtures](../../tools/cli/tests/pipes.rs) keep function names, input names and literals identical within each pair. With LF included, o200k_base and cl100k_base agree on all four counts. Depth counts open call parentheses in the written expression, excluding quoted text.
+The source fixtures in the same test keep function names, input names and literals identical within each pair. With LF included, o200k_base and cl100k_base agree on all four counts. Depth counts open call parentheses in the written expression, excluding quoted text.
 
 | Operation shape | Nested tokens | Chain tokens | Peak depth before | Peak depth after |
 |---|---:|---:|---:|---:|
@@ -112,7 +112,7 @@ The selected rows saved 204 visible tokens (81%) in this table. No author model 
 
 ### Reproduce the measurement
 
-For this archived edition 3 program, use the dev.22 Kit with `bin/aivk single` or an explicit edition 3 console project. The baseline emits 56 lines. Each contains the input, the expected result and the seven alternatives in table order. The first draft used an unsupported discard binding and then exceeded the eight-binding limit. Naming the binding and extracting the result substitution solved both diagnostics without a grammar change.
+Pass this program to `bin/aivk single` on standard input. The baseline emits 56 lines. Each contains the input, the expected result and the seven alternatives in table order. The first draft used an unsupported discard binding and then exceeded the eight-binding limit. Naming the binding and extracting the result substitution solved both diagnostics without a grammar change.
 
 ```aiv
 main!Print = rows(0)
@@ -121,12 +121,12 @@ rows i!Print =
   _ -> step(i)
 
 step i!Print =
-  let votes = i % 4
-  let repeat = i / 4 % 2 == 1
-  let fresh = i / 8 % 2 == 1
-  let authorized = i / 16 % 2 == 1
-  let receipt = i / 32 == 1
-  let done = emit(authorized, receipt, fresh, votes, repeat)
+  votes = i % 4
+  repeat = i / 4 % 2 == 1
+  fresh = i / 8 % 2 == 1
+  authorized = i / 16 % 2 == 1
+  receipt = i / 32 == 1
+  done = emit(authorized, receipt, fresh, votes, repeat)
   rows(i + 1)
 
 bit b =
@@ -146,18 +146,18 @@ outcome grant history fresh votes min =
   _ -> "D"
 
 emit g h f v r!Print =
-  let row = bit(g) <> bit(h) <> bit(f) <> count(v) <> bit(r)
-  let want = outcome(g,h,f,v,3)
-  let extra = case r
+  row = bit(g) <> bit(h) <> bit(f) <> count(v) <> bit(r)
+  want = outcome(g,h,f,v,3)
+  extra = case r
     True -> 1
     False -> 0
-  let old = outcome(g,h,f,v,2)
-  let stale = outcome(g,h,True,v,3)
-  let grant = outcome(True,h,f,v,3)
-  let votes = outcome(g,h,f,v+extra,3)
-  let replay = outcome(g,h && f,f,v,3)
-  r && v == 0 -> Nil
-  _ -> ~p(row <> " " <> want <> " " <> old <> stale <> grant <> votes <> replay <> swap(want,"R","W") <> swap(want,"W","R"))
+  old = outcome(g,h,f,v,2)
+  stale = outcome(g,h,True,v,3)
+  grant = outcome(True,h,f,v,3)
+  votes = outcome(g,h,f,v+extra,3)
+  replay = outcome(g,h && f,f,v,3)
+  r && v == 0 -> row
+  _ -> print(row <> " " <> want <> " " <> old <> stale <> grant <> votes <> replay <> swap(want,"R","W") <> swap(want,"W","R"))
 
 swap actual before after =
   actual == before -> after
@@ -191,10 +191,10 @@ Minimize stored personal data. Where recovery of a necessary contact address is 
 | 0.2 | [Catala](https://book.catala-lang.org/en/5-1-literate-programming.html) keeps source provisions near executable rules. [CUE](https://cuelang.org/docs/tour/basics/unification/) exposes contradictory constraints. | A consistent translation can still miss a product requirement. Keep distinct sources and ask one question when two interpretations imply different outcomes. |
 | 0.2 | [Cedar's symbolic compiler](https://docs.rs/cedar-policy-symcc/latest/cedar_policy_symcc/) can compare policy sets and construct counterexamples. | Policy equivalence is scoped to the model. Compare a case against actual emitted effects and durable state. An unsupported operation or incomplete search must return unknown. |
 | 0.3 | [Hazel and ChatLSP](https://arxiv.org/abs/2409.00921) use typing and binding information to select context at a program hole. | Two available calls can have the same type. Supply a case that distinguishes them. Label incomplete context as provisional and check the whole project before acceptance. |
-| 0.4 | [Koka](https://koka-lang.github.io/koka/doc/book.html) expresses effects in function types. Rust rejects [reuse after a move](https://doc.rust-lang.org/error_codes/E0382.html) and [captures that outlive a borrow](https://doc.rust-lang.org/error_codes/E0373.html). | A typed permission can expire independently of lexical scope. Consume each transaction handle at most once on each path. Check borrowed values in closures and messages. Keep receipts reusable. Revalidate external authorization at the action. |
-| 0.4 | [Pony](https://tutorial.ponylang.io/reference-capabilities/reference-capabilities.html) constrains which references can pass between actors. [Erlang aliases](https://www.erlang.org/doc/system/ref_man_processes.html) can prevent future messages to a retired address. | Already queued replies can remain. Give each view opening a fresh identity and check it again when applying a reply, even after reopening the same key. |
-| 0.5 | [OTP supervisors](https://www.erlang.org/doc/system/sup_princ.html) bound restart intensity. [P](https://p-org.github.io/P/getstarted/usingP/) explores message schedules, with [exhaustive checking](https://p-org.github.io/P/advanced/pex/) for small finite instances. | A restart cannot reconstruct an unrecorded decision. Compare a recorded schedule with an actual process kill before commit, after commit, and after the receiver accepts. Preserve the seed, ownership changes and observed state. |
-| 0.5 | [PostgreSQL transactions](https://www.postgresql.org/docs/19/tutorial-transactions.html) commit related writes atomically. [SKIP LOCKED](https://www.postgresql.org/docs/19/sql-select.html) can let queue workers make progress. | Skipping locks gives an incomplete view of pending work. Measure queue depth independently. Bind a stable effect ID to a committed intent and reject acknowledgments from superseded workers. [An outbox can emit duplicates](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html). |
+| Types and lifetimes | [Koka](https://koka-lang.github.io/koka/doc/book.html) expresses effects in function types. Rust rejects [reuse after a move](https://doc.rust-lang.org/error_codes/E0382.html) and [captures that outlive a borrow](https://doc.rust-lang.org/error_codes/E0373.html). | A typed permission can expire independently of lexical scope. Consume each transaction handle at most once on each path. Check borrowed values in closures and messages. Keep receipts reusable. Revalidate external authorization at the action. |
+| Types and lifetimes | [Pony](https://tutorial.ponylang.io/reference-capabilities/reference-capabilities.html) constrains which references can pass between actors. [Erlang aliases](https://www.erlang.org/doc/system/ref_man_processes.html) can prevent future messages to a retired address. | Already queued replies can remain. Give each view opening a fresh identity and check it again when applying a reply, even after reopening the same key. |
+| 0.4.0 | [OTP supervisors](https://www.erlang.org/doc/system/sup_princ.html) bound restart intensity. [P](https://p-org.github.io/P/getstarted/usingP/) explores message schedules, with [exhaustive checking](https://p-org.github.io/P/advanced/pex/) for small finite instances. | A restart cannot reconstruct an unrecorded decision. Compare a recorded schedule with an actual process kill before commit, after commit, and after the receiver accepts. Preserve the seed, ownership changes and observed state. |
+| 0.4.0 | [PostgreSQL transactions](https://www.postgresql.org/docs/19/tutorial-transactions.html) commit related writes atomically. [SKIP LOCKED](https://www.postgresql.org/docs/19/sql-select.html) can let queue workers make progress. | Skipping locks gives an incomplete view of pending work. Measure queue depth independently. Bind a stable effect ID to a committed intent and reject acknowledgments from superseded workers. [An outbox can emit duplicates](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html). |
 
 ## Four information budgets for an agent
 
@@ -376,25 +376,7 @@ Missing Retry
 Cancel Defer
 ```
 
-These are equivalent conventional Aiv decisions for those answers.
-
-```aiv
-pub type State { Queued Sending Unknown Done Stopped }
-pub type Event { Dispatch Timeout Saved Missing Cancel }
-pub type Action { Start Check Finish Retry Defer Review Stop Ignore }
-
-pub pure choose(s,e) {
-  case s,e {
-    Queued, Dispatch -> Start
-    Queued, Cancel -> Stop
-    Sending, Timeout -> Check
-    Sending, Saved | Unknown, Saved -> Finish
-    Sending, Missing | Unknown, Missing -> Retry
-    Sending, Cancel | Unknown, Cancel -> Defer
-    _, _ -> Ignore
-  }
-}
-```
+The equivalent conventional Aiv decisions that were counted are [at v0.3.0-dev.3](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/docs/research/innovation.md).
 
 I wrote a temporary Rust harness to check rows, bind only approved options and expand every cell to an explicit Aiv case arm. The ordinary function used grouped patterns and a fallback. I compiled and ran both forms on BEAM for all eight permitted answer triples and every state and event. **All 200 paired results agreed.** Two programs can agree on the wrong interpretation.
 
@@ -420,9 +402,9 @@ Count the literal blocks with LF. Exclude the common three type declarations fro
 | Stage | Question that could change the decision |
 |---|---|
 | 0.3 | On unseen requirements, does asking only about unresolved choices reduce cost per accepted change, including delays, compared with the same dialogue and ordinary Aiv functions? |
-| 0.4 | Can the checked lifetime rules survive useful helper extraction, exceptional exits and captures without excessive false rejections? |
-| 0.5 | Under interrupted work, renewed grants and concurrent workers, can an independent observer explain every terminal outcome and bound the backlog? |
-| 0.6 · deferred | What evidence would a replacement adapter need to preserve the same guarantees? No implementation or validation of this stage is included here. |
+| Types and lifetimes | Can the checked lifetime rules survive useful helper extraction, exceptional exits and captures without excessive false rejections? |
+| 0.4.0 | Under interrupted work, renewed grants and concurrent workers, can an independent observer explain every terminal outcome and bound the backlog? |
+| Adapters and deployment · deferred | What evidence would a replacement adapter need to preserve the same guarantees? No implementation or validation of this stage is included here. |
 
 ## Admission test for the combined system
 

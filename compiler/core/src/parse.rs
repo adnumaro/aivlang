@@ -181,11 +181,16 @@ pub fn parse_aiv_module(
     parse_module_with_grouping(path, src, warnings, true)
 }
 
+/// The module and the function that put one list before another. The Aiv frontend imports the
+/// module where a list has something after a spread.
+pub const JOIN: (&str, &str) = ("$list", "join");
+
 /// Parse tokens supplied by the Aiv equation frontend. The frontend keeps the
 /// original byte coordinates and handles lexical errors before calling here.
 pub fn parse_aiv_tokens(tokens: Vec<Spanned>) -> Result<Parsed, ParseError> {
     let mut parser = Parser::new(tokens.into_iter().map(Ok));
     parser.allow_grouping = true;
+    parser.join_lists = true;
     let mut parsed = parser.parse_module()?;
     parsed.extra = parser.extra;
     Ok(parsed)
@@ -253,6 +258,33 @@ pub fn parse_const_value(src: &str) -> Result<UntypedConstant, ParseError> {
     }
 }
 
+/// The call that puts `list` before `rest`. No source has a function in this place.
+fn joined(list: UntypedExpr, rest: UntypedExpr) -> UntypedExpr {
+    let location = list.location();
+    let point = SrcSpan::new(location.start, location.start);
+    let argument = |value: UntypedExpr| CallArg {
+        label: None,
+        location: value.location(),
+        value,
+        implicit: None,
+    };
+    let (module, function) = JOIN;
+    UntypedExpr::Call {
+        location,
+        fun: Box::new(UntypedExpr::FieldAccess {
+            location: point,
+            label_location: point,
+            label: function.into(),
+            container: Box::new(UntypedExpr::Var {
+                location: point,
+                name: module.into(),
+            }),
+        }),
+        arguments: vec![argument(list), argument(rest)],
+        open_parenthesis: location.start,
+    }
+}
+
 //
 // Parser
 //
@@ -260,6 +292,8 @@ pub fn parse_const_value(src: &str) -> Result<UntypedConstant, ParseError> {
 pub struct Parser<T: Iterator<Item = LexResult>> {
     tokens: T,
     allow_grouping: bool,
+    /// Whether a list can have elements after a spread, and several spreads.
+    join_lists: bool,
     lex_errors: Vec<LexicalError>,
     warnings: Vec<DeprecatedSyntaxWarning>,
     token0: Option<Spanned>,
@@ -276,6 +310,7 @@ where
         let mut parser = Parser {
             tokens: input,
             allow_grouping: false,
+            join_lists: false,
             lex_errors: vec![],
             warnings: vec![],
             token0: None,
@@ -541,6 +576,77 @@ where
         Ok(())
     }
 
+    /// The rest of `[a, ..xs, b, ..ys]`. What follows a spread is a list of its own, and the
+    /// elements of the spread go before it. So only the lists before the last part are copied.
+    fn parse_joined_list(&mut self, start: u32) -> Result<UntypedExpr, ParseError> {
+        // Each spread with the elements in front of it.
+        let mut spreads = Vec::new();
+        let mut elements = Vec::new();
+        loop {
+            if let Some((start, end)) = self.maybe_one(&Token::DotDot) {
+                let Some(list) = self.parse_expression()? else {
+                    // The third dot of `...xs` is the mistake, and no list is missing.
+                    if !matches!(self.token0, Some((_, Token::RightSquare | Token::Comma, _))) {
+                        return self
+                            .next_token_unexpected(vec![Token::RightSquare.to_string().into()]);
+                    }
+                    let dots = SrcSpan { start, end };
+                    return parse_error(ParseErrorType::ListSpreadWithoutTail, dots);
+                };
+                spreads.push((std::mem::take(&mut elements), list));
+            } else if let Some(element) = self.parse_expression()? {
+                elements.push(element);
+            } else {
+                break;
+            }
+            if self.maybe_one(&Token::Comma).is_none() {
+                break;
+            }
+            if let Some((start, end)) = self.maybe_one(&Token::Comma) {
+                return parse_error(ParseErrorType::ExtraSeparator, SrcSpan { start, end });
+            }
+        }
+        let (_, end) = self.expect_one(&Token::RightSquare)?;
+        let whole = SrcSpan { start, end };
+        if spreads.is_empty() {
+            return Ok(UntypedExpr::List {
+                location: whole,
+                elements,
+                tail: None,
+            });
+        }
+        if let ([(before, _)], []) = (spreads.as_slice(), elements.as_slice())
+            && before.is_empty()
+        {
+            return parse_error(ParseErrorType::ListSpreadWithoutElements, whole);
+        }
+        // A part of the list, which has no brackets of its own.
+        let part = |elements: Vec<UntypedExpr>, tail: Option<UntypedExpr>| {
+            let last = tail.as_ref().or(elements.last()).expect("an element");
+            UntypedExpr::List {
+                location: SrcSpan::new(elements[0].location().start, last.location().end),
+                elements,
+                tail: tail.map(Box::new),
+            }
+        };
+        let mut rest = (!elements.is_empty()).then(|| part(elements, None));
+        for (before, list) in spreads.into_iter().rev() {
+            let joined = match rest {
+                None => list,
+                Some(rest) => joined(list, rest),
+            };
+            rest = Some(match before.is_empty() {
+                true => joined,
+                false => part(before, Some(joined)),
+            });
+        }
+        let mut list = rest.expect("a list has a spread");
+        if let UntypedExpr::List { location, .. } | UntypedExpr::Call { location, .. } = &mut list {
+            *location = whole;
+        }
+        Ok(list)
+    }
+
     // examples:
     //   1
     //   "one"
@@ -658,6 +764,11 @@ where
                     location: SrcSpan { start, end },
                     elements,
                 }
+            }
+
+            Some((start, Token::LeftSquare, _)) if self.join_lists => {
+                self.advance();
+                self.parse_joined_list(start)?
             }
 
             // list
@@ -1648,6 +1759,15 @@ where
                         self.advance();
                         let tail = self.parse_pattern(position)?;
                         if self.maybe_one(&Token::Comma).is_some() {
+                            // `[..a, ..b]`, which a list that joins others can have.
+                            if self.join_lists
+                                && let Some((_, end)) = self.maybe_one(&Token::DotDot)
+                            {
+                                return parse_error(
+                                    ParseErrorType::ListPatternSpreadFollowedByElements,
+                                    SrcSpan::new(dot_dot_start, end),
+                                );
+                            }
                             // See if there's a list of items after the tail,
                             // like `[..wibble, wobble, wabble]`
                             let elements = self.series_of(

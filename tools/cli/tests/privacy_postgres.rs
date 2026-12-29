@@ -2,6 +2,7 @@
 //! A protected reply resolves its value from PostgreSQL, never from the caller.
 #![cfg(unix)]
 
+mod projects;
 use postgres::{Client, NoTls};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -88,14 +89,11 @@ impl Fixture {
         fs::create_dir_all(root.join("src")).unwrap();
         fs::write(
             root.join("src/main.aivl"),
-            "main viewer:privacy.Principal email:privacy.Email = privacy.reply(viewer,email)\n",
+            "main viewer email = privacy.reply(viewer,email)\n",
         )
         .unwrap();
-        fs::write(
-            root.join("aiv.toml"),
-            format!(
-                r#"edition = 3
-entry = "main"
+        projects::modules(&root, &format!(
+                r#"entry = "main"
 [modules.main]
 exports = ["main"]
 imports = ["aiv/privacy"]
@@ -106,9 +104,7 @@ key_env = "AIV_SECRET"
 [postgres]
 role = "{role}"
 "#
-            ),
-        )
-        .unwrap();
+            ));
         let alice = random_hex();
         let bob = random_hex();
         let tokens = json!({ (digest(&alice)): "alice", (digest(&bob)): "bob" });
@@ -160,6 +156,7 @@ role = "{role}"
             .arg(self.dir.path().join("project"))
             .env("ERL_FLAGS", "+S 1:1 +A 1")
             .env("AIV_SECRET", &self.key)
+            .env("AIV_PRIVATE_TERMS", "none")
             .env_remove("AIV_TEST_DATABASE_URL")
             .env_remove("AIV_ADMIN_DATABASE_URL")
             .env_remove("AIV_DATABASE_URL")
@@ -398,16 +395,12 @@ fn protected_history_survives_rotation_with_the_same_owner_and_read_only_login()
     let previous = app.dir.path().join("previous.toml");
     let old = fs::read_to_string(&path).unwrap();
     fs::write(&previous, old.replace("AIV_SECRET", "AIV_PREVIOUS_SECRET")).unwrap();
-    fs::write(
-        &path,
-        old.replace("aes-256-gcm", "chacha20-poly1305")
-            .replace("v1", "v2"),
-    )
-    .unwrap();
+    fs::write(&path, old.replace("v1", "v2")).unwrap();
     let old_key = std::mem::replace(&mut app.key, random_hex());
     app.execute(app.pg("migrate").arg("--import-v1"), "", false);
     let migration = app.execute(
         app.pg("migrate")
+            .arg("--leaked")
             .arg("--from")
             .arg(&previous)
             .env("AIV_PREVIOUS_SECRET", &old_key),
@@ -416,7 +409,8 @@ fn protected_history_survives_rotation_with_the_same_owner_and_read_only_login()
     );
     let reply: Value = serde_json::from_slice(&migration.stdout).unwrap();
     assert_eq!(reply["rows"], 1);
-    assert_eq!(reply["cipher"], "chacha20-poly1305");
+    assert_eq!(reply["key_id"], "v2");
+    assert!(reply["note"].as_str().unwrap().starts_with("Every record has new keys"));
     assert!(!String::from_utf8_lossy(&migration.stdout).contains(&old_key));
     app.execute(app.pg("run").env("AIV_SECRET", old_key), "", false);
     app.provision(&first, 1);
@@ -532,7 +526,7 @@ fn protected_requests_check_the_operator_file_and_honor_revocation_and_denial() 
     // Bob still has a valid token and a stored address. His Aiv rule may deny release.
     fs::write(
         app.dir.path().join("project/src/main.aivl"),
-        "main viewer:privacy.Principal email:privacy.Email = privacy.deny()\n",
+        "main viewer Principal email Email = privacy.deny\n",
     )
     .unwrap();
     let out = app.execute(&mut app.pg("run"), &format!("{after}\n"), true);
@@ -540,7 +534,7 @@ fn protected_requests_check_the_operator_file_and_honor_revocation_and_denial() 
 }
 
 #[test]
-#[ignore = "timing only, requires AIV_TEST_DATABASE_URL and the BEAM driver"]
+#[ignore = "timing only, requires AIV_TEST_DATABASE_URL and OTP"]
 fn postgres_privacy_measurement() {
     const WARMUP: usize = 32;
     const SAMPLES: usize = 512;

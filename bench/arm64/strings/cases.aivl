@@ -1,0 +1,23 @@
+join left right = left <> right
+
+rows =
+  composed = "é"
+  decomposed = "é"
+  boundary = join("e","\u{301}")
+  emoji = join("👩","\u{200d}💻")
+  jamo = join("\u{1100}","\u{1161}")
+  unaligned = join("1234567",join("\u{0}🌍abcd",""))
+  keys = json.obj([#(composed,json.str("first")),#(decomposed,json.str("second"))])
+  !same(unaligned) -> []
+  composed == decomposed || boundary != decomposed -> []
+  json.text(json.get(keys,composed),"") != "first" || json.text(json.get(keys,boundary),"") != "second" -> []
+  json.split(decomposed,composed) != [decomposed] -> []
+  !sizes(composed,1,1) || !sizes(decomposed,2,2) || !sizes(emoji,3,5) -> []
+  _ -> [composed,decomposed,boundary,"東京","😀",emoji,jamo,unaligned,"\u{fffd}","\u{10ffff}"]
+
+sizes text scalars units = json.size(json.str(text)) == scalars && json.utf16(text) == units
+
+
+same text = case text
+  "1234567\u{0}🌍abcd" -> True
+  _ -> False

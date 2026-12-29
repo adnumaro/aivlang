@@ -1,6 +1,7 @@
 #![cfg(feature = "server")]
 //! Import the exact dev.12 wire representation in a separate disposable database.
 //! This probe never replaces tables in the database named by the caller.
+mod projects;
 use postgres::{Client, NoTls};
 use serde_json::{Value, json};
 use std::{
@@ -81,11 +82,7 @@ fn legacy_import_is_atomic_preserves_receipts_and_retires_plaintext() {
     }
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
-    fs::write(
-        dir.path().join("aiv.toml"),
-        include_str!("../../../examples/reservation/aiv.toml").replace("aiv_reservation", &role),
-    )
-    .unwrap();
+    projects::modules(&dir.path(), &include_str!("projects/reservation.toml").replace("aiv_reservation", &role));
     fs::write(
         dir.path().join("src/main.aivl"),
         include_str!("../../../examples/reservation/src/main.aivl"),
@@ -96,6 +93,7 @@ fn legacy_import_is_atomic_preserves_receipts_and_retires_plaintext() {
         c.arg(cmd)
             .arg(dir.path())
             .env("AIV_SECRET", KEY)
+            .env("AIV_PRIVATE_TERMS", "none")
             .env("ERL_FLAGS", "+S 1")
             .env_remove("AIV_TEST_DATABASE_URL")
             .env_remove("AIV_ADMIN_DATABASE_URL")

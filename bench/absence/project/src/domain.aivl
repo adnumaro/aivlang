@@ -1,3 +1,0 @@
-pub type Reading { Reading(value: Int, tick: Int, trusted: Bool) }
-pub type Baseline { Baseline(value: Int, tick: Int, trusted: Bool) }
-pub type Limits { Limits(band: Int, max_age: Int) }

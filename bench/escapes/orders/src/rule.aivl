@@ -1,0 +1,7 @@
+fits order Order = square(total(order.units, 0)) <= 100
+
+square n = n * n
+
+total units sum = case units
+  [] -> sum
+  [n, ..rest] -> total(rest, sum + n)

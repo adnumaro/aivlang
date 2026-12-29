@@ -47,12 +47,12 @@ pub(crate) fn validate(app: &Checked, policy: &str) -> Result<Vec<Value>, Diagno
     {
         if app.mode != Entry::Console
             || !app.canonical
-            || app.gate.is_some()
+            || app.guarded()
             || !ADAPTERS.iter().any(|a| a.module == name)
         {
             return Err(Diagnostic::project(
                 "X105",
-                "Only approved external adapters in edition 4 console programs are supported.",
+                "Only approved external adapters in console programs are supported.",
             ));
         }
         if app
@@ -146,7 +146,6 @@ mod tests {
 
     fn checked(module: &str) -> Checked {
         let config = r#"
-edition = 4
 entry = "main"
 [external]
 policy = "skip"
@@ -161,7 +160,7 @@ grants = ["External"]
             ("main".into(), "main = 0\n".into()),
             ("api".into(), module.into()),
         ]);
-        crate::project::check_config(config, &mut sources).unwrap()
+        crate::project::check_config(config, &mut sources, &Default::default()).unwrap()
     }
 
     #[test]

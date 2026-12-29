@@ -1,5 +1,0 @@
-pub type Stock { Stock(name: String, units: Int, cost: Int) }
-pub type StockView { StockView(units: Int) }
-pub type Issue { Issue(field: String) }
-pub type QuoteRequest { QuoteRequest(amount: Int) }
-pub type QuoteReply { QuoteReply(available: Bool, left: Int) }

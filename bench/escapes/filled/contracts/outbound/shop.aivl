@@ -1,0 +1,5 @@
+Found(parts List(Part), datum Datum)
+Part(id String, label String, state Result(State, Nil))
+State = Open
+Datum = Note(text String)
+FindInput(key String)

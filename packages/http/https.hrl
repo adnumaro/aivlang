@@ -1,23 +1,33 @@
-%% Only a guarded [web] escript links this listener. Read private deployment
-%% inputs once, after PostgreSQL and the identity directory have opened.
+%% The host of a web service or of pages links this listener. Read private deployment
+%% inputs once, after everything else has opened.
 -include_lib("public_key/include/public_key.hrl").
 
 https_listener(File) ->
-    fun(Port, Options, {guarded, {_, Uid}, _, _}) ->
+    fun(Port, Options, State) ->
         process_flag(sensitive, true),
         try
+            %% With a directory the host has asked for its user before.
+            Uid = case State of {guarded, {_, Own}, _, _} -> Own; _ -> effective_uid() end,
             {ok, _} = application:ensure_all_started(ssl),
-            {Bind, Host, Credentials} = https_config(File, Uid),
-            {ok, L} = ssl:listen(Port, [
-                {ip, Bind}, {versions, ['tlsv1.3']}, {certs_keys, [Credentials]},
-                {log_level, none} | Options
-            ]),
-            {ok, {Bind, Actual}} = ssl:sockname(L),
-            Authority = case Actual of
-                443 -> Host;
-                _ -> <<Host/binary, ":", (integer_to_binary(Actual))/binary>>
-            end,
-            {{ssl, L}, <<"https://">>, Authority}
+            case https_config(File, Uid) of
+                %% A proxy on this machine has the certificate, and passes the name on that
+                %% people use. Nobody else can reach a listener without one.
+                {proxy, Host} ->
+                    true = Port > 0,
+                    {ok, L} = gen_tcp:listen(Port, [{ip, {127,0,0,1}} | Options]),
+                    {{gen_tcp, L}, <<"https://">>, Host};
+                {Bind, Host, Credentials} ->
+                    {ok, L} = ssl:listen(Port, [
+                        {ip, Bind}, {versions, ['tlsv1.3']}, {certs_keys, [Credentials]},
+                        {log_level, none} | Options
+                    ]),
+                    {ok, {Bind, Actual}} = ssl:sockname(L),
+                    Authority = case Actual of
+                        443 -> Host;
+                        _ -> <<Host/binary, ":", (integer_to_binary(Actual))/binary>>
+                    end,
+                    {{ssl, L}, <<"https://">>, Authority}
+            end
         catch _:_ ->
             %% OTP errors can contain private paths, options or decoded keys.
             io:format(standard_error, "Aiv HTTPS unavailable. Check the private deployment file, certificate, key and binding.~n", []),
@@ -27,7 +37,12 @@ https_listener(File) ->
 
 https_config(File, Uid) ->
     absolute = filename:pathtype(File),
-    Config = decode(snapshot({File, Uid})),
+    case decode(snapshot({File, Uid})) of
+        #{<<"host">> := Host} = Only when map_size(Only) =:= 1 -> _ = https_host(Host), {proxy, Host};
+        Config -> https_config(Config, Uid, certificate)
+    end.
+
+https_config(Config, Uid, certificate) ->
     #{<<"host">> := Host, <<"cert_file">> := CertFile, <<"key_file">> := KeyFile} =
         Required = maps:remove(<<"bind">>, Config),
     3 = map_size(Required),

@@ -1,1 +1,0 @@
-main r = #{id:r@id,n:r@n(0)}

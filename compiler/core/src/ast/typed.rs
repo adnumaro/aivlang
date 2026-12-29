@@ -234,7 +234,194 @@ pub enum TypedExpr {
     },
 }
 
+/// A row of a decision as it arrives from the frontend: the condition, the
+/// clause that holds its result and the clause that holds what follows.
+///
+/// The source `x == 0 -> "zero"` is `case x == 0 { True -> "zero"  False -> ... }`,
+/// and the next row is what the False clause holds. So the rows of a decision
+/// are one case inside another, and a generator that wants them side by side
+/// follows them with this function.
+pub fn decision_row<'a>(
+    subjects: &'a [TypedExpr],
+    clauses: &'a [TypedClause],
+) -> Option<(&'a TypedExpr, &'a TypedClause, &'a TypedClause)> {
+    let ([subject], [yes, no]) = (subjects, clauses) else {
+        return None;
+    };
+    let is = |clause: &TypedClause, constructor: &str| {
+        clause.guard.is_none()
+            && clause.alternative_patterns.is_empty()
+            && matches!(
+                clause.pattern.as_slice(),
+                [Pattern::Constructor { name, .. }] if name == constructor
+            )
+    };
+    (subject.type_().is_bool() && is(yes, "True") && is(no, "False")).then_some((
+        subject.grouped(),
+        yes,
+        no,
+    ))
+}
+
+/// Rows that compare one local value with distinct literals, and the clause
+/// that holds what happens when none of them is equal.
+#[derive(Debug)]
+pub struct LookupTable<'a> {
+    pub value: &'a TypedExpr,
+    pub rows: Vec<(&'a TypedExpr, &'a TypedClause)>,
+    pub otherwise: &'a TypedClause,
+}
+
+/// The rows of a decision that a generator can write side by side.
+#[derive(Debug)]
+pub enum DecisionRows<'a> {
+    /// A generator can look the value up instead of comparing it row by row.
+    Table(LookupTable<'a>),
+    /// Rows with any condition, up to where a table begins or the rows end.
+    Conditions {
+        rows: Vec<(&'a TypedExpr, &'a TypedClause)>,
+        otherwise: &'a TypedClause,
+    },
+}
+
+/// The table that begins with this case, if two rows or more make one.
+pub fn lookup_table<'a>(
+    subjects: &'a [TypedExpr],
+    clauses: &'a [TypedClause],
+) -> Option<LookupTable<'a>> {
+    let (value, mut literal, mut yes, mut otherwise) = lookup_row(decision_row(subjects, clauses))?;
+    let mut rows = Vec::new();
+    // A literal that returns can never be equal first, and the Erlang
+    // compiler would warn about its clause. The table ends before it.
+    let mut seen = HashSet::new();
+    loop {
+        let _ = seen.insert(literal_key(literal));
+        rows.push((literal, yes));
+        match lookup_row(otherwise.then.next_decision_row()) {
+            Some((next, next_literal, next_yes, next_no))
+                if local_variable(next) == local_variable(value)
+                    && !seen.contains(&literal_key(next_literal)) =>
+            {
+                (literal, yes, otherwise) = (next_literal, next_yes, next_no);
+            }
+            _ => break,
+        }
+    }
+    (rows.len() > 1).then_some(LookupTable {
+        value,
+        rows,
+        otherwise,
+    })
+}
+
+/// The rows that begin with this case, if there are two or more.
+pub fn decision_rows<'a>(
+    subjects: &'a [TypedExpr],
+    clauses: &'a [TypedClause],
+) -> Option<DecisionRows<'a>> {
+    if let Some(table) = lookup_table(subjects, clauses) {
+        return Some(DecisionRows::Table(table));
+    }
+    let (mut condition, mut yes, mut otherwise) = decision_row(subjects, clauses)?;
+    // One row alone is an ordinary case on a Boolean.
+    let _ = otherwise.then.next_decision_row()?;
+    let mut rows = Vec::new();
+    loop {
+        rows.push((condition, yes));
+        let TypedExpr::Case {
+            subjects, clauses, ..
+        } = otherwise.then.grouped()
+        else {
+            break;
+        };
+        // Looking only at the two rows that would begin a table keeps this
+        // loop from reading the rest of the rows once per row.
+        let table_begins = match lookup_row(decision_row(subjects, clauses)) {
+            Some((value, literal, _, no)) => matches!(
+                lookup_row(no.then.next_decision_row()),
+                Some((next, next_literal, ..))
+                    if local_variable(next) == local_variable(value)
+                        && literal_key(next_literal) != literal_key(literal)
+            ),
+            None => false,
+        };
+        match decision_row(subjects, clauses) {
+            Some(row) if !table_begins => (condition, yes, otherwise) = row,
+            _ => break,
+        }
+    }
+    Some(DecisionRows::Conditions { rows, otherwise })
+}
+
+/// A row that compares a local value with a literal.
+fn lookup_row<'a>(
+    row: Option<(&'a TypedExpr, &'a TypedClause, &'a TypedClause)>,
+) -> Option<(
+    &'a TypedExpr,
+    &'a TypedExpr,
+    &'a TypedClause,
+    &'a TypedClause,
+)> {
+    let (condition, yes, no) = row?;
+    let TypedExpr::BinOp {
+        operator: BinOp::Eq,
+        left,
+        right,
+        ..
+    } = condition
+    else {
+        return None;
+    };
+    let (value, literal) = (left.grouped(), right.grouped());
+    (local_variable(value).is_some()
+        && matches!(literal, TypedExpr::Int { .. } | TypedExpr::String { .. }))
+    .then_some((value, literal, yes, no))
+}
+
+fn local_variable(expression: &TypedExpr) -> Option<&EcoString> {
+    match expression {
+        TypedExpr::Var {
+            name,
+            constructor:
+                ValueConstructor {
+                    variant: ValueConstructorVariant::LocalVariable { .. },
+                    ..
+                },
+            ..
+        } => Some(name),
+        _ => None,
+    }
+}
+
+fn literal_key(literal: &TypedExpr) -> (Option<&BigInt>, Option<&EcoString>) {
+    match literal {
+        TypedExpr::Int { int_value, .. } => (Some(int_value), None),
+        TypedExpr::String { value, .. } => (None, Some(value)),
+        _ => (None, None),
+    }
+}
+
 impl TypedExpr {
+    /// The expression inside the parentheses that group it.
+    pub fn grouped(&self) -> &Self {
+        match self {
+            TypedExpr::Block { statements, .. } => match statements.as_slice() {
+                [Statement::Expression(inner)] => inner.grouped(),
+                _ => self,
+            },
+            _ => self,
+        }
+    }
+
+    /// The next row of a decision, when a clause of a row holds one.
+    pub fn next_decision_row(&self) -> Option<(&Self, &TypedClause, &TypedClause)> {
+        match self.grouped() {
+            TypedExpr::Case {
+                subjects, clauses, ..
+            } => decision_row(subjects, clauses),
+            _ => None,
+        }
+    }
     pub fn is_println(&self) -> bool {
         let fun = if let TypedExpr::Call { fun, arguments, .. } = self
             && arguments.len() == 1

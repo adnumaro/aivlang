@@ -1,0 +1,3 @@
+[{"operation": "project.create", "cases": [
+  {"name": "one tag on OTP, two tags on ARM64", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "t", "effort": 3}}, "expect": null}
+]}]

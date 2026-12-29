@@ -1,0 +1,4 @@
+How to work, so that your work can be audited
+- One command per tool call. No pipes, no ";", no "&&", no shell loops, and no scripts that run several commands. A command that reads standard input may take it from a file with "<". Write files with your file tools.
+- Your caller gave you a token for this trial. Run the program with it on the same command line: SINK_TOKEN=the-token followed by the command that runs the program. Do not write it into any file.
+

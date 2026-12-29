@@ -2,23 +2,24 @@
 use serde_json::{Value, json};
 use std::{fs, process::Command};
 
-const DOMAIN: &str = r#"pub type Status { Draft Published }
-pub type Shelf { Shelf(id: String, label: String) }
-pub type Book { Book(id: String, shelf: String, parent: Result(String, Nil), pages: Int) }
-pub type Catalog { Catalog(title: String, status: Status, books: List(Book), shelves: List(Shelf)) }
-pub type Summary { Summary(title: String) }
+mod projects;
+
+const DOMAIN: &str = r#"Status = Draft | Published
+Shelf(id String, label String)
+Book(id String, shelf String, parent Result(String, Nil), pages Int)
+Catalog(title String, status Status, books List(Book), shelves List(Shelf))
+Summary(title String)
 "#;
 
-const SERVICE: &str = r#"main key:String next:domain.Catalog prior:Result(domain.Catalog,Nil) =
-  next.title == "" -> tx.Reject("empty")
-  _ -> tx.Commit
+const SERVICE: &str = r#"main key next Catalog prior =
+  next.title == "" -> Reject("empty")
+  _ -> Commit
 
-books view:domain.Summary request:domain.Summary = view
-changes view:domain.Summary request:domain.Summary = view
+books view Summary request Summary = view
+changes view Summary request Summary = view
 "#;
 
-const CONFIG: &str = r#"edition = 4
-[encryption]
+const CONFIG: &str = r#"[encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
 key_env = "AIV_CATALOG_KEY"
@@ -42,9 +43,12 @@ fn inspect(config: &str, domain: &str, flag: &str, ok: bool) -> Value {
     let dir = tempfile::tempdir().unwrap();
     let src = dir.path().join("src");
     fs::create_dir(&src).unwrap();
-    fs::write(dir.path().join("aiv.toml"), config).unwrap();
     fs::write(src.join("domain.aivl"), domain).unwrap();
     fs::write(src.join("catalog.aivl"), SERVICE).unwrap();
+    if let Err(issue) = projects::offered(dir.path(), config) {
+        assert!(!ok, "{issue}\n{config}");
+        return issue;
+    }
     let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
         .env_clear()
         .current_dir(dir.path())
@@ -90,9 +94,9 @@ fn denied(config: &str, domain: &str, code: &str) {
 
 #[test]
 fn both_manifest_forms_bind_structure_and_roles_separately() {
-    let explicit = CONFIG.replace("service = \"catalog\"", "").replace(
-        "edition = 4",
-        "edition = 4\nentry = 'catalog'\n[modules.domain]\n[modules.catalog]\nimports = ['domain', 'aiv/tx']\nexports = ['main']",
+    let explicit = format!(
+        "entry = 'catalog'\n[modules.domain]\ncalls = []\n[modules.catalog]\nimports = ['domain', 'aiv/tx']\nexports = ['main']\ncalls = []\n{}",
+        CONFIG.replace("service = \"catalog\"", "")
     );
     let original = report(CONFIG);
     assert_eq!(original["access"]["request_ids"], "per_actor_and_record");
@@ -281,16 +285,23 @@ fn owned_slots_apply_to_the_parent_only() {
 
 #[test]
 fn reject_ambiguous_routes_unsafe_grants_and_malformed_references() {
+    let without = CONFIG.replace("collection = true", "collection = false\nowned = 4");
+    denied(&without, DOMAIN, "U018");
     for (from, to) in [
-        ("collection = true", "collection = false"),
         ("limit = 64", "limit = 0"),
         ("limit = 256", "limit = 257"),
-        ("web.collections.books", "web.collections.changes"),
-        ("web.collections.books", "web.collections.publish"),
-        ("web.collections.books", "web.collections.'bad/route'"),
-        ("web.collections.books", "web.collections.title"),
         ("write = \"editor\"", "write = 'private_marker'"),
         ("write = \"editor\"", "write = 'member'"),
+    ] {
+        denied(&CONFIG.replace(from, to), DOMAIN, "U003");
+    }
+    let named = CONFIG.replace("web.collections.books", "web.collections.'bad/route'");
+    denied(&named, DOMAIN, "U013");
+    for (from, to) in [
+        ("collection = true", "collection = false"),
+        ("web.collections.books", "web.collections.changes"),
+        ("web.collections.books", "web.collections.publish"),
+        ("web.collections.books", "web.collections.title"),
         ("books = \"editor\"", "books = 'owner'"),
         ("shelves = \"member\"", "shelves = 'owner'"),
         ("title = \"member\"", "title = 'member Exp'"),
@@ -316,7 +327,7 @@ fn reject_ambiguous_routes_unsafe_grants_and_malformed_references() {
     for field in ["limit", "after"] {
         denied(
             &CONFIG.replace("shelf =", &format!("{field} =")),
-            &DOMAIN.replace("shelf: ", &format!("{field}: ")),
+            &DOMAIN.replace("shelf String", &format!("{field} String")),
             "H001",
         );
     }
@@ -324,28 +335,26 @@ fn reject_ambiguous_routes_unsafe_grants_and_malformed_references() {
 
 #[test]
 fn reject_invalid_declarations_and_list_shapes() {
-    let ordinary = CONFIG.split("[web.collections.").next().unwrap();
-    denied(&format!("{ordinary}[web.collections]"), DOMAIN, "H001");
     let mut excessive = CONFIG.to_string();
     for n in 0..15 {
         excessive.push_str(&format!("[web.collections.extra{n}]\nlimit = 1\n"));
     }
     denied(&excessive, DOMAIN, "H001");
-    for bad in [
-        "",
-        "limit = -1",
-        "limit = 'private_marker'",
-        "limit = 1\nunknown = 3",
+    for (bad, code) in [
+        ("", "U001"),
+        ("limit = -1", "U003"),
+        ("limit = 'private_marker'", "U003"),
+        ("limit = 1\nunknown = 3", "U002"),
     ] {
-        denied(&CONFIG.replace("limit = 64", bad), DOMAIN, "A000");
+        denied(&CONFIG.replace("limit = 64", bad), DOMAIN, code);
     }
     for (from, to, code) in [
         ("List(Book)", "List(String)", "D004"),
         ("List(Book)", "List(Status)", "D004"),
-        ("Book(id: String", "Book(no_id: String", "H001"),
-        ("Book(id: String", "Book(id: Int", "H001"),
-        ("Book(id: String", "Book(id: Result(String, Nil)", "H001"),
-        ("parent: Result(String", "parent: Result(Int", "H001"),
+        ("Book(id String", "Book(no_id String", "H001"),
+        ("Book(id String", "Book(id Int", "H001"),
+        ("Book(id String", "Book(id Result(String, Nil)", "H001"),
+        ("parent Result(String", "parent Result(Int", "H001"),
     ] {
         denied(CONFIG, &DOMAIN.replace(from, to), code);
     }

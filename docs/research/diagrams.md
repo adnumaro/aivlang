@@ -35,8 +35,8 @@ The [worked policy](reference.md#generate-a-finite-decision) resolves twelve com
 ### Start a local service
 
 ```diagram
-Project | aivk new with --web or --records creates the edition 4 domain, operation and manifest
-Preparation | aivk prepare verifies the local driver or installs it from the embedded lockfile
+Project | aivk new with --web or --records creates the domain, operation and manifest
+Preparation | aivk prepare selects the server Kit with its embedded PostgreSQL client
 Compiler | aivk dev checks the source, derives codecs and compiles one BEAM program
 Development database | The Kit provisions separate logins on disposable loopback PostgreSQL
 Access | A deployment login activates the private directory. The service login checks the installed policy
@@ -49,11 +49,11 @@ The [development controller](../../tools/cli/src/dev.rs) keeps the deployment lo
 ### Compiler pipeline
 
 ```diagram
-Edition 4 | Enforce one source grammar per project and resolve ordered parameter contracts
+Source rules | Enforce the single syntax of Aiv and resolve ordered parameter contracts
 Chain | Feed all inputs to the first stage. Each later stage takes the result first and any fixed arguments next.
 Transaction entry | Derive the key and prior types from the host contract and the declared proposal type
 Compiler core | Parse, infer and resolve nominal records, tags and function signatures
-Resolved calls | Check labels and primitive identity after inference. Keep compiler-owned effects behind sigils
+Resolved calls | Check labels and primitive identity after inference. Keep compiler-owned effects behind print and trace
 Project checker | Enforce allowed imports, calls, transitive effects and mandatory result handling
 Optional checks | Verify protocol use, privacy, typed vote and field disclosure
 Runtime generation | Emit BEAM modules and record when a string guard needs the alias correction

@@ -1,5 +1,7 @@
 # Low-effort delivery trial
 
+The programs and prompts of this trial use an older syntax and left the tree. Read or replay them at the tag [v0.3.0-dev.3](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/luna), with the Kit of that tag.
+
 Run `just aiv-check` with Rust, Erlang/OTP, Go and uv installed. The replay uses Python 3.13 and tiktoken 0.14.0. It runs the saved submissions locally. Read [the study](../../docs/research/luna.md) for admission rules and limits. [results.json](results.json) contains individual source counts, input hashes, pass state, first failure and cumulative recorded tokens. Source and prompt artifacts are stored as text. The replay builds each submission in a temporary directory. Inspect submissions before running untrusted changes. A temporary directory is not an execution sandbox.
 
 Each group has three GPT-5.6 Luna contexts at low reasoning effort. No parent conversation was supplied. The author sees `spec.txt`, a blank line and the corresponding reference. Aiv A uses `first.txt`, Aiv B uses `guided.txt` and Aiv C uses `current.txt`. The two remaining arms use `python.txt` and `go.txt`. Changes use `change.txt`. The directory names are aiv, guided, current, python and go with a numeric suffix. The original command templates below use DIR in place of the local directory. These wrappers and tool reads do not enter the reported token totals.

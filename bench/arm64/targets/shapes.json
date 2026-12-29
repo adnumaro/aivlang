@@ -1,0 +1,7 @@
+[{"operation": "project.create", "cases": [
+  {"name": "every shape", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "Dr\"a\\ft\n{x} é", "effort": 9223372036854775807, "tags": ["a", "b"], "status": "Sent"}}, "expect": null},
+  {"name": "refused", "actor": "ana", "given": {"context": {"now": 100}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "D", "effort": 0, "tags": [], "status": "Draft"}}, "expect": null}
+]},
+{"operation": "project.edit", "cases": [
+  {"name": "old record as input", "actor": "ana", "author": "ana", "given": {"context": {"now": 1}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "old": {"title": "A", "approved": false, "effort": -9223372036854775808, "tags": ["x"], "sizes": [1, -2, 0], "status": "Draft", "label": {"text": "t", "weight": 7}}, "input": {"title": "B", "effort": 1, "tags": [], "status": "Draft"}}, "expect": null}
+]}]

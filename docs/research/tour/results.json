@@ -1,0 +1,88 @@
+[
+  {
+    "id": "results",
+    "title": "Return and match a failure",
+    "intro": "A Result carries success or failure as data. The empty name returns an error code. Both paths lead to a print.",
+    "source": "main!Print = print(render(\"\") <> \" / \" <> render(\"Ada\"))\n\nrender input = case check(input)\n  Ok(name) -> f\"Hello $name\"\n  Error(code) -> f\"Error $code\"\n\ncheck name =\n  name == \"\" -> Error(\"missing\")\n  _ -> Ok(name)",
+    "output": "Error missing / Hello Ada",
+    "operations": [
+      {
+        "id": "new-error",
+        "title": "Construct a failure",
+        "canonical": "Error(\"missing\")",
+        "note": "Error is a constructor with one field. The field can be a code or any other value.",
+        "variants": [
+          {
+            "code": "~e\"missing\"",
+            "kind": "corrected",
+            "note": "The sigil of older releases."
+          },
+          {
+            "code": "Error \"missing\"",
+            "kind": "corrected",
+            "note": "A constructor holds its field in parentheses."
+          },
+          {
+            "code": "Err(\"missing\")",
+            "kind": "corrected",
+            "note": "The name of other languages."
+          },
+          {
+            "code": "Ok(\"missing\")",
+            "kind": "different",
+            "output": "Hello missing / Hello Ada",
+            "note": "Wrap the same string in a success value."
+          }
+        ]
+      },
+      {
+        "id": "match-error",
+        "title": "Match a failure",
+        "canonical": "Error(code)",
+        "note": "The pattern has the same form as the value. It binds the payload.",
+        "variants": [
+          {
+            "code": "Error( code )",
+            "kind": "spacing"
+          },
+          {
+            "code": "~e(code)",
+            "kind": "corrected",
+            "note": "The sigil of older releases, in a pattern."
+          },
+          {
+            "code": "Err(code)",
+            "kind": "corrected"
+          },
+          {
+            "code": "Error(code, _)",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      },
+      {
+        "id": "new-ok",
+        "title": "Construct a success",
+        "canonical": "_ -> Ok(name)",
+        "note": "The fallback returns the supplied name as a success.",
+        "variants": [
+          {
+            "code": "_ -> Ok( name )",
+            "kind": "spacing"
+          },
+          {
+            "code": "_ -> Ok(name,)",
+            "kind": "corrected"
+          },
+          {
+            "code": "_ -> name",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "The first row gives a Result, so this row does too."
+          }
+        ]
+      }
+    ]
+  }
+]

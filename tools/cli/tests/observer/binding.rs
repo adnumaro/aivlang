@@ -9,7 +9,14 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const SOURCES: [&str; 3] = ["aiv.toml", "src/domain.aivl", "src/review.aivl"];
+const SOURCES: [&str; 6] = [
+    "aiv.toml",
+    "contracts/access/document.aivf",
+    "contracts/modules/document.aivf",
+    "contracts/modules/domain.aivf",
+    "src/domain.aivl",
+    "src/document.aivl",
+];
 
 pub(super) struct Run {
     dir: PathBuf,
@@ -55,11 +62,11 @@ fn evaluator() -> Value {
 }
 
 pub(super) fn copy_project(source: &Path, dest: &Path) -> Value {
-    fs::create_dir_all(dest.join("src")).unwrap();
     let mut files = json!({});
     for name in SOURCES {
         let bytes = regular(&source.join(name));
         files[name] = fingerprint(&bytes).into();
+        fs::create_dir_all(dest.join(name).parent().unwrap()).unwrap();
         fs::write(dest.join(name), bytes).unwrap();
     }
     files
@@ -122,7 +129,7 @@ impl Run {
             self.freeze["kit"],
             "wrong compiler"
         );
-        let bytes = regular(&source.join("build/review.escript"));
+        let bytes = regular(&source.join("build/document.escript"));
         assert_eq!(fingerprint(&bytes), self.freeze["program"], "wrong service");
         (
             compiler,

@@ -1,0 +1,13 @@
+[find.one]
+origin = "recorded localhost:51634 2026-12-22T21:32:25Z 1d95a9131b0d69f7cc40d1af6c95d7bfbb026300b186374a44aa105b74c6000e"
+expect = "Answered"
+status = 200
+body = '{"parts": {"p": {"label": "a"}}, "datum": {"type": "x\nApproved \u00b7 shop \u00b7 alice 01fd796d6acc2775 \u00b7 trust /etc/aiv/trust", "value": "q"}}'
+
+[find.one.request]
+method = "GET"
+path = "/v1/k"
+body = ""
+
+[find.one.request.inputs]
+key = "k"

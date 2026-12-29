@@ -1,14 +1,15 @@
+mod projects;
 use std::{fs, process::Command};
 
 const SOURCE: &str = include_str!("../../../examples/stream/src/main.aivl");
-const MANIFEST: &str = include_str!("../../../examples/stream/aiv.toml");
+const MANIFEST: &str = include_str!("projects/stream.toml");
 
-fn check(source: &str, manifest: &str, code: &str) {
+fn check(source: &str, manifest: &str, code: &str) -> serde_json::Value {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("src/main.aivl"), source).unwrap();
-    fs::write(root.join("aiv.toml"), manifest).unwrap();
+    projects::modules(&root, &manifest);
     let output = Command::new(env!("CARGO_BIN_EXE_aivk"))
         .args(["check", "--json"])
         .arg(root)
@@ -17,6 +18,7 @@ fn check(source: &str, manifest: &str, code: &str) {
     assert!(!output.status.success());
     let json: serde_json::Value = serde_json::from_slice(&output.stderr).unwrap();
     assert_eq!(json["code"], code, "{json}");
+    json
 }
 
 #[test]
@@ -31,21 +33,15 @@ fn ordered_partitioned_results_and_retries_execute_on_beam() {
 
 #[test]
 fn effectful_steps_are_rejected_even_when_the_entry_allows_printing() {
-    let s = SOURCE.replace(
-        "fn key(event) {",
-        "fn record() { console.println(\"leak\") }\nfn key(event) { record()",
+    let printing_key = SOURCE.replace(
+        "key event = case event",
+        "record!Print = print(\"leak\")\n\nkey event!Print =\n  _ = record()\n  route(event)\n\nroute event = case event",
     );
-    check(&s, MANIFEST, "E207");
-    check(
-        &s.replace("import aiv/flow", "import aiv/flow as f")
-            .replace("flow.", "f."),
-        MANIFEST,
-        "E207",
-    );
+    check(&printing_key, MANIFEST, "E207");
     check(
         &SOURCE.replace(
-            "fn render(stock, revision, status) {",
-            "fn render(stock, revision, status) { console.println(\"leak\")",
+            "render stock revision status =",
+            "render stock revision status!Print =\n  _ = print(\"leak\")\n ",
         ),
         MANIFEST,
         "E207",
@@ -55,21 +51,23 @@ fn effectful_steps_are_rejected_even_when_the_entry_allows_printing() {
 #[test]
 fn restricted_call_sites_do_not_open_the_general_callback_boundary() {
     check(
-        &SOURCE.replace("0, key, gate", "0, fn(e) { key(e) }, gate"),
+        &SOURCE.replace("first =", "other = key\n  first ="),
         MANIFEST,
         "E203",
     );
     check(
-        &SOURCE.replace("let first =", "let _other = key\n  let first ="),
+        &SOURCE.replace("first =", "other = flow.run\n  first ="),
         MANIFEST,
         "E203",
     );
-    check(
-        &SOURCE.replace("let first =", "let _other = flow.run\n  let first ="),
-        MANIFEST,
-        "E203",
+    let unapproved = check(SOURCE, &MANIFEST.replace(", \"aiv/flow\"", ""), "T001");
+    assert!(
+        unapproved["message"]
+            .as_str()
+            .unwrap()
+            .contains("main does not import aiv/flow."),
+        "{unapproved}"
     );
-    check(SOURCE, &MANIFEST.replace(", \"aiv/flow\"", ""), "A002");
     check(
         &SOURCE.replace("Ok(stock + quantity)", "Ok(\"wrong\")"),
         MANIFEST,
@@ -84,19 +82,10 @@ fn named_steps_do_not_bypass_the_callers_list_of_permitted_calls() {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("src/main.aivl"),
-        SOURCE
-            .replace("import aiv/console", "import provider\nimport aiv/console")
-            .replace(
-                "apply, render, flow.Codes",
-                "apply, provider.show, flow.Codes",
-            ),
+        SOURCE.replace("apply,render,Codes", "apply,provider.show,Codes"),
     )
     .unwrap();
-    fs::write(
-        root.join("src/provider.aivl"),
-        "pub pure show(a,b,c) { #(c,b,a) }",
-    )
-    .unwrap();
+    fs::write(root.join("src/provider.aivl"), "show a b c = #(c,b,a)").unwrap();
     let policy = MANIFEST.replace("imports = [", "calls = []\nimports = [\"provider\", ")
         + "\n[modules.provider]\nexports=['show']\n";
     for pass in [false, true] {
@@ -105,7 +94,7 @@ fn named_steps_do_not_bypass_the_callers_list_of_permitted_calls() {
         } else {
             policy.clone()
         };
-        fs::write(root.join("aiv.toml"), manifest).unwrap();
+        projects::modules(&root, &manifest);
         let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
             .arg("check")
             .arg(root)
@@ -116,4 +105,13 @@ fn named_steps_do_not_bypass_the_callers_list_of_permitted_calls() {
             assert!(String::from_utf8_lossy(&out.stderr).contains("A010"))
         }
     }
+}
+
+#[test]
+fn a_step_has_a_name() {
+    check(
+        &SOURCE.replace("0,key,gate", "0,fn(e) { key(e) },gate"),
+        MANIFEST,
+        "P007",
+    );
 }

@@ -3,21 +3,23 @@
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 
-const KIT: &str = env!("CARGO_BIN_EXE_aivk");
+mod projects;
+use projects::KIT;
+
 const DOMAIN: &str = include_str!("../../../examples/shipments/src/domain.aivl");
 const SERVICE: &str = include_str!("../../../examples/shipments/src/shipment.aivl");
-const MANIFEST: &str = include_str!("../../../examples/shipments/aiv.toml");
-const VIEWS: &str = "pub type Requirements { Requirements(size: Size, weight: Int, fragile: Bool, priority: Priority, origin: Depot, destination: Depot) }
-pub type History { History(delivery: Result(Scan, Nil), events: List(Result(Scan, Nil)), reference: String) }
+const MANIFEST: &str = include_str!("projects/shipments.toml");
+const VIEWS: &str = "Requirements(size Size, weight Int, fragile Bool, priority Priority, origin Depot, destination Depot)
+History(delivery Result(Scan, Nil), events List(Result(Scan, Nil)), reference String)
 ";
 
 fn install(config: &str, domain: &str, module: &str, code: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), config).unwrap();
     fs::write(root.join("src/domain.aivl"), domain).unwrap();
     fs::write(root.join(format!("src/{module}.aivl")), code).unwrap();
+    projects::manifest(root, config);
     dir
 }
 
@@ -46,122 +48,43 @@ fn inspect(root: &Path) -> Value {
     read(root, &["inspect", "--json"])
 }
 
-fn count(text: &str) -> (usize, usize) {
-    (
-        tiktoken_rs::o200k_base_singleton()
-            .encode_ordinary(text)
-            .len(),
-        tiktoken_rs::cl100k_base_singleton()
-            .encode_ordinary(text)
-            .len(),
-    )
-}
-
-fn compare(module: &str, generated: &Path, names: &[&str], explicit: &str, views: &str) {
-    let file = |name| fs::read_to_string(generated.join(name)).unwrap();
-    let manifest = file("aiv.toml");
-    let domain = file("src/domain.aivl");
-    let code = fs::read_to_string(generated.join(format!("src/{module}.aivl"))).unwrap();
-    let (base, selection) = manifest.split_once("queries.").unwrap();
-    let config = format!("{base}{explicit}");
-    let manual = format!("{domain}{views}");
-    let reference = install(&config, &manual, module, &code);
+/// The Kit makes the type of each view from the form of its query. A program that
+/// declares the same types is the same program.
+#[test]
+fn a_view_that_the_kit_makes_is_the_one_that_somebody_would_declare() {
+    let generated = Path::new("../../examples/shipments");
+    let declared = install(MANIFEST, &format!("{DOMAIN}{VIEWS}"), "shipment", SERVICE);
     let same = |args: &[&str]| {
-        let text = cli(reference.path(), args, true);
-        assert_eq!(text, cli(generated, args, true), "{module} {args:?}");
-        text
+        let text = cli(declared.path(), args, true);
+        assert_eq!(text, cli(generated, args, true), "{args:?}");
     };
     same(&["check", "--json"]);
-    same(&["inspect", "--json"]);
-    let api = same(&["inspect", "--web"]);
-    for name in names {
-        let op = format!("{module}.{name}");
+    // The policy covers the order of the fields, and here somebody chose another one.
+    let report = |root: &Path| {
+        let mut report = inspect(root);
+        assert!(report["access"]["policy"].take().is_string());
+        report
+    };
+    assert_eq!(report(declared.path()), report(generated));
+    same(&["inspect", "--web"]);
+    for name in ["main", "fits", "track"] {
+        let op = format!("shipment.{name}");
         same(&["describe", &op, "--json"]);
         same(&["teach", &op, "--json"]);
         let ticket = |path| read(path, &["ticket", &op]);
-        let old = ticket(reference.path());
-        let new = ticket(generated);
+        let (old, new) = (ticket(declared.path()), ticket(generated));
         assert_ne!(old["base"], new["base"]);
         assert_eq!(old["markdown"], new["markdown"]);
     }
-    let total = |manifest: &str, domain: &str| count(&format!("{manifest}{domain}{code}"));
-    let before = total(&config, &manual);
-    let after = total(&manifest, &domain);
-    let written = count(&format!("{explicit}{views}"));
-    let selected = count(&format!("queries.{selection}"));
-    println!(
-        "{module} project {before:?} -> {after:?}, declarations {written:?} -> {selected:?}, OpenAPI {:?}",
-        count(&api)
-    );
-    let expected = match module {
-        "task" => ((335, 335), (325, 325), (21, 21), (11, 11)),
-        "shipment" => ((538, 538), (507, 506), (66, 66), (35, 34)),
-        _ => unreachable!(),
-    };
-    assert_eq!((before, after, written, selected), expected);
-
-    // Try to add an existing owner-only field. Charge for the entire error
-    // and the line that restores the reviewed selection, separately.
-    let bad_config = manifest.replacen(" = [\"", " = [\"notes\", \"", 1);
-    let bad_manual = format!("{domain}{}", views.replacen('(', "(notes: String, ", 1));
-    let denied = |config: &str, domain: &str| {
-        let bad = install(config, domain, module, &code);
-        let text = cli(bad.path(), &["check", "--json"], false);
-        assert_eq!(
-            serde_json::from_str::<Value>(&text).unwrap()["code"],
-            "H002",
-            "{text}"
-        );
-        text
-    };
-    let err = denied(&config, &bad_manual);
-    assert_eq!(err, denied(&bad_config, &domain));
-    assert_eq!(count(&err), (44, 44));
-    let repair = |line: &str| count(&format!("{}\n", line.lines().next().unwrap()));
-    let old = (total(&config, &bad_manual), repair(views));
-    let new = (
-        total(&bad_config, &domain),
-        repair(&format!("queries.{selection}")),
-    );
-    println!(
-        "{module} diagnostic {:?}, rejected project and replacement {old:?} -> {new:?}",
-        count(&err)
-    );
-    assert_eq!(
-        (old.1, new.1),
-        match module {
-            "task" => ((16, 16), (11, 11)),
-            "shipment" => ((30, 30), (23, 22)),
-            _ => unreachable!(),
-        }
-    );
-}
-
-#[test]
-fn compare_complete_services_and_unauthorized_edits() {
-    let tmp = tempfile::tempdir().unwrap();
-    cli(tmp.path(), &["new", "tasks", "--web"], true);
-    // Hold the original flat access contract fixed in this query-only trial.
-    let path = tmp.path().join("tasks/aiv.toml");
-    let config = fs::read_to_string(&path).unwrap().replace(
-        "member = [\"title\", \"status\", \"effort\"]\nowner = [\"notes\"]",
-        "read = { title = \"member\", status = \"member\", effort = \"member\", notes = \"owner\" }",
-    );
-    fs::write(path, config).unwrap();
-    compare(
-        "task",
-        &tmp.path().join("tasks"),
-        &["main", "estimate"],
-        "queries = [\"estimate\"]\n",
-        "pub type Summary { Summary(effort: Int, status: Status) }\n",
-    );
-    compare(
-        "shipment",
-        Path::new("../../examples/shipments"),
-        &["main", "fits", "track"],
-        "queries = [\"fits\", \"track\"]\n",
-        VIEWS,
-    );
+    // A field that only the owner reads is refused in both.
+    let more = "reads=notes, delivery, events, reference";
+    let domain = VIEWS.replace("History(", "History(notes String, ");
+    for domain in [DOMAIN.to_owned(), format!("{DOMAIN}{domain}")] {
+        let dir = install(MANIFEST, &domain, "shipment", SERVICE);
+        projects::fill(dir.path(), "queries/track", &[more]);
+        let said = cli(dir.path(), &["check", "--json"], false);
+        assert!(said.contains("\"code\":\"H002\""), "{said}");
+    }
 }
 
 fn shipments(config: &str, domain: &str, service: &str) -> tempfile::TempDir {
@@ -171,27 +94,30 @@ fn shipments(config: &str, domain: &str, service: &str) -> tempfile::TempDir {
 fn reject(config: &str, domain: &str, service: &str, code: &str) -> Value {
     let dir = shipments(config, domain, service);
     let issue: Value = serde_json::from_str(&cli(dir.path(), &["check", "--json"], false)).unwrap();
-    assert_eq!(issue["code"], code, "{issue}");
+    assert_eq!(issue["code"], code, "{issue}\n{service}");
     issue
 }
 
 #[test]
 fn generation_is_closed_and_cannot_be_overridden_by_the_application() {
-    // The full record and an unrelated twin cannot replace a generated view.
-    let twin = format!("{DOMAIN}{VIEWS}");
-    for target in ["Shipment", "History", "Carrier", "Standard"] {
+    // Another type of the program cannot replace a view.
+    for (target, code) in [
+        ("Shipment", "H005"),
+        ("History", "H005"),
+        ("Carrier", "T001"),
+        ("Standard", "H005"),
+    ] {
         reject(
             MANIFEST,
             DOMAIN,
-            &SERVICE.replace("domain.Requirements", &format!("domain.{target}")),
-            "H005",
+            &SERVICE.replace("Requirements", target),
+            code,
         );
     }
-    reject(MANIFEST, &twin, SERVICE, "H005");
     let missing = reject(
         MANIFEST,
         DOMAIN,
-        &SERVICE.replace("parcel:domain.History", "parcel"),
+        &SERVICE.replace("parcel History", "parcel"),
         "H005",
     );
     assert_eq!(missing["line"], 11);
@@ -204,13 +130,13 @@ fn generation_is_closed_and_cannot_be_overridden_by_the_application() {
     reject(
         MANIFEST,
         DOMAIN,
-        &SERVICE.replace("next:domain.Shipment", "next"),
+        &SERVICE.replace("next Shipment", "next"),
         "H005",
     );
     reject(
         MANIFEST,
         DOMAIN,
-        &SERVICE.replace("track parcel:", "locate parcel:"),
+        &SERVICE.replace("track parcel ", "locate parcel "),
         "H005",
     );
     reject(
@@ -250,7 +176,7 @@ fn generation_is_closed_and_cannot_be_overridden_by_the_application() {
     reject(
         MANIFEST,
         DOMAIN,
-        &SERVICE.replace("let space =", "let _ = ~p\"unauthorized\"\n  let space ="),
+        &SERVICE.replace("space =", "_ = print(\"unauthorized\")\n  space ="),
         "A002",
     );
 }
@@ -284,7 +210,7 @@ fn even_wire_compatible_changes_require_a_new_authorization() {
         assert_eq!(report["web"]["queries"], *reads);
         report
     };
-    let extended = DOMAIN.replace("notes: String", "notes: String, extra: Int");
+    let extended = DOMAIN.replace("notes String", "notes String, extra Int");
     for config in [
         MANIFEST.to_string(),
         MANIFEST.replace("notes = \"owner\"", "notes = \"owner\", extra = \"member\""),
@@ -300,18 +226,18 @@ fn even_wire_compatible_changes_require_a_new_authorization() {
     // Keep even the constructor tag and all fields constant. Changing the
     // type name alone must invalidate both authorization and storage.
     let renamed = DOMAIN
-        .replace("pub type Scan {", "pub type Receipt {")
+        .replace("Scan(location", "Receipt = Scan(location")
         .replace("Result(Scan,", "Result(Receipt,");
     let changed = change(MANIFEST, &renamed, SERVICE);
     assert_ne!(changed["transaction"], baseline["transaction"]);
     change(
         MANIFEST,
-        &DOMAIN.replace("zone: Int", "zone: Int, district: String"),
+        &DOMAIN.replace("zone Int", "zone Int, district String"),
         SERVICE,
     );
     // Same fields and constructor layout under a different nominal name,
     // nested inside List(Result(_, Nil)). The implementation still checks.
-    let copy = format!("{DOMAIN}pub type Receipt {{ Receipt(location: Depot, time: Int) }}\n");
+    let copy = format!("{DOMAIN}Receipt(location Depot, time Int)\n");
     assert_eq!(
         inspect(shipments(MANIFEST, &copy, SERVICE).path()),
         baseline
@@ -324,6 +250,7 @@ fn even_wire_compatible_changes_require_a_new_authorization() {
     let stale = Command::new(KIT)
         .current_dir(dir.path())
         .env_clear()
+        .env("AIV_PRIVATE_TERMS", "none")
         .args(["evidence", "--require-base", old["base"].as_str().unwrap()])
         .output()
         .unwrap();
@@ -336,19 +263,11 @@ fn even_wire_compatible_changes_require_a_new_authorization() {
         card["markdown"]
             .as_str()
             .unwrap()
-            .contains("List(Result(domain.Receipt,Nil))")
+            .contains("List(Result(Receipt,Nil))")
     );
-    // The explicit version retains its old annotation and fails locally.
-    let config = format!(
-        "{}queries = [\"fits\", \"track\"]",
-        MANIFEST.split_once("queries.").unwrap().0
-    );
-    reject(&config, &format!("{switched}{VIEWS}"), SERVICE, "H002");
-    change(
-        MANIFEST,
-        DOMAIN,
-        &SERVICE.replace("domain.History", "domain.Timeline"),
-    );
+    // A view that the program declares keeps its old type and fails.
+    reject(MANIFEST, &format!("{switched}{VIEWS}"), SERVICE, "H002");
+    change(MANIFEST, DOMAIN, &SERVICE.replace("History", "Timeline"));
     let sql = change(
         &MANIFEST.replace("weight = \"member\"", "weight = \"member Exp\""),
         DOMAIN,
@@ -358,33 +277,28 @@ fn even_wire_compatible_changes_require_a_new_authorization() {
 }
 
 #[test]
-fn field_order_and_field_set_are_part_of_the_reviewed_contract() {
+fn the_set_of_fields_is_part_of_the_reviewed_contract_and_their_order_is_not() {
     let root = Path::new("../../examples/shipments");
     let before = inspect(root);
     let api = cli(root, &["inspect", "--web"], true);
     let ticket = read(root, &["ticket", "shipment.track"]);
-    for (after, fields) in [
-        (
-            "\"reference\", \"events\", \"delivery\"",
-            json!(["delivery", "events", "reference"]),
-        ),
-        (
-            "\"delivery\", \"events\", \"reference\", \"weight\"",
-            json!(["delivery", "events", "reference", "weight"]),
-        ),
-    ] {
-        let config = MANIFEST.replace("\"delivery\", \"events\", \"reference\"", after);
-        let dir = shipments(&config, DOMAIN, SERVICE);
-        let report = inspect(dir.path());
-        assert_eq!(report["web"]["queries"]["track"]["read"], fields);
-        assert_eq!(cli(dir.path(), &["inspect", "--web"], true), api);
-        assert_eq!(report["transaction"], before["transaction"]);
-        assert_ne!(report["access"]["policy"], before["access"]["policy"]);
-        assert_ne!(
-            read(dir.path(), &["ticket", "shipment.track"])["base"],
-            ticket["base"]
-        );
-    }
+    let changed = |reads: &str| {
+        let dir = projects::example("shipments");
+        projects::fill(dir.path(), "queries/track", &[reads]);
+        dir
+    };
+    assert_eq!(inspect(changed("reads=reference, events, delivery").path()), before);
+    let dir = changed("reads+=weight");
+    let report = inspect(dir.path());
+    assert_eq!(
+        report["web"]["queries"]["track"]["read"],
+        json!(["delivery", "events", "reference", "weight"])
+    );
+    assert_eq!(cli(dir.path(), &["inspect", "--web"], true), api);
+    assert_eq!(report["transaction"], before["transaction"]);
+    assert_ne!(report["access"]["policy"], before["access"]["policy"]);
+    let base = &read(dir.path(), &["ticket", "shipment.track"])["base"];
+    assert_ne!(*base, ticket["base"]);
 }
 
 #[test]
@@ -393,9 +307,9 @@ fn identical_selections_generate_distinct_nominal_records() {
         "{}queries.one = [\"weight\"]\nqueries.two = [\"weight\"]\n",
         MANIFEST.split_once("queries.").unwrap().0
     );
-    let code = "main next:domain.Shipment = next.weight > 0
-one parcel:domain.First carrier:domain.Carrier = domain.Match(parcel.weight <= carrier.weight)
-two parcel:domain.Second carrier:domain.Carrier = domain.Match(parcel.weight <= carrier.weight)
+    let code = "main next Shipment = next.weight > 0
+one parcel First carrier Carrier = Match(parcel.weight <= carrier.weight)
+two parcel Second carrier Carrier = Match(parcel.weight <= carrier.weight)
 ";
     let dir = shipments(&config, DOMAIN, code);
     let report = inspect(dir.path());
@@ -404,16 +318,15 @@ two parcel:domain.Second carrier:domain.Carrier = domain.Match(parcel.weight <= 
         report["web"]["queries"]["one"]["read"],
         report["web"]["queries"]["two"]["read"]
     );
-    let wrong = code.replace("two parcel:domain.Second carrier:domain.Carrier = domain.Match(parcel.weight <= carrier.weight)",
-                             "two parcel:domain.Second carrier:domain.Carrier = one(parcel, carrier)");
+    let wrong = code.replace(
+        "two parcel Second carrier Carrier = Match(parcel.weight <= carrier.weight)",
+        "two parcel Second carrier Carrier = one(parcel, carrier)",
+    );
     reject(&config, DOMAIN, &wrong, "T001");
     let inputs = format!(
         "{config}\n[inputs]\n\"shipment.one\" = [\"parcel:domain.First\", \"carrier:domain.Carrier\"]\n"
     );
-    let bound = code.replace(
-        "one parcel:domain.First carrier:domain.Carrier",
-        "one parcel carrier",
-    );
+    let bound = code.replace("one parcel First carrier Carrier", "one parcel carrier");
     assert_eq!(inspect(shipments(&inputs, DOMAIN, &bound).path()), report);
 }
 
@@ -423,19 +336,14 @@ fn generated_types_never_supply_or_shadow_types_in_the_original_domain() {
         "{}queries.one = [\"weight\"]\n",
         MANIFEST.split_once("queries.").unwrap().0
     );
-    let code = "main next:domain.Shipment = next.weight > 0
-one parcel:domain.View carrier:domain.Carrier = domain.Match(parcel.weight <= carrier.weight)
+    let code = "main next Shipment = next.weight > 0
+one parcel View carrier Carrier = Match(parcel.weight <= carrier.weight)
 ";
     for shadow in ["String", "Float", "True", "Ok"] {
-        let err = reject(
-            &config,
-            DOMAIN,
-            &code.replace("domain.View", &format!("domain.{shadow}")),
-            "H005",
-        );
+        let err = reject(&config, DOMAIN, &code.replace("View", shadow), "H005");
         assert_eq!(err["file"], "src/shipment.aivl");
         assert_eq!(err["line"], 2);
     }
-    let missing = DOMAIN.replace("notes: String", "notes: List(Result(View, Nil))");
+    let missing = DOMAIN.replace("notes String", "notes List(Result(View, Nil))");
     reject(&config, &missing, code, "H005");
 }

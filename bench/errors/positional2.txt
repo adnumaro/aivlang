@@ -1,8 +1,0 @@
-username name =
-  name == "" -> ~e(domain.Missing)
-  name == "admin" -> ~e(domain.Error("Username","reserved"))
-  name == "root" -> ~e(domain.Error("Username","reserved"))
-  name == "system" -> ~e(domain.Error("Username","reserved"))
-  name == "guest" -> ~e(domain.Error("Username","disabled"))
-  name == " " -> ~e(domain.Missing)
-  _ -> Ok(name)

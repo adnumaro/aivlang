@@ -1,0 +1,17 @@
+{
+  "code": "main amount Int weight Int checked Bool vip Bool paid Bool =\n  weight > 20 -> checked\n  amount <= 500 -> paid\n  _ -> vip",
+  "why": [
+    {
+      "row": 1,
+      "from": "2"
+    },
+    {
+      "row": 2,
+      "from": "1"
+    },
+    {
+      "row": 3,
+      "from": "assumed"
+    }
+  ]
+}

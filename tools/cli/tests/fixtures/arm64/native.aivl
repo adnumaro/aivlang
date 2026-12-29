@@ -1,0 +1,105 @@
+main!Machine,Print =
+  ok = floats() && vectors() && weighted() && memory() && loops(200000,0) == 200000 && regex && difference && native()
+  ok -> print("native-ok")
+  _ -> print("native-failed")
+
+native!Machine =
+  pid = machine.sys(172,0,0,0,0,0,0)
+  pid > 0 && machine.stack() > 0 && machine.load(machine.stack()) > 0
+
+memory!Machine =
+  p = machine.alloc(64)
+  q = machine.ptr("abcd")+8
+  _ = machine.copy(p,q,4)
+  _ = machine.copy(p+1,p,4)
+  a = machine.byte(p+4) == 100 && machine.byte(p+1) == 97
+  _ = machine.copy(p,p+1,4)
+  mark = machine.mark()
+  _ = machine.alloc(300)
+  a && machine.byte(p+3) == 100 && machine.byte(p) == 97 && machine.reset(mark) == mark && machine.mark() == mark
+
+loops n count =
+  n <= 0 -> count
+  _ -> more(n-1,count+1)
+
+more n count = loops(n,count)
+
+regex =
+  id = json.matches("afe0-9","^[a-f0-9-]{6}\\z")
+  plural = json.matches("ABabc","(?i)^(ab)+c$")
+  forbidden = json.matches("xyz","^[0-9]+$")
+  limited = json.matches("hola","^h[^0-9]{2,3}$")
+  id && plural && !forbidden && limited
+
+difference =
+  a = "te" <> "st"
+  b = ["test","🌍"]
+  c = [a,"🌍"]
+  n = 0-13
+  n%5 == 0-3 && n/5 == 0-2 && b == c && "test" == a && !False && (1 == 2 || 1 < 3)
+
+floats!Machine =
+  n = machine.from_bits(2143289344)
+  zero = machine.from_bits(2147483648)
+  a = machine.trunc(machine.sqrt(25.0) +. 0.9) == 5 && machine.float(6) /. 4.0 == 1.5
+  b = machine.to_bits(1.0) == 1065353216 && zero == 0.0 && [zero] == [0.0]
+  a && b && n != n && !(n <. 0.0) && !(n >=. 0.0) && !(n <=. 0.0) && !(n >. 0.0)
+
+vectors!Machine =
+  p = machine.alloc(648)
+  q = machine.alloc(1288)
+  _ = fill(p,q,0)
+  a = machine.dot_bf16(p,q,129)
+  b = machine.dot_f32(q,q,129)
+  c = machine.dot_bf16(p,q,321)
+  d = machine.dot_f32(q,q,321)
+  a == 8256.0 && b == 707264.0 && c == 51360.0 && d == 10973920.0 && fixed(q)
+
+fixed q!Machine =
+  x = machine.dot_f32(q,q,64)
+  y = machine.dot_f32(q,q,256)
+  x == 85344.0 && y == 5559680.0 && machine.dot_bf16(0,0,0) == 0.0 && machine.dot_f32(0,0,0-1) == 0.0
+
+fill p q i!Machine =
+  i == 321 -> 0
+  _ -> lane(p,q,i)
+
+lane p q i!Machine =
+  _ = machine.store(p+i*2,16256)
+  _ = machine.put_f32(q+i*4,machine.float(i))
+  fill(p,q,i+1)
+
+weighted!Machine =
+  dst = machine.alloc(272)+8
+  rows = machine.alloc(528)
+  weights = machine.alloc(8)
+  _ = machine.store(dst-8,231)
+  _ = machine.store(dst+256,199)
+  _ = machine.put_f32(weights,2.0)
+  _ = machine.put_f32(weights+4,0.0 -. 0.5)
+  _ = fill_rows(rows,0)
+  machine.weighted_sum64(dst,weights,rows,272,2) == dst && check_rows(dst,0) && rounded(dst,weights,rows)
+
+fill_rows rows i!Machine =
+  _ = machine.put_f32(rows+i*4,machine.float(i))
+  _ = machine.put_f32(rows+272+i*4,machine.float(i+2))
+  i == 63 -> 0
+  _ -> fill_rows(rows,i+1)
+
+check_rows dst i!Machine =
+  i == 64 -> machine.load(dst-8) == 231 && machine.load(dst+256) == 199
+  machine.f32(dst+i*4) != machine.float(i) *. 1.5 -. 1.0 -> False
+  _ -> check_rows(dst,i+1)
+
+rounded dst weights rows!Machine =
+  next = machine.from_bits(1065353217)
+  _ = machine.put_f32(weights,0.0 -. 1.0)
+  _ = machine.put_f32(weights+4,next)
+  _ = machine.put_f32(rows,machine.from_bits(1065353218))
+  _ = machine.put_f32(rows+272,next)
+  _ = machine.weighted_sum64(dst,weights,rows,272,2)
+  machine.f32(dst) == 0.0 && empty_rows(dst)
+
+empty_rows dst!Machine =
+  _ = machine.weighted_sum64(dst,0,0,512,0)
+  machine.f32(dst+252) == 0.0 && machine.load(dst-8) == 231 && machine.load(dst+256) == 199

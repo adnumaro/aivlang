@@ -1,16 +1,1 @@
-edition = 2
 entry = "main"
-
-[modules.main]
-imports = ["inventory", "aiv/console"]
-calls = ["inventory.step"]
-exports = ["main"]
-grants = ["Print", "Abort"]
-
-[modules.inventory]
-exports = ["step"]
-
-[transitions."inventory.step"]
-balances = ["free", "held", "sent"]
-metadata = ["revision", "previous"]
-inputs = ["action", "qty", "expected"]

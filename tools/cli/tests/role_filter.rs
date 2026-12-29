@@ -48,7 +48,7 @@ fn service(roles: [&str; 3]) -> (tempfile::TempDir, Value) {
         aivlang::beam_command("escript", &[])
             .env("ERL_FLAGS", "+S 1:1 +A 1")
             .arg("tests/fixtures/role_filter.escript")
-            .arg(root.path().join("service/build/review.escript")),
+            .arg(root.path().join("service/build/document.escript")),
     );
     (root, serde_json::from_slice(&rows).unwrap())
 }

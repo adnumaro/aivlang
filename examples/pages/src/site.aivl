@@ -1,0 +1,20 @@
+page title summary body =
+  head = [html.stylesheet("/site.css"), html.description(summary)]
+  Html(lang: "en", title: title <> " · Harbour", head, before: header, main: body, after: footer)
+header =
+  brand = Home, [html.class("brand"), html.text("Harbour")] |> html.a
+  pricing = Home, "pricing" |> html.at item("Pricing")
+  blog = item(Article("how-we-count-berths"), "Blog")
+  wiki = item(Topic("lighthouses"), "Wiki")
+  items = [pricing, blog, wiki, item(Search(""), "Search")] |> html.ul
+  [brand, html.nav("Main", items)] |> html.header
+item to label = to, label |> html.a html.li
+footer =
+  mail = html.a("mailto:hello@harbour.example", "Write to us")
+  [html.text("Harbour, since 2019. "), mail, html.text(".")] |> html.small html.p html.footer
+runs all = map(all, inline)
+inline run = case run
+  Plain(words) -> html.text(words)
+  Strong(words) -> html.strong(words)
+  Mono(words) -> html.code(words)
+  Link(label, to) -> html.a(to, label)

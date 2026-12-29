@@ -2,17 +2,11 @@
 use super::*;
 
 fn add_preview(project: &Path) {
-    let manifest = project.join("aiv.toml");
-    let config = fs::read_to_string(&manifest)
-        .unwrap()
-        // The Erlang generator escapes this reserved name. HTTP must use
-        // the same target as calls between application modules.
-        .replace(
-            r#""main", "estimate""#,
-            r#""main", "estimate", "module_info""#,
-        )
-        .replace("[web.post]", "[web.post]\npreview = \"task.module_info\"");
-    fs::write(manifest, config).unwrap();
+    // The Erlang generator escapes this reserved name. HTTP must use
+    // the same target as calls between application modules.
+    projects::fill(project, "modules/task", &["exports+=module_info"]);
+    let values = ["operation=task.module_info", "reads=effort, status"];
+    projects::fill(project, "queries/preview", &values);
     let append = |file: &str, text: &str| {
         let mut f = OpenOptions::new()
             .append(true)
@@ -22,15 +16,15 @@ fn add_preview(project: &Path) {
     };
     append(
         "src/domain.aivl",
-        "pub type Stage { InProgress Finished }
-pub type Step { Step(stage: Stage, note: Result(String, Nil)) }
-pub type Preview { Preview(ticks: Int, steps: List(Result(Step, Nil))) }
-pub type PreviewResult { PreviewResult(status: Status, steps: List(Result(Step, Nil))) }",
+        "Stage = InProgress | Finished
+Step(stage Stage, note Result(String, Nil))
+Preview(ticks Int, steps List(Result(Step, Nil)))
+PreviewResult(status Status, steps List(Result(Step, Nil)))",
     );
     // A finite tail call keeps the timeout probe independent of heap exhaustion.
     append(
         "src/task.aivl",
-        "module_info task:domain.Summary request:domain.Preview = count_down(request.ticks,domain.PreviewResult(task.status,request.steps))
+        "module_info task Summary request Preview = count_down(request.ticks,PreviewResult(status: task.status,steps: request.steps))
 
 count_down ticks result =
   ticks > 0 -> count_down(ticks - 1,result)

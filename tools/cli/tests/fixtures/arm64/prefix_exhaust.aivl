@@ -1,0 +1,7 @@
+main!Machine,Print =
+  _ = machine.alloc(134217728-32)
+  "é123456789" |> remainder print
+
+remainder s = case s
+  "é" <> x -> x
+  _ -> "miss"

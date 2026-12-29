@@ -1,0 +1,4 @@
+[{"operation": "project.create", "cases": [
+  {"name": "first", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "a", "effort": 1}}, "expect": null},
+  {"name": "second", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "b", "effort": 1}}, "expect": null}
+]}]

@@ -1,0 +1,8 @@
+Key(String)
+
+Status = Accepted | Shipped
+Order(id String, status Status, units Int)
+Problem(code String)
+
+PlaceInput(key Key, sku String, units Int)
+FindInput(key Key)

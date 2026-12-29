@@ -5,24 +5,28 @@
 -error("Web routes require guarded access").
 -endif.
 
-http_request(Socket, Owner, Host, Deadline) ->
+web_owns(First) -> <<"/", First/binary>> =:= web_base().
+
+web_request(Socket, Owner, Request) ->
     Start = erlang:monotonic_time(microsecond),
-    {Kind, Status, Reply, Head} = try web_dispatch(Socket, Owner, Host, Deadline)
+    {Kind, Status, Reply, Head} = try web_api(Owner, Request)
         catch _:_ -> {invalid, 400, #{<<"error">> => <<"invalid">>}, false}
     end,
     %% An authorized read may still lead to a missing record, a malformed
     %% query or a failed worker. Only record the final HTTP status here.
     case Reply of
         {stream, _, _, _, _} ->
-            Result = live_handoff(Socket, Reply),
-            Admission = case Result of handed_off -> 200; _ -> 503 end,
-            request_trace(http, route, Kind, Admission, Start),
-            Result;
+            web_admission(live_handoff(Socket, Reply), Kind, Start);
         _ ->
             Code = case Status of {405, _} -> 405; _ -> Status end,
             request_trace(http, route, Kind, Code, Start),
             web_respond(Socket, Status, Reply, Head)
     end.
+
+web_admission(Result, Kind, Start) ->
+    Admission = case Result of handed_off -> 200; _ -> 503 end,
+    request_trace(http, route, Kind, Admission, Start),
+    Result.
 
 -ifdef(AIV_RECORDS).
 -define(RESOURCE(Key,Rest), rec_route(Key,Rest)).
@@ -32,11 +36,12 @@ http_request(Socket, Owner, Host, Deadline) ->
 -define(RECORD_CALL(Action,Headers,Body,Call), web_missing()).
 -endif.
 
-web_dispatch(Socket, Owner, Host, Deadline) ->
-    {http_request, Method, {abs_path, Path}, {1,1}} = recv(Socket, 0, Deadline),
-    Headers = http_headers(Socket, Host, Deadline),
-    Body = fun() -> decode(json_body(Socket, Deadline, Headers)) end,
+web_api(Owner, {Method, Path, Headers, Bytes}) ->
+    %% A link on another website never leads to the service.
+    false = is_map_key(cross, Headers),
+    Body = fun() -> decode(json_body(Headers, Bytes)) end,
     Call = fun
+        ({view,_} = View) -> dispatch(Owner, ?HTTP_BODY(Headers, View));
         ({record_op,_,_} = Action) -> dispatch(Owner, ?HTTP_BODY(Headers, Action));
         ({collection,_,_} = Page) -> dispatch(Owner, ?HTTP_BODY(Headers, Page));
         ({create,_,_} = Create) -> dispatch(Owner, ?HTTP_BODY(Headers, Create));
@@ -44,9 +49,9 @@ web_dispatch(Socket, Owner, Host, Deadline) ->
         ({document,_,_,_} = Operation) -> dispatch(Owner, ?HTTP_BODY(Headers, Operation));
         ({presence,_,_,_,_} = Presence) -> dispatch(Owner, ?HTTP_BODY(Headers, Presence));
         (Command) ->
-            Bytes = iolist_to_binary(json:encode(Command)),
-            true = byte_size(Bytes) =< ?MAX_FRAME,
-            dispatch(Owner, ?HTTP_BODY(Headers, Bytes))
+            Json = iolist_to_binary(json:encode(Command)),
+            true = byte_size(Json) =< ?MAX_FRAME,
+            dispatch(Owner, ?HTTP_BODY(Headers, Json))
     end,
     Route = web_route(Path),
     {Status, Result} = web_handle(Route, Method, Headers, Body, Call),
@@ -76,8 +81,6 @@ web_route(Path) ->
             catch error:_ -> missing end;
         _ -> missing
     end.
-
-web_key(Key) when Key =/= <<".">>, Key =/= <<"..">> -> identifier(Key).
 
 web_collection_route(Params) ->
     case web_collection() of
@@ -165,7 +168,10 @@ web_handle({collection, Args}, Method, _, Body, Call) ->
     end;
 web_handle({record, Key}, 'GET', Headers, _, Call) ->
     <<"0">> = maps:get(<<"content-length">>, Headers, <<"0">>),
-    web_read(Key, Call);
+    case Call({view, Key}) of
+        {200, #{<<"version">> := 0}} -> web_missing();
+        Other -> Other
+    end;
 web_handle({record, Key}, 'PUT', _, Body, Call) ->
     #{<<"id">> := _, <<"version">> := _, <<"value">> := _} = Input = Body(),
     3 = map_size(Input),
@@ -180,15 +186,14 @@ web_handle({query, Key, Name}, 'POST', _, Body, Call) ->
     case web_read(Key, Call) of
         {200, #{<<"version">> := V, <<"value">> := Value}} ->
             %% Reduce the caller's read to the query's fields before spawn.
-            web_evaluate(Name, Key, V, maps:with(web_query_fields(Name), Value), Request);
+            Given = maps:with(web_query_fields(Name), Value),
+            web_evaluate(fun() -> web_query(Name, Given, Request) end, Key, V);
         Other -> Other
     end;
 web_handle({record, _}, _, _, _, _) ->
     {{405, <<"GET, PUT">>}, #{<<"error">> => <<"method">>}};
 web_handle(_, _, _, _, _) ->
     {{405, <<"POST">>}, #{<<"error">> => <<"method">>}}.
-
-web_missing() -> {404, #{<<"error">> => <<"missing">>}}.
 
 %% Never distinguish a missing record from a denied read until authorization
 %% succeeds. The existing transaction applies gate_read and rechecks access.
@@ -201,62 +206,37 @@ web_read(Key, Call) ->
 %% Resolve the bearer even for an empty page. The directory is bounded
 %% by snapshot/1. Apply the same role check as a record read before SQL.
 web_page({_,Tokens,Records}, Digest, After, Limit, Live) ->
-    Actor = gate_lookup(Digest, Tokens),
-    Keys = lists:sort([Key || Key := Grant <- Records, Key > After,
-                      Key =/= <<".">>, Key =/= <<"..">>, gate_role(Actor,Grant) =/= denied]),
-    web_page_keys(Keys, Limit, Live).
+    web_page_keys(web_roles(gate_lookup(Digest, Tokens), Records, After), Limit, fun doc_project_key/1, Live, keys).
 
+%% The records on which somebody has a role, in the order of their keys, each with that role.
+web_roles(Actor, Records, After) ->
+    lists:sort([{Key, Role} || Key := Grant <- Records, Key > After, Key =/= <<".">>, Key =/= <<"..">>,
+                               Role <- [gate_role(Actor, Grant)], Role =/= denied]).
+
+%% The same page with the value of each record, as far as this person may read it.
+web_shown({_,Tokens,Records}, Digest, After, Limit, Live) ->
+    Roles = web_roles(gate_lookup(Digest, Tokens), Records, After),
+    {#{<<"items">> := Items} = Page, read} = web_page_keys(Roles, Limit, fun doc_project_key/1, Live, values),
+    Own = maps:from_list(Roles),
+    {Page#{<<"items">> := [gate_shown(maps:get(Key, Own), Item) || #{<<"key">> := Key} = Item <- Items]}, read}.
+
+%% These keys come without a role, because there each version counts for everybody.
 web_page_keys(Keys, Limit, Live) ->
     web_page_keys(Keys, Limit, fun doc_project_key/1, Live).
 
--ifdef(AIV_DOCUMENTS).
-%% Only the document profile can omit the body. Projected services still
-%% compare every visible column with its authenticated source. Old document
-%% rows travel in full and must pass the original frame and identity checks.
-web_page_columns() ->
-    <<"l.request_id, l.entity_key, l.revision, pg_catalog.octet_length(l.frame), "
-      "CASE WHEN pg_catalog.substr(l.frame,1,8)='AIVDOC01'::bytea "
-      "THEN pg_catalog.substr(l.frame,1,68) ELSE l.frame END">>.
+web_page_keys(Keys, Limit, StorageKey, Live) -> web_page_keys([{Key, owner} || Key <- Keys], Limit, StorageKey, Live, keys).
 
-web_page_revision({postgres, Conn, {Schema, Seal}}, Physical,
-                  [Request, Entity, Revision, Size, <<"AIVDOC01", _/binary>> = Header]) ->
-    68 = byte_size(Header),
-    Entity = seal_index(Seal, <<"entity">>, Physical),
-    AAD = seal_aad(Seal, 0, Request, Entity, Revision),
-    case seal_header(Seal, AAD, Size, Header) of
-        {indexed, _} -> Revision;
-        unverified ->
-            %% A legacy nonce may share the marker. Retrieve precisely
-            %% the cursor's immutable request, never a newer revision.
-            #{rows := [[Frame]]} = pg_cached(Conn, <<"aiv_legacy_header">>, <<
-                "SELECT frame FROM ", Schema/binary,
-                ".ledger WHERE request_id=$1 AND entity_key=$2 AND revision=$3"
-            >>, [Request, Entity, Revision]),
-            Size = byte_size(Frame),
-            Header = binary:part(Frame, 0, 68),
-            web_full_revision(Seal, Physical, [Request, Entity, Revision, Frame])
-    end;
-web_page_revision({postgres, _, {_, Seal}}, Physical, [Request, Entity, Revision, Size, Frame]) ->
-    Size = byte_size(Frame),
-    web_full_revision(Seal, Physical, [Request, Entity, Revision, Frame]).
--else.
-web_page_columns() -> <<"l.*">>.
-web_page_revision({postgres, _, {_, Seal}}, Physical, Frame) ->
-    web_full_revision(Seal, Physical, Frame).
--endif.
-
-web_full_revision(Seal, Physical, Frame) ->
-    {Command, _} = pg_auth_frame(Seal, Frame),
-    {Version, _} = pg_value(Physical, Command),
-    Version.
-
-web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live) ->
-    Pairs = [{Key, StorageKey(Key)} || Key <- Keys],
-    Indexes = [seal_index(Seal, <<"entity">>, Physical) || {_, Physical} <- Pairs],
+web_page_keys(Roles, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live, What) ->
+    {Name, Columns} = case What of
+        keys -> {<<"aiv_page">>, pg_page_columns()};
+        values -> {<<"aiv_page_values">>, <<"l.*">>}
+    end,
+    Places = [{Key, StorageKey(Key), Role} || {Key, Role} <- Roles],
+    Indexes = [seal_index(Seal, <<"entity">>, Physical) || {_, Physical, _} <- Places],
     %% Send only keyed indexes in byte-sorted key order. Select the latest
     %% request per existing key in one snapshot, then load at most Limit+1
     %% frames. The catalog check binds ledger column order including visible.
-    pg_query(Conn, <<
+    pg_cached(Conn, Name, <<
         "DECLARE aiv_web_page NO SCROLL CURSOR FOR "
         "WITH page AS MATERIALIZED ("
         "SELECT g.ord, latest.request_id FROM pg_catalog.unnest($1::bytea[]) "
@@ -264,11 +244,11 @@ web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live) ->
         "SELECT request_id FROM ", Schema/binary, ".ledger "
         "WHERE entity_key=g.entity ORDER BY revision DESC LIMIT 1) AS latest "
         "ORDER BY g.ord LIMIT $2) "
-        "SELECT page.ord, ", (web_page_columns())/binary, " FROM page JOIN ", Schema/binary,
+        "SELECT page.ord, ", Columns/binary, " FROM page JOIN ", Schema/binary,
         ".ledger AS l USING (request_id) ORDER BY page.ord"
     >>, [Indexes, Limit + 1]),
-    Rows = web_fetch(Live, list_to_tuple(Pairs), []),
-    pg_query(Conn, <<"CLOSE aiv_web_page">>, []),
+    Rows = web_fetch(Live, list_to_tuple(Places), [], What),
+    pg_cached(Conn, <<"aiv_page_close">>, <<"CLOSE aiv_web_page">>, []),
     {Items, Next} = case length(Rows) of
         Count when Count > Limit ->
             {Page, [_]} = lists:split(Limit, Rows),
@@ -279,62 +259,22 @@ web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live) ->
 
 %% Keep a small batch of ciphertexts in memory. Authenticate the lookahead
 %% too, since its existence determines whether we disclose a cursor.
-web_fetch({postgres, Conn, _} = Live, Keys, Acc) ->
-    case pg_query(Conn, <<"FETCH FORWARD 8 FROM aiv_web_page">>, []) of
+web_fetch({postgres, Conn, {_, Seal}} = Live, Keys, Acc, What) ->
+    case pg_cached(Conn, <<"aiv_page_rows">>, <<"FETCH FORWARD 8 FROM aiv_web_page">>, []) of
         #{rows := []} -> lists:reverse(Acc);
         #{rows := Rows} ->
             Next = lists:foldl(fun([Pos|Frame], Items) ->
-                {Key, Physical} = element(Pos, Keys),
-                Version = web_page_revision(Live, Physical, Frame),
-                [#{<<"key">> => Key, <<"version">> => Version}|Items]
+                {Key, Physical, Role} = element(Pos, Keys),
+                {Head, Item} = case What of
+                    keys -> {gate_headed(pg_page_head(Seal, Physical, Frame)), #{}};
+                    values ->
+                        {Command, _} = pg_auth_frame(Seal, Frame),
+                        {_, Value} = pg_value(Physical, Command),
+                        {Command, #{<<"value">> => Value}}
+                end,
+                [Item#{<<"key">> => Key, <<"version">> => gate_number(Role, gate_counts(Head))}|Items]
             end, Acc, Rows),
-            web_fetch(Live, Keys, Next)
+            web_fetch(Live, Keys, Next, What)
     end.
 
-%% Hold no database locks while running the pure query. Give the worker
-%% only the filtered snapshot and ordinary input. Encode and bound the whole
-%% reply before passing it back to the acceptor.
-web_evaluate(Name, Key, V, Value, Request) ->
-    {Pid, Ref} = spawn_opt(fun() ->
-        process_flag(sensitive, true),
-        Result = try
-            {Code, Field, Answer} = case web_query(Name, Value, Request) of
-                {rejected, Error} when is_map(Error) -> {422, <<"error">>, Error};
-                Success when is_map(Success) -> {200, <<"value">>, Success}
-            end,
-            Json = encode_reply(#{<<"key">> => Key, <<"version">> => V, Field => Answer}),
-            true = iolist_size(Json) =< ?MAX_FRAME,
-            {Code, iolist_to_binary(Json)}
-        catch
-            throw:bad_record -> invalid;
-            _:_ -> failed
-        end,
-        exit({web, Result})
-    end, [monitor, {max_heap_size, #{size => 4000000, kill => true, error_logger => false}}]),
-    Failure = {503, #{<<"error">> => <<"unavailable">>}},
-    receive
-        {'DOWN', Ref, process, Pid, {web, {Status, Bytes}}} -> {Status, Bytes};
-        {'DOWN', Ref, process, Pid, {web, invalid}} -> {400, #{<<"error">> => <<"invalid">>}};
-        {'DOWN', Ref, process, Pid, _} -> Failure
-    after 1000 ->
-        exit(Pid, kill),
-        demonitor(Ref, [flush]),
-        Failure
-    end.
-
-respond(Socket, Code, Reply) -> web_respond(Socket, Code, Reply, false).
-
-web_respond(Socket, Code, Reply, Head) ->
-    {Status, Extra} = case Code of
-        200 -> {<<"200 OK">>, []};
-        400 -> {<<"400 Bad Request">>, []};
-        403 -> {<<"403 Forbidden">>, []};
-        404 -> {<<"404 Not Found">>, []};
-        {405, Allow} -> {<<"405 Method Not Allowed">>, [<<"Allow: ">>, Allow, <<"\r\n">>]};
-        409 -> {<<"409 Conflict">>, []};
-        422 -> {<<"422 Unprocessable Content">>, []};
-        503 -> {<<"503 Service Unavailable">>, []}
-    end,
-    Json = case is_binary(Reply) of true -> Reply; false -> encode_reply(Reply) end,
-    http_send(Socket, Status, [<<"Cache-Control: no-store\r\n">>, Extra], Json, Head).
 -endif.

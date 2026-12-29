@@ -1,13 +1,15 @@
 # Can the compiler teach one operation?
 
+The programs and prompts of this trial use an older syntax and left the tree. Read or replay them at the tag [v0.3.0-dev.3](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/onboarding), with the Kit of that tag.
+
 With the full `aivk teach` card, all eight first submissions passed. Guided
 Gleam matched guided Aiv on correctness. The clearest saving came from the
 two tasks that fit Aiv's single-transfer grammar.
 
 ## What the authors saw
 
-[The plan](plan.json) pairs [worker reassignment](tasks/pool/brief.md),
-[energy routing](tasks/power/brief.md) and [radio scoring](tasks/signal/brief.md)
+[The plan](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/onboarding/plan.json) pairs [worker reassignment](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/onboarding/tasks/pool/brief.md),
+[energy routing](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/onboarding/tasks/power/brief.md) and [radio scoring](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/onboarding/tasks/signal/brief.md)
 with different levels of instruction. Only the first two tasks move balances.
 [The harness](projects.py) supplies the project, policy, signature or transition
 schema and asks for a body or clauses. The product rules and field order stay
@@ -22,7 +24,7 @@ fixed within each task.
 | outline | Transition schema and clause names | 0/2 | 2/2 | 510 | 455 | 405 | 1,370 |
 
 Each task and profile pair had a fresh author instructed to use only
-[`task.md`](submissions/). The same author could correct a failed
+[`task.md`](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/onboarding/submissions). The same author could correct a failed
 `first.txt` once. The harness returns the compiler diagnostic or first failing
 vector plus the full card if initially withheld. The archive includes the exact
 `feedback.txt` and complete `repair.txt` for all three retries.
@@ -72,7 +74,7 @@ uv run bench/replay_onboarding.py --check
 The Python oracles were authored separately. Access was restricted by
 instruction only. The cases are now public.
 
-[The BEAM driver](driver.escript) runs one worker on one scheduler. After a
+[The BEAM driver](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/onboarding/driver.escript) runs one worker on one scheduler. After a
 warm-up, each of seven samples covers 40 passes over all inputs, or 120,000
 calls. Times include dispatch and a checked sum over every field. They exclude
 compilation, startup and I/O. [Results](results.json) retain raw durations and

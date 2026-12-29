@@ -1,0 +1,3 @@
+[{"operation": "shop/project.fits", "actor": "order.buyer", "cases": [
+  {"name": "one", "actor": "ana", "given": {"order": {"units": 1}}, "expect": true}
+]}]

@@ -9,7 +9,10 @@ mod untyped;
 mod tests;
 pub mod visit;
 
-pub use self::typed::{InvalidExpression, TypedExpr};
+pub use self::typed::{
+    DecisionRows, InvalidExpression, LookupTable, TypedExpr, decision_row, decision_rows,
+    lookup_table,
+};
 pub use self::untyped::{FunctionLiteralKind, UntypedExpr};
 
 pub use self::constant::{Constant, TypedConstant, UntypedConstant};
@@ -42,6 +45,11 @@ use src_span::SrcSpan;
 use vec1::Vec1;
 
 pub const PIPE_VARIABLE: &str = "_pipe";
+
+/// Unspellable by the source lexer. Only the template expander
+/// emits this zero-width callee for a numbered slot.
+pub const TEMPLATE_SLOT: &str = "$template";
+pub const TEMPLATE_DECIMAL: &str = "$template:d";
 pub const USE_ASSIGNMENT_VARIABLE: &str = "_use";
 pub const RECORD_UPDATE_VARIABLE: &str = "_record";
 pub const ASSERT_FAIL_VARIABLE: &str = "_assert_fail";
@@ -115,7 +123,7 @@ impl TypedModule {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct TypedDefinitions {
     pub imports: Vec<TypedImport>,
     pub constants: Vec<TypedModuleConstant>,

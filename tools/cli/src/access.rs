@@ -1,7 +1,7 @@
 //! Derive a field filter and a separately bound storage format. The voter
 //! never receives credentials, the identity directory or the disclosure map.
-use crate::{Diagnostic, project::Checked, runtime};
-use aiv_transition::Access;
+use crate::{Diagnostic, project::Checked, resources, runtime};
+use aiv_transition::{Access, Web, form::text_of};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -9,19 +9,28 @@ pub(crate) struct Gate {
     pub policy: Access,
     pub digest: String,
     pub unary: bool,
-    pub owned: Option<u8>,
+    pub owned: Option<u32>,
     pub related: Option<String>,
     pub documents: bool,
     pub exposed: Vec<String>,
+    /// The fields that a page gets, each with whether every reader has it.
+    pub shown: Vec<(String, bool)>,
     roles: BTreeMap<String, String>,
 }
 
-fn invalid(reason: &str) -> Diagnostic {
+fn invalid(reason: &'static str) -> Diagnostic {
     Diagnostic::project("P420", reason)
 }
 
-pub(crate) fn check(app: &Checked, policy: Access) -> Result<Gate, Diagnostic> {
-    if app.vote_shape.is_none() || app.effects.values().any(|e| !e.is_empty()) {
+/// The rule and the queries are pure, which their own checks say. With pages (`paged`) other
+/// functions can have an effect, and crate::pages says which one a view may have.
+pub(crate) fn check(
+    app: &Checked,
+    policy: Access,
+    web: Option<&Web>,
+    paged: bool,
+) -> Result<Gate, Diagnostic> {
+    if app.vote_shape.is_none() || !paged && app.effects.values().any(|e| !e.is_empty()) {
         return Err(invalid(
             "Access requires a typed transaction and pure application modules.",
         ));
@@ -45,6 +54,16 @@ pub(crate) fn check(app: &Checked, policy: Access) -> Result<Gate, Diagnostic> {
         .type_
         .named_type_information()
         .unwrap();
+    let own = format!("access/{}", text_of(&record));
+    if !policy.form.is_empty() && policy.form != own {
+        return Err(Diagnostic::project(
+            "P420",
+            format!(
+                "contracts/{}.aivf · {record} is the record of {}.main, so its form is {own}. Give this one that name.",
+                policy.form, app.entry
+            ),
+        ));
+    }
     let shape = app.modules[module.as_str()]
         .definitions
         .custom_types
@@ -58,9 +77,9 @@ pub(crate) fn check(app: &Checked, policy: Access) -> Result<Gate, Diagnostic> {
         let name = field.label.as_ref().unwrap().1.to_string();
         let access = policy.read.get(&name).map_or("owner", String::as_str);
         let role = access.strip_suffix(" Exp").unwrap_or(access);
-        if !matches!(role, "owner" | "member" | "editor") {
+        if !matches!(role, "owner" | "editor" | "member" | "public") {
             return Err(invalid(
-                "Use one read role (owner, editor or member) and optionally Exp.",
+                "Use one read role (owner, editor, member or public) and optionally Exp.",
             ));
         }
         let (m, t, _) = field.type_.named_type_information().unwrap();
@@ -100,18 +119,29 @@ pub(crate) fn check(app: &Checked, policy: Access) -> Result<Gate, Diagnostic> {
         }
         roles.insert(name, role.to_owned());
     }
-    if policy
-        .read
-        .keys()
-        .chain(policy.publish.iter())
-        .any(|name| !roles.contains_key(name))
-    {
-        return Err(invalid(
-            "Access refers to a field absent from the transaction record.",
+    let mut named = policy.read.keys().chain(policy.publish.iter());
+    if let Some(name) = named.find(|name| !roles.contains_key(*name)) {
+        let known: Vec<_> = roles.keys().map(String::as_str).collect();
+        return Err(Diagnostic::project(
+            "P420",
+            format!(
+                "contracts/{own}.aivf · The record {record} has no field {name}. It has {}.",
+                known.join(", ")
+            ),
         ));
     }
-    let digest =
-        runtime::shape_id(&json!({"access":policy,"record":app.vote_shape,"v":2}).to_string());
+    let mut terms = json!({"access":policy,"record":app.vote_shape,"v":2});
+    if let Some(delivery) = &app.dispatch {
+        // Who may write an outcome is part of what an operator activates.
+        terms["queue"] = json!([
+            delivery.on,
+            delivery.people,
+            delivery.also.keys().collect::<Vec<_>>()
+        ]);
+    }
+    let digest = runtime::shape_id(&terms.to_string());
+    let store = resources::records(Some(&policy), web, &BTreeMap::new());
+    let shown = store.iter().flat_map(|store| store.shown(roles.keys())).collect();
     Ok(Gate {
         policy,
         digest,
@@ -119,31 +149,39 @@ pub(crate) fn check(app: &Checked, policy: Access) -> Result<Gate, Diagnostic> {
         related: None,
         documents: false,
         exposed,
+        shown,
         roles,
         unary,
     })
 }
 
 impl Gate {
+    /// Whether somebody without a role reads a part of a record.
+    pub(crate) fn can_open(&self) -> bool {
+        self.roles.values().any(|label| label == "public")
+    }
+
     pub(crate) fn can_read(&self, role: &str, field: &str) -> bool {
-        self.roles.get(field).is_some_and(|label| {
-            role == "owner" || label == "member" || (role == "editor" && label == "editor")
+        self.roles.get(field).is_some_and(|label| match label.as_str() {
+            "public" => true,
+            "member" => role != "public",
+            "editor" => matches!(role, "editor" | "owner"),
+            _ => role == "owner",
         })
     }
 
     pub fn report(&self) -> Value {
-        let mut report = json!({"policy":self.digest,"vote":if self.unary {"predicate"}else{"decision"},"read":self.roles,"sql_plaintext":self.exposed,"write":"owner","publish":self.policy.publish,"minimum":self.policy.minimum,"identity":"operator_directory","delivery":"filtered","writer":"sealed_per_revision","receipts":"same_actor"});
+        let mut report = json!({"policy":self.digest,"vote":if self.unary {"predicate"}else{"decision"},"read":self.roles,"sql_plaintext":self.exposed,"write":"owner","publish":self.policy.publish,"minimum":self.policy.minimum,"identity":"operator_directory","delivery":"filtered","writer":"sealed_per_revision","receipts":"same_actor","request_ids":"per_actor_and_record"});
+        if !self.policy.learns.is_empty() {
+            report["learns"] = json!(self.policy.learns);
+        }
         if self.owned.is_some() {
             report["identity"] = json!("operator_owners");
             report["delivery"] = json!("owner_only");
+            report["request_ids"] = json!("per_owner");
         }
         if self.related.is_some() {
-            report["collection_writes"] = json!("web.collections");
-            report["request_ids"] = json!(if self.owned.is_some() {
-                "per_owner"
-            } else {
-                "per_actor_and_record"
-            });
+            report["collection_writes"] = json!("contracts/collections");
             if self.documents {
                 report["document_request_ids"] = json!("per_actor_project_and_document");
             }
@@ -161,8 +199,9 @@ impl Gate {
             .collect::<Vec<_>>()
             .join(",");
         format!(
-            "gate_policy() -> {{<<\"{}\">>, <<\"{field}\">>, {minimum}, #{{{rules}}}}}.\n",
-            self.digest
+            "gate_policy() -> {{<<\"{}\">>, <<\"{field}\">>, {minimum}, #{{{rules}}}}}.\ngate_counting() -> {}.\n",
+            self.digest,
+            self.related.is_none()
         )
     }
 }

@@ -46,9 +46,61 @@ pub struct UnqualifiedImport {
     pub has_alias: bool,
 }
 
-#[derive(Debug)]
+/// Aiv lets a value of the type `from` stand where an argument of the type `to` goes. The
+/// function `by` turns it into one. Each is a module and a name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Conversion {
+    pub from: (EcoString, EcoString),
+    pub to: (EcoString, EcoString),
+    pub by: (EcoString, EcoString),
+    /// The only functions whose arguments it is for. Empty is for every place.
+    pub only: Vec<(EcoString, EcoString)>,
+}
+
+/// A parameter: its module, its function and its position.
+pub type Place = (EcoString, EcoString, usize);
+
+/// What the compiler of Aiv puts around an argument.
+#[derive(Debug, Default)]
+pub struct Conversions {
+    pub all: Vec<Conversion>,
+    /// Parameters that take a list of parts, because a caller gives one a part.
+    pub listed: HashSet<Place>,
+    /// Parameters that nothing but this rule makes a text: each one only goes where a list of
+    /// parts goes.
+    pub texts: RefCell<HashSet<Place>>,
+    /// Those of them to which a caller gives a part. The next analysis has them in `listed`.
+    pub wanted: RefCell<HashSet<Place>>,
+    /// Which of them hands its value on to which.
+    pub handed: RefCell<Vec<(Place, Place)>>,
+}
+
+impl Conversions {
+    /// Every parameter that a wanted one reaches takes a list too, however many functions
+    /// stand between them.
+    pub fn wanted(&self) -> HashSet<Place> {
+        let mut found = self.wanted.take();
+        let mut next: HashMap<Place, Vec<Place>> = HashMap::new();
+        for (from, to) in self.handed.take() {
+            next.entry(from).or_default().push(to);
+        }
+        let mut open: Vec<Place> = found.iter().cloned().collect();
+        while let Some(place) = open.pop() {
+            for to in next.remove(&place).unwrap_or_default() {
+                if found.insert(to.clone()) {
+                    open.push(to);
+                }
+            }
+        }
+        found
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct Environment<'a> {
     pub current_package: EcoString,
+    pub(crate) implicit_nullaries: bool,
+    pub(crate) conversions: Option<&'a Conversions>,
     pub origin: Origin,
 
     /// The gleam version range required by the current package as stated in its
@@ -117,7 +169,7 @@ pub struct Environment<'a> {
     pub dev_dependencies: &'a HashSet<EcoString>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct VariableUsage {
     origin: VariableOrigin,
     location: SrcSpan,
@@ -147,6 +199,8 @@ impl<'a> Environment<'a> {
 
         Self {
             current_package,
+            implicit_nullaries: false,
+            conversions: None,
             gleam_version,
             previous_id: ids.next(),
             ids,

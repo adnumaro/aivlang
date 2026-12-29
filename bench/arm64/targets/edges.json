@@ -1,0 +1,36 @@
+[
+  {"operation": "rule.affordable", "actor": "order.buyer", "cases": [
+    {"name": "a small order", "actor": "ana", "given": {"order": {"units": 2, "cents": 300, "code": "a"}}, "expect": true},
+    {"name": "a product beyond 64 bits", "actor": "ana", "given": {"order": {"units": 4294967296, "cents": 4294967296, "code": "a"}}, "expect": false},
+    {"name": "a large order after the overflow", "actor": "ana", "given": {"order": {"units": 1000000, "cents": 1000000, "code": "a"}}, "expect": false}
+  ]},
+  {"operation": "rule.balanced", "actor": "order.buyer", "cases": [
+    {"name": "one tenth and two tenths", "actor": "ana", "given": {"order": {"units": 1, "cents": 2, "code": "a"}}, "expect": false},
+    {"name": "two halves", "actor": "ana", "given": {"order": {"units": 3, "cents": 3, "code": "a"}}, "expect": false}
+  ]},
+  {"operation": "rule.over", "actor": "order.buyer", "cases": [
+    {"name": "one above the last exact binary32 integer", "actor": "ana", "given": {"order": {"units": 1, "cents": 0, "code": "a"}}, "expect": true},
+    {"name": "far below the limit", "actor": "ana", "given": {"order": {"units": 2, "cents": 0, "code": "a"}}, "expect": false}
+  ]},
+  {"operation": "rule.coded", "actor": "order.buyer", "cases": [
+    {"name": "digits against a POSIX class", "actor": "ana", "given": {"order": {"units": 0, "cents": 0, "code": "123"}}, "expect": true},
+    {"name": "letters against a POSIX class", "actor": "ana", "given": {"order": {"units": 0, "cents": 0, "code": "abc"}}, "expect": false}
+  ]},
+  {"operation": "rule.spelled", "actor": "order.buyer", "cases": [
+    {"name": "a computed word escape", "actor": "ana", "given": {"order": {"units": 1, "cents": 0, "code": "AB"}}, "expect": true},
+    {"name": "a computed ASCII range", "actor": "ana", "given": {"order": {"units": 3, "cents": 0, "code": "ab"}}, "expect": true}
+  ]},
+  {"operation": "rule.counted", "actor": "order.buyer", "cases": [
+    {"name": "a lazy quantifier", "actor": "ana", "given": {"order": {"units": 1, "cents": 0, "code": "aab"}}, "expect": true},
+    {"name": "a possessive quantifier", "actor": "ana", "given": {"order": {"units": 2, "cents": 0, "code": "ab"}}, "expect": true},
+    {"name": "a repetition without a lower bound", "actor": "ana", "given": {"order": {"units": 3, "cents": 0, "code": "aa"}}, "expect": true}
+  ]},
+  {"operation": "rule.split", "actor": "order.buyer", "cases": [
+    {"name": "a share divided by zero", "actor": "ana", "given": {"order": {"units": 1, "cents": 0, "code": "a"}}, "expect": false},
+    {"name": "a share divided by two", "actor": "ana", "given": {"order": {"units": 1, "cents": 2, "code": "a"}}, "expect": false}
+  ]},
+  {"operation": "rule.nested", "actor": "order.buyer", "cases": [
+    {"name": "four hundred thousand nested calls", "actor": "ana", "given": {"order": {"units": 400000, "cents": 0, "code": "a"}}, "expect": true},
+    {"name": "ten nested calls", "actor": "ana", "given": {"order": {"units": 10, "cents": 0, "code": "a"}}, "expect": true}
+  ]}
+]

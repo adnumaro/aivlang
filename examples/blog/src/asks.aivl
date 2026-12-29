@@ -1,0 +1,1 @@
+Act = Write(blog blog.Key, slug String, title String, body String, status Status) | Edit(key post.Key, title String, body String) | Publish(key post.Key, status Status) | Hide(key post.Key, status Status) | Say(post post.Key, text String) | Correct(key comment.Key, text String)

@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en" id="top">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Branching Stories · Interim authoring data · AiV Research</title>
+<meta name="description" content="The synthetic prompt, method and token counts from 36 authoring sessions across six web stacks. Functional evaluation is paused.">
+<style>
+:root{color-scheme:light;--ink:#132f35;--muted:#465e61;--sea:#006756;--line:#cbd9d5;--paper:#fcfbf7;--mint:#e2f1e9;--rust:#894016;--honey:#fcebd4;--serif:Georgia,"Times New Roman",serif}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:1rem/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main,nav,footer{width:min(70rem,100% - 3rem);margin-inline:auto}
+a{color:var(--sea);text-underline-offset:.2em;font-weight:600}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid #2557be;outline-offset:4px}
+.skip{position:absolute;inset:1rem auto auto 1rem;translate:0 -200%;background:white;padding:.75rem;z-index:5}
+.skip:focus{translate:none}
+nav,footer,.links,.brand,.bar-head,.pairing,.total,.download,.section-head,.keyline{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+nav,footer,.bar-head,.section-head{justify-content:space-between}
+nav{padding:1.05rem 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.links{gap:.15rem 1.4rem}
+nav a,.download{text-decoration:none}
+nav a:hover,.download:hover{text-decoration:underline}
+.links a, .brand{min-height:2.5rem;display:inline-flex;align-items:center}
+.brand{font:italic bold 43px/1 var(--serif);color:#006554;letter-spacing:-.075em}
+.brand:hover{text-decoration:none}
+.site-links{display:flex;align-items:center;gap:1.35rem}
+.site-links a+a{color:#35534b;padding-left:1.35rem;border-left:1px solid var(--line);font-size:15px;font-weight:560}
+@media(max-width:760px){.brand{font-size:37px}}
+@media(max-width:386px){.brand{font-size:32px}}
+.hero{display:grid;grid-template-columns:1.25fr 1fr;gap:2.2rem;align-items:center;padding:clamp(2rem,4vw,4rem) 0 2.2rem}
+.hero svg{width:100%;height:auto;display:block}
+h1,h2,h3,p,figure,dl,dd{margin:0}
+h1,h2,.big{font-family:var(--serif);font-weight:400;letter-spacing:-.048em;line-height:1.08;text-wrap:balance}
+h1{font-size:clamp(2.8rem,6.1vw,4.85rem);margin:.75rem 0 1.2rem}
+h2{font-size:clamp(2rem,4vw,3.15rem);margin:.4rem 0 0}
+h3{font-size:1.05rem;line-height:1.4}
+p{max-width:76ch;text-wrap:pretty}
+p+p{margin-top:.85rem}
+.eyebrow{font-size:.76rem;letter-spacing:.13em;font-weight:750;text-transform:uppercase;color:var(--sea)}
+.lede{font-size:clamp(1.12rem,2vw,1.3rem);max-width:46ch;line-height:1.48}
+.meta,.note,.hint,footer{color:var(--muted);font-size:.92rem}
+.meta{margin-top:1.3rem}
+.warning{display:flex;align-items:flex-start;gap:.85rem;padding:1.15rem 1.4rem;background:var(--honey);border-left:4px solid #b75a23;border-radius:.2rem .8rem .8rem .2rem;color:#663614}
+.warning p{max-width:none}
+.warning svg{flex:none;margin-top:.13rem}
+section{padding:clamp(2.2rem,5vw,4.2rem) 0;border-bottom:1px solid var(--line)}
+.section-head{align-items:flex-end;margin-bottom:1.45rem}
+.overview,.method{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:1.6rem 3.2rem}
+.overview{margin-top:1.6rem}
+.method p{margin-top:.45rem;color:var(--muted)}
+.total{gap:.65rem 1.2rem;margin:1.8rem 0 1rem;padding:1.8rem;background:var(--ink);color:#fff;border-radius:1rem;justify-content:space-evenly}
+.total div{display:grid;gap:.25rem}
+.total .big{font-size:clamp(2rem,4vw,3.35rem)}
+.total div:last-child .big{color:#a7edd0}
+.total small{font-size:.92rem;color:#dfede6}
+.op{color:#a7edd0;font-size:1.7rem}
+.track{display:flex;gap:3px;height:.8rem;border-radius:.3rem;overflow:hidden}
+.track i:first-child{background:var(--sea);flex:14}
+.track i:last-child{background:#bd632c;flex:22}
+.bar-head{gap:.4rem;font-size:.92rem;margin-bottom:.6rem;font-weight:650}
+.bar-head span:first-child{color:var(--sea)}
+.bar-head span:last-child{color:var(--rust)}
+.note,.hint{margin-top:1rem}
+.pairing{margin:1.5rem 0 .45rem;gap:1rem 2.75rem}
+.pairing div{display:flex;align-items:center;gap:.9rem;max-width:24rem}
+.pairing .big{font-size:2.3rem;white-space:nowrap;color:var(--sea)}
+.scroll{margin-top:1.15rem;overflow:auto;border:1px solid var(--line);border-radius:.7rem;max-height:min(72vh,43rem);background:white}
+table{width:100%;border-spacing:0;font-size:.93rem;white-space:nowrap;text-align:right}
+caption{text-align:left;padding:.95rem 1.1rem;font-weight:670;background:#fff;white-space:normal}
+th,td{padding:.68rem .88rem;border-top:1px solid #e0e8e4}
+thead th{position:sticky;top:0;background:#eaf0ee;color:#27474a;z-index:2;font-weight:670;font-size:.84rem}
+th:first-child,.left{text-align:left}
+tbody th:first-child,thead th:first-child{position:sticky;left:0;box-shadow:1px 0 #e0e8e4}
+thead th:first-child{z-index:3}
+tbody tr{background:white}
+tbody th{background:inherit}
+tbody tr:nth-child(even){background:#f8faf8}
+tbody+tbody tr:first-child>*{border-top:2px solid #b3c9c1}
+tbody tr:hover{background:#eef6f1}
+.pos{background:var(--honey);color:var(--rust);font-weight:700}
+.matrix td{background:var(--mint);color:#105446;border-left:1px solid white;border-top:1px solid white}
+.matrix td.pos{background:var(--honey);color:var(--rust)}
+.download{background:var(--sea);color:white;display:inline-flex;gap:.6rem;border-radius:.5rem;padding:.7rem 1rem;line-height:1.5;font-size:.93rem}
+.download:hover{background:#064c43}
+.keyline{margin:1.4rem 0 0;font-size:.92rem;gap:.4rem 1rem}
+code{font: .85rem/1.55 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+details{border-block:1px solid var(--line);margin:1.4rem 0 0}
+summary{padding:1rem .2rem;cursor:pointer;color:var(--sea);font-weight:670}
+summary:hover{text-decoration:underline}
+pre{font:1.15rem/1.65 var(--serif);white-space:pre-wrap;overflow-wrap:anywhere;margin:1rem auto 1.7rem;max-width:70ch}
+footer{padding:1.7rem 0 3rem}
+.sensitivity{border-block:1px solid var(--line);padding:1.25rem 0;margin:1.4rem 0}
+.sensitivity p{margin-top:.75rem}
+.breakdown{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin:1rem 0}
+.breakdown div{border-inline-start:3px solid #74ae99;padding-inline:.8rem}
+.breakdown dt{font-weight:620;font-size:.92rem}
+.breakdown dd{font-size:.92rem;color:var(--muted)}
+.breakdown strong{font-size:1.12rem;color:var(--ink)}
+@media(max-width:60rem){
+ caption{position:sticky;left:0;max-width:calc(100vw - 3.2rem)}
+ .record tbody th::after{content:attr(data-profile);display:block;font-weight:450;font-size:.81rem;color:var(--muted)}
+ .record :is(th,td):nth-child(2),.record :is(th,td):nth-child(3){display:none}
+}
+@media(max-width:54rem){
+ .hero,.overview,.method,.breakdown{grid-template-columns:1fr;gap:1.3rem}
+ .hero svg{max-width:25rem;margin:auto}
+ .hero{padding-bottom:1.6rem}
+ .total{padding:1.4rem;gap:.8rem;justify-content:space-between}
+}
+@media(max-width:40rem){
+ main,nav,footer{width:calc(100% - 2rem)}
+ nav{gap:.45rem}
+ .links{width:100%;justify-content:space-between;gap:.15rem .65rem}
+ .total{display:grid;grid-template-columns:1fr;gap:.1rem}
+ .total div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.25rem .7rem}
+ .total small{font-size:.85rem}
+ .op{line-height:1;margin:.25rem 0}
+ .warning{padding:1rem;font-size:.95rem}
+ .warning svg{display:none}
+ th,td{padding:.55rem .65rem}
+ .section-head{margin-bottom:1rem}
+ .hero svg{max-width:20rem}
+}
+@media print{
+ nav,.download,footer,.hint,.skip{display:none}
+ main{width:100%}
+ .hero{grid-template-columns:2fr 1fr}
+ section{padding-block:1rem}
+ .scroll{overflow:visible;max-height:none}
+ th,td,thead th{font-size:8pt;position:static!important;padding:4pt}
+ .total,.total div:last-child .big,.total small,.op{color:var(--ink)}
+ tr,.warning,.total,h2{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the report</a>
+<nav aria-label="Site and report">
+<div class="site-links"><a class="brand" href="../index.html" aria-label="Aiv home">Aiv</a><a href="../index.html#research">Research archive</a></div>
+<div class="links"><a href="#method">Method</a><a href="#pairs">Pairs</a><a href="#meter">All 36 sessions</a><a href="#prompt">Prompt</a></div>
+</nav>
+<main id="main">
+<header class="hero">
+<div>
+<p class="eyebrow">Interim report · <time datetime="2026-12-21">21 Dec 2026</time></p>
+<h1>Branching Stories</h1>
+<p class="lede">One brief asked for a collaborative story editor with character sheets, branching dialogue and playable choices. How many tokens did the builders use?</p>
+<p class="meta">Study date <time datetime="2026-12-20">20 Dec 2026</time> · AiV 0.3.0-dev.2 · Edition 4</p>
+</div>
+<svg viewBox="0 0 472 245" role="img" aria-labelledby="illustration" xmlns="http://www.w3.org/2000/svg">
+<title id="illustration">The prompt’s example branches from a lost key. Returning the key reveals a passage. Keeping it leaves the passage hidden.</title>
+<defs>
+<pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.15" fill="#acc9be"/></pattern>
+<path id="spark" d="M0 -9 Q1 -1 8 0 Q1 1 0 9 Q-1 1 -8 0 Q-1 -1 0 -9"/>
+</defs>
+<rect width="472" height="245" fill="#eaf2eb" rx="26"/>
+<rect width="472" height="245" fill="url(#dots)" rx="26" opacity=".8"/>
+<g fill="none" stroke="#006756" stroke-width="3.5">
+<path d="M102 123 H157 Q176 123 176 104 V73 Q176 54 197 54 H345"/>
+<path d="M157 123 Q176 123 176 142 V173 Q176 192 197 192 H345" stroke="#a5521e" stroke-dasharray="6 6"/>
+<path d="m329 48 7 6-7 6"/><path d="m329 186 7 6-7 6" stroke="#a5521e"/>
+<rect x="166" y="113" width="20" height="20" transform="rotate(45 176 123)" fill="#fffdf6"/>
+</g>
+<circle cx="84" cy="123" r="53" fill="#153d41"/><circle cx="84" cy="123" r="46" fill="none" stroke="#69978a"/>
+<g stroke="#ffce73" fill="none" stroke-width="7" stroke-linecap="round" transform="rotate(-43 84 123)">
+<circle cx="64" cy="123" r="13"/><path d="M77 123 H117 M105 123v9m12-9v13"/></g>
+<g fill="#ffd579"><use href="#spark" x="56" y="104"/><use href="#spark" x="110" y="143"/></g>
+<g font-family="system-ui,sans-serif" font-weight="650" font-size="15" text-anchor="middle" fill="#154a40">
+<text x="258" y="42">Return the key</text><text x="258" y="181" fill="#804215">Keep the key</text></g>
+<g stroke="#153d41" stroke-linejoin="round" stroke-width="3">
+<path fill="#8fceaa" d="M351 95V55a37 37 0 0 1 74 0v40Z"/>
+<path fill="#fff9dd" d="M361 95V55a27 27 0 0 1 54 0v40Z"/>
+<path d="M346 95h84M388 18v10m-37 27h10m54 0h10m-11-26-7 7m-45-7 7 7"/>
+<path fill="#b9dcc3" d="M361 95l22-20h10l22 20Z"/>
+<path fill="#efd6af" d="M351 223v-40a37 37 0 0 1 74 0v40Z"/>
+<path fill="#b1673e" d="M361 223v-40a27 27 0 0 1 54 0v40Z"/>
+<path d="M346 223h84m-42-68v68m-27-40h54m-54 24h54"/>
+<rect x="379" y="187" width="18" height="15" rx="3" fill="#ffce73"/><path d="M383 187v-5a5 5 0 0 1 10 0v5" fill="#ffce73"/>
+</g><g fill="#09634f"><use href="#spark" x="388" y="52"/><use href="#spark" x="437" y="24"/><use href="#spark" x="404" y="64"/></g>
+</svg>
+</header>
+<aside class="warning" aria-label="Scope of results">
+<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path stroke="#fff" stroke-width="3" d="M9 7v10M15 7v10"/></svg>
+<p><strong>Functional evaluation is paused.</strong> These provisional results cover authoring only. The sessions may have delivered different amounts of working software. Token counts alone cannot establish quality, productivity or a ranking.</p>
+</aside>
+<section aria-labelledby="sample">
+<p class="eyebrow">Authoring record</p>
+<h2 id="sample">36 sessions, six stacks</h2>
+<div class="overview">
+<div>
+<p>Each stack received the same synthetic brief once for each combination of two models and three effort levels. Across all 36 sessions, the meter recorded <strong>9,954,099 combined tokens</strong>.</p>
+</div>
+<div>
+<div class="bar-head"><span>14 voluntary stops</span><span>22 input limits</span></div>
+<div class="track" aria-hidden="true"><i></i><i></i></div>
+<p class="note">A voluntary stop means the builder handed off its work. Completeness remains unverified. All budget stops reached the input limit.</p>
+</div>
+</div>
+<div class="total" role="group" aria-label="Token totals for the six AiV sessions">
+<div><span class="big">1,407,746</span><small>AiV gross input</small></div>
+<span class="op" aria-hidden="true">+</span>
+<div><span class="big">54,517</span><small>AiV output</small></div>
+<span class="op" aria-hidden="true">=</span>
+<div><span class="big">1,462,263</span><small>AiV combined tokens</small></div>
+</div>
+<p>Across the six AiV sessions, 1,272,344 cached tokens are already part of gross input. Three sessions stopped voluntarily and three reached the input limit.</p>
+</section>
+<section id="method" aria-labelledby="method-title">
+<div class="section-head"><div><p class="eyebrow">Method</p><h2 id="method-title">What the plan specified</h2></div></div>
+<div class="method">
+<div><h3>One locally recorded plan</h3><p>The team recorded the plan locally before the work began. It has no independent certification. Each builder started in an isolated, empty workspace with local documentation, a frozen package mirror, browser tools, disposable PostgreSQL and file storage. The plan excluded delegation, production access and external services.</p></div>
+<div><h3>Common task, one extra orientation</h3><p>Each stack had to serve its own application. Browser code could handle interactions. Access checks, persistence, business rules and behavioral tests belonged in the assigned language. The plan excluded Vue and separate frontend servers. Builders received no outside evaluation feedback. AiV builders also received the same 454-token introduction to Edition 4, Kit tools and UI limits.</p></div>
+<div><h3>Three independent ceilings</h3><p>Stop at handoff or the first limit reached, whichever comes first. The limits were 180 builder minutes, 300,000 cumulative input tokens and 60,000 output tokens including reported reasoning. Tool use after the prompt counted. The fixed AiV orientation was exempt from the build limit and is included in gross input.</p></div>
+<div><h3>What the meter includes</h3><p>Gross counts retain the full final usage event, including any overshoot. Combined tokens equal gross input plus gross output. Cached input is a subset of input. The counts measure authoring traffic, including repeated context. They do not measure source length or monetary cost.</p></div>
+</div>
+</section>
+<section id="pairs" aria-labelledby="pairs-title">
+<div class="section-head"><div><p class="eyebrow">Matched observations</p><h2 id="pairs-title">How the pairs compare</h2></div></div>
+<p>Hold model and effort constant. Compare the AiV observation separately with each of the five other stacks. Six profiles give 30 comparisons. <strong>Each AiV observation appears five times.</strong> There is only one build per cell, so these comparisons share data.</p>
+<div class="pairing"><div><span class="big">30 / 30</span><span>pairs with lower<br>AiV output</span></div><div><span class="big">26 / 30</span><span>pairs with lower<br>AiV combined tokens</span></div></div>
+<div class="sensitivity">
+<h3>What changes when both builders stop voluntarily?</h3>
+<p>AiV used fewer combined tokens in <strong>7 of those 11 pairs</strong>, compared with 26 of 30 overall. All four exceptions occurred in this group.</p>
+<dl class="breakdown">
+<div><dt>Both stopped voluntarily</dt><dd><strong>7 of 11</strong> lower for AiV</dd></div>
+<div><dt>AiV voluntary, other at input limit</dt><dd><strong>4 of 4</strong> lower for AiV</dd></div>
+<div><dt>Both reached the input limit</dt><dd><strong>15 of 15</strong> lower for AiV</dd></div>
+</dl>
+<p class="note">No pair had only AiV reach the input limit. Filtering by how a session ended changes the mix of profiles. Even two voluntary handoffs can differ in scope and completeness.</p>
+</div>
+<p class="note" id="math">Subtract the other stack’s count from AiV’s count for the same metric. A minus sign means AiV used fewer tokens. A plus sign means it used more. Each pair counts once regardless of stop reason.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Combined token differences" aria-describedby="math">
+<table class="matrix">
+<caption>Combined tokens · AiV minus the named stack</caption>
+<thead><tr><th scope="col">Model · effort</th><th scope="col">Axum</th><th scope="col">Django</th><th scope="col">Laravel</th><th scope="col">Phoenix</th><th scope="col">Wisp</th></tr></thead>
+<tbody>
+<tr><th scope="row">Model A · Low</th><td class="pos">+31,749</td><td class="pos">+26,781</td><td>−11,659</td><td>−69,625</td><td>−83,941</td></tr>
+<tr><th scope="row">Model A · High</th><td class="pos">+68,695</td><td>−75,984</td><td>−121,705</td><td>−42,367</td><td class="pos">+19,031</td></tr>
+<tr><th scope="row">Model A · Ultra</th><td>−33,352</td><td>−17,729</td><td>−18,558</td><td>−22,923</td><td>−4,251</td></tr>
+<tr><th scope="row">Model B · Low</th><td>−75,836</td><td>−52,964</td><td>−77,692</td><td>−73,407</td><td>−96,932</td></tr>
+<tr><th scope="row">Model B · High</th><td>−44,816</td><td>−17,868</td><td>−46,132</td><td>−19,619</td><td>−29,430</td></tr>
+<tr><th scope="row">Model B · Ultra</th><td>−82,021</td><td>−69,669</td><td>−32,276</td><td>−39,365</td><td>−66,656</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note"><strong>Four counterexamples.</strong> AiV used more combined tokens than Axum and Django at Model A low effort, and more than Axum and Wisp at Model A high effort.</p>
+<p class="note">For example, at Model A low effort, AiV used 2,176 output tokens against Axum’s 4,909, a difference of −2,733. Its higher input reversed the combined comparison. 74,857 − 43,108 = <strong>+31,749</strong>.</p>
+</section>
+<section id="meter" aria-labelledby="meter-title">
+<div class="section-head"><div><p class="eyebrow">Authoring data</p><h2 id="meter-title">All 36 sessions</h2></div><a class="download" href="meter.csv" download><span aria-hidden="true">↓</span> Download CSV</a></div>
+<p>Stacks appear alphabetically. Model A and Model B are anonymized labels, used consistently across all stacks. The public extract omits session identifiers, individual timestamps, private names, logs and evaluation records. No session is linked to a score or review.</p>
+<p class="hint" id="scroll-note">Counts are in tokens. Scroll within the table to see all rows and columns. The CSV contains the same figures as integers.</p>
+<div class="scroll" role="region" tabindex="0" aria-label="Session meter" aria-describedby="scroll-note">
+<table class="record">
+<caption>Gross authoring counts and stop reasons</caption>
+<thead><tr><th scope="col">Stack</th><th scope="col" class="left">Model</th><th scope="col" class="left">Effort</th><th scope="col">Gross input</th><th scope="col">Cached subset</th><th scope="col">Gross output</th><th scope="col">Combined</th><th scope="col" class="left">Stop reason</th></tr></thead>
+<tbody>
+<tr><th scope="row" data-profile="Model A · Low">AiV</th><td class="left">Model A</td><td class="left">Low</td><td>72,681</td><td>63,955</td><td>2,176</td><td>74,857</td><td class="left">Voluntary</td></tr>
+<tr><th scope="row" data-profile="Model A · High">AiV</th><td class="left">Model A</td><td class="left">High</td><td>133,588</td><td>120,934</td><td>3,630</td><td>137,218</td><td class="left">Voluntary</td></tr>
+<tr><th scope="row" data-profile="Model A · Ultra">AiV</th><td class="left">Model A</td><td class="left">Ultra</td><td>303,685</td><td>281,809</td><td>8,530</td><td>312,215</td><td class="left">Input limit</td></tr>
+<tr><th scope="row" data-profile="Model B · Low">AiV</th><td class="left">Model B</td><td class="left">Low</td><td>246,709</td><td>231,084</td><td>4,628</td><td>251,337</td><td class="left">Voluntary</td></tr>
+<tr><th scope="row" data-profile="Model B · High">AiV</th><td class="left">Model B</td><td class="left">High</td><td>327,680</td><td>286,536</td><td>20,960</td><td>348,640</td><td class="left">Input limit</td></tr>
+<tr><th scope="row" data-profile="Model B · Ultra">AiV</th><td class="left">Model B</td><td class="left">Ultra</td><td>323,403</td><td>288,026</td><td>14,593</td><td>337,996</td><td class="left">Input limit</td></tr>
+</tbody>
+<tbody>
+<tr><th scope="row" data-profile="Model A · Low">Axum</th><td class="left">Model A</td><td class="left">Low</td><td>38,199</td><td>30,290</td><td>4,909</td><td>43,108</td><td class="left">Voluntary</td></tr>
+<tr><th scope="row" data-profile="Model A · High">Axum</th><td class="left">Model A</td><td class="left">High</td><td>61,453</td><td>51,195</td><td>7,070</td><td>68,523</td><td class="left">Voluntary</td></tr>
+<tr><th scope="row" data-profile="Model A · Ultra">Axum</th><td class="left">Model A</td><td class="left">Ultra</td><td>323,467</td><td>296,522</td><td>22,100</td><td>345,567</td><td class="left">Input limit</td></tr>
+<tr><th scope="row" data-profile="Model B · Low">Axum</th><td class="left">Model B</td><td class="left">Low</td><td>307,538</td><td>283,288</td><td>19,635</td><td>327,173</td><td class="left">Input limit</td></tr>
+<tr><th scope="row" data-profile="Model B · High">Axum</th><td class="left">Model B</td><td class="left">High</td><td>344,539</td><td>295,371</td><td>48,917</td><td>393,456</td><td class="left">Input limit</td></tr>
+<tr><th scope="row" data-profile="Model B · Ultra">Axum</th><td class="left">Model B</td><td class="left">Ultra</td><td>362,391</td><td>295,108</td><td>57,626</td><td>420,017</td><td class="left">Input limit</td></tr>
+</tbody>
+<tbody>
+<tr><th scope="row" data-profile="Model A · Low">Django</th><td class="left">Model A</td><td class="left">Low</td><td>41,351</td><td>32,019</td><td>6,725</td><td>48,076</td><td class="left">Voluntary</td></tr>
+<tr><th scope="row" data-profile="Model A · High">Django</th><td class="left">Model A</td><td class="left">High</td><td>201,286</td><td>185,900</td><td>11,916</td><td>213,202</td><td class="left">Voluntary</td></tr>
+<tr><th scope="row" data-profile="Model A · Ultra">Django</th><td class="left">Model A</td><td class="left">Ultra</td><td>312,873</td><td>291,452</td><td>17,071</td><td>329,944</td><td class="left">Input limit</td></tr>
+<tr><th scope="row" data-profile="Model B · Low">Django</th><td class="left">Model B</td><td class="left">Low</td><td>285,374</td><td>262,825</td><td>18,927</td><td>304,301</td><td class="left">Voluntary</td></tr>
+<tr><th scope="row" data-profile="Model B · High">Django</th><td class="left">Model B</td><td class="left">High</td><td>325,281</td><td>278,600</td><td>41,227</td><td>366,508</td><td class="left">Input limit</td></tr>
+<tr><th scope="row" data-profile="Model B · Ultra">Django</th><td class="left">Model B</td><td class="left">Ultra</td><td>354,820</td><td>297,013</td><td>52,845</td><td>407,665</td><td class="left">Input limit</td></tr>
+</tbody>
+<tbody>
+<tr><th scope="row" data-profile="Model A · Low">Laravel</th><td class="left">Model A</td><td class="left">Low</td><td>80,992</td><td>71,815</td><td>5,524</td><td>86,516</td><td class="left">Voluntary</td></tr>
+<tr><th scope="row" data-profile="Model A · High">Laravel</th><td class="left">Model A</td><td class="left">High</td><td>249,527</td><td>234,465</td><td>9,396</td><td>258,923</td><td class="left">Voluntary</td></tr>
+<tr><th scope="row" data-profile="Model A · Ultra">Laravel</th><td class="left">Model A</td><td class="left">Ultra</td><td>309,968</td><td>283,208</td><td>20,805</td><td>330,773</td><td class="left">Input limit</td></tr>
+<tr><th scope="row" data-profile="Model B · Low">Laravel</th><td class="left">Model B</td><td class="left">Low</td><td>308,712</td><td>282,515</td><td>20,317</td><td>329,029</td><td class="left">Input limit</td></tr>
+<tr><th scope="row" data-profile="Model B · High">Laravel</th><td class="left">Model B</td><td class="left">High</td><td>347,527</td><td>295,785</td><td>47,245</td><td>394,772</td><td class="left">Input limit</td></tr>
+<tr><th scope="row" data-profile="Model B · Ultra">Laravel</th><td class="left">Model B</td><td class="left">Ultra</td><td>312,382</td><td>248,271</td><td>57,890</td><td>370,272</td><td class="left">Input limit</td></tr>
+</tbody>
+<tbody>
+<tr><th scope="row" data-profile="Model A · Low">Phoenix</th><td class="left">Model A</td><td class="left">Low</td><td>138,151</td><td>124,844</td><td>6,331</td><td>144,482</td><td class="left">Voluntary</td></tr>
+<tr><th scope="row" data-profile="Model A · High">Phoenix</th><td class="left">Model A</td><td class="left">High</td><td>171,139</td><td>154,436</td><td>8,446</td><td>179,585</td><td class="left">Voluntary</td></tr>
+<tr><th scope="row" data-profile="Model A · Ultra">Phoenix</th><td class="left">Model A</td><td class="left">Ultra</td><td>317,647</td><td>288,853</td><td>17,491</td><td>335,138</td><td class="left">Input limit</td></tr>
+<tr><th scope="row" data-profile="Model B · Low">Phoenix</th><td class="left">Model B</td><td class="left">Low</td><td>306,549</td><td>281,771</td><td>18,195</td><td>324,744</td><td class="left">Input limit</td></tr>
+<tr><th scope="row" data-profile="Model B · High">Phoenix</th><td class="left">Model B</td><td class="left">High</td><td>324,137</td><td>272,036</td><td>44,122</td><td>368,259</td><td class="left">Input limit</td></tr>
+<tr><th scope="row" data-profile="Model B · Ultra">Phoenix</th><td class="left">Model B</td><td class="left">Ultra</td><td>327,493</td><td>268,557</td><td>49,868</td><td>377,361</td><td class="left">Input limit</td></tr>
+</tbody>
+<tbody>
+<tr><th scope="row" data-profile="Model A · Low">Wisp</th><td class="left">Model A</td><td class="left">Low</td><td>154,008</td><td>142,131</td><td>4,790</td><td>158,798</td><td class="left">Voluntary</td></tr>
+<tr><th scope="row" data-profile="Model A · High">Wisp</th><td class="left">Model A</td><td class="left">High</td><td>110,937</td><td>98,962</td><td>7,250</td><td>118,187</td><td class="left">Voluntary</td></tr>
+<tr><th scope="row" data-profile="Model A · Ultra">Wisp</th><td class="left">Model A</td><td class="left">Ultra</td><td>302,050</td><td>274,513</td><td>14,416</td><td>316,466</td><td class="left">Input limit</td></tr>
+<tr><th scope="row" data-profile="Model B · Low">Wisp</th><td class="left">Model B</td><td class="left">Low</td><td>327,188</td><td>299,243</td><td>21,081</td><td>348,269</td><td class="left">Input limit</td></tr>
+<tr><th scope="row" data-profile="Model B · High">Wisp</th><td class="left">Model B</td><td class="left">High</td><td>331,527</td><td>275,538</td><td>46,543</td><td>378,070</td><td class="left">Input limit</td></tr>
+<tr><th scope="row" data-profile="Model B · Ultra">Wisp</th><td class="left">Model B</td><td class="left">Ultra</td><td>357,861</td><td>298,493</td><td>46,791</td><td>404,652</td><td class="left">Input limit</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="prompt" aria-labelledby="prompt-title">
+<div class="section-head"><div><p class="eyebrow">Study material</p><h2 id="prompt-title">The original brief</h2></div><a href="prompt.txt" download class="download"><span aria-hidden="true">↓</span> Download prompt</a></div>
+<p>All 36 recorded prompt digests match this 5,297-byte UTF-8 file. It contains the synthetic product request. The working conditions and AiV orientation were separate.</p>
+<div class="keyline"><strong>SHA-256</strong> <code>0c4814a4aaab720cf1fc986940e1b3447ceaebc476a416d15a0de53a7e5602d7</code></div>
+<details><summary>Read the full prompt</summary><pre>I run a small studio that writes stories where the player's choices change what happens next. Build us a web application we can use to create the world of a story, draw its conversations and look after the pictures and voices that bring it to life. I want to start with an empty project, give a colleague permission to write with me and let someone else try the story without changing it.
+
+The first things I'll create are two guardians and the place they protect. We call the pages that describe our characters, places and objects “sheets”. I want to organise them in folders and subfolders, move them, make independent copies, find them by name and recover them from the trash. Each sheet needs a name, a short name that's unique within the project, a description, a colour, a portrait and a cover image.
+
+Let me name and rearrange blocks of information. I need short text, formatted notes, numbers with limits, dates, yes or no answers and lists where I can pick one or several options. I'd like to add tables with rows and columns, link to another sheet or conversation and put pictures together in a gallery.
+
+The two guardians have some things in common. I want to define those properties once on a parent sheet and have them appear on the sheets below it. If I change the definition, keep each guardian's own values. I also need details that belong only to the sheet where I write them. Some properties can change as the story unfolds. Others should stay constant. Show me where something is used before I change or remove it. If I rename someone halfway through writing a story, they should still be the same person in every conversation.
+
+We call each route through a scene a “flow”. Give me a canvas where I can draw one. Start each flow with a single beginning that nobody can delete. I want to add and move dialogue, decisions, changes to the story and endings. Let me connect and disconnect paths, zoom and pan, leave notes for other writers, duplicate a selection and undo or redo a mistake.
+
+For each line, I want to pick the speaker from our sheets, write what they say, attach a picture or a voice recording and offer the player replies in the order I choose. Some replies should only appear when certain things are true. A choice can change several things at once. Let me bring paths back together without drawing lines across the whole screen, reuse a flow inside another one and return to the right place. Warn me about dead ends and flows that keep calling one another without a way out.
+
+Before handing a scene over, I need to play it. For example, a guardian starts with two points of trust. If I return a lost key, trust goes up by one. At three points the guardian reveals a secret passage. If I keep the key, the passage stays hidden. I want to try both choices, see what changed and why, step back to the choice and start over without changing the original sheets. I also want to read the lines together as a script and recognise those same lines on the canvas. This is just one story. My colleagues must be able to write others with different rules.
+
+Give each project its own media library. Let us upload several pictures and recordings at once, find them by name or kind, inspect their size and details, preview or play them and use them again. From a file I want to see which sheets and conversations use it and go straight to them. Tell me what would happen before I delete anything and let me cancel. Don't let us accidentally remove something that's still in use. A copy or a version we can restore should keep its pictures and voices.
+
+Show us how much space the studio has left across all its projects. Whether it's a picture or a recording, using it in several places or uploading it again under a different name in the same project should only take up space once. If an upload stops halfway, a file isn't what it claims to be or we run out of space, explain what happened and let us carry on.
+
+Several of us write at the same time. Show me who's here, where their cursor is on the canvas and what's changing without making me refresh the page. We should be able to work on different parts at once. If someone else is editing the same line, warn me before I overwrite their work. When I undo my last change, keep theirs. If my connection drops while I'm typing, let me recover my words when I come back, see what others changed and resolve any disagreement. Don't bring back a reply someone deleted or put my notes in a different story. Let me name milestones and restore an earlier version of a sheet or a flow without disturbing an independent copy.
+
+Keep each team's work private. Readers can play the story but can't change it, upload files or delete anything. When I remove someone's access they must stop receiving updates and lose access to private files, even if they still have a page open or a saved link. We receive text and media from outside the studio. Opening them should never let the sender control our work.
+
+Deliver something we can open, use together, close and come back to another day with our work intact. Make the everyday tasks usable with a keyboard. I want to tell what's saved, what's waiting and what needs my attention. Give me a short guide to trying the whole experience and be candid about anything that is unfinished.
+</pre></details>
+</section>
+</main>
+<footer><a href="../index.html">← AiV home</a><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>

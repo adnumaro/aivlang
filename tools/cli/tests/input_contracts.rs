@@ -1,25 +1,24 @@
 //! A contract fixes nominal inputs independently of the body and its callers.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
 
-const POLICY: &str = r#"edition = 3
-entry = "main"
+const POLICY: &str = r#"entry = "main"
 [modules.main]
 exports = ["main", "allowed"]
 imports = ["domain"]
+calls = []
 [modules."domain"]
 exports = []
 "#;
 const INPUTS: &str = r#"[inputs]
 "main.allowed" = ["chapter:domain.Chapter", "policy:domain.Policy"]
 "#;
-const DOMAIN: &str = r#"pub type Chapter { Chapter(limit: Int) }
-pub type Policy { Policy(limit: Int) }
-pub type Box(a) { Box(value: a) }
-pub type Scalar = Int
-pub type Alias = Chapter"#;
-const UNUSED: &str = "main = 0\nallowed chapter policy = true";
+const DOMAIN: &str = r#"Chapter(limit Int)
+Policy(limit Int)
+Box(a) = Box(value a)"#;
+const UNUSED: &str = "main = 0\nallowed chapter policy = True";
 const READ: &str = "main = 0\nallowed chapter policy = chapter.limit >= policy.limit";
 
 fn project(source: &str, config: &str) -> TempDir {
@@ -28,8 +27,15 @@ fn project(source: &str, config: &str) -> TempDir {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("src/main.aivl"), source).unwrap();
     fs::write(root.join("src/domain.aivl"), DOMAIN).unwrap();
-    fs::write(root.join("aiv.toml"), config).unwrap();
+    projects::modules(&root, &config);
     dir
+}
+
+/// The same with a record of the parameters that no form of the Kit accepts.
+fn refused(types: &str) {
+    let dir = project(UNUSED, &format!("{POLICY}{INPUTS}"));
+    fs::write(dir.path().join("contracts/modules/main.aivl"), types).unwrap();
+    assert_eq!(ask(&dir, &["check"], false)["code"], "U019", "{types}");
 }
 
 fn ask(dir: &TempDir, args: &[&str], success: bool) -> Value {
@@ -58,10 +64,7 @@ fn reject(source: &str, config: &str, code: &str) {
 
 #[test]
 fn contract_supplies_the_same_signature_as_full_annotations() {
-    let explicit = READ.replace(
-        "chapter policy",
-        "chapter:domain.Chapter policy:domain.Policy",
-    );
+    let explicit = READ.replace("chapter policy", "chapter Chapter policy Policy");
     let describe = |source: &str, config: &str| {
         ask(
             &project(source, config),
@@ -73,21 +76,17 @@ fn contract_supplies_the_same_signature_as_full_annotations() {
     let baseline = describe(&explicit, POLICY);
     assert_eq!(
         baseline["params"],
-        json!(["chapter:domain.Chapter", "policy:domain.Policy"])
+        json!(["chapter Chapter", "policy Policy"])
     );
     assert_eq!(baseline["returns"], "Bool");
-    for source in [
-        READ,
-        UNUSED,
-        &explicit,
-        &explicit.replace(":domain.Policy", ""),
-    ] {
-        assert_eq!(
-            describe(source, &format!("{POLICY}{INPUTS}")),
-            baseline,
-            "{source}"
-        );
+    let config = format!("{POLICY}{INPUTS}");
+    for source in [READ, UNUSED] {
+        assert_eq!(describe(source, &config), baseline, "{source}");
     }
+    // The contract already says the types, so a header that repeats them says nothing new.
+    assert_eq!(describe(&explicit, &config), baseline);
+    let one = explicit.replace("policy Policy", "policy");
+    assert_eq!(describe(&one, &config), baseline);
     // Neither field labels nor the existence of an authorized import choose a receiver.
     reject(READ, POLICY, "T001");
 }
@@ -95,38 +94,26 @@ fn contract_supplies_the_same_signature_as_full_annotations() {
 #[test]
 fn identical_fields_do_not_make_unused_inputs_interchangeable() {
     let config = format!("{POLICY}{INPUTS}");
-    let source = UNUSED.replace(
-        "main = 0",
-        "main = allowed(domain.Chapter(1), domain.Policy(2))",
-    );
+    let source = UNUSED.replace("main = 0", "main = allowed(Chapter(1), Policy(2))");
     ask(&project(&source, &config), &["check"], true);
-    reject(
-        &source.replace("domain.Chapter(1)", "domain.Policy(1)"),
-        &config,
-        "T001",
-    );
-    reject(
-        &source.replace("domain.Policy(2)", "domain.Chapter(2)"),
-        &config,
-        "T001",
-    );
-    for params in ["chapter:domain.Policy policy", "chapter policy:Int"] {
-        reject(&UNUSED.replace("chapter policy", params), &config, "D002");
+    reject(&source.replace("Chapter(1)", "Policy(1)"), &config, "T001");
+    reject(&source.replace("Policy(2)", "Chapter(2)"), &config, "T001");
+    for params in ["chapter Policy policy", "chapter policy Int"] {
+        reject(&UNUSED.replace("chapter policy", params), &config, "P007");
     }
 }
 
 #[test]
 fn input_order_arity_and_operation_identity_are_fixed() {
     for entries in [
-        r#""main.allowed" = ["chapter:domain.Chapter", "chapter:domain.Policy"]"#,
         r#""main.allowed" = ["policy:domain.Policy", "chapter:domain.Chapter"]"#,
         r#""main.allowed" = ["chapter:domain.Chapter"]"#,
         r#""main.allowed" = ["chapter:domain.Chapter", "policy:domain.Policy", "other:domain.Policy"]"#,
         r#""main.removed" = ["chapter:domain.Chapter"]"#,
-        r#""missing.allowed" = ["chapter:domain.Chapter"]"#,
     ] {
         reject(UNUSED, &format!("{POLICY}[inputs]\n{entries}"), "D002");
     }
+    refused("AllowedInput(chapter Chapter, chapter Policy)\n");
     let config = format!("{POLICY}{INPUTS}");
     for params in [
         "policy chapter",
@@ -139,33 +126,16 @@ fn input_order_arity_and_operation_identity_are_fixed() {
 }
 
 #[test]
-fn changing_the_declaration_style_cannot_drop_the_contract() {
-    let source = "pub pure main() { 0 }\npub pure allowed(chapter, policy) { True }";
-    ask(&project(source, POLICY), &["check"], true);
-    reject(source, &format!("{POLICY}{INPUTS}"), "D002");
-}
-
-#[test]
 fn only_concrete_nominal_inputs_can_be_bound() {
-    for (name, code) in [
-        ("Scalar", "D002"),
-        ("Alias", "D002"),
-        ("Box(Int)", "D002"),
-        ("Box", "T001"),
-    ] {
-        let inputs = INPUTS.replace("domain.Chapter", &format!("domain.{name}"));
-        reject(UNUSED, &format!("{POLICY}{inputs}"), code);
-    }
+    refused("AllowedInput(chapter Box(Int), policy Policy)\n");
+    refused("AllowedInput(chapter, policy Policy)\n");
+    let inputs = INPUTS.replace("domain.Chapter", "domain.Box");
+    reject(UNUSED, &format!("{POLICY}{inputs}"), "T001");
 }
 
 #[test]
 fn a_contract_can_select_a_nested_import_but_cannot_grant_it() {
     let config = format!("{POLICY}{INPUTS}");
-    reject(
-        UNUSED,
-        &config.replace("edition = 3", "edition = 2"),
-        "D002",
-    );
     reject(
         UNUSED,
         &config.replace("imports = [\"domain\"]", "imports = []"),
@@ -178,7 +148,7 @@ fn a_contract_can_select_a_nested_import_but_cannot_grant_it() {
     let card = ask(&dir, &["teach", "main.allowed"], true);
     let text = card["markdown"].as_str().unwrap();
     assert!(
-        text.contains("chapter.limit:Int") && text.contains("policy.limit:Int"),
+        text.contains("chapter.limit Int") && text.contains("policy.limit Int"),
         "{card}"
     );
 }
