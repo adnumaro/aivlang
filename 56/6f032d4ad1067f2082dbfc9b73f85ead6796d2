@@ -1,0 +1,117 @@
+tools/cli/tests/access_postgres.rs
+  s_55ab8401dc7297::t_6c65767b018f81 14-16
+tools/cli/tests/fixtures/stored/directory/src/domain.aivl
+  s_55ab8401dc7297::t_6c65767b018f81 1
+tools/cli/tests/fixtures/stored/queue/aiv.toml
+  s_55ab8401dc7297::t_a0e4b89cfdaf08 1-4
+tools/cli/tests/access_postgres/stored.rs
+  s_55ab8401dc7297::t_68affa9fb27b55 19,82
+  s_55ab8401dc7297::t_6c65767b018f81 1-18,20-81,83-99
+tools/cli/tests/people_postgres.rs
+  s_55ab8401dc7297::t_2a97b0b2821640 7,20
+tools/cli/tests/fixtures/stored/service.escript
+  s_55ab8401dc7297::t_64854ccf003427 23,26,29,48,62-67,69-70,164-167,169-170,181-186,188-197,201-217,222,235
+  s_55ab8401dc7297::t_d370c26c19a563 187,198-200
+  s_55ab8401dc7297::t_3377a83257ed94 41-47
+  s_55ab8401dc7297::t_d835ea09c8eac5 17,78,98,134,140,144
+  s_55ab8401dc7297::t_e41736d9be011a 236-237
+  s_55ab8401dc7297::t_18b1b99ce37a65 1-16,18-21,24-25,27-28,30-33,35,37-40,50-61,68,71-72,75-77,79-97,99-133,135-139,141-143,145-156,218-221,223-226,230-232,234,238-251,257-275
+  s_55ab8401dc7297::t_6c65767b018f81 49,157-163,168,171-180,227-229,233,252-256
+  s_55ab8401dc7297::t_69a00ac6f8ff2e 22,34,36,73-74
+packages/server/maintenance.hrl
+  s_55ab8401dc7297::t_74a19e494fba8a 83
+docs/guide/pages/stored-format.md
+  s_55ab8401dc7297::t_e41736d9be011a 166,319-320
+  s_55ab8401dc7297::t_7aa85bdfa9e7f6 1-165,167-318,321-368
+tools/cli/tests/fixtures/stored/directory/aiv.toml
+  s_55ab8401dc7297::t_6c65767b018f81 1-4
+docs/guide/menu.json
+  s_55ab8401dc7297::t_74a19e494fba8a 75-76
+packages/server/seal.hrl
+  s_55ab8401dc7297::t_74a19e494fba8a 1-4,6-7,9-10,12-15,17-18,38,40-42,44,50-53,55-58,78,161-163,368-369
+tools/cli/tests/fixtures/stored/queue/src/domain.aivl
+  s_55ab8401dc7297::t_a0e4b89cfdaf08 1-2
+tools/cli/tests/fixtures/stored/queue/src/main.aivl
+  s_55ab8401dc7297::t_a0e4b89cfdaf08 1-3
+tools/cli/tests/people_postgres/stored.rs
+  s_55ab8401dc7297::t_579ed8e48c1084 155
+  s_55ab8401dc7297::t_69a00ac6f8ff2e 103-104,113,150-152
+  s_55ab8401dc7297::t_2a97b0b2821640 1-49,52-97,101-102,105-112,114-149,153-154,156-159
+  s_55ab8401dc7297::t_21dcbf54a908aa 50-51,98-100
+tools/cli/tests/delivery_postgres.rs
+  s_55ab8401dc7297::t_64854ccf003427 35,282-293,1526,1560-1589
+  s_55ab8401dc7297::t_2e264bcff24610 1590-1591
+tools/cli/tests/fixtures/stored/file.json
+  s_55ab8401dc7297::t_69a00ac6f8ff2e 1-2,4-12,14-23,25-26,29-30,32-39,41-44,47-50,53-54,56-57,59-60,65-66,68-70
+  s_55ab8401dc7297::t_68affa9fb27b55 45-46
+  s_55ab8401dc7297::t_64264999d72100 3,13,24,27-28,31,40,51-52,55,58,61-64,67
+tools/cli/tests/people_postgres/erase.rs
+  s_55ab8401dc7297::t_2a97b0b2821640 38,75
+tools/cli/tests/fixtures/stored/directory.json
+  s_55ab8401dc7297::t_473d95e3d5ea2f 2,7,10-17,21-22
+  s_55ab8401dc7297::t_d835ea09c8eac5 1,23
+  s_55ab8401dc7297::t_6fcb0c4c13f0a7 3-6,8-9,18-20
+tools/cli/tests/fixtures/stored/queue.json
+  s_55ab8401dc7297::t_64854ccf003427 1-8,10-12,34-35,37-38,40-41,44-45,47-48,52-54
+  s_55ab8401dc7297::t_64264999d72100 9,13-33,36,39,42-43,46,49-51
+tools/cli/tests/fixtures/stored/documents.json
+  s_55ab8401dc7297::t_68affa9fb27b55 19-20,24-25,27-36,40-42,44-45,47,64
+  s_55ab8401dc7297::t_d7b917d727a91d 1-18,21-23,26,37-39,43,46,48-63,65-66
+tools/cli/tests/stored_values.rs
+  s_55ab8401dc7297::t_325c141d771ce2 15-27,29-53
+  s_55ab8401dc7297::t_e41736d9be011a 1-5,8-14,86-87
+  s_55ab8401dc7297::t_cd8b4d3f5022ba 6-7,28,54-85
+tools/cli/tests/stored/mod.rs
+  s_55ab8401dc7297::t_7144ad68facb45 75
+  s_55ab8401dc7297::t_64854ccf003427 16
+  s_55ab8401dc7297::t_473d95e3d5ea2f 68,78-88
+  s_55ab8401dc7297::t_2a97b0b2821640 4-15,17-37,39-44,47-48,52,57-62,89
+  s_55ab8401dc7297::t_579ed8e48c1084 1-3,38,45-46,49-51,53-56,71-74,77
+  s_55ab8401dc7297::t_d66dfaf3df6f19 63-67,69-70,76
+tools/cli/tests/fixtures/stored/people.json
+  s_55ab8401dc7297::t_7aa85bdfa9e7f6 1-3,7-9,11-12,14,16-19,22,26-27,29,31-32,36-37,40-42,57-61,66-68,77-79,83-85,100-101,103-105,107-110,124-127,131-132,134-135,150-151,160-161,171-172,177-178,192-193,198-199,209-210,212-213,218-220
+  s_55ab8401dc7297::t_5e2eed6924fb5d 4-6,10,13,15,20-21,23-25,28,30,33-35,38-39,43-56,62-65,69-76,80-82,86-99,102,106,111-123,128-130,133,136-149,152-159,162-170,173-176,179-191,194-197,200-208,211,214-217
+docs/guide/pages/trust-and-known-limits.md
+  s_55ab8401dc7297::t_392d635f2030ae 144
+tools/cli/tests/native_host.rs
+  s_55ab8401dc7297::t_6c65767b018f81 4,324-346
+  s_55ab8401dc7297::t_1e41aae36dd9c9 347-348
+docs/guide/pages/storage-keys-and-audit.md
+  s_55ab8401dc7297::t_74a19e494fba8a 91
+tools/cli/tests/fixtures/stored/directory/src/main.aivl
+  s_55ab8401dc7297::t_6c65767b018f81 1-3
+tools/cli/tests/fixtures/stored/documents/aiv.toml
+  s_55ab8401dc7297::t_f055724795d653 1-2
+tools/cli/tests/fixtures/stored/documents/src/book.aivl
+  s_55ab8401dc7297::t_5819a780765a83 1
+tools/cli/tests/fixtures/stored/documents/src/domain.aivl
+  s_55ab8401dc7297::t_70883c4a8d1167 1-3
+tools/cli/tests/fixtures/stored/file/aiv.toml
+  s_55ab8401dc7297::t_3d5eb6b152badb 1-2
+tools/cli/tests/fixtures/stored/file/src/article.aivl
+  s_55ab8401dc7297::t_c8ed971a61651d 1
+tools/cli/tests/fixtures/stored/file/src/domain.aivl
+  s_55ab8401dc7297::t_e5d8b2073032ec 1-2
+tools/cli/tests/fixtures/stored/file/src/site.aivl
+  s_55ab8401dc7297::t_276d118bcc2c4b 1-9
+tools/cli/tests/fixtures/stored/file/src/sitemap.aivl
+  s_55ab8401dc7297::t_fa67389b33d50d 1
+tools/cli/tests/fixtures/stored/reader.escript
+  s_55ab8401dc7297::t_aaea7e91f006e6 1-358
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "566f032d4ad1067f2082dbfc9b73f85ead6796d2",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
