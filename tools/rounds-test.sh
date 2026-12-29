@@ -17,9 +17,11 @@ commit() { git -c commit.gpgSign=false commit -q --allow-empty -m "$1"; }
 record() { printf '%s\t%s\n' "$(git rev-parse HEAD)" "$1" >> merged; }
 expect() {
     result=$(sh "$script" HEAD)
-    printf '%s\n' "$result" | grep -F "· $1/5" >/dev/null || { echo "$result" >&2; exit 1; }
-    if [ "$1" -eq 5 ]; then
+    printf '%s\n' "$result" | grep -F "· $1/4" >/dev/null || { echo "$result" >&2; exit 1; }
+    if [ "$1" -ge 4 ]; then
         printf '%s\n' "$result" | grep -F 'Development release due.' >/dev/null
+    else
+        printf '%s\n' "$result" | grep -F "$((4 - $1)) more merged PR" >/dev/null
     fi
 }
 
@@ -28,18 +30,21 @@ record 1
 git tag v0.3.0
 commit direct
 expect 0
-for id in 2 3 4 5; do
+for id in 2 3 4; do
     commit "PR $id"
     record "$id"
 done
-record 5
+record 4
 git tag v0.3.1-rc.1
-expect 4
+expect 3
 git switch -q -c topic
 commit topic
-record 6
+record 5
 git switch -q main
-git -c commit.gpgSign=false merge -q --no-ff -m 'Merge PR 7' topic
+git -c commit.gpgSign=false merge -q --no-ff -m 'Merge PR 6' topic
+record 6
+expect 4
+commit 'PR 7'
 record 7
 expect 5
 git tag v0.3.1-dev.1

@@ -2,7 +2,7 @@
 # Count actual PR integrations. An ordinary commit, a tag or a second push is not a PR.
 set -eu
 ref=${1:-origin/main}
-limit=5
+limit=4
 tip=$(git rev-parse --verify "$ref^{commit}")
 # Only stable and development releases reset a batch. --match alone takes globs.
 set --

@@ -8,7 +8,7 @@ Each completed task goes through a pull request to `main`. Start a work branch f
 
 Review the diff, the source inventory and the commit identity. Follow the private terms instructions below for every push, PR and release. Write the PR title and body to a file outside the checkout. Run `just push-check origin/main TEXT_FILE` to check both the push and that file, push the tested branch, then open or update its PR. Include the checks, results, limitations and any upgrade steps. Follow CI through completion and fix failures. Report the commit, PR URL, CI result and release count. A local patch, a local commit or a pushed branch without a PR is unfinished. When blocked, name the failed step and keep the work pending.
 
-Count one round per merged PR into `main`. After each merge, fetch the base and tags and run `just rounds`. Every five merged PRs since the last stable or development tag, prepare one development release from the integrated code. Count neither individual commits, pushes, open or closed-unmerged PRs nor repeated CI runs. A release must pass the full publication checks below. Tag the exact released commit and publish the prerelease with its artifacts before starting the next batch. Never publish from a PR workflow.
+Count one round per merged PR into `main`. After each merge, fetch the base and tags and run `just rounds`. Prepare a development release when the fourth PR has merged since the last stable or development tag. Count neither individual commits, pushes, open or closed-unmerged PRs nor repeated CI runs. A release must pass the full publication checks below. Tag the exact released commit and publish the prerelease with its artifacts before starting the next batch. Never publish from a PR workflow.
 
 ## Project checks
 
