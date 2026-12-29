@@ -1,0 +1,25 @@
+docs/SHA256SUMS
+  s_4ac54d2fd87c27::t_d731e23a02a927 96
+pages/README.md
+  s_4ac54d2fd87c27::t_5ef685c6119b3e 46,99
+pages/browser-check.js
+  s_4ac54d2fd87c27::t_17522683b1f6a0 142
+pages/build.mjs
+  s_4ac54d2fd87c27::t_bb4e066ed264ac 146,149,204
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ce7b73fc696f9b52bbbbb1ee4909e10dd18a2034",
+  "prompts": {},
+  "sessions": {
+    "s_4ac54d2fd87c27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f268a98-4ec6-4c81-a5bf-4f3b0388b9a8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
