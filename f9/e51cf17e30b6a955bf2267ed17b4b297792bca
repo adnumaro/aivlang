@@ -1,0 +1,60 @@
+packages/collections/Cargo.toml
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 4
+packages/http/Cargo.toml
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 7
+packages/postgres/Cargo.toml
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 4
+LICENSE
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 1-201
+backends/javascript/Cargo.toml
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 4
+compiler/frontend/Cargo.toml
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 7
+runtime/beam/Cargo.toml
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 4
+Cargo.toml
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 9
+packages/core/Cargo.toml
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 4
+docs/research/current.md
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 9
+  s_4ac54d2fd87c27::t_2641956f52ca6a 10
+docs/research/portal/pack.mjs
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 156
+packages/adapters/Cargo.toml
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 4
+tools/cli/Cargo.toml
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 4
+packages/server/Cargo.toml
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 7
+backends/native/Cargo.toml
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 4
+packages/outbound/Cargo.toml
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 7
+NOTICE
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 1-20
+README.md
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 151-154
+compiler/transition/Cargo.toml
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 7
+packages/json/Cargo.toml
+  s_4ac54d2fd87c27::t_4ccfa142ae27e9 4
+CHANGELOG.md
+  s_4ac54d2fd87c27::t_07709c8ac4ab18 15-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f9e51cf17e30b6a955bf2267ed17b4b297792bca",
+  "prompts": {},
+  "sessions": {
+    "s_4ac54d2fd87c27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f268a98-4ec6-4c81-a5bf-4f3b0388b9a8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
