@@ -30,14 +30,14 @@ export function siteStyles() {
 :root {
   --aiv-site-height: 77px;
   --aiv-ink: #1a1a1a;
-  --aiv-text: #473e39;
-  --aiv-muted: #655953;
-  --aiv-link: #984122;
-  --aiv-accent: #c16b49;
-  --aiv-soft: #f8efe1;
-  --aiv-paper: #fcf9f7;
-  --aiv-line: #e3d9d2;
-  --aiv-result: #302b28;
+  --aiv-text: #473c3a;
+  --aiv-muted: #675854;
+  --aiv-link: #933a3a;
+  --aiv-accent: #bc5859;
+  --aiv-soft: #f8e6e0;
+  --aiv-paper: #fdf9f7;
+  --aiv-line: #e9d8d2;
+  --aiv-result: #322826;
 }
 /* The offline documents style all nav elements, including the book's sidebar. */
 .aiv-site-header, .aiv-site-nav, .aiv-site-nav > a { all: revert; box-sizing: border-box }

@@ -13,7 +13,7 @@
       C862.5 349 895.5 360.7 923 382.5 Z
       M914 523 A80 80 0 1 1 754 523 A80 80 0 1 1 914 523 Z"/>
     <rect id="aiv-wordmark-i" x="1054" y="357" width="103" height="332"/>
-    <circle id="aiv-wordmark-dot" cx="1105.5" cy="278" r="59" fill="#C16B49"/>
+    <circle id="aiv-wordmark-dot" cx="1105.5" cy="278" r="59" fill="#BC5859"/>
     <use id="aiv-wordmark-greater-than" xlink:href="#aiv-wordmark-chevron" x="1185" y="357"/>
   </g>
 </svg>
