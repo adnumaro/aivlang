@@ -1,0 +1,35 @@
+pages/render.mjs
+  s_4ac54d2fd87c27::t_17ae78d1555c16 84-127,248-249,252
+pages/design-research/index.html
+  s_4ac54d2fd87c27::t_17ae78d1555c16 1-652
+pages/README.md
+  s_4ac54d2fd87c27::t_17ae78d1555c16 28,47
+pages/browser-check.js
+  s_4ac54d2fd87c27::t_17ae78d1555c16 142-143
+pages/build.mjs
+  s_4ac54d2fd87c27::t_17ae78d1555c16 24-25,91,149,152-155,162-164,213
+pages/security-research/index.html
+  s_4ac54d2fd87c27::t_17ae78d1555c16 1-620
+pages/interiors.mjs
+  s_4ac54d2fd87c27::t_17ae78d1555c16 34-35,37,40-43,164-167
+  s_4ac54d2fd87c27::t_3195bafd60f5eb 39
+  s_4ac54d2fd87c27::t_944fc2aa6a85f5 168-170
+pages/ui-research/index.html
+  s_4ac54d2fd87c27::t_17ae78d1555c16 1-582
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f24292849f4cd0a7cb4d7dc7eadbec69893fef1a",
+  "prompts": {},
+  "sessions": {
+    "s_4ac54d2fd87c27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f268a98-4ec6-4c81-a5bf-4f3b0388b9a8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
