@@ -1,0 +1,29 @@
+README.md
+  s_1f216073481f8a::t_2e75ada4464480 3-8,112,115-116,124-127,133,136
+CONTRIBUTING.md
+  s_1f216073481f8a::t_13a7e19e200cbe 40,51
+  s_1f216073481f8a::t_ba9b77b95a2f92 1-39,41-50,52-57
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_d74a80333a75ef 1
+docs/research/portal/pack.mjs
+  s_1f216073481f8a::t_df4e9989b298bc 156
+AGENTS.md
+  s_1f216073481f8a::t_2e75ada4464480 7,9-15,27-31
+  s_1f216073481f8a::t_9905290a8ac1c2 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8dd7c075c72ba61079a328d322759b2784142ab3",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
