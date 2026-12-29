@@ -141,6 +141,10 @@ external-check: beam-libs
 test: docs-check
     sh packages/postgres/test.sh
 
+# Before each release, run the target and browser checks that the workspace suite skips.
+# Keep these sequential. The native and server Kits share Cargo's output paths.
+release-check: docs-check targets-check page-check test
+
 # Check the three publication commitments with live HTTP and isolated PostgreSQL.
 publication-check:
     sh packages/postgres/test.sh --publication

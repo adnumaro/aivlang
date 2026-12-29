@@ -22,7 +22,7 @@ awk -v limit="$limit" -v base="$base" -v tip="$tip" '
     ($1 in commits) && !seen[$2]++ { n++; ids = ids " #" $2 }
     END {
         printf "Merged PRs after %s through %.12s · %d/%d%s\n", base, tip, n, limit, ids
-        if (n >= limit) print "Development release due. Run the full publication checks."
+        if (n >= limit) print "Development release due. Run just release-check and the other publication checks in AGENTS.md."
         else printf "%d more merged PR%s until the next development release.\n", limit - n, (limit - n == 1 ? "" : "s")
     }
 ' "$work/commits" "$work/pulls"

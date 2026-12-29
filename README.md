@@ -8,7 +8,7 @@
 
 Aiv is an experimental programming language for software that an AI agent writes from the requirements of a person. It has static types and runs on the Erlang virtual machine. Its compiler checks which modules may call each other, and what each function may do besides computing a value, such as printing or writing to a database.
 
-**Aiv 0.3.0** is the stable release of 29 December 2026. The language is still an experiment. A later version can refuse a program that this one accepts, and it may not open the data that this one stores. The [changelog](CHANGELOG.md) says what is new since 0.2.0.
+**Aiv 0.3.1-dev.1** is a development build. [Aiv 0.3.0](https://github.com/adnumaro/aivlang/releases/tag/v0.3.0) is the stable release. The language is still an experiment. A later version can refuse a program that this one accepts, and it may not open the data that this one stores. See the [changelog](CHANGELOG.md) for changes and upgrade steps.
 
 **Not audited.** Aiv has had no security audit. Use it only with data that you can afford to lose. Read [what you trust and the known limits](docs/guide/pages/trust-and-known-limits.md) first.
 
@@ -135,6 +135,7 @@ Anyone can [open an issue](https://github.com/adnumaro/aivlang/issues) or propos
 - `just acceptance` runs focused checks with local OTP and cached crates.
 - `just offline` uses cached crates and local OTP. The delivery tests need a loopback socket.
 - `just test` checks the book and runs the workspace tests. Set `AIV_TEST_DATABASE_URL` to a disposable database, or let Docker start a temporary PostgreSQL 19. The tests with two databases come last, and they always need Docker.
+- Before each release, `just release-check` checks the book, compares OTP with Linux ARM64, runs the page tests in Chromium and runs `just test`. It also needs `jq`, cached crates, loopback sockets and an ARM64 runtime. Outside Linux ARM64, cache the [pinned image](bench/arm64/check.sh) in Docker with Linux ARM64 support. Leave `AIVK` unset to use the Kit built from the candidate. A fork needs only `just round-check` for the PR checks.
 - `just guide` runs the new or changed examples of the documentation and writes its pages. `just guide-check` runs all that need no service, and `just guide-live` runs the ones that need Docker or another Kit.
 - `just guard-check` tests how Aiv compiles [decisions about strings](docs/research/evidence.md#literal-emission-and-string-guards). It adds an error to six programs and passes only if it notices all six.
 - `just postgres-restore` rehearses a recovery from an encrypted backup in a temporary cluster.

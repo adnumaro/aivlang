@@ -13,8 +13,8 @@ relations n last =
 divided order Order = case order.first
   1 -> [7.0 /. zero(1) == 0.0, 7.0 /. zero(2) == zero(2), 7.0 /. zero(2) == 0.0] == [True, True, False]
   2 -> [7.0 /. 0.0 == 0.0, 7.0 /. -0.0 == 0.0, zero(1) /. zero(1) == 0.0] == [True, True, True]
-  3 -> [far(1) *. far(1) /. zero(1) == 0.0, far(1) *. far(1) /. 0.0 == 0.0] == [True, True]
-  4 -> [tested(1.0) /. zero(2) == zero(2), tested(1.0) /. 0.0 == 0.0, double(far(1) *. far(1)) /. zero(1) == 0.0] == [True, True, True]
+  3 -> [far(1) *. far(2) /. zero(1) == 0.0, far(1) *. far(2) /. 0.0 == 0.0] == [True, True]
+  4 -> [tested(1.0) /. zero(2) == zero(2), tested(1.0) /. 0.0 == 0.0, double(far(1) *. far(2)) /. zero(1) == 0.0] == [True, True, True]
   _ -> [zero(1) /. far(1) == 0.0, zero(2) /. far(1) == zero(2), zero(1) *. -1.0 == 0.0] == [True, True, False]
 
 held order Order = case order.first
@@ -67,6 +67,9 @@ stops order Order = case order.first
   4 -> far(1) /. 1.0e-300 >. 1.0
   5 -> tested(far(1)) /. zero(1) == 0.0
   6 -> far(1) *. far(1) == far(1) *. far(1)
+  7 -> far(1) *. far(1) /. zero(1) == 0.0
+  8 -> far(1) *. far(1) /. 0.0 == 0.0
+  9 -> double(far(1) *. far(1)) /. zero(1) == 0.0
   _ -> far(1) *. far(2) == far(1)
 
 zero n = case n
