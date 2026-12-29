@@ -122,46 +122,73 @@ pub(crate) struct Erasures {
     pub erased: usize,
 }
 
-/// What an erasure takes and leaves, a text for each line. Whoever expects their digest has read them.
-fn told(app: &Checked, whom: &str, all: &Value) -> Vec<String> {
+/// A moment as a sentence has it: 2027-01-05T00:00:17Z is 2027-01-05 00:00 UTC. It is never later than the real one.
+fn moment(at: &str) -> String {
+    match (at.get(..10), at.get(11..16)) {
+        (Some(day), Some(time)) => format!("{day} {time} UTC"),
+        _ => at.to_owned(),
+    }
+}
+
+/// What an erasure takes and leaves, a text for each line, and what the digest for `--expect` stands for:
+/// who it is, which kinds and fields go or stay, whose records are left without an owner, and for how many
+/// days somebody can undo it. The numbers and the moments are other ones a minute later on a service that
+/// runs, and an operator who can never begin would take the digest without reading.
+fn told(app: &Checked, whom: &str, all: &Value) -> (Vec<String>, String) {
     let number = |of: &Value| of.as_i64().unwrap_or_default();
-    let mut lines = vec![format!("An erasure of {whom} takes:")];
+    let (mut lines, mut stands) = (Vec::new(), vec![format!("holder {}", all["holder"].as_str().unwrap_or_default())]);
+    for other in all["others"].as_array().into_iter().flatten() {
+        let (other, until) = (other[0].as_str().unwrap_or_default(), moment(other[1].as_str().unwrap_or_default()));
+        lines.push(format!("Somebody else who was called {whom} is closed until {until}, with the number {other}. This is about whoever has the name now"));
+    }
+    lines.push(format!("An erasure of {whom} takes:"));
     let kind = |name: &str| app.kinds.iter().find(|own| own.name == name);
     let person = all["tokens"].is_number();
-    // Nothing is left of these, so nobody has to own them.
-    let mut whole = Vec::new();
     for own in all["kinds"].as_array().into_iter().flatten() {
         let name = own["kind"].as_str().unwrap_or_default();
-        let (records, versions) = (number(&own["records"]), number(&own["versions"]));
-        let fields: Vec<_> = own["fields"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-        let known = kind(name).filter(|_| own["known"] == true);
-        let in_versions = format!("in {}", many(versions, "version"));
-        lines.push(match known {
-            Some(own) if own.goes(&fields) => {
-                whole.push(name);
-                format!("  {name} · {records} whole {}, {in_versions}", if records == 1 { "record" } else { "records" })
-            }
-            _ if fields.is_empty() => format!("  {name} · nothing that anybody reads, but {} without a field {in_versions}", if versions == 1 { "a piece" } else { "pieces" }),
-            Some(own) => format!("  {name} · {} in {}, {in_versions}. {}", fields.join(", "), many(records, "record"), stays(own, &fields)),
-            None => format!("  {name} · {} in {}, {in_versions}. No form knows this type of the kind any more", fields.join(", "), many(records, "record")),
-        });
+        let in_versions = |of: &Value| format!("in {}", many(number(of), "version"));
+        if number(&own["whole"][0]) > 0 {
+            lines.push(format!("  {name} · {}, {}", many(number(&own["whole"][0]), "whole record"), in_versions(&own["whole"][1])));
+            stands.push(format!("{name} whole"));
+        }
+        let fields: Vec<_> = own["fields"][0].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        if !fields.is_empty() {
+            let rest = match kind(name).filter(|_| own["known"] == true) {
+                Some(own) if own.goes(&fields) => "Somebody else has the rest by now, and it stays".into(),
+                Some(own) => stays(own, &fields),
+                None => "No form knows this type of the kind any more".into(),
+            };
+            lines.push(format!("  {name} · {} in {}, {}. {rest}", fields.join(", "), many(number(&own["fields"][1]), "record"), in_versions(&own["fields"][2])));
+            stands.push(format!("{name} {}. {rest}", fields.join(", ")));
+        }
+        if number(&own["bare"]) > 0 {
+            lines.push(format!("  {name} · nothing that anybody reads, but {} without a field {}", if own["bare"] == 1 { "a piece" } else { "pieces" }, in_versions(&own["bare"])));
+        }
     }
     if person {
         lines.push(format!("  their name, {} and {}", many(number(&all["tokens"]), "token"), many(number(&all["roles"]), "role") + " on records of others"));
     } else if all["kinds"].as_array().is_none_or(Vec::is_empty) {
         lines.push("  nothing that a record has".into());
     }
-    let owns: Vec<_> = all["owns"].as_array().into_iter().flatten().filter(|own| !own[0].as_str().is_some_and(|name| whole.contains(&name))).collect();
+    let owns: Vec<_> = all["owns"].as_array().into_iter().flatten().collect();
     if !owns.is_empty() {
         lines.push("It leaves without an owner:".into());
         for own in owns {
             let (name, count) = (own[0].as_str(), number(&own[1]));
-            let started = |own: &Kind| own.within.is_none() && own.owned().is_none();
-            lines.push(match name {
-                Some(name) if kind(name).is_some_and(started) => format!("  {name} · {}. aivk people own gives each one a new one", many(count, "record")),
-                Some(name) => format!("  {name} · {}. No command gives them another one", many(count, "record")),
-                None => format!("  {} of a kind that no form knows any more", many(count, "record")),
-            });
+            let own = name.and_then(kind);
+            // Whoever has a role on a record around one is an editor there at most.
+            let frozen = own.is_some_and(|own| own.write == "owner");
+            let started = own.is_some_and(|own| own.within.is_none() && own.owned().is_none());
+            let rest = match (started, frozen) {
+                (true, true) => "aivk people own gives each one a new one, and until then nobody can change it, because only its owner does",
+                (true, false) => "aivk people own gives each one a new one",
+                (false, true) => "Nobody can change them any more, because only their owner does, and no command gives them another one",
+                (false, false) => "No command gives them another one",
+            };
+            let name = name.unwrap_or("a kind that no form knows any more");
+            lines.push(format!("  {name} · {}. {rest}", many(count, "record")));
+            // An operator starts these, so their number is no other one by itself.
+            stands.push(format!("{name} without an owner{}. {rest}", if started { format!(", {count}") } else { String::new() }));
         }
     }
     lines.push("No erasure reaches:".into());
@@ -172,9 +199,9 @@ fn told(app: &Checked, whom: &str, all: &Value) -> Vec<String> {
     }
     lines.push("  the same person as another holder. Somebody with an account and a record that stands for them are two, and each is erased by its own name".into());
     lines.push("  that the records were there: their kind, their key, when each version was written and about how large it is".into());
-    lines.push("  what a browser still shows, and what somebody has copied".into());
+    lines.push("  what a browser still shows, what this terminal has printed and what somebody has copied".into());
     lines.push(format!("  the backups, the log of PostgreSQL and every copy of its files from before. {}", match all["backups"].as_str() {
-        Some(day) => format!("The last backup from before ends on {day}, if somebody runs aivk people erase --due on the day below"),
+        Some(at) => format!("If somebody runs aivk people erase --due at the moment below, the last backup from before ends at {}", moment(at)),
         None => "Nobody has said how long the backups live: write backup_days under [postgres] in aiv.toml".into(),
     }));
     if number(&all["unread"]) > 0 {
@@ -183,12 +210,13 @@ fn told(app: &Checked, whom: &str, all: &Value) -> Vec<String> {
             count => format!("{count} versions do"),
         }));
     }
-    let day = all["ends"].as_str().unwrap_or_default();
-    lines.push(format!("Once it begins, nobody gets anything of theirs. {}", match app.rows.as_ref().map(|rows| rows.days.0) {
-        Some(0) => "Nobody can undo it, because erase_days is 0. aivk people erase --due ends it".into(),
-        _ => format!("Until {day} aivk people erase {whom} --undo takes them back. After that aivk people erase --due ends it"),
+    let days = app.rows.as_ref().map_or(0, |rows| rows.days.0);
+    stands.push(format!("{days} days"));
+    lines.push(format!("Once it begins, nobody gets anything of theirs. {}", match days {
+        0 => "Nobody can undo it, because erase_days is 0. aivk people erase --due ends it".into(),
+        _ => format!("If you begin now, aivk people erase {whom} --undo takes them back until {}. After that aivk people erase --due ends it", moment(all["ends"].as_str().unwrap_or_default())),
     }));
-    lines
+    (lines, stands.join("\n"))
 }
 
 fn stays(own: &Kind, going: &[&str]) -> String {
@@ -221,20 +249,20 @@ impl Target {
         self.execute(app, true, |program, plan, own, _| {
             opened(own)?;
             let refuse = |(why, more): (String, Value)| {
-                let day = more.as_str().unwrap_or_default();
+                let more = more.as_str().unwrap_or_default();
                 match why.as_str() {
                     "nobody" if whom.contains('=') => people_needed(format!("Nothing was changed. No record {whom} stands for a person here.")),
                     "nobody" => people_needed(format!("Nothing was changed. Nobody here is called {whom}. aivk people list prints the names, also of whoever is closed.")),
-                    "ends" => people_needed(format!("Nothing was changed. {whom} is closed already, and aivk people erase --due erases them from {day} on.")),
-                    "erased" => people_needed(format!("Nothing was changed. {whom} was erased on {day}.")),
-                    "lost" => damaged(&[day], "P404", "Nothing was changed. Somebody has changed the table keys, and this row does not open or says somebody else. Take it from a backup:"),
+                    "ends" => people_needed(format!("Nothing was changed. {whom} is closed already, and aivk people erase --due erases them from {} on.", moment(more))),
+                    "erased" => people_needed(format!("Nothing was changed. {whom} was erased on {more}.")),
+                    "lost" => damaged(&[more], "P404", "Nothing was changed. Somebody has changed the table keys, and this row does not open or says somebody else. Take it from a backup:"),
                     _ => changed(whom),
                 }
             };
             let all = self.asked(app, program, &["--people-look", plan.namespace, whom, &days, &backups], None)?.map_err(refuse)?;
-            let lines = told(app, whom, &all);
+            let (lines, stands) = told(app, whom, &all);
             let holder = all["holder"].as_str().ok_or_else(unconfirmed)?;
-            let digest = runtime::shape_id(&format!("aiv/erase\n{}\n{holder}\n{}", plan.namespace, lines.join("\n")));
+            let digest = runtime::shape_id(&format!("aiv/erase\n{}\n{stands}", plan.namespace));
             match expect {
                 None => {
                     lines.into_iter().for_each(|line| show::say((&Message::from(line)).into()));
@@ -245,10 +273,10 @@ impl Target {
                 Some(_) => return Err(changed(whom)),
             }
             let done = self.asked(app, program, &["--people-close", plan.namespace, whom, holder, &days], None)?.map_err(refuse)?;
-            let day = done["ends"].as_str().ok_or_else(unconfirmed)?;
-            show::json(&json!({"ok":true,"namespace":plan.namespace,"closed":whom,"ends":day,"note":format!(
-                "Nobody gets anything of theirs any more, and their tokens are gone. What others change keeps what is about them. {}aivk people erase --due PROJECT --postgres {} --list FILE erases them from {day} on.",
-                if days == "0" { String::new() } else { format!("Until {day} aivk people erase {whom} --undo takes them back. ") }, plan.namespace
+            let ends = done["ends"].as_str().ok_or_else(unconfirmed)?;
+            show::json(&json!({"ok":true,"namespace":plan.namespace,"closed":whom,"ends":ends,"note":format!(
+                "Nobody gets anything of theirs any more, and their tokens are gone. What others change keeps what is about them. {}aivk people erase --due PROJECT --postgres {} --list FILE erases them from {} on.",
+                if days == "0" { String::new() } else { format!("Until {} aivk people erase {whom} --undo takes them back. ", moment(ends)) }, plan.namespace, moment(ends)
             )}));
             Ok(())
         })
@@ -268,13 +296,14 @@ impl Target {
                     "nobody" => people_needed(format!("Nothing was changed. Nobody who is closed here was called {whom}. aivk people list says who is closed.")),
                     "open" => people_needed(format!("Nothing was changed. {whom} is not closed.")),
                     "several" => {
-                        let all = more.as_array().into_iter().flatten().filter_map(|one| Some(format!("{} until {}", one[0].as_str()?, one[1].as_str()?)));
+                        let all = more.as_array().into_iter().flatten().filter_map(|one| Some(format!("{} until {}", one[0].as_str()?, moment(one[1].as_str()?))));
                         people_needed(format!("Nothing was changed. Several people who are closed were called {whom}. Give the number of the one that you mean in the place of the name: {}.", all.collect::<Vec<_>>().join(", ")))
                     }
                     "taken" => people_needed(format!("Nothing was changed. Somebody else here is called {text} by now. Give {whom} another name: aivk people erase {whom} --undo --name NEW")),
-                    "over" | "erased" => Diagnostic::project("P466", format!(
-                        "Nothing was changed. {whom} could be taken back until {text}. From then on the list beside the backups can name them, and the next restore would erase them again."
+                    "over" => Diagnostic::project("P466", format!(
+                        "Nothing was changed. {whom} could be taken back until {}. From then on the list beside the backups can name them, and the next restore would erase them again.", moment(text)
                     )),
+                    "erased" => Diagnostic::project("P466", format!("Nothing was changed. {whom} was erased on {text}, and nobody can undo that.")),
                     "lost" => damaged(&[text], "P404", "Nothing was changed. Somebody has changed the table keys, and this row does not open or says somebody else. Take it from a backup:"),
                     _ => changed(whom),
                 }
@@ -282,7 +311,15 @@ impl Target {
             let name = done["back"].as_str().ok_or_else(unconfirmed)?;
             let mut report = json!({"ok":true,"namespace":plan.namespace,"back":name});
             if !whom.contains('=') {
-                report["note"] = json!(format!("Everything of theirs is there again, but for their tokens. Give them a new one with aivk people add {name}."));
+                let roles = done["roles"].as_i64().unwrap_or_default();
+                report["roles"] = json!(roles);
+                report["note"] = json!(format!(
+                    "Everything of theirs is there again, but for their tokens. Give them a new one with aivk people add {name}.{}",
+                    match roles {
+                        0 => String::new(),
+                        _ => format!(" {} on records of others {} in force again. If an owner took one away meanwhile, it is back too, because nobody could name them. Whoever owns the record takes it away again.", many(roles, "role"), if roles == 1 { "is" } else { "are" }),
+                    }
+                ));
             }
             show::json(&report);
             Ok(())
@@ -368,7 +405,7 @@ impl Target {
 
 fn changed(whom: &str) -> Diagnostic {
     Diagnostic::project("P465", format!(
-        "Nothing was changed. What an erasure of {whom} takes and leaves is not what you have read: something has changed since. Run the command without --expect and read it again."
+        "Nothing was changed. What an erasure of {whom} takes and leaves is something else than you have read: another kind of record, another field or somebody else. Run the command without --expect and read it again."
     ))
 }
 

@@ -1979,7 +1979,7 @@ people_told(#{people := Own}, [Holder, Sealed, Owned, Tokens]) ->
             Told = Line#{<<"person">> => seal_says(Keys)},
             case seal_state(Keys) of
                 open -> [encode_reply(Told), $\n];
-                {ends, When} -> [encode_reply(Told#{<<"closed_until">> => erase_day(When)}), $\n];
+                {ends, When} -> [encode_reply(Told#{<<"closed_until">> => erase_moment(When)}), $\n];
                 {erased, _, _} -> []
             end
     end.

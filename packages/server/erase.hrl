@@ -35,9 +35,10 @@ erase_now(Conn) ->
     #{rows := [[Now]]} = pg_query(Conn, <<"SELECT pg_catalog.floor(extract(epoch FROM pg_catalog.clock_timestamp()))::bigint">>, []),
     Now.
 
-erase_day(At) ->
-    <<Day:10/binary, _/binary>> = list_to_binary(calendar:system_time_to_rfc3339(At, [{offset, "Z"}])),
-    Day.
+%% An operator decides by the moment whether there is still time to undo something. The list beside the
+%% backups has days.
+erase_moment(At) -> list_to_binary(calendar:system_time_to_rfc3339(At, [{offset, "Z"}])).
+erase_day(At) -> binary:part(erase_moment(At), 0, 10).
 
 erase_from(Day) -> calendar:rfc3339_to_system_time(binary_to_list(<<Day/binary, "T00:00:00Z">>)).
 
@@ -97,17 +98,21 @@ erase_named(Whole) ->
 
 erase_kind(Tag) -> hd(binary:split(Tag, <<" ">>)).
 
+%% Everybody who is closed and had this name, or has this number.
+erase_called(Conn, Schema, #{people := Own}, Whom) ->
+    people_walk(Conn, 1000, people_rows(Schema, <<"keys">>, <<"keys">>), fun(Rows, All) ->
+        All ++ [{Holder, Keys, Row} || [<<2, _/binary>> = Holder, Row, _] <- Rows, Keys <- [seal_kept(Own, Holder, Row)], Keys =/= closed,
+                {ends, _} <- [seal_state(Keys)], seal_says(Keys) =:= Whom orelse erase_hex(Holder) =:= Whom]
+    end, []).
+
 %% Somebody who is closed, by the name that they had, by their number, or by KIND=KEY.
-erase_closed(Conn, Schema, #{people := Own} = Seal, Whom) ->
+erase_closed(Conn, Schema, Seal, Whom) ->
     case binary:match(Whom, <<"=">>) of
         nomatch ->
-            case people_walk(Conn, 1000, people_rows(Schema, <<"keys">>, <<"keys">>), fun(Rows, All) ->
-                All ++ [{Holder, Keys, Row} || [<<2, _/binary>> = Holder, Row, _] <- Rows, Keys <- [seal_kept(Own, Holder, Row)], Keys =/= closed,
-                        {ends, _} <- [seal_state(Keys)], seal_says(Keys) =:= Whom orelse erase_hex(Holder) =:= Whom]
-            end, []) of
+            case erase_called(Conn, Schema, Seal, Whom) of
                 [One] -> One;
                 [] -> throw({aiv_refused, nobody});
-                Many -> throw({aiv_refused, {several, [begin {ends, When} = seal_state(Keys), [erase_hex(Holder), erase_day(When)] end || {Holder, Keys, _} <- Many]}})
+                Many -> throw({aiv_refused, {several, [begin {ends, When} = seal_state(Keys), [erase_hex(Holder), erase_moment(When)] end || {Holder, Keys, _} <- Many]}})
             end;
         _ ->
             {_, Keys, _} = Found = erase_meant(Conn, Schema, Seal, Whom),
@@ -121,53 +126,80 @@ erase_closed(Conn, Schema, #{people := Own} = Seal, Whom) ->
 %% ---- before it ----
 
 %% What an erasure takes and leaves, for whoever decides about it. Nothing changes. `Days` is how long it
-%% can be undone, and `Backups` how long a backup lives, or nothing if nobody has said it.
+%% can be undone, and `Backups` how long a backup lives, or nothing if nobody has said it. A name is free as
+%% soon as somebody is closed, so `others` has whoever is closed and was called the same.
 erase_look(Name, Whom, Days, Backups) ->
     erase_told(fun() ->
         {ok, Told} = activation_open(Name, fun(Conn, Schema, Seal) ->
-            {<<Sort, Person/binary>> = Holder, Keys, _} = erase_meant(Conn, Schema, Seal, list_to_binary(Whom)),
+            Meant = list_to_binary(Whom),
+            {<<Sort, Person/binary>> = Holder, Keys, _} = erase_meant(Conn, Schema, Seal, Meant),
             case seal_state(Keys) of
                 open -> ok;
-                {ends, When} -> throw({aiv_refused, {ends, erase_day(When)}});
+                {ends, When} -> throw({aiv_refused, {ends, erase_moment(When)}});
                 {erased, _, At} -> throw({aiv_refused, {erased, erase_day(At)}})
             end,
             Ends = erase_now(Conn) + 86400 * list_to_integer(Days),
-            {Kinds, Unread} = erase_takes(Conn, Schema, Seal, Holder),
+            {Kinds, Whole, Unread} = erase_takes(Conn, Schema, Seal, Holder),
             Numbers = #{people_number(Seal, maps:get(tag, kind(Own))) => Own || Own <- kinds()},
-            Count = fun(Sql) -> #{rows := Rows} = pg_query(Conn, Sql, [Person]), Rows end,
+            Count = fun(Sql, Params) -> #{rows := Rows} = pg_query(Conn, Sql, [Person | Params]), Rows end,
             Has = case Sort of
                 3 -> #{};
                 2 ->
                     [[Tokens, Roles]] = Count(<<
                         "SELECT (SELECT pg_catalog.count(*) FROM ", Schema/binary, ".tokens WHERE person=$1), "
                         "(SELECT pg_catalog.count(*) FROM ", Schema/binary, ".grants WHERE person=$1 AND role<3)"
-                    >>),
-                    Owns = Count(<<"SELECT kind, pg_catalog.count(*) FROM ", Schema/binary, ".grants WHERE person=$1 AND role=3 GROUP BY kind">>),
-                    #{tokens => Tokens, roles => Roles, owns => [[maps:get(Number, Numbers, null), Many] || [Number, Many] <- Owns]}
+                    >>, []),
+                    %% Nobody has to own a record that goes as a whole.
+                    Owns = Count(<<
+                        "SELECT g.kind, pg_catalog.count(*) FROM ", Schema/binary, ".grants AS g WHERE g.person=$1 AND g.role=3 AND NOT EXISTS ("
+                        "SELECT FROM pg_catalog.unnest($2::bytea[]) AS w(entity) WHERE w.entity=g.entity_key) GROUP BY g.kind ORDER BY g.kind"
+                    >>, [Whole]),
+                    #{tokens => Tokens, roles => Roles, owns => [[maps:get(Number, Numbers, null), Many] || [Number, Many] <- Owns],
+                      others => [[erase_hex(Other), erase_moment(When)] || {Other, Its, _} <- erase_called(Conn, Schema, Seal, Meant), {ends, When} <- [seal_state(Its)]]}
             end,
-            Has#{holder => erase_hex(Holder), ends => erase_day(Ends), kinds => Kinds, unread => Unread,
-                 backups => case Backups of [] -> null; _ -> erase_day(Ends + 86400 * list_to_integer(Backups)) end}
+            Has#{holder => erase_hex(Holder), ends => erase_moment(Ends), kinds => Kinds, unread => Unread,
+                 backups => case Backups of [] -> null; _ -> erase_moment(Ends + 86400 * list_to_integer(Backups)) end}
         end),
         Told
     end).
 
-%% The parts of a holder, for each type of a record: how many records and versions have one, and which
-%% fields are in it. Only the heads name a holder. One that does not open names nobody, and is counted.
+%% The parts of a holder, for each type of a record: how many go as a whole, in how many others there are
+%% fields and which ones, and how many versions have a part of theirs without a field. A record goes as a
+%% whole if its last version is about them so. If only an earlier one is, somebody else has it by now, and
+%% it stays. Only the heads name a holder. One that does not open names nobody, and is counted.
 erase_takes(Conn, Schema, Seal, Holder) ->
+    Going = #{Tag => people_going(K) || Name <- kinds(), #{tag := Tag} = K <- [kind(Name)]},
     {All, Unread} = erase_heads(Conn, Schema, Seal, fun
         (_, closed, {All, Unread}) -> {All, Unread + 1};
-        ([_, Entity | _], {Parts, About}, {All, Unread}) ->
+        ([_, Entity, Revision | _], {Parts, About}, {All, Unread}) ->
             case [Names || {[Own], Names, _} <- Parts, Own =:= Holder] of
                 [] -> {All, Unread};
                 [Names] ->
                     #{<<"kind">> := Tag} = json:decode(About),
-                    {Records, Versions, Fields} = maps:get(Tag, All, {#{}, 0, []}),
-                    {All#{Tag => {Records#{Entity => true}, Versions + 1, lists:umerge(Fields, lists:sort(Names))}}, Unread}
+                    {Tag, Last, Versions, Fields} = maps:get(Entity, All, {Tag, 0, 0, []}),
+                    Now = case people_any(Names, maps:get(Tag, Going, [])) of true -> max(Last, Revision); false -> Last end,
+                    {All#{Entity => {Tag, Now, Versions + 1, lists:umerge(Fields, lists:sort(Names))}}, Unread}
             end
     end, {#{}, 0}),
-    Known = [maps:get(tag, kind(Name)) || Name <- kinds()],
-    {[#{kind => erase_kind(Tag), known => lists:member(Tag, Known), records => map_size(Records), versions => Versions, fields => Fields}
-      || Tag := {Records, Versions, Fields} <- maps:iterator(All, ordered)], Unread}.
+    Whole = erase_whole(Conn, Schema, #{Entity => Last || Entity := {_, Last, _, _} <- All, Last > 0}),
+    Kinds = maps:fold(fun(Entity, {Tag, _, Versions, Fields}, Kinds) ->
+        Own = #{whole := [R, V], fields := [Names, In, Of], bare := Bare} = maps:get(Tag, Kinds, #{whole => [0, 0], fields => [[], 0, 0], bare => 0}),
+        Kinds#{Tag => case {is_map_key(Entity, Whole), Fields} of
+            {true, _} -> Own#{whole := [R + 1, V + Versions]};
+            {false, []} -> Own#{bare := Bare + Versions};
+            {false, _} -> Own#{fields := [lists:umerge(Names, Fields), In + 1, Of + Versions]}
+        end}
+    end, #{}, All),
+    {[Own#{kind => erase_kind(Tag), known => is_map_key(Tag, Going)} || Tag := Own <- maps:iterator(Kinds, ordered)], maps:keys(Whole), Unread}.
+
+%% Of these records the ones of which this is the last version.
+erase_whole(Conn, Schema, All) ->
+    lists:foldl(fun(Some, Whole) ->
+        #{rows := Rows} = pg_query(Conn, <<
+            "SELECT l.entity_key, pg_catalog.max(l.revision) FROM ", Schema/binary, ".ledger AS l WHERE l.entity_key=ANY($1::bytea[]) GROUP BY l.entity_key"
+        >>, [Some]),
+        maps:merge(Whole, #{Entity => true || [Entity, Last] <- Rows, map_get(Entity, All) =:= Last})
+    end, #{}, erase_split(maps:keys(All))).
 
 %% Every version with what its head says, or `closed` for one that does not open. Only heads leave the
 %% database.
@@ -188,19 +220,21 @@ erase_close(Name, Whom, Number, Days) ->
             Ends = erase_now(Conn) + 86400 * list_to_integer(Days),
             erase_store(Conn, Schema, Seal, [{Holder, Row, seal_ends(Holder, Keys, Ends)}]),
             erase_tokens(Conn, Schema, Seal, erase_persons([Holder])),
-            #{ends => erase_day(Ends)}
+            #{ends => erase_moment(Ends)}
         end)
     end).
 
 %% Somebody who is closed is again as before, but for the tokens. After the time nobody can be: the list
-%% beside the backups can name them by then, and the next restore would erase them.
+%% beside the backups can name them by then, and the next restore would erase them. `roles` is how many
+%% roles on records of others are in force again, also one that an owner took away meanwhile: that owner
+%% could only name somebody else, because the name was free.
 erase_undo(Name, Whom, Called) ->
     erase_told(fun() ->
         pg_migrate(pg_namespace(Name), fun(Conn, Ns, Schema) ->
             Seal = erase_opened(Conn, Ns),
-            {<<Sort, _/binary>> = Holder, Keys, Row} = erase_closed(Conn, Schema, Seal, list_to_binary(Whom)),
+            {<<Sort, Person/binary>> = Holder, Keys, Row} = erase_closed(Conn, Schema, Seal, list_to_binary(Whom)),
             {ends, When} = seal_state(Keys),
-            When > erase_now(Conn) orelse throw({aiv_refused, {over, erase_day(When)}}),
+            When > erase_now(Conn) orelse throw({aiv_refused, {over, erase_moment(When)}}),
             Back = case {Sort, Called} of
                 {2, [_ | _]} -> seal_called(seal_back(Keys), list_to_binary(Called));
                 _ -> seal_back(Keys)
@@ -212,7 +246,8 @@ erase_undo(Name, Whom, Called) ->
                 Taken andalso throw({aiv_refused, {taken, Is}})
             end,
             erase_store(Conn, Schema, Seal, [{Holder, Row, Back}]),
-            #{back => case Sort of 2 -> seal_says(Back); 3 -> list_to_binary(Whom) end}
+            #{rows := [[Roles]]} = pg_query(Conn, <<"SELECT pg_catalog.count(*) FROM ", Schema/binary, ".grants WHERE person=$1 AND role<3">>, [Person]),
+            #{back => case Sort of 2 -> seal_says(Back); 3 -> list_to_binary(Whom) end, roles => Roles}
         end)
     end).
 

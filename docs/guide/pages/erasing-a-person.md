@@ -16,21 +16,21 @@ What is [about a person](access-and-roles.md#whom-a-record-is-about) is encrypte
 aivk people erase ana shop --postgres shop
 ```
 
-For each kind of record it prints how many records go as a whole, which fields go from the others and which ones stay there. It names the records that nobody owns afterwards, and [what no erasure reaches](#what-stays). It reads the first [piece](storage-keys-and-audit.md#the-key) of every version for that. In one run, on a computer that did other work too, a million versions took about 20 seconds.
+For each kind of record it prints how many records go as a whole, which fields go from the others and which ones stay there. It names the records that nobody owns afterwards, says which of them nobody can change any more, and lists [what no erasure reaches](#what-stays). It reads the first [piece](storage-keys-and-audit.md#the-key) of every version for that. In one run, on a computer that did other work too, a million versions took about 20 seconds.
 
 A person without an account has a record that stands for them. Name it by its kind and its key, as `client=KEY`. Somebody with an account and such a record is two people here, and nothing in the service knows that they are one. Erase both.
 
-The last line has a digest of all the lines above it. With this digest the erasure begins:
+The last line has a digest of what you have read. With this digest the erasure begins:
 
 ```sh
 aivk people erase ana shop --postgres shop --expect DIGEST
 ```
 
-If something has changed since you read it, such as a new record of hers, the command says so and changes nothing.
+The digest stands for who it is, which kinds and fields go or stay, which kinds of record nobody owns afterwards, and for how many days you can undo it. If one of these is something else by now, the command says so and changes nothing. A number or a time in the text can be another one, because the service goes on.
 
 ## The days to think again
 
-From then on Ana is *closed*. Nobody gets anything of hers. Her tokens and her sessions in browsers are gone. A record that is about her as a whole is not there any more, and a field that is about her says `Error(Nil)`. Her name is free, and whoever gets it has nothing of hers.
+From then on Ana is *closed*. Nobody gets anything of hers. Her tokens and her sessions in browsers are gone. A record that is about her as a whole is not there any more, and a field that is about her says `Error(Nil)`. Her name is free, and whoever gets it has nothing of hers. From then on `aivk people erase ana` means whoever gets the name next, and its first line says that somebody else who was called so is closed, until when and with which number.
 
 Others go on. Nobody creates a record that is about her as a whole. Whoever changes a record with a field about her does not see that field and cannot write into it. The service keeps what it had in the new version, under her key. So it still opens her key for this, to recognize a request that comes a second time, and for the commands of an operator that check or encrypt every version. It gives nothing of that to anybody.
 
@@ -42,6 +42,10 @@ aivk people erase ana shop --postgres shop --undo
 
 Everything is as before, but she needs a new token. If somebody else has her name by then, the command asks for another one: `--undo --name ana.gil`. `aivk people list` says who is closed and until when.
 
+Each of these commands says the moment, such as `2027-01-05 00:00 UTC`, and in JSON `2027-01-05T00:00:17Z`. It is the one of the clock of PostgreSQL. From that second on `--undo` is refused.
+
+The undo also says how many roles on records of others are in force again. If an owner takes a role away from her while she is closed, nothing happens to it: her name is free, so the owner names somebody else, and the service does not say so. The role is there again after the undo, and an owner has to take it away once more.
+
 Whoever would read a field about somebody who is closed gets another [number](access-and-roles.md#the-number-of-a-version) of the record, larger by a multiple of 1,000,000,000. Which multiple it is depends on who is closed, so it is another one as soon as somebody comes back or somebody else is closed. A form or a program that has read the record without a field sends the number of that moment, and the service refuses it later. So nobody stores an empty field over what is there again. The number also tells whoever reads the record that somebody in it is closed, and later that they are back or erased.
 
 How many days there are is for the app to say:
@@ -50,7 +54,7 @@ How many days there are is for the app to say:
 aivk form people/service erase_days=30
 ```
 
-With 0 nobody can be taken back. Once the days are over nobody can either, also if the next command has not run yet.
+With 0 nobody can be taken back. Whoever is closed already keeps the moment that they have.
 
 ## The end
 
@@ -88,8 +92,9 @@ What is about nobody, or about somebody else, stays as it was. So do these:
 - that their records were there: the kind, the key, how many versions there are, about how large each one is and when it was written. If an operator has chosen a key such as `client=ana`, the name stays in it
 - that they were erased, as a number and a day in the table `keys` and in the list
 - a page that somebody still has in a browser, and what they have copied
+- what your own terminal and your logs have. `aivk people erase ana` prints the name beside the kinds of record. The command with `--due` prints only numbers
 
-A record that belonged to them and is not about them has no owner afterwards. `aivk people own` gives one to a record that an operator has started. No command gives one to a record that people create themselves.
+A record that belonged to them and is not about them has no owner afterwards. `aivk people own` gives one to a record that an operator has started. No command gives one to a record that people create themselves. If the forms let only the owner change such a record, nobody changes it any more. With `write.by=editor` the editors go on.
 
 The files of the database keep old rows until PostgreSQL writes their pages again, and its log keeps them for as long as you keep the log. Nobody opens what was about the person in these without the old row of `keys`. An old row of a role still says with your key on which record their number had it, and no name. A copy of the files from before the erasure has the old row of `keys` too, so count it as a backup.
 

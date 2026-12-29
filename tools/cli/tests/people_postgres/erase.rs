@@ -142,7 +142,7 @@ fn whoever_is_closed_is_nobody_until_somebody_takes_them_back() {
         "  diary · 1 whole record, in 1 version\n",
         "  opinion · 1 whole record, in 1 version\n",
         "  their name, 1 token and 1 role on records of others\n",
-        "  bill · 2 records. No command gives them another one\n",
+        "  bill · 2 records. Nobody can change them any more, because only their owner does, and no command gives them another one\n",
         "Nobody has said how long the backups live: write backup_days under [postgres] in aiv.toml",
         "Nothing has changed yet. To begin: aivk people erase editor PROJECT --postgres ",
     ] {
@@ -157,16 +157,22 @@ fn whoever_is_closed_is_nobody_until_somebody_takes_them_back() {
     for table in KEPT {
         assert_eq!(all.site.app.changed(table), 0, "{table}");
     }
-    // Something new of theirs since then. The operator has not read about it.
-    let digest = says.trim_end().rsplit(' ').next().unwrap();
-    let late = all.site.done("editor", "POST", "/diaries", json!({"id":"late","value":{"practice":"main","text":"Late"}}));
-    let why = all.site.erase(&["editor"], &["--expect", digest]).unwrap_err();
-    assert!(why.starts_with("P465 · ") && all.site.read("editor", &format!("/diaries/{late}")).is_some(), "{why}");
+    // One more diary of theirs and another total in a bill change numbers, and nobody has to read all of it again
+    // for that. A practice that would be without an owner is something new, which the operator has not read.
+    let digest = |says: &str| says.trim_end().rsplit(' ').next().unwrap().to_owned();
+    all.site.done("editor", "POST", "/diaries", json!({"id":"late","value":{"practice":"main","text":"Late"}}));
+    assert_eq!(all.put("editor", "total", |value| value["total"] = json!(6)).0, 200);
+    let more = all.site.erase(&["editor"], &[]).unwrap();
+    assert!(more.contains("  diary · 2 whole records, in 2 versions\n") && more.contains("phone in 2 records, in 3 versions.") && digest(&more) == digest(&says), "{more}");
+    all.site.app.ok(&mut all.site.app.command(&["people", "own", "editor", "practice=second"]), None);
+    let why = all.site.erase(&["editor"], &["--expect", &digest(&says)]).unwrap_err();
+    assert!(why.starts_with("P465 · Nothing was changed.") && all.site.ask("editor", "GET", "/practices/main", &GONE).0 == 200, "{why}");
     let before = readers.map(|name| if name == "bob" { before[3].clone() } else { all.everything(name) });
     all.site.app.space.run("DROP SCHEMA kept_$S CASCADE");
     all.site.app.keep();
 
-    assert!(all.site.close("editor").contains("  diary · 2 whole records, in 2 versions\n"));
+    let says = all.site.close("editor");
+    assert!(says.contains("  practice · 1 record. aivk people own gives each one a new one, and until then nobody can change it, because only its owner does\n"), "{says}");
     // One row changes. No record, no version and no role does, and the tokens and the session are gone.
     for table in KEPT {
         assert_eq!(all.site.app.changed(table), i64::from(table == "keys"), "{table}");
@@ -181,7 +187,7 @@ fn whoever_is_closed_is_nobody_until_somebody_takes_them_back() {
     assert!(!browser(&all).contains("phone") && all.site.ask("editor", "GET", "/diaries", &GONE).0 == 403);
     // Others get the bill without the phone, and neither the diary nor what somebody thinks of it.
     let owner = |all: &Practice, kind: &str| all.site.read("owner", &all.path(kind));
-    assert_eq!(owner(&all, "bills").unwrap(), json!({"address":"Street a","client":all.a,"phone":null,"practice":"main","total":5}));
+    assert_eq!(owner(&all, "bills").unwrap(), json!({"address":"Street a","client":all.a,"phone":null,"practice":"main","total":6}));
     assert_eq!((owner(&all, "diaries"), owner(&all, "opinions")), (None, None));
     let main = all.site.page("owner", "/");
     assert!(main.contains("phone nothing, address Street a") && !main.contains("222"), "{main}");
@@ -196,7 +202,8 @@ fn whoever_is_closed_is_nobody_until_somebody_takes_them_back() {
     assert!(!all.site.list().exists());
 
     // Back again: everything is as before, but for the token.
-    assert_eq!(all.site.undo("editor", &[]).unwrap()["back"], "editor");
+    let back = all.site.undo("editor", &[]).unwrap();
+    assert_eq!((&back["back"], &back["roles"], back.get("over_since")), (&json!("editor"), &json!(1), None), "{back}");
     all.site.denied("editor", "GET", "/diaries?within=main", GONE);
     all.site.app.add("editor", "editor");
     assert_eq!(readers.map(|name| all.everything(name)), before);
@@ -210,7 +217,7 @@ fn whoever_is_closed_is_nobody_until_somebody_takes_them_back() {
     assert!(code == 200 && all.site.read("newcomer", "/practices/main").is_some() && all.site.read("newcomer", &all.path("diaries")).is_none());
     let people = all.site.people();
     let closed = people.iter().find(|one| one.get("closed_until").is_some()).unwrap();
-    assert_eq!((&closed["person"], &closed["records"], &closed["tokens"]), (&json!("editor"), &json!(4), &json!(0)), "{people:?}");
+    assert_eq!((&closed["person"], &closed["records"], &closed["tokens"]), (&json!("editor"), &json!(5), &json!(0)), "{people:?}");
     let why = all.site.undo("editor", &[]).unwrap_err();
     assert!(why.starts_with("P430 · Nothing was changed. Somebody else here is called editor by now.") && why.contains("--undo --name NEW"), "{why}");
     assert_eq!(all.site.undo("editor", &["--name", "editor.gil"]).unwrap()["back"], "editor.gil");
@@ -220,20 +227,58 @@ fn whoever_is_closed_is_nobody_until_somebody_takes_them_back() {
     all.site.app.space.run("DROP SCHEMA kept_$S CASCADE");
 }
 
-/// Two people who are closed had the same name. The operator says which one by the number.
+/// Two people had the same name, one after the other. Whoever types it means the one who has it now, and reads
+/// before that who else had it. If both are closed the operator says which one by the number. An owner takes the
+/// role of the first one away meanwhile, and nobody is called so, so it is there again with that person.
 #[test]
 fn two_people_who_had_the_same_name_are_told_apart() {
     let site = practice(&["carol"]).site;
-    site.close("carol");
+    let share = |role: &str| site.ask("owner", "POST", "/practices/main/people", &json!({"person":"carol","role":role})).0;
+    assert_eq!(share("member"), 200);
+    let number = |text: &str| text.split([' ', '.']).filter(|word| word.len() == 34 && word.starts_with("02")).map(str::to_owned).collect::<Vec<_>>();
+    assert_eq!(number(&site.close("carol")).len(), 0);
+    assert_eq!(share("none"), 200);
     site.app.add("carol", "second");
-    site.close("carol");
+    let says = site.close("carol");
+    let first = number(&says);
+    let other = format!("Somebody else who was called carol is closed until {} UTC, with the number {}. This is about whoever has the name now\nAn erasure of carol takes:\n",
+        &site.people().iter().find_map(|one| Some(one["closed_until"].as_str()?.replace('T', " "))).unwrap()[..16], first[0]);
+    assert!(first.len() == 1 && says.starts_with(&other) && says.contains("  their name, 1 token and 0 roles on records of others\n"), "{other} {says}");
     let why = site.undo("carol", &[]).unwrap_err();
     assert!(why.starts_with("P430 · Nothing was changed. Several people who are closed were called carol."), "{why}");
-    let numbers: Vec<_> = why.split(' ').filter(|word| word.len() == 34 && word.starts_with("02")).collect();
-    assert_eq!(numbers.len(), 2, "{why}");
-    assert_eq!(site.undo(numbers[0], &[]).unwrap()["back"], "carol");
-    let why = site.undo(numbers[1], &[]).unwrap_err();
+    let numbers = number(&why);
+    assert!(numbers.len() == 2 && numbers.contains(&first[0]), "{why}");
+    let back = site.undo(&first[0], &[]).unwrap();
+    assert_eq!((&back["back"], &back["roles"]), (&json!("carol"), &json!(1)));
+    assert!(back["note"].as_str().unwrap().contains("1 role on records of others is in force again. If an owner took one away meanwhile, it is back too"), "{back}");
+    let second = numbers.iter().find(|one| **one != first[0]).unwrap();
+    let why = site.undo(second, &[]).unwrap_err();
     assert!(why.contains("Somebody else here is called carol by now"), "{why}");
+}
+
+/// The practice had another owner before Bob, and the editor has run an operation on the diary of Bob. The review
+/// counts what goes and not what is of the same kind: both records stay with Bob.
+#[test]
+fn a_record_that_passed_to_somebody_else_is_no_whole_record_of_theirs() {
+    let all = practice_with(&["bob"], |root| projects::fill(root, "access/practice", &["about.whom=owner"]));
+    assert_eq!(all.site.ask("owner", "POST", "/practices/main/people", &json!({"person":"bob","role":"editor"})).0, 200);
+    let diary = format!("/diaries/{}", all.site.done("bob", "POST", "/diaries", json!({"id":"bobs","value":{"practice":"main","text":"Bob writes"}})));
+    all.site.done("editor", "POST", &format!("{diary}/copy"), json!({"id":"copy","version":1,"input":{"bill":all.bill}}));
+    all.site.app.ok(&mut all.site.app.command(&["people", "own", "bob", "practice=main"]), None);
+    let says = all.site.close("owner");
+    assert!(says.contains("  practice · name, phone in 1 record, in 1 version. Somebody else has the rest by now, and it stays\n") && !says.contains("whole record"), "{says}");
+    assert!(!says.contains("It leaves without an owner:"), "{says}");
+    let says = all.site.close("editor");
+    assert!(says.contains("  diary · 1 whole record, in 1 version\n  diary · nothing that anybody reads, but a piece without a field in 1 version\n"), "{says}");
+    all.site.at_once();
+    for whom in ["owner", "editor"] {
+        all.site.undo(whom, &[]).unwrap();
+        all.site.close(whom);
+    }
+    assert_eq!(all.site.due().unwrap()["erased"], 2);
+    assert_eq!(all.site.read("bob", "/practices/main"), Some(json!({"name":"Main","phone":"111"})));
+    assert_eq!(all.site.read("bob", &diary).unwrap()["text"], "222, Street a, Pays late");
+    assert_eq!(all.site.read("bob", &all.path("diaries")), None);
 }
 
 /// Others change a bill while its client and the owner of the practice are closed. Nobody writes about
@@ -916,17 +961,35 @@ fn damage_is_named_and_stops_no_erasure() {
 }
 
 /// For how many days somebody can come back stands in the form of the people, and how long a backup lives in
-/// aiv.toml.
+/// aiv.toml. An operator decides by the time of day whether there is still time, so every sentence has it, and it
+/// is never later than the moment from which on nobody can come back.
 #[test]
 fn the_form_says_for_how_many_days_somebody_can_come_back() {
     let site = practice(&["bob"]).site;
-    let day = |more: i64| -> String {
+    let clock = |days: i64| -> String {
         let mut db = postgres::Client::connect(&site.app.space.url("deploy"), postgres::NoTls).unwrap();
-        db.query_one(&format!("SELECT to_char(now() AT TIME ZONE 'UTC' + interval '{more} days', 'YYYY-MM-DD')"), &[]).unwrap().get(0)
+        db.query_one(&format!("SELECT to_char(now() AT TIME ZONE 'UTC' + interval '{days} days', 'YYYY-MM-DD HH24:MI')"), &[]).unwrap().get(0)
     };
-    assert!(site.erase(&["bob"], &[]).unwrap().contains(&format!("Until {} aivk people erase bob --undo takes them back.", day(7))));
+    // The minute behind these words is one in which the command ran, so many days later.
+    let says = |ran: &dyn Fn() -> String, wanted: &[(&str, i64)]| -> String {
+        let before: Vec<_> = wanted.iter().map(|(_, days)| clock(*days)).collect();
+        let text = ran();
+        for ((words, days), before) in wanted.iter().zip(before) {
+            let at = text.split_once(words).unwrap_or_else(|| panic!("{words} {text}")).1;
+            assert!(before.as_str() <= &at[..16] && &at[..16] <= clock(*days).as_str() && at[16..].starts_with(" UTC"), "{words} {text}");
+        }
+        text
+    };
+    let review = || site.erase(&["bob"], &[]).unwrap();
+    says(&review, &[("If you begin now, aivk people erase bob --undo takes them back until ", 7)]);
     projects::fill(site.app.project(), "people/service", &["erase_days=30"]);
     projects::edit(site.app.project(), "aiv.toml", "[postgres]", "[postgres]\nbackup_days = 14");
-    let says = site.erase(&["bob"], &[]).unwrap();
-    assert!(says.contains(&format!("Until {} aivk", day(30))) && says.contains(&format!("The last backup from before ends on {}", day(44))), "{says}");
+    let text = says(&review, &[("--undo takes them back until ", 30), ("the last backup from before ends at ", 44)]);
+    let digest = text.trim_end().rsplit(' ').next().unwrap().to_owned();
+    let closing = says(&|| site.erase(&["bob"], &["--expect", &digest]).unwrap(), &[("Until ", 30), ("erases them from ", 30)]);
+    let closing: Value = serde_json::from_str(&closing).unwrap();
+    let ends = closing["ends"].as_str().unwrap();
+    assert!(ends.len() == 20 && ends.ends_with('Z'), "{ends}");
+    let bob = site.people().into_iter().find(|one| one["person"] == "bob").unwrap();
+    assert_eq!(bob["closed_until"], ends);
 }
