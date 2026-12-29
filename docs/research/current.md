@@ -1,10 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.49 · 28 December 2026**
+**0.3.0-dev.50 · 29 December 2026**
 
-**New in this build** · With the people in the database, [a person is a random number in the tables](../guide/pages/access-and-roles.md#people-in-the-database) and has a key of their own. The form of each kind of record says [whom a record is about](../guide/pages/access-and-roles.md) in `about.whom`, and what is about a person is encrypted with the key of that person. Whoever signs the forms reads what an erasure would take and what stays. No command erases anybody yet. `session_minutes` says how long a browser stays signed in. A namespace that an earlier version deployed does not open any more, and no command brings its records over.
-
-**Unreleased work** · A page has [icons, states and values](../guide/pages/icons-and-states.md): inline drawings, words for a sign, a button that is on or out of use, an amount, and a value that a stylesheet reads. `H009` counts only the stylesheets that a page loads.
+**New in this build** · A page has [icons, states and values](../guide/pages/icons-and-states.md): drawings in the page itself, words for a button that shows only a sign, a button that is on or out of use, an amount, and a value that a stylesheet reads. Each button opens the menu or the dialog of its own row, also if two rows do the same and say something different. `H009` counts only the stylesheets that a page loads. When `aivk walk` compares who learns a field, it looks into the button of an act too.
 
 **Unreleased work** · The number of a version [counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version). So nobody [learns from it](escapes.md#what-a-number-and-a-refusal-tell) that something hidden has changed, and a hidden change is in nobody's way. An operator can [erase a person](../guide/pages/erasing-a-person.md).
 

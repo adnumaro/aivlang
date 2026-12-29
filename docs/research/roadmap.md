@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.0-dev.49.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.0-dev.50.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit. Test whether [generating information on demand](principles.md#5-generate-information-on-demand) reduces total work without hiding a changed obligation.
 
@@ -38,12 +38,11 @@ A part belongs to this list if it changes what is stored or signed, or closes a 
 
 ### The base of the UI
 
-The base is [pages](../guide/pages/html-pages.md), [forms](../guide/pages/forms-and-acts.md), [menus and dialogs](../guide/pages/menus-and-dialogs.md), and the [judge](../guide/pages/judging-a-page.md) of what somebody gets who hears a page. Four parts are missing:
+The base is [pages](../guide/pages/html-pages.md), [forms](../guide/pages/forms-and-acts.md), [menus and dialogs](../guide/pages/menus-and-dialogs.md), [icons, states and values](../guide/pages/icons-and-states.md), and the [judge](../guide/pages/judging-a-page.md) of what somebody gets who hears a page. Three parts are missing:
 
 1. **`aivk check` judges the pages.** An author then gets the findings of the judge without asking for them.
-2. **The vocabulary of HTML.** The elements that a design needs and [aiv/html](../guide/modules/aiv-html.md) does not have, icons among them.
-3. **`aivk compare`.** It puts a design beside the page of the program in a browser and names each difference.
-4. **The parts of a form field.** A program can place the label, the control and the words about a mistake itself. They come from `aiv/ui`, a module of the Kit that is written in Aiv.
+2. **`aivk compare`.** It puts a design beside the page of the program in a browser and names each difference.
+3. **The parts of a form field.** A program can place the label, the control and the words about a mistake itself. They come from `aiv/ui`, a module of the Kit that is written in Aiv.
 
 The style of a page is a stylesheet of the application. The compiler understands only Aiv.
 

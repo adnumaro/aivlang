@@ -2,7 +2,7 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.50
 
 - A page can say what a design shows without words. The new [guide](docs/guide/pages/icons-and-states.md) has an example of each, `examples/pages` uses them, and `aivk teach --design` says how to write them.
 
@@ -18,11 +18,11 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - `aivk judge` and `aivk walk` read all of these as Chromium does. They refuse an icon alone without words, and a label that leaves out a word that shows.
 
-- A button opens the menu or the dialog of its own row, also if two rows do the same and say something different. In 0.3.0-dev.45 the second button opened the first one then, and showed its text. The same happened to a record whose name is that of another one with the name of an act behind it, such as `Boat-change` beside `Boat`: its button opened nothing.
+- A button opens the menu or the dialog of its own row, also if two rows do the same and say something different. From 0.3.0-dev.45 to 0.3.0-dev.49 the second button opened the first one then, and showed its text. The same happened to a record whose name is that of another one with the name of an act behind it, such as `Boat-change` beside `Boat`: its button opened nothing.
 
 - `H009` refuses a class whose stylesheet no page loads. Until now the rule could stand in any stylesheet of `static/`. A program that names no stylesheet in `head` is refused if it has a class. `aivk judge` and `aivk walk` ask the same for each page, so they find a class of one design on a page of another. A stylesheet counts with those that it imports.
 
-- Where `aivk walk` compares who learns a field, it looks into the button of an act too. It reports a picture or an icon of another site there, which 0.3.0-dev.47 passed over. A button that is out of use counts as none, each `html.choose` is a button with one value, and the walk names a button by its `html.label`.
+- Where `aivk walk` compares who learns a field, it looks into the button of an act too. It reports a picture or an icon of another site there, which 0.3.0-dev.47 to 0.3.0-dev.49 passed over. A button that is out of use counts as none, each `html.choose` is a button with one value, and the walk names a button by its `html.label`.
 
 ## 0.3.0-dev.49
 
