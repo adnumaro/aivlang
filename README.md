@@ -6,14 +6,16 @@ Aiv is an experimental programming language for software that an AI agent writes
 
 **Not audited.** Aiv has had no security audit. Use it only with data that you can afford to lose. Read [what you trust and the known limits](docs/guide/pages/trust-and-known-limits.md) first.
 
-## A program that Aiv refuses
+## A function says what it does
 
 ```aiv
-main = greeting("Ada")
-greeting name = print(f"Hello, $name!")
+main!Print = greeting("Ada")
+greeting name!Print = print(f"Hello, $name!")
 ```
 
-`main` calls a function that prints, but the first line of `main` does not say so. Aiv refuses the program before it runs.
+Printing is an effect, and a function names its effects after a `!`. Here `main` and `greeting` both say `Print`, and the program prints `Hello, Ada!`.
+
+Without those two words Aiv refuses the program before it runs, and the message shows the way from `main` to the call that prints:
 
 ```text
 E201 · Print exceeds the contract of main.main (main.main → main.greeting → print).

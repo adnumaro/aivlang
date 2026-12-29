@@ -94,9 +94,13 @@ const { status } = spawnSync(process.execPath, [join(guide, 'build.mjs'), '--to'
 assert.equal(status, 0, 'The documentation did not pass. Run just guide.')
 const chapters = Object.values(JSON.parse(read(join(guide, 'menu.json')))).flat().flatMap(([, items]) => items.map(([id]) => id + '.html'))
 for (const name of [...chapters, 'guide.css', 'guide.js']) site.set('docs/' + name, read(join(stage, name)))
-// The home page shows the program that the introduction explains, with the refusal that the Kit gave.
-const example = site.get('docs/introduction.html').match(/<div class="example">(?:(?!<div class="example">)[\s\S])*?<div class="result refused">[\s\S]*?<\/div><\/div>/)?.[0]
-assert(example?.includes('E201'), 'The home page explains the refused program of the introduction. Review both.')
+// The home page shows two programs of the introduction as the Kit ran them: the one that names its effect, and before it in the introduction the same one without, which the Kit refused.
+const introduction = site.get('docs/introduction.html')
+const refusal = introduction.match(/<div class="example">(?:(?!<div class="example">)[\s\S])*?<div class="result refused">[\s\S]*?<\/div><\/div>/)?.[0]
+assert(refusal?.includes('E201'), 'The home page explains the refused program of the introduction. Review both.')
+const named = introduction.slice(introduction.indexOf(refusal) + refusal.length).match(/<div class="example">(?:(?!<div class="example">)[\s\S])*?<div class="result ">[\s\S]*?<\/div><\/div>/)?.[0]
+assert(named?.includes('Print') && named.includes('Hello, Ada!') && !named.includes('E201'), 'The home page shows the program of the introduction that names its effect. Review both.')
+const example = '<div class="pair">' + named + refusal + '</div>'
 site.set('.nojekyll', '')
 site.set('site.css', read(join(root, 'site.css')))
 site.set('archive.js', read(join(root, 'archive.js')))

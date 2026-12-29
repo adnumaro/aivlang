@@ -109,7 +109,8 @@ function home(version, date, pilot, example) {
   <div class="wrap sample">
     <div>
       <h2 id="example-title">A function says what it does</h2>
-      <p>In this program <code>main</code> calls a function that prints, but the first line of <code>main</code> does not say so. Aiv refuses the program before it runs, and the message shows where the problem is.</p>
+      <p>Printing is an effect, and a function names its effects after a <code>!</code>. In the first program <code>main</code> and <code>greeting</code> both say <code>Print</code>, and it runs.</p>
+      <p>The second program is the same without those two words. Aiv refuses it before it runs, and the message shows the way from <code>main</code> to the call that prints.</p>
       <p>The same check follows every call. An agent cannot hide a write to the database inside a helper, and nobody has to read all the code to find it.</p>
       <a href="docs/effects.html">How effects work ${arrow}</a>
     </div>
