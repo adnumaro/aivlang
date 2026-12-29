@@ -2,6 +2,26 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.3.0-dev.52
+
+- **A namespace with its people in the database that an earlier version deployed does not open any more, and no command brings its records over.** `aivk audit` says `P404` and `aivk deploy` says `P407`. One with its people in a file goes on, with its records and its numbers.
+
+- `aivk people erase` erases a person, or a record that stands for one, from a service whose store never deletes. What is about somebody is encrypted with a key of their own, and the command destroys that key. Alone it changes nothing. It says who it is, what goes, what stays, which copies no erasure reaches and which records nobody can change afterwards. With `--expect` and the digest of its last line it begins. The [guide](docs/guide/pages/erasing-a-person.md) has the steps.
+
+- Whoever is being erased is closed first, for the days that the form `people/service` gives in `erase_days`, 7 without one. Nobody gets anything of theirs, and `--undo` takes them back. Every command says until which moment. `--due` ends it for everybody whose days are over, and writes a line for each of them into a list. Keep that file where it does not go with the database, and never copy it together with a backup: it has to be newer than every backup that may come back.
+
+- After a restore, `aivk people erase --from` says who of the list is there again and who else is closed, and erases the first ones again with `--expect`. `aivk audit --erased` compares the list with the tables. `--undo` takes back somebody whom the restore has closed again, and `--undo --list` does so after their days. If the list has somebody who is not erased in the tables, they come from a backup, and `--due` erases nobody.
+
+- `backup_days` under `[postgres]` says how long the backups live, and the review of an erasure prints when the last one from before ends.
+
+- `aivk walk` has the code `Y043`: an act copies a field about somebody into one that an erasure leaves. It is no failure. `contracts/learns/` has a line for each copy, and an erasure says it again before it begins. The walk also names a rule that refuses every change after a field went with somebody.
+
+- If another answer to `about.whom` would put values under the key of somebody who is closed or erased, `aivk migrate --about` changes nothing. It says how many values that are and of which fields, and goes on only with `--expect` and that number.
+
+- `aivk migrate --leaked` also takes the old keys out of the file of their table.
+
+- While somebody is closed, the number of a version is larger by a multiple of 1,000,000,000 for whoever would read a field about them. So a form from before is refused, and nobody stores an empty field over a value. A client keeps the number in 64 bits.
+
 ## 0.3.0-dev.51
 
 - **A namespace with its people in the database that an earlier version deployed does not open any more, and no command brings its records over.** `aivk audit` says `P404` and `aivk deploy` says `P407`. One with its people in a file goes on, and its numbers continue where they are.
