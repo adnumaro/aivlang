@@ -1,6 +1,6 @@
 //! The tables and functions without a service. The service login sends the
 //! statements, and the deployment login is no superuser, as in a deployment.
-use aiv_postgres::policy::{self, Activation, Before, Forms, KindRow, Named, Person, Plan, Start, Token, Wrapped};
+use aiv_postgres::policy::{self, Activation, Before, Forms, KindRow, Known, Named, Person, Plan, Start, Token, Wrapped};
 use postgres::{Client, NoTls, error::SqlState};
 use sha2::{Digest, Sha256};
 use std::{
@@ -160,7 +160,7 @@ impl Space {
     fn person(&self, name: &str) -> Person {
         let role = self.role();
         let there = policy::person(&mut self.deployer(), &self.plan(&role, true), &named(name).name).unwrap();
-        Person { number: number(name), new: there.is_none().then(|| named(name)) }
+        Person { number: number(name), row: there.map_or_else(|| Known::New(named(name)), |row| Known::There(row.keys.sealed)) }
     }
 
     fn add(&self, name: &str, secret: &str) {
@@ -247,6 +247,8 @@ struct New {
     given: Vec<(&'static str, i64)>,
     /// Who has to own which record, because their key seals what is about them.
     owned: Vec<(&'static str, &'static str)>,
+    /// Whose keys seal a part, each with the row of `keys` that the service has read.
+    keys: Vec<(&'static str, Vec<u8>)>,
     /// The row of `keys` of a record that stands for a person.
     stands: [Vec<u8>; 3],
 }
@@ -263,6 +265,10 @@ fn given(all: &[(&str, i64)]) -> (Vec<Vec<u8>>, Vec<i64>) {
 
 fn owners(all: &[(&str, &str)]) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
     all.iter().map(|(record, name)| (hash(record), number(name))).unzip()
+}
+
+fn held(all: &[(&str, Vec<u8>)]) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
+    all.iter().map(|(name, row)| ([&[2], &number(name)[..]].concat(), row.clone())).unzip()
 }
 
 /// The row of a record that stands for a person, with this byte for the sort of holder.
@@ -286,9 +292,10 @@ fn create(
     });
     let (records, seen) = given(&new.given);
     let (owned, owners) = owners(&new.owned);
+    let (whose, rows) = held(&new.keys);
     let [holder, sealed_keys, found] = &new.stands;
     db.query_one(
-        &format!("SELECT {schema}.create_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)"),
+        &format!("SELECT {schema}.create_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)"),
         &[
             &own.proof,
             &FORMS,
@@ -313,6 +320,8 @@ fn create(
             &at(),
             &owned,
             &owners,
+            &whose,
+            &rows,
             holder,
             sealed_keys,
             found,
@@ -333,13 +342,14 @@ struct Write<'a> {
     named: Option<&'a str>,
     given: Vec<(&'a str, i64)>,
     owned: Vec<(&'a str, &'a str)>,
+    keys: Vec<(&'a str, Vec<u8>)>,
     sealed: Vec<u8>,
 }
 
 impl<'a> Write<'a> {
     fn new(name: &'a str, record: &'a str, request: &'a str, revision: i64) -> Self {
         let sealed = seal(&format!("{record} {name}"));
-        Self { kind: OWN, name, record, on: record, request, revision, named: None, given: vec![], owned: vec![], sealed }
+        Self { kind: OWN, name, record, on: record, request, revision, named: None, given: vec![], owned: vec![], keys: vec![], sealed }
     }
 
     /// A record that lies in another one, with the role of the person there.
@@ -351,8 +361,9 @@ impl<'a> Write<'a> {
     fn on(&self, db: &mut impl postgres::GenericClient, own: &Program) -> i32 {
         let (records, seen) = given(&self.given);
         let (owned, owners) = owners(&self.owned);
+        let (whose, rows) = held(&self.keys);
         db.query_one(
-            &format!("SELECT {}.write($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)", own.schema),
+            &format!("SELECT {}.write($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)", own.schema),
             &[
                 &own.proof,
                 &FORMS,
@@ -372,6 +383,8 @@ impl<'a> Write<'a> {
                 &seen,
                 &owned,
                 &owners,
+                &whose,
+                &rows,
             ],
         )
         .unwrap()
@@ -407,13 +420,14 @@ impl Service {
         self.share_row(kind, name, record, (person, &number(person)), role, token, &row) == Ok(1)
     }
 
-    /// The row that a service sends along: one for a name that `keys` does not have yet.
+    /// The row that a service sends along: one for a name that `keys` does not have yet, with its digest,
+    /// or the one of whoever has the name.
     fn arrival(&mut self, person: &str) -> [Vec<u8>; 2] {
         let Named { sealed, name } = named(person);
         let there = format!("SELECT count(*) FROM {}.keys WHERE name = $1", self.own.schema);
         match self.db.query_one(&there, &[&name]).unwrap().get::<_, i64>(0) {
             0 => [sealed, name],
-            _ => [vec![], vec![]],
+            _ => [sealed, vec![]],
         }
     }
 
@@ -637,9 +651,14 @@ fn only_a_role_brings_somebody_new_into_the_keys() {
     assert_eq!(share("alice", ("carol", &long), 1, &token, &row("carol")), Err(SqlState::CHECK_VIOLATION));
     assert_eq!((space.one::<i64>(there), space.one::<i64>("SELECT count(*) FROM $S.grants")), (3, 1));
 
-    // With the role the row is there, once, and the next role needs none.
+    // With the role the row is there, once. The next role says which row the service has read, because
+    // somebody who is closed by now has another one.
     assert_eq!(share("alice", ("carol", &carol), 1, &token, &row("carol")), Ok(1));
-    assert_eq!(share("alice", ("carol", &carol), 2, &token, &none()), Ok(1));
+    let [keys, _] = row("carol");
+    for other in [none(), [row("bob")[0].clone(), vec![]]] {
+        assert_eq!(share("alice", ("carol", &carol), 2, &token, &other), Ok(2));
+    }
+    assert_eq!(share("alice", ("carol", &carol), 2, &token, &[keys, vec![]]), Ok(1));
     assert_eq!(share("alice", ("carol", &carol), 0, &token, &none()), Ok(1));
     let new = "SELECT substr(holder, 1, 1) = '\\x02' AND octet_length(holder) = 17 FROM $S.keys WHERE name NOT IN (SELECT name FROM $S.keys ORDER BY ctid LIMIT 3)";
     assert!(space.one::<bool>(new));
@@ -1298,6 +1317,7 @@ fn an_operator_starts_a_record_and_gives_it_to_another_owner() {
             stands: Default::default(),
             seen: None,
             passed: None,
+            keys: vec![],
         };
         policy::own_record(&mut space.deployer(), &space.plan(&role, true), &start)
     };
@@ -1319,6 +1339,7 @@ fn an_operator_starts_a_record_and_gives_it_to_another_owner() {
             stands: Default::default(),
             seen: None,
             passed: None,
+            keys: vec![],
         };
         policy::own_record(&mut space.deployer(), &space.plan(&role, true), &start)
     };
@@ -1403,6 +1424,7 @@ fn a_version_is_for_the_owner_of_now_and_a_record_can_stand_for_a_person() {
             stands: standing(3, "main"),
             seen: Some(seen),
             passed: (seen > 0).then(|| [hash(request), seal("frame")]),
+            keys: vec![],
         };
         policy::own_record(&mut space.deployer(), &space.plan(&role, true), &start)
     };
@@ -1413,4 +1435,58 @@ fn a_version_is_for_the_owner_of_now_and_a_record_can_stand_for_a_person() {
     assert_eq!(service.written(Write { kind: STARTED, ..Write::new("bob", "main", "next", 3) }), Some(3));
     drop(service);
     assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.keys WHERE substr(holder, 1, 1) = '\\x03'"), 2);
+}
+
+/// The key of somebody seals a part of what is stored. If their row in `keys` is another one by now, because
+/// they were closed, erased or renamed, nothing is stored and whoever asks looks again. Whoever erases
+/// somebody waits for every call that has begun.
+#[test]
+fn a_part_rests_on_the_row_of_the_keys_that_sealed_it() {
+    let mut space = Space::new("owner", 5);
+    for name in ["alice", "bob"] {
+        space.add(name, name);
+    }
+    let mut service = space.service();
+    let row = |name: &str| named(name).sealed;
+    let bobs = || vec![("alice", row("alice")), ("bob", row("bob"))];
+    assert_eq!(service.make("alice", "one", &New { kind: OWN, keys: bobs(), ..New::default() }), 1);
+    let write = |request, revision| Write { keys: bobs(), ..Write::new("alice", "one", request, revision) };
+    assert_eq!(write("a", 2).on(&mut service.db, &service.own), 1);
+    // The row of somebody else, and one of nobody.
+    for keys in [vec![("bob", row("alice"))], vec![("bob", vec![])], vec![("carol", row("carol"))]] {
+        assert_eq!(Write { keys, ..Write::new("alice", "one", "b", 3) }.on(&mut service.db, &service.own), 2);
+    }
+
+    // A write has begun. The operator closes Bob, whom it is about, and that waits for its end.
+    let mut other = space.service();
+    let mut open = service.db.transaction().unwrap();
+    assert_eq!(write("c", 3).on(&mut open, &service.own), 1);
+    let schema = service.own.schema.clone();
+    let (mut db, old) = (space.deployer(), row("bob"));
+    let closes = move || {
+        let mut tx = db.transaction().unwrap();
+        tx.batch_execute(&format!("LOCK TABLE {schema}.contract IN ACCESS EXCLUSIVE MODE")).unwrap();
+        let done = tx.execute(&format!("UPDATE {schema}.keys SET sealed = $1 WHERE sealed = $2"), &[&seal("closed"), &old]).unwrap();
+        tx.commit().unwrap();
+        done
+    };
+    let done = thread::scope(|scope| {
+        let operator = scope.spawn(closes);
+        thread::sleep(Duration::from_millis(300));
+        assert!(!operator.is_finished());
+        open.commit().unwrap();
+        operator.join().unwrap()
+    });
+    assert_eq!(done, 1);
+    // Neither a version, a record nor a role goes in after that, and the operator gives nobody anything.
+    assert_eq!(write("d", 4).on(&mut other.db, &other.own), 2);
+    assert_eq!(other.make("alice", "two", &New { kind: OWN, keys: bobs(), ..New::default() }), 2);
+    assert_eq!(other.share_row(OWN, "alice", "one", ("bob", &number("bob")), 1, &hash("alice"), &[row("bob"), vec![]]), Ok(2));
+    let role = space.role();
+    let person = Person { number: number("bob"), row: Known::There(row("bob")) };
+    let token = Token { token: &hash_twice("more"), person: &person, sealed: &seal("more") };
+    let why = policy::add_token(&mut space.deployer(), &space.plan(&role, true), &token).unwrap_err();
+    assert!(why.contains("has just been closed, erased or renamed"), "{why}");
+    let counts = "SELECT (SELECT count(*) FROM $S.ledger) * 100 + (SELECT count(*) FROM $S.grants) * 10 + (SELECT count(*) FROM $S.tokens)";
+    assert_eq!(space.one::<i64>(counts), 312);
 }

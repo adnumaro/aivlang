@@ -19,7 +19,7 @@ So the description lives in files of its own, in the folder `contracts`. Another
 | At which address is each page of a site? | [the form of the pages](a-site.md#the-address-of-each-page), in `contracts/pages` |
 | What does an act of a person do in the service? | [the form of the acts](forms-and-acts.md#what-each-act-does), in `contracts/acts` |
 | Who can read and write the records of our own service? | [its forms](access-and-roles.md), such as those in `contracts/access` |
-| Who learns a field that these forms keep from them? | [lines that the Kit writes](walking-through-a-site.md#it-stands-in-the-contracts), in `contracts/learns` |
+| Who learns a field that these forms keep from them, and [what keeps a copy](walking-through-a-site.md#what-an-erasure-leaves) after an erasure? | [lines that the Kit writes](walking-through-a-site.md#it-stands-in-the-contracts), in `contracts/learns` |
 | Who has which role? | [the directory of the operator, or the database](access-and-roles.md#where-people-come-from) |
 
 ## Filling in the form

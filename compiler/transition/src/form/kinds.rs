@@ -163,9 +163,15 @@ fn way(name: &str) -> bool {
 /// How much somebody learns if it is not the value.
 pub const BIT: &str = " (one yes or no)";
 
-/// Somebody who learns a field, in the words of `aivk walk`. No other text is one, so no line of
-/// this form can hold a sentence.
+/// What stands behind a field that keeps a copy when the person is erased whom the first one is about.
+pub const LEFT: &str = " after an erasure";
+
+/// Somebody who learns a field, in the words of `aivk walk`, or a field that keeps a copy of it, as
+/// order.note after an erasure. No other text is one, so no line of this form can hold a sentence.
 fn learner(text: &str) -> bool {
+    if let Some(copy) = text.strip_suffix(LEFT) {
+        return copy.split_once('.').is_some_and(|(kind, field)| own_name(kind) && own_name(field));
+    }
     let who = text.strip_suffix(BIT).unwrap_or(text);
     let of = ["members", "editors", "the owner"].iter().find_map(|role| who.strip_prefix(role));
     let record = |of: &str| of.is_empty() || [" of the ", " of another "].iter().any(|word| of.strip_prefix(word).is_some_and(own_name));
@@ -174,15 +180,15 @@ fn learner(text: &str) -> bool {
         || origin(&who.replacen("http://", "https://", 1))
 }
 
-/// Who learns a field that the form of access keeps from them. Nobody decides that here: the
-/// program does it, and the Kit writes down what it has seen. So a change of the program that
-/// tells somebody more is a change of a contract.
+/// Who learns a field that the form of access keeps from them, and where a copy of it stays when somebody
+/// is erased. Nobody decides that here: the program does it, and the Kit writes down what it has seen. So
+/// a change of the program that tells somebody more, or keeps more, is a change of a contract.
 pub static LEARNS: Kind = Kind {
     folder: "learns",
     about: "who learns a field that they may not read, because the program tells them. Only the Kit writes it",
     places: &[
         field("who", "reader, ..", "", Take::Each(learner), "aivk walk writes it.").told(
-            "Who learns the field in front, by the page, the act, the operation or the rule behind it. The form of access does not let them read it.",
+            "Who learns the field in front, by the page, the act, the operation or the rule behind it. The form of access does not let them read it. A field such as order.note after an erasure keeps a copy of it when the person is erased whom the field in front is about.",
             "editors, members",
         ),
     ],
@@ -811,6 +817,25 @@ pub static ACTS: Kind = Kind {
         word: "act",
         example: "Rename.does",
     },
+    ..PLAIN
+};
+
+/// What a service says about all of its people, if they are in the database. Without this form every
+/// field has the value that it starts with.
+pub static PEOPLE: Kind = Kind {
+    folder: "people",
+    about: "what a service says about all of its people, if they are in the database",
+    fields: &[
+        field("erase_days", "0..36500", "7", Take::Number, "36500 days are 100 years. With 0 nobody can undo an erasure.")
+            .told(
+                "How many days an operator can take somebody back after aivk people erase. Nobody gets anything of theirs meanwhile. After that they are erased, and nobody can undo it.",
+                "30",
+            )
+            .saying(|days| match days {
+                "0" => "nobody can undo an erasure".into(),
+                days => format!("an operator can undo an erasure for {days} day{}", if days == "1" { "" } else { "s" }),
+            }),
+    ],
     ..PLAIN
 };
 

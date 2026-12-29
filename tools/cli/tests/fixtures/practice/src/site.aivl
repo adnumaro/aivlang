@@ -3,11 +3,17 @@ view page!Read<bill> = case page
   One(key) -> case bill.get(key)
     Ok(found) -> found |> one Ok
     Error(Nil) -> Error(Nil)
-home page bill.Listed = "Bills", [html.ul(map(page.items, entry)), more(page.next)] |> frame
+home page bill.Listed = "Bills", [listed(page.items), more(page.next)] |> frame
+listed items = case items
+  [] -> html.p("There are no bills.")
+  _ -> items |> map(entry(#)) html.ul
 more next = case next
   Ok(after) -> after |> Ok Home html.a("More bills") html.p
   Error(Nil) -> html.p("These are all.")
-entry found bill.Found = One(found.key), told(found.value) |> html.a html.li
+entry found bill.Found at =
+  place = at + 1
+  rest = told(found.value)
+  One(found.key), f"Bill $place:d, $rest" |> html.a html.li
 one found bill.Found =
   p = found.value |> told html.p
   frame("A bill", p)
@@ -21,4 +27,7 @@ said field = case field
 lost = frame("Nothing here", html.p("There is no page here for you."))
 enter _ = frame("Sign in", [])
 signing token = [html.password(token, "Your key", []), html.submit("Sign in")]
-frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1(title), html.sign_in("This key is not known.", signing), ..parts], after: [])
+frame title parts =
+  a = Nil |> Error Home html.a("All bills")
+  nav = html.nav("Site", a)
+  Html(lang: "en", title, head: [], before: nav, main: [html.h1(title), html.sign_in("This key is not known.", signing), ..parts], after: [])

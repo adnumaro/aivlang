@@ -62,9 +62,9 @@ main([Ns, Shape, Keys, Kind, Records, Grants, People, Bytes, Dir]) ->
     end) end),
     %% PostgreSQL keeps a time as microseconds since 2000, and so does the seal of a change.
     Time = erlang:system_time(microsecond),
-    [Now, At] = [calendar:system_time_to_rfc3339(Time, [{unit, microsecond}, {offset, "Z"}]), <<(Time - 946684800000000):64>>],
+    [Day, At] = [calendar:system_time_to_rfc3339(Time, [{unit, microsecond}, {offset, "Z"}]), <<(Time - 946684800000000):64>>],
     Rows("grant_history", G, fun(N) -> Grant(N, <<"history">>, fun(Entity, Person, Role, Kind, Key, Actor) ->
-        line([Now, x(Entity), x(Person), integer_to_binary(Role), x(Actor),
+        line([Day, x(Entity), x(Person), integer_to_binary(Role), x(Actor),
               x(seal_row(Seal, Kind, [At, Entity, Person, <<Role:64>>, Actor], Key))])
     end) end),
     Rows("ledger", R, fun(N) ->

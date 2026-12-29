@@ -2010,12 +2010,12 @@ A control with choices goes through the reader of the forms and the same functio
 | Program | Copies | That somebody can notice | Named with everybody who can |
 |---|---|---|---|
 | `examples/desk` | 96 | 34 | 34 |
-| `examples/blog` | 176 | 3 | 3 |
+| `examples/blog` | 181 | 3 | 3 |
 | Tasks with 16 fields, every thirteenth of 1,728 copies | 132 | 51 | 51 |
 
 Where nobody could notice the copy, the walk said nothing. A comparison that names only the first reader fails this check, and so does one that tells people what they did with their own field.
 
-**The examples.** `desk`, `blog`, `wiki` and `tasks` give no line. `shop` gives one: the staff learns what was in a cart when it becomes an order. That is true, and it is what ordering means. `feed` gives one that is true and of no use to anybody: a feed that is idle always stands at `first`, because its rule says so.
+**The examples.** `desk`, `blog`, `wiki` and `tasks` give no line. `shop` gives two: the staff learns what was in a cart when it becomes an order, and the order keeps it when the person with the cart is erased. Both are true, and it is what ordering means. `feed` gives one that is true and of no use to anybody: a feed that is idle always stands at `first`, because its rule says so.
 
 **A button in each row of a list.** `examples/desk` has a menu for each task of its list, and an open task can be finished there. The first version of the comparison took the first button of a list for the same one in every store. When a task is done its row has no button, so the first one belongs to the next task. The walk therefore said that members of other tasks learn the status of this one, and nothing of that was true. Now the button of a list is the one of the same record. A list of the first three open tasks, in which another one comes in when one is done, gives no line either. If the notes of the first task decide which of the other rows have a button, no row has moved, and the walk says who learns the notes. If a page has a single button and the program picks the record behind it, the walk still says so, because there no person has chosen a row.
 
@@ -2033,6 +2033,8 @@ Where nobody could notice the copy, the walk said nothing. A comparison that nam
 | Twenty kinds with 28 fields each | 26,261 | 108 to 112 | 18 to 24 |
 
 For the last program a profile showed where 124 seconds went. The question what the service would do although no page offers it took 67 of them on one core, the pages took 39, and the search for records took 8 on one core. The comparison of the stores took 3 and used eight cores. Now the pages, the questions and the search go side by side too. The memory of that walk fell from 815 MB to between 413 and 471.
+
+The look at [what an erasure leaves](../guide/pages/walking-through-a-site.md#what-an-erasure-leaves) came later. In a program with twenty kinds, 28 fields each and an operation behind each form for a new record, two walks without it took 105 and 107 seconds of all processors, and two with it 114 and 116.
 
 For the 30 programs above, seven examples and the two large programs, both Kits gave the same answers and wrote the same files, byte for byte. Eight of them also did in six walks at once.
 

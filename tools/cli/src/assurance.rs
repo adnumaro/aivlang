@@ -250,7 +250,7 @@ fn observe(args: &Args, root: &Path, report: &mut Value) -> Result<(), Diagnosti
                 Err(d) => failed(d),
             }
         } else {
-            match target.observe(&app, true, guarded) {
+            match target.observe(&app, true, guarded, None) {
                 Ok(obs) => json!({
                     "status":"pass", "history_rows":obs.history_rows,
                     "grant_epoch":obs.grants.map(|(epoch, _)| epoch),

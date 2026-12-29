@@ -369,7 +369,7 @@ fn other(
     let mine = |name: &str| part.is_none_or(|part| kind.owner(name) == part);
     list(&sheet, mine, &BTreeMap::new(), &BTreeMap::new());
     if *kind == LEARNS {
-        say(format!("{own} says who learns a field of {name} that they may not read, and aivk walk writes it. If it has no line, that proves nothing."));
+        say(format!("{own} says who learns a field of {name} that they may not read, and which field keeps a copy after an erasure. aivk walk writes it. If it has no line, that proves nothing."));
     }
     if *kind == ACCESS {
         match fields {

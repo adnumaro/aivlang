@@ -246,7 +246,7 @@ pub fn unseen(why: &str) -> String {
 }
 
 const COVERS: &str = "Decide from this text. An approval covers what these lines grant and nothing of src/, so another program under the same contracts needs no new one. It does not cover the Kit, a credential, the database, or how long it holds: an older approval stays valid.";
-const LEARNED: &str = "A line of learns/ says who learns a field that they may not read. The Kit writes it from what the program does, so a program that tells somebody something else needs a new approval. The Kit does not see everything: if there is no such line, that proves nothing.";
+const LEARNED: &str = "A line of learns/ says who learns a field that they may not read, or with the words after an erasure which field keeps a copy when the person is erased whom the first one is about. The Kit writes it from what the program does, so a program that tells somebody something else needs a new approval. The Kit does not see everything: if there is no such line, that proves nothing.";
 
 /// Write what the forms grant, or review and sign it with a key.
 pub fn seal(root: &Path, key: Option<&Path>, expect: Option<&str>) -> Result<(), Diagnostic> {
