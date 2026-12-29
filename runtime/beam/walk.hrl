@@ -13,14 +13,17 @@
 -define(TWICE_PAGES, 2).
 
 %% A review and a program that goes out wait so many seconds at most, whatever runs then.
-walk(Most) ->
+walk(Args) ->
+    %% Only aivk walk says what an erasure leaves that nobody can change. It takes seconds if a rule is slow.
+    {Stuck, Most} = lists:partition(fun(Own) -> Own =:= "stuck" end, Args),
+    persistent_term:put(walk_asks_stuck, Stuck =/= []),
     [spawn(fun() -> timer:sleep(1000 * list_to_integer(Own)), halt(75, [{flush, false}]) end) || Own <- Most],
     %% A rule that fills the memory ends the walk and not the computer. No process of it may have more
     %% than 1 GB, and a program with a hundred kinds of record needs 195 MB in all.
     Heap = #{size => 1 bsl 27, kill => true, error_logger => false},
     _ = {process_flag(max_heap_size, Heap), erlang:system_flag(max_heap_size, Heap)},
     ok = io:setopts(standard_io, [binary, {encoding, latin1}]),
-    {Records, Missing, Stuck} = walk_records(),
+    {Records, Missing, Kept} = walk_records(),
     %% An operator starts some records. Before anybody adds one they are the only ones there.
     Begun = [One || {{Kind, <<"main">>}, _} = One <- Records, walk_started(Kind)],
     %% Every process reads the worlds from here, and none has a copy of its own.
@@ -30,7 +33,7 @@ walk(Most) ->
                {keys, <<>>, <<>>, lists:join($\n, [[Kind, $\t, Key, $\t, walk_state(Kind, Value)] || Whose <- [mine, theirs], {{Kind, Key}, {Value, Own}} <- Records, Own =:= Whose])},
                {written, walk_word(Records), <<>>, lists:join($\n, Written)},
                {many, <<>>, <<>>, lists:join($\n, walk_many(Records))},
-               {stuck, <<>>, <<>>, lists:join($\n, Stuck)}]),
+               {stuck, <<>>, <<>>, lists:join($\n, Kept)}]),
     walk_next().
 
 walk_next() ->
@@ -776,7 +779,12 @@ walk_kind_records(Kind) ->
     Page = [case Several of true -> [<<"a second page of the list of ">>, Kind]; false -> <<"a second page of the list">> end
             || Found =/= [], walk_paged(Kind), length(Records) =< web_collection_default() + 1],
     Missing = [[<<"found no record with ">>, walk_of(Of, Text)] || Found =/= [], {Name, Shape} <- Fields, Text <- walk_missing(Shape, Name, Seen)],
-    {Records, None ++ Missing ++ Page ++ walk_unheld(Kind, length(Records) - 1) ++ Cut, walk_stuck(Kind, Found)}.
+    {Stuck, Unasked} = case persistent_term:get(walk_asks_stuck) andalso walk_going(Kind) of
+        [_ | _] -> Own = walk_stuck(Kind, Found), {Own, [[<<"whether somebody can still change a ">>, Kind, <<" after an erasure, because its rule did not come to its end">>]
+                                                        || Own =:= [], persistent_term:get({twice_never, Kind, <<"main">>}, false) =/= false]};
+        _ -> {[], []}
+    end,
+    {Records, None ++ Missing ++ Page ++ walk_unheld(Kind, length(Records) - 1) ++ Cut ++ Unasked, Stuck}.
 
 %% When somebody is erased, what was about them goes, and nobody asks the rule. So for each of these
 %% people there is a record as it is after that, also if the rule accepts none like it.

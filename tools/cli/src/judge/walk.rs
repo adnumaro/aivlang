@@ -205,11 +205,13 @@ struct Answer {
 
 impl Program {
     /// `most` ends it after so many seconds.
-    fn start(app: &Checked, own: &str, most: Option<u64>) -> Result<Program, Diagnostic> {
+    /// `stuck` asks for the records that nobody can change after an erasure.
+    fn start(app: &Checked, own: &str, most: Option<u64>, stuck: bool) -> Result<Program, Diagnostic> {
         let (dir, mut command) = runtime::walked(app, own)?;
         let said = fs::File::create(dir.path().join("said"))?;
         command
             .args(most.map(|most| most.to_string()))
+            .args(stuck.then_some("stuck"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(said);
@@ -1080,7 +1082,9 @@ fn started<'a>(app: &'a Checked, functions: &Functions, limit: usize, most: Opti
             "This project has no site, so there is no page to walk to. aivk judge judges the equations that give an Html. A site has a form in contracts/pages/.",
         ));
     };
-    let mut program = Program::start(app, &given(app, functions, site), most)?;
+    // A program that goes out has a limit of time, and nobody reads the answer there or in a check.
+    let stuck = !check && most.is_none();
+    let mut program = Program::start(app, &given(app, functions, site), most, stuck)?;
     let records = program.answer()?;
     let keys = program.answer()?;
     let mut known_keys = BTreeMap::<&str, Vec<&str>>::new();

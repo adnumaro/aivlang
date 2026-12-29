@@ -463,6 +463,23 @@ fn a_rule_that_wants_what_an_erasure_takes_is_said() {
     assert_eq!(votes("vote(old != next && given(next.address))").len(), 1);
 }
 
+/// If the rule never ends for some bills, nobody knows whether they can still change. An empty list alone
+/// would look as if they could.
+#[test]
+fn a_rule_that_never_ends_says_nothing_about_an_erasure() {
+    let dir = projects::example("practice");
+    let asked = |rule: &str| {
+        fs::write(dir.path().join("src/bill.aivl"), rule).unwrap();
+        let report = walked(dir.path(), &[]);
+        let said = "whether somebody can still change a bill after an erasure, because its rule did not come to its end";
+        let endless = findings(&report).iter().any(|(code, why)| code == "Y015" && why.starts_with("bill.main did not come to its end"));
+        assert_eq!(report["after_erasure"], json!([]), "{report:#}");
+        (endless, report["not_shown"].as_array().unwrap().iter().any(|one| one == said))
+    };
+    assert_eq!(asked("main next Bill = until(next.total) > 0\nuntil n Int =\n  n > 1 -> until(n + 1)\n  _ -> n\n"), (true, true));
+    assert_eq!(asked("main next Bill = next.total > 0\n"), (false, false));
+}
+
 /// The service gives an operation at most 100 records. An order gets the cart, the shop and each
 /// product of the cart, so a cart with 99 lines can never be ordered.
 #[test]

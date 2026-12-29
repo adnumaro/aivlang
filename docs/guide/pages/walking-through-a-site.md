@@ -106,7 +106,7 @@ The Kit goes on until nothing new comes up: no value of a field, no two alternat
 
 If the forms say that a field goes [when somebody is erased](access-and-roles.md#whom-a-record-is-about), there is also a record without it, whatever the rule says about that. So a page that shows it badly is a finding. For [who learns a field](#who-learns-a-field-that-they-may-not-read) that is no value, so nobody learns one from it.
 
-The service asks the rule about every later change of such a record. If the rule took a change of it before and takes none after that, nobody can change it any more. The walk says so in a line that begins with `After an erasure`, and with `--json` in `after_erasure`. That is no finding, because no page shows it.
+The service asks the rule about every later change of such a record. If the rule took a change of it before and takes none after that, nobody can change it any more. The walk says so in a line that begins with `After an erasure`, and with `--json` in `after_erasure`. That is no finding, because no page shows it. If the rule does not come to its end, the walk does not know it, and says so under `Not shown`.
 
 With several kinds, a record comes after the one in which it lies. Most of them lie in the record that an operator starts or in one that everybody may see, and one lies in a record of somebody else. In a list nobody has more records of their own than the service lets them create. If the walk found more different ones than all these people together may have, it says so in the line `Not shown`.
 
