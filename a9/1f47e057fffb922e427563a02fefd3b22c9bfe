@@ -1,0 +1,40 @@
+docs/guide/modules/aiv-day.md
+  s_1efe148ed4d180::t_de564c56756171 5
+docs/guide/menu.json
+  s_1efe148ed4d180::t_ed18a602a694a9 79
+docs/guide/run.mjs
+  s_1efe148ed4d180::t_1f20f06f6ffc14 264
+docs/guide/pages/a-site.md
+  s_1efe148ed4d180::t_de564c56756171 205
+docs/guide/pages/walking-through-a-site.md
+  s_1efe148ed4d180::t_de564c56756171 54
+docs/guide/modules/aiv-html.md
+  s_1efe148ed4d180::t_716a77075bcfc9 980-983
+  s_1efe148ed4d180::t_ed18a602a694a9 226,228,232-240,310-312,384-389,500-506,541,543,557-562,615,623-629,645,659,737-739,755-758,773,775,891,961,964,976,978-979,984,988,992
+  s_1efe148ed4d180::t_722f9fb0ac0131 966,970
+docs/guide/modules/aiv-ui.md
+  s_1efe148ed4d180::t_ed18a602a694a9 1-135
+docs/guide/pages/forms-and-acts.md
+  s_1efe148ed4d180::t_3eafaf93a2be5d 435-439
+  s_1efe148ed4d180::t_722f9fb0ac0131 331-333
+  s_1efe148ed4d180::t_de564c56756171 46-47,64,73,309-314,316,325,330,385-386,388-391,393,395-404,406-407,410-414,416-417,423-428,430-434,440-445,448-450,458,470,561
+  s_1efe148ed4d180::t_e12765e49cfbbc 387,392,394,415,421-422,429
+  s_1efe148ed4d180::t_bb6dab3cf2ee95 408-409,418-420
+  s_1efe148ed4d180::t_716a77075bcfc9 405
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a91f47e057fffb922e427563a02fefd3b22c9bfe",
+  "prompts": {},
+  "sessions": {
+    "s_1efe148ed4d180": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c733ff32-02cd-4ec7-ad12-05370bd3f0fe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
