@@ -1,6 +1,6 @@
 # Delivery status
 
-**Aiv 0.3.0.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.1-dev.1.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 

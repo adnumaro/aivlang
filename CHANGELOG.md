@@ -2,7 +2,9 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.1-dev.1
+
+This development build follows 0.3.0. Reopen versioned forms and read each record again before editing it. The stable release is still 0.3.0.
 
 - On a record started by an operator with `write.by=editor`, the owner and editor now get distinct version numbers. Reopen old editor forms and read the record again before changing it. A service with people in a file checks the original version on a repeated write, including a write that left the value unchanged.
 - Division and remainder evaluate both operands in order. Even a pure numerator can fail before division by zero. An overflow in a guard rules out the row. JavaScript gives `Int` one zero also in lists, and a user module such as `int` can share a name with a runtime helper.
@@ -12,6 +14,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - If a form submission loses confirmation, the browser keeps the original form and warns the person. A missing page or expired session during recovery preserves the uncertain response.
 - A page or act with an unsupported recursive field gets a diagnostic. Links escape dynamic first words that name a service or the host script. Uncached permission and identity checks count towards the 32 questions of a view.
 - After a failed reload, `aivk dev` checks the previous policy and the original address before reporting that the previous version is running again.
+- The local HTTP listener reads the rest of the bounded request headers before rejecting a duplicate Host header. A client on Linux can read the complete 400 response when the headers arrive in parts.
+- The site has a new wordmark and illustration. The [contribution guide](CONTRIBUTING.md) explains how to propose a change from a fork and run the pull request checks locally.
 
 ## 0.3.0
 
