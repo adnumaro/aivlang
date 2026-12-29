@@ -460,7 +460,9 @@ twice_record(World, Person, {Kind, _} = Name, Words, Typing, First, Do, From) ->
             %% for a button.
             {States, Several} = lists:partition(fun({Field, _}) -> walk_picks(proplists:get_value(Field, twice_fields(Kind))) end,
                                                 [One || {Field, _} = One <- All, lists:member(Field, Set)]),
-            Stores = [World | [twice_mixed(World, Name, Several, At) || At <- lists:seq(1, lists:max([0 | [length(Others) || {_, Others} <- Several]]))]]
+            Mixed = [[{Field, lists:nth((At - 1) rem length(Others) + 1, Others)} || {Field, Others} <- Several]
+                     || At <- lists:seq(1, lists:max([0 | [length(Others) || {_, Others} <- Several]]))],
+            Stores = [World | [twice_mixed(World, Name, Values) || Values <- Mixed ++ [twice_unlike(Kind, Several)]]]
                 ++ [World#{Name := {Value#{Field := Other}, Whose}} || {Field, Others} <- States, Other <- Others],
             {Found, Count} = twice_compare(Stores, Person, Name, Set, [], Typing, First, Do, From, all, true),
             {{Set, lists:usort([Pick || {Pick, #{what := What}} <- Found, Told(hd(Set), What)])}, Count}
@@ -480,15 +482,26 @@ twice_picks(Field, Looks) ->
     Own = [Picks || {Set, Picks} <- Looks, lists:member(Field, Set)],
     case lists:member(all, Own) of true -> all; false -> lists:usort(lists:append(Own)) end.
 
-%% One store in which each of these fields has another value, as far as the rule accepts them together.
-twice_mixed(World, {Kind, _} = Name, Several, At) ->
+%% One store in which these fields have these values, as far as the rule accepts them together.
+twice_mixed(World, {Kind, _} = Name, Values) ->
     {Value, Whose} = map_get(Name, World),
     Way = twice_way(Kind, Value),
-    Next = lists:foldl(fun({Field, Others}, Now) ->
-        New = Now#{Field := lists:nth((At - 1) rem length(Others) + 1, Others)},
+    Next = lists:foldl(fun({Field, Other}, Now) ->
+        New = Now#{Field := Other},
         case twice_stands(Kind, New, Value, Way) of true -> New; false -> Now end
-    end, Value, Several),
+    end, Value, Values),
     World#{Name := {Next, Whose}}.
+
+%% Values of which no two are the same. If an act copies one of these fields into another one that says the
+%% same already, nobody sees it.
+twice_unlike(Kind, Several) ->
+    lists:append([[{Field, Value} || Value <- [lists:nth(At rem length(Others) + 1, Others) | twice_numbered(proplists:get_value(Field, twice_fields(Kind)), At)]]
+                  || {At, {Field, Others}} <- lists:enumerate(Several)]).
+twice_numbered(string, At) -> [<<"word-", (integer_to_binary(At))/binary>>];
+twice_numbered(int, At) -> [1000 + At];
+twice_numbered({nullable, Shape}, At) -> twice_numbered(Shape, At);
+twice_numbered({list, Shape}, At) -> [[One] || One <- twice_numbered(Shape, At)];
+twice_numbered(_, _) -> [].
 
 %% What somebody learns about these fields, each time with the page or the act that says it. Raw
 %% says that every other answer counts, also one that tells nobody much.
@@ -642,16 +655,17 @@ twice_one_person({owner, _, true}, {owner, _, true}) -> true;
 twice_one_person(One, Other) -> One =:= Other.
 
 %% The fields into which this act has written something that follows from these ones, and that are not about
-%% the same person. Each store has another value there.
+%% the same person. Each store has another value there. Where several fields are other ones at once, each has
+%% another value by itself, and what an act leaves as it was in its store is no copy.
 twice_copies(Name, Fields, Flow, Carried, All) ->
     How = fun(Which) -> case element(2, hd(All)) of #{Which := _} -> changes; _ -> makes end end,
+    Wrote = fun(Which, Into, {Next, Store, _}) -> case Store of #{Which := {#{Into := Same}, _}} -> map_get(Into, Next) =/= Same; _ -> true end end,
     [Flow#{what => keeps, who => {element(1, Which), Into}, to => case Which of Name -> same; _ -> another end, seen => [case One of {stored, Which, #{Into := Copy}} -> #{Into => Copy}; _ -> none end || {One, _, _} <- All]}
-     || Which <- lists:usort([Which || {{stored, Which, _}, _, _} <- All]), Own <- [[{Next, After} || {{stored, Of, Next}, _, After} <- All, Of =:= Which]],
-        Into <- [Field || Field := _ <- element(1, hd(Own)), twice_differ([map_get(Field, Next) || {Next, _} <- Own])],
-        Which =/= Name orelse not lists:member(Into, Fields),
+     || Which <- lists:usort([Which || {{stored, Which, _}, _, _} <- All]), Own <- [[{Next, Store, After} || {{stored, Of, Next}, Store, After} <- All, Of =:= Which]],
+        Into <- [Field || Field := _ <- element(1, hd(Own)), twice_differ([map_get(Field, Next) || {Next, _, _} <- Own]), lists:any(fun(One) -> Wrote(Which, Field, One) end, Own)],
         lists:any(fun(Field) ->
             Whose = twice_whose(element(2, hd(All)), Name, Field, case Carried of true -> {reads, Field}; false -> gets end),
-            Whose =/= nobody andalso lists:any(fun({_, After}) -> not twice_one_person(Whose, twice_whose(After, Which, Into, How(Which))) end, Own)
+            Whose =/= nobody andalso lists:any(fun({_, _, After}) -> not twice_one_person(Whose, twice_whose(After, Which, Into, How(Which))) end, Own)
         end, Fields)].
 
 %% Two words, typed one after the other into an operation. If both the field of a person and another one have

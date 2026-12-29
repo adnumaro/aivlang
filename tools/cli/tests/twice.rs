@@ -711,6 +711,24 @@ fn a_copy_of_a_stored_field_stays_after_an_erasure() {
     assert_eq!(copies(root), wanted);
 }
 
+/// An operation copies a field into another one of the same record, and the same people read both. The walk first
+/// compares stores in which every field of the record is another one, so there the copy has to stand out.
+#[test]
+fn a_copy_inside_a_record_stays_after_an_erasure() {
+    let dir = projects::example("practice");
+    let root = dir.path();
+    add(root, "src/domain.aivl", "Move(total Int)\n");
+    add(root, "src/bill.aivl", "move input Move old Bill = Bill(..old, total: input.total, address: old.phone)\n");
+    fill(root, "modules/bill", &["exports=main,move"]);
+    fill(root, "access/bill", &["address=member", "phone=member", "remark=member"]);
+    edit(root, SITE, "seen(value.phone)", "said(value.phone)");
+    edit(root, SITE, "seen(value.remark)", "said(value.remark)");
+    fill(root, "web/bills", &["update=move bill.move"]);
+    fill(root, "web/diaries", &["update=none"]);
+    let kept: Vec<_> = told(root).into_iter().filter(|said| said.starts_with("Y04")).collect();
+    assert_eq!(kept, ["Y043 · An erasure leaves phone of a bill, which is about its owner: bill.move writes it into address of a bill."]);
+}
+
 /// Nobody but its owner sees a cart, and whoever orders owns the order. So an order about its owner goes with the
 /// same person. If others may order from a cart, the two can be different people.
 #[test]
