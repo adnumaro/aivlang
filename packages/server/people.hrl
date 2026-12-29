@@ -639,7 +639,8 @@ people_filled(#{holders := All, stored := Stored} = Seal, #{kind := Kind, frame 
             Named = lists:append([Names || {_, Names, _} <- Parts]),
             Later = #{Field => null || {Field, {nullable, _}} <- Typed, not lists:member(Field, Named)},
             try open_value(open_parts(Seal, 0, Frame, Parts, fun(_, Names) -> people_any(Names, Fields) end)) of
-                Value -> [Record#{value => maps:merge(Later, Value), holders => maps:with(Needed, All), stored => maps:with(Needed, Stored)}]
+                Value -> [Record#{value => maps:merge(Later, Value), holders => maps:with(Needed, All), stored => maps:with(Needed, Stored),
+                                  away => people_away(Seal, Record, All, Stored)}]
             catch error:_ ->
                 %% The keys are there and a part does not open with them, so the version is damaged.
                 request_event(#{event => changed_row, row => people_where(<<"ledger">>, Frame)}),
@@ -751,15 +752,22 @@ people_raw(#{kind := Kind, key := Key, value := Value, role := Role} = Record) -
     #{<<"key">> => Key, <<"version">> => people_version(Record), <<"value">> => people_fields(Kind, Role, Value),
       <<"role">> => Role, <<"open">> => true, <<"whole">> => Value}.
 
-%% The number that this person gets with a record. It is another one while somebody is closed about whom
-%% they would read a field, because no version says that. So nobody sends back what they have read
-%% without that field, once an erasure is undone, and stores nothing over what is there again.
+%% The number that this person gets with a record.
+people_version(#{role := Role, seen := Seen} = Record) -> gate_number(Role, Seen) + maps:get(away, Record, 0).
+
+%% What comes on top of that number while somebody is closed about whom this person would read a field,
+%% because no version says it. It depends on who that is: each closing and each undo writes another row
+%% of `keys`. So nobody sends back what they have read without a field that is there again, and stores
+%% nothing over it. The digest has a key, or it would find the row for whoever has a copy of the table.
+%% With 23 bits the number stays below 2^53, up to which a client in JavaScript has every whole number.
 -define(PEOPLE_AWAY, 1000000000).
-people_version(#{kind := Kind, role := Role, seen := Seen, parts := Parts} = Record) ->
+people_away(Seal, #{kind := Kind, role := Role, parts := Parts}, Holders, Stored) ->
     #{roles := Roles} = kind(Kind),
-    Holders = maps:get(holders, Record, #{}),
-    Away = [Field || {[Holder], Names, _} <- Parts, #{Holder := {ends, _}} <- [Holders], Field <- Names, people_field(Role, map_get(Field, Roles))],
-    gate_number(Role, Seen) + case Away of [] -> 0; _ -> ?PEOPLE_AWAY end.
+    Reads = [Field || Field := Least <- Roles, people_field(Role, Least)],
+    case [map_get(Holder, Stored) || {[Holder], Names, _} <- Parts, #{Holder := {ends, _}} <- [Holders], people_any(Names, Reads)] of
+        [] -> 0;
+        Rows -> <<Mark:23, _/bitstring>> = seal_index(Seal, <<"away">>, Rows), ?PEOPLE_AWAY * (1 + Mark)
+    end.
 
 people_get(Found, Name) ->
     case Found of

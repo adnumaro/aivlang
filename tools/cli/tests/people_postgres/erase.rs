@@ -328,12 +328,37 @@ fn no_form_that_somebody_has_open_loses_a_value() {
     }
 }
 
+/// Two people are in a bill, and somebody has read it while the client was closed. By now the client is back and
+/// the owner of the practice is closed, from before that or since then. So the bill still lacks a field, and it
+/// is another one: the form of before does not store its empty address over the one that is there again.
+#[test]
+fn a_form_is_out_of_date_if_somebody_else_is_closed_by_now() {
+    for before in [true, false] {
+        let all = practice(&[]);
+        let client = format!("client={}", all.a);
+        if before {
+            all.site.close("owner");
+        }
+        all.site.close(&client);
+        let form = all.site.ask("editor", "GET", &all.path("bills"), &GONE).1;
+        all.site.undo(&client, &[]).unwrap();
+        if !before {
+            all.site.close("owner");
+        }
+        let mut value = form["value"].clone();
+        (value["total"], value["remark"]) = (json!(9), GONE);
+        let (code, answer) = all.site.ask("editor", "PUT", &all.path("bills"), &json!({"id":"late","version":form["version"],"value":value}));
+        let now = all.seen("bills").unwrap();
+        assert_eq!((code, &now["address"], &now["remark"], &now["total"]), (403, &json!("Street a"), &GONE, &json!(5)), "{before} {answer}");
+    }
+}
+
 /// While somebody is closed, a record has another number for whoever would read a field about them, and for
-/// nobody else. A list has the same number as the record, and a receipt the next one, each time.
+/// nobody else. A list has the same number as the record, and a receipt the next one, each time. What comes on
+/// top is a multiple of 1,000,000,000 that every client can read, and another one after each closing.
 #[test]
 fn a_number_says_that_a_field_is_missing_to_whoever_reads_it() {
     let all = practice(&[]);
-    const AWAY: i64 = 1_000_000_000;
     let numbers = |name: &str| {
         let own = all.site.ask(name, "GET", &all.path("bills"), &GONE).1["version"].as_i64().unwrap();
         let list = all.site.ask(name, "GET", "/bills?within=main", &GONE).1;
@@ -341,24 +366,32 @@ fn a_number_says_that_a_field_is_missing_to_whoever_reads_it() {
         assert_eq!(listed, own, "{name}");
         own
     };
-    let send = |total: i64| {
-        let value = json!({"practice":"main","client":all.a,"total":total,"phone":"222","address":null,"remark":"Pays late"});
-        all.site.ask("editor", "PUT", &all.path("bills"), &json!({"id":"now","version":1 + AWAY,"value":value}))
-    };
     let client = format!("client={}", all.a);
     assert_eq!(["owner", "editor", "member"].map(numbers), [1, 1, 1]);
-    all.site.close(&client);
-    assert_eq!(["owner", "editor", "member"].map(numbers), [1 + AWAY; 3]);
-    let first = send(6);
-    assert_eq!((first.0, &first.1["version"]), (200, &json!(2 + AWAY)), "{}", first.1);
-    assert_eq!(["owner", "editor", "member"].map(numbers), [2 + AWAY; 3]);
-    assert_eq!(send(6), first);
+    let away = || {
+        all.site.close(&client);
+        let more = numbers("owner") / 1_000_000_000 * 1_000_000_000;
+        assert!(more > 0 && more < 1 << 53, "{more}");
+        more
+    };
+    let more = away();
+    let send = || {
+        let value = json!({"practice":"main","client":all.a,"total":6,"phone":"222","address":null,"remark":"Pays late"});
+        all.site.ask("editor", "PUT", &all.path("bills"), &json!({"id":"now","version":1 + more,"value":value}))
+    };
+    assert_eq!(["owner", "editor", "member"].map(numbers), [1 + more; 3]);
+    let first = send();
+    assert_eq!((first.0, &first.1["version"]), (200, &json!(2 + more)), "{}", first.1);
+    assert_eq!(["owner", "editor", "member"].map(numbers), [2 + more; 3]);
+    assert_eq!(send(), first);
     all.site.undo(&client, &[]).unwrap();
     // The receipt is still the one of that time, so its number is out of date.
-    assert_eq!((["owner", "editor", "member"].map(numbers), send(6)), ([2; 3], first));
+    assert_eq!((["owner", "editor", "member"].map(numbers), send()), ([2; 3], first));
+    assert_ne!(away(), more);
+    all.site.undo(&client, &[]).unwrap();
     // Only whoever owns the bill reads the remark, which is about the owner of the practice.
     all.site.close("owner");
-    assert_eq!(["editor", "member"].map(numbers), [2 + AWAY, 2]);
+    assert_eq!((numbers("editor") % 1_000_000_000, numbers("editor") > 2, numbers("member")), (2, true, 2));
 }
 
 /// Two things end what the host carries over: a new value that is about somebody else by now, and a bill

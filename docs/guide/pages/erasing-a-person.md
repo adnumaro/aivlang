@@ -42,7 +42,7 @@ aivk people erase ana shop --postgres shop --undo
 
 Everything is as before, but she needs a new token. If somebody else has her name by then, the command asks for another one: `--undo --name ana.gil`. `aivk people list` says who is closed and until when.
 
-Whoever would read a field about somebody who is closed gets another [number](access-and-roles.md#the-number-of-a-version) of the record, larger by 1,000,000,000. A form or a program that has read the record without the field sends that number, and after an undo the service refuses it. So nobody stores an empty field over what is there again.
+Whoever would read a field about somebody who is closed gets another [number](access-and-roles.md#the-number-of-a-version) of the record, larger by a multiple of 1,000,000,000. Which multiple it is depends on who is closed, so it is another one as soon as somebody comes back or somebody else is closed. A form or a program that has read the record without a field sends the number of that moment, and the service refuses it later. So nobody stores an empty field over what is there again. The number also tells whoever reads the record that somebody in it is closed, and later that they are back or erased.
 
 How many days there are is for the app to say:
 
