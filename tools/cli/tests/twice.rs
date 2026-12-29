@@ -653,10 +653,12 @@ fn what_an_erasure_leaves_tells_nobody_a_value() {
     assert_eq!(learned(report(root, Some(&tools))), ["Y041 · Editors and the owner of the practice learn address of a bill, which only its owner may read: it decides whether the rule of bill refuses."]);
 }
 
+/// Where the host leaves out the fields of a record that somebody may not read.
+const GIVES: &str = "    #{<<\"key\">> => Key, <<\"version\">> => Version, <<\"value\">> => people_fields(Kind, Role, Value),\n      <<\"role\">> => Role";
+
 /// Old faults of the host, put back one at a time. No program can cause what they do.
 #[test]
 fn a_fault_of_the_service_is_a_finding() {
-    let gives = "    #{<<\"key\">> => Key, <<\"version\">> => Version, <<\"value\">> => people_fields(Kind, Role, Value),\n      <<\"role\">> => Role";
     let hidden = "                    gate_require(map_size(maps:with(Hidden, Value)) =:= 0),";
     for (old, new, wanted) in [
         // Whoever sent a whole record in JSON replaced the fields that they may not read.
@@ -665,7 +667,7 @@ fn a_fault_of_the_service_is_a_finding() {
             "                {write, Value} -> {Value, #{}};",
             "Y042 · Editors of a task replace notes, which only its owner may read: the service stores what they send.",
         ),
-        (gives, &gives.replace("people_fields(Kind, Role, Value)", "Value"), "Y042 · Members and editors of a task learn notes, which only its owner may read: the service gives it to the page One."),
+        (GIVES, &GIVES.replace("people_fields(Kind, Role, Value)", "Value"), "Y042 · Members and editors of a task learn notes, which only its owner may read: the service gives it to the page One."),
         (hidden, "                    maps:with(Hidden, Value) =:= maps:with(maps:keys(maps:with(Hidden, Value)), Old) orelse throw(aiv_denied),", "Y041 · Members and editors of a task learn notes, which only its owner may read: it decides whether the rule of task refuses."),
     ] {
         let dir = edited();
@@ -673,5 +675,25 @@ fn a_fault_of_the_service_is_a_finding() {
         let tools = faulty(&dir.path().join("tools"), &[(old, new)], "");
         let report = report(dir.path(), Some(&tools));
         assert_eq!((sentences(&report), &report["ok"]), (vec![wanted.to_owned()], &json!(!wanted.starts_with("Y042"))));
+    }
+}
+
+/// Such a fault is the one finding that holds a program back. Without it the same program goes out.
+#[test]
+fn a_service_that_gives_a_field_away_does_not_go_out() {
+    let dir = edited();
+    let root = dir.path();
+    let tools = faulty(&root.join("tools"), &[(GIVES, &GIVES.replace("people_fields(Kind, Role, Value)", "Value"))], "");
+    let path = std::env::var("PATH").unwrap();
+    for (path, code) in [(path.clone(), 0), (format!("{}:{path}", tools.display()), 1)] {
+        let out = tempfile::tempdir().unwrap();
+        let mut kit = aivlang::beam_command(KIT, &[]);
+        let kit = kit.arg("bundle").arg(root).arg("--out").arg(out.path().join("shop")).env("AIV_PRIVATE_TERMS", "none").env("PATH", path);
+        let told = kit.output().unwrap();
+        let said = String::from_utf8([told.stdout, told.stderr].concat()).unwrap();
+        assert_eq!(told.status.code(), Some(code), "{said}");
+        let given = "Y042 · Members and editors of a task learn notes, which only its owner may read: the service gives it to the page One.";
+        assert_eq!(said.contains(given), code == 1, "{said}");
+        assert_eq!(fs::read_dir(out.path()).unwrap().count(), usize::from(code == 0), "{said}");
     }
 }
