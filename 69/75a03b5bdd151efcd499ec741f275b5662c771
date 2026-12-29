@@ -1,0 +1,64 @@
+docs/research/tour/evidence.json
+  s_1efe148ed4d180::t_875ae738861ff5 2-3
+docs/research/Aiv.sha256
+  s_1efe148ed4d180::t_875ae738861ff5 1
+docs/research/terms.md
+  s_1efe148ed4d180::t_875ae738861ff5 134
+docs/research/innovation.md
+  s_1efe148ed4d180::t_875ae738861ff5 194-197,405-407
+docs/research/status.md
+  s_1efe148ed4d180::t_875ae738861ff5 3,57,59,61,63-67
+README.md
+  s_1efe148ed4d180::t_875ae738861ff5 5,144
+docs/research/roadmap.md
+  s_1efe148ed4d180::t_875ae738861ff5 3,7-9,11-15,17,19,21-39,41,43-45,47,49,51-65,67,69,71,73,75,77,79,81,83,85,87,89,91,93,95,97,99,101,103,105,107,109,111,113,115,117,119,121,123,125,127,129,131-153,157,159,169,177,224,320,322,324,326,328,330,332,334,336-340,342,344,346-348,350-356,371-373
+pages/render.mjs
+  s_1efe148ed4d180::t_875ae738861ff5 5,7,169-170,174
+pages/README.md
+  s_1efe148ed4d180::t_875ae738861ff5 73
+Cargo.toml
+  s_1efe148ed4d180::t_875ae738861ff5 8
+packages/postgres/README.md
+  s_1efe148ed4d180::t_875ae738861ff5 3
+CHANGELOG.md
+  s_1efe148ed4d180::t_875ae738861ff5 31,35
+  s_1efe148ed4d180::t_475c56e7d6995f 15
+  s_1efe148ed4d180::t_e7a9f94ea9eb44 16
+docs/research/Aiv-tour.sha256
+  s_1efe148ed4d180::t_875ae738861ff5 1
+docs/research/release.md
+  s_1efe148ed4d180::t_875ae738861ff5 68
+docs/research/tour/native-evidence.json
+  s_1efe148ed4d180::t_875ae738861ff5 2
+docs/research/README.md
+  s_1efe148ed4d180::t_875ae738861ff5 29
+docs/research/tour/adapter-evidence.json
+  s_1efe148ed4d180::t_875ae738861ff5 2
+docs/research/handoff.md
+  s_1efe148ed4d180::t_875ae738861ff5 28
+docs/guide/live.json
+  s_1efe148ed4d180::t_875ae738861ff5 2-19
+docs/research/current.md
+  s_1efe148ed4d180::t_875ae738861ff5 3,5,23,107
+  s_1efe148ed4d180::t_731fae8c4e0f24 7
+pages/versions.json
+  s_1efe148ed4d180::t_875ae738861ff5 2
+Cargo.lock
+  s_1efe148ed4d180::t_6e2ee53a068533 108,112,116,174,182,186,194,198,202,206,220,224,228,232,245
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6975a03b5bdd151efcd499ec741f275b5662c771",
+  "prompts": {},
+  "sessions": {
+    "s_1efe148ed4d180": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c733ff32-02cd-4ec7-ad12-05370bd3f0fe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
