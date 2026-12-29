@@ -1,0 +1,41 @@
+tools/cli/src/database/live.rs
+  s_55ab8401dc7297::t_95c7244b01eb89 385-386,388,408,410,441-463,699,1816-1818,1822-1823,1829,1835
+  s_55ab8401dc7297::t_a5cc68e566eef0 1830-1832
+packages/server/people.hrl
+  s_55ab8401dc7297::t_147cadb4610fa1 133-134,150-152,154,1622-1623,1631,1635-1637,1649-1698,1714-1715,1717-1737,1739-1740,1746,1750,1752,1757,1759,1763-1764
+  s_55ab8401dc7297::t_211771274e0198 1996
+docs/guide/pages/access-and-roles.md
+  s_55ab8401dc7297::t_83d50e48e29a93 458
+  s_55ab8401dc7297::t_2010100e2925ca 459
+tools/cli/tests/people_postgres/erase.rs
+  s_55ab8401dc7297::t_db7cbb0955f7c4 593-610,612-614
+  s_55ab8401dc7297::t_6c843ab9580cc4 566-592,625,629,632-635
+packages/server/postgres.hrl
+  s_55ab8401dc7297::t_147cadb4610fa1 802-807,810,812,814-815,817,825
+packages/server/maintenance.hrl
+  s_55ab8401dc7297::t_147cadb4610fa1 44-45,47-50,63
+tools/cli/src/runtime.rs
+  s_55ab8401dc7297::t_95c7244b01eb89 503
+packages/server/erase.hrl
+  s_55ab8401dc7297::t_e1604e1b34a57e 260-265
+tools/cli/src/main.rs
+  s_55ab8401dc7297::t_a68dc758f8319c 713-716,1249
+tools/cli/src/teach.rs
+  s_55ab8401dc7297::t_4e36801b391652 1448
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4f83ce01958c3a478619aea1a8c3f31d6c093255",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
