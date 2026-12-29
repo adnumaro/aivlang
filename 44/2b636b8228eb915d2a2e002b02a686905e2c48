@@ -1,0 +1,108 @@
+tools/cli/tests/judge.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 227-261,371-372,389
+tools/cli/src/pages/texts.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 5,38-46,688-689,695-697,701-703,711-721,735-737,739-760,762-783,785-793,798-814
+examples/pages/static/site.css
+  s_1efe148ed4d180::t_08a98cbcc693af 17-21
+tools/cli/src/pages.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 28,39
+docs/guide/modules/aiv-html.md
+  s_1efe148ed4d180::t_08a98cbcc693af 21,40,45,240-243,284-299,342-347,412-417,422-429,529-534,599-604,625-630,655-660,687-696,707-710,739-744,815-825
+  s_1efe148ed4d180::t_3174aca748b97b 826
+packages/http/page.mjs
+  s_1efe148ed4d180::t_08a98cbcc693af 72-82,88,92,102-106,119-121,148,426
+tools/cli/tests/html.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 12-13,15,20,24-30,80-87,137,143-157,164,199,206-207,282,413,441-444,465,477,641-643,776,787-788,805-809,918
+tools/cli/tests/twice.rs
+  s_1efe148ed4d180::t_e229a7fd668976 201-229
+  s_1efe148ed4d180::t_08a98cbcc693af 12,247-334
+  s_1efe148ed4d180::t_7a38adcaf788c9 335
+tools/cli/tests/project_seal.rs
+  s_1efe148ed4d180::t_e229a7fd668976 181-183
+  s_1efe148ed4d180::t_095dcb38f00de2 80-81
+runtime/beam/walk.hrl
+  s_1efe148ed4d180::t_08a98cbcc693af 484-485,487
+docs/guide/pages/html-pages.md
+  s_1efe148ed4d180::t_08a98cbcc693af 30,42,47,50,53,186,191,208
+docs/guide/pages/walking-through-a-site.md
+  s_1efe148ed4d180::t_08a98cbcc693af 173
+docs/research/evidence.md
+  s_1efe148ed4d180::t_08a98cbcc693af 1269,1609,1770,1774,1776-1809
+docs/guide/pages/judging-a-page.md
+  s_1efe148ed4d180::t_08a98cbcc693af 218,221,225,229
+tools/cli/src/pages/css.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 27-131,208-226,277,333-335,373-376,427-429,440-442
+tools/cli/tests/walk.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 87-89,385-390
+tools/cli/src/judge.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 312,319
+tools/cli/src/project.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 496
+tools/cli/src/judge/tree.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 27-28,43-55,93,97,116,183
+CHANGELOG.md
+  s_1efe148ed4d180::t_08a98cbcc693af 15-33
+  s_1efe148ed4d180::t_4c697760ee4cc8 34
+docs/guide/pages/cases-of-a-page.md
+  s_1efe148ed4d180::t_08a98cbcc693af 67
+docs/guide/menu.json
+  s_1efe148ed4d180::t_08a98cbcc693af 22
+docs/guide/pages/icons-and-states.md
+  s_1efe148ed4d180::t_08a98cbcc693af 1-145
+tools/cli/src/judge/rules.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 5-6,76-82,97-98,559-564,578,603-647,750,752-754
+tools/cli/tests/pages.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 371-380,386-447,760-762
+tools/cli/src/equations/html.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 418-422,617-624,708,823-826,998,1174
+tools/cli/src/teach.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 90,190,432,435,437,451-457,460-461,464,495,1250,1298
+examples/pages/src/cases.aivl
+  s_1efe148ed4d180::t_08a98cbcc693af 12-13
+docs/research/status.md
+  s_1efe148ed4d180::t_08a98cbcc693af 9,25,43
+tools/cli/src/judge/walk.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 544-545,561-565,626-632,638,967
+  s_1efe148ed4d180::t_0941010b5933b5 1201,1282,1368
+tools/cli/tests/page_script.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 1011-1128
+runtime/beam/twice.hrl
+  s_1efe148ed4d180::t_08a98cbcc693af 104-105,151,153-158,177-182,185-192,221-225
+tools/cli/src/judge/tests.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 163,168-169,217-238,299,301,410,417-467,514-515,518-523,545,565-566,569,571-597,721,985-986,1023-1024,1054,1058-1069,1113-1118,1120-1132,1162,1164,1186-1188,1200,1251,1262-1263,1358,1391,1427-1435
+tools/cli/tests/lessons.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 89-99,166-167
+examples/pages/src/landing.aivl
+  s_1efe148ed4d180::t_08a98cbcc693af 2,4,13-19
+packages/core/html.gleam
+  s_1efe148ed4d180::t_08a98cbcc693af 110-135,158-161,170-173,192,328-361,364,377-466,519-526,588,601,834,840,848,937,950-954,1322,1328,1334,1340,1345,1351-1355,1364-1368,1370,1375,1377-1378,1381,1389-1400,1403-1408,1412,1414,1418,1423,1429-1430,1441-1466,1470-1473,1480,1486,1493-1494,1521,1530-1537,1548,1559-1565,1572,1579-1591,1598-1599,1601-1602,1626,1685-1691,1695,1697-1720,1726-1763,1785,1787-1788,1801,1804-1805,1852,1865,1907,2173-2175,2183-2187,2195-2198,2201-2204,2209-2211,2226-2227,2260,2281,2310,2421-2468,2495,2501-2502,2504-2515,2608-2623,2772-2777,2783-2786,2827-2829,2917,2964-2972,3009-3010,3119,3135-3136,3145-3148,3152-3154,3158,3160-3162,3165-3173,3183,3231,3328,3330,3332,3341-3344,3368-3381,3448,3455-3457,3545,3576,3583,3801
+tools/cli/tests/page_script/overlays.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 222-244
+tools/cli/tests/acts.rs
+  s_1efe148ed4d180::t_08a98cbcc693af 170,178,198,203,229-255
+  s_1efe148ed4d180::t_817d2eb2e52b1d 256-257
+docs/guide/pages/trust-and-known-limits.md
+  s_1efe148ed4d180::t_08a98cbcc693af 50-52,85
+examples/pages/src/search.aivl
+  s_1efe148ed4d180::t_08a98cbcc693af 3,5-6,8-11,16-19
+docs/guide/pages/menus-and-dialogs.md
+  s_1efe148ed4d180::t_08a98cbcc693af 22,42,98,107,125
+docs/research/current.md
+  s_1efe148ed4d180::t_a33de3e82ef3f7 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "442b636b8228eb915d2a2e002b02a686905e2c48",
+  "prompts": {},
+  "sessions": {
+    "s_1efe148ed4d180": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c733ff32-02cd-4ec7-ad12-05370bd3f0fe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
