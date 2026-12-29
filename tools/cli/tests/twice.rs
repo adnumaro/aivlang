@@ -540,7 +540,7 @@ fn what_an_erasure_leaves_tells_nobody_a_value() {
 /// Old faults of the host, put back one at a time. No program can cause what they do.
 #[test]
 fn a_fault_of_the_service_is_a_finding() {
-    let gives = "    #{<<\"key\">> => Key, <<\"version\">> => gate_number(Role, Seen), <<\"value\">> => people_fields(Kind, Role, Value),\n      <<\"role\">> => Role";
+    let gives = "    #{<<\"key\">> => Key, <<\"version\">> => people_version(Record), <<\"value\">> => people_fields(Kind, Role, Value),\n      <<\"role\">> => Role";
     let hidden = "            gate_require(map_size(maps:with(Hidden, Value)) =:= 0),";
     for (old, new, wanted) in [
         // Whoever sent a whole record in JSON replaced the fields that they may not read.
