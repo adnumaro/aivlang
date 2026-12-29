@@ -21,6 +21,7 @@
       ["menus-and-dialogs", "Menus and dialogs"],
       ["icons-and-states", "Icons, states and values"],
       ["a-site", "A site"],
+      ["typed-styles", "Typed styles"],
       ["serving-a-site", "Serving a site"],
       ["judging-a-page", "Judging a page"],
       ["cases-of-a-page", "Cases of a page"],

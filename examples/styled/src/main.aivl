@@ -1,0 +1,39 @@
+Workshop(page Page, name String, time String, room String, seats Int, project String, supplies String)
+
+view page = case page
+  Home -> front
+  Stencils -> details(stencils)
+  Posters -> details(posters)
+  Books -> details(books)
+front =
+  title = html.h1("Open print studio")
+  intro = html.p("Saturday, 12 October · River Street Workshops")
+  cover = [look.style(Panel(Ink)), intro, title] |> html.header
+  sessions = map([stencils, posters, books], card)
+  grid = [look.style(Grid), ..sessions] |> html.div
+  "Open print studio", [cover, html.h2("Workshops"), grid] |> frame
+card one Workshop =
+  go = one.page, [look.style(Action(Ink)), html.text("About " <> one.name)] |> html.a
+  [look.style(Panel(Paper)), availability(one), html.h3(one.name), html.p(one.project), go] |> html.article
+availability one Workshop =
+  label = case one.seats
+    0 -> [look.style(Badge(Gold)), html.text("Full")] |> html.span
+    1 -> [look.style(Badge(Mint)), html.text("1 place left")] |> html.span
+    n -> [look.style(Badge(Mint)), html.text(f"$n:d places left")] |> html.span
+  [look.style(Row), html.strong(one.time), html.text(" "), label] |> html.div
+details one Workshop =
+  back = html.a(Home, "All workshops")
+  room = html.p(one.time <> " · " <> one.room)
+  supplies = [look.style(Panel(Mint)), html.h2("What to bring"), html.p(one.supplies)] |> html.section
+  one.name, [back, html.h1(one.name), room, html.p(one.project), supplies] |> frame
+frame title parts =
+  body = [look.style(Frame), ..parts] |> html.div
+  Html(lang: "en", title, head: look.head, before: [], main: body, after: [])
+
+stencils = Workshop(page: Stencils, name: "Stencils", time: "10 am", room: "Blue room", seats: 4, project: "Cut a stencil and print a set of postcards.", supplies: "Bring a sketch. We have paper and ink.")
+posters = Workshop(page: Posters, name: "Posters", time: "1 pm", room: "Press room", seats: 0, project: "Set a line of wood type and pull a poster.", supplies: "Choose a phrase of up to twelve letters.")
+books = Workshop(page: Books, name: "Bookbinding", time: "3 pm", room: "Blue room", seats: 2, project: "Fold and stitch a pocket notebook.", supplies: "Bring a postcard for the cover.")
+
+missing =
+  back = html.a(Home, "All workshops")
+  Html(lang: "en", title: "Unknown workshop", head: [], before: [], main: [html.h1("Unknown workshop"), back], after: [])

@@ -1,0 +1,15 @@
+head = html.stylesheet("/plain/look.css")
+style one = one |> classes html.class
+
+classes one = case one
+  Frame -> "plain-frame"
+  Row -> "plain-row"
+  Grid -> "plain-grid"
+  Panel(tone) -> "plain-panel " <> colors(tone)
+  Badge(tone) -> "plain-badge " <> colors(tone)
+  Action(tone) -> "plain-action " <> colors(tone)
+colors tone = case tone
+  Paper -> "plain-paper"
+  Ink -> "plain-ink"
+  Mint -> "plain-mint"
+  Gold -> "plain-gold"

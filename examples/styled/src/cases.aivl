@@ -1,0 +1,3 @@
+each_workshop_has_a_place = html.expect(main.view(Home), ["heading 1 Open print studio", "item Stencils", " text 4 places left", "item Posters", " text Full", "item Bookbinding", " text 2 places left"])
+a_link_leads_to_each_workshop = html.expect(main.view(Home), ["link About Stencils", " to /stencils/", "link About Posters", " to /posters/", "link About Bookbinding", " to /books/"])
+a_workshop_has_directions = html.expect(main.view(Books), ["link All workshops", " to /", "heading 1 Bookbinding", "text Blue room", "heading 2 What to bring", "text postcard"])
