@@ -24,14 +24,21 @@ pg_given(Ns) ->
 
 seal_verify(Name) ->
     seal_admin(fun() ->
-        seal_rows(fun() -> pg_verify(pg_namespace(Name)) end)
+        seal_rows(fun() -> #{rows => pg_verify(pg_namespace(Name))} end)
     end).
 
-%% Another root. `wrap` leaves everything else as it is, and `renew` gives every value another key.
+%% Another root. `wrap` leaves everything else as it is, and `renew` gives every value another key. Then
+%% the old row of the service, which opens every version of before, has to leave the file too.
 seal_migrate(Name, Env, What) ->
     seal_admin(fun() ->
-        Operation = case What of "wrap" -> wrap; "renew" -> renew end,
-        seal_rows(fun() -> pg_migrate(pg_namespace(Name), {Operation, seal_root(Env)}) end)
+        Ns = pg_namespace(Name),
+        case What of
+            "wrap" -> seal_rows(fun() -> #{rows => pg_migrate(Ns, {wrap, seal_root(Env)})} end);
+            "renew" -> seal_rows(fun() ->
+                Rows = pg_migrate(Ns, {renew, seal_root(Env)}),
+                #{rows => Rows, waited => pg_compact(pg_connect("AIV_ADMIN_DATABASE_URL"), pg_schema(Ns))}
+            end)
+        end
     end).
 
 %% Other answers about whom the records are.
@@ -50,7 +57,7 @@ seal_import(Name) ->
 %% Rows that do not open are an answer for the operator, and so is a key that is not the right one.
 %% Nothing has changed then.
 seal_rows(Fun) ->
-    json:encode(try #{rows => Fun()}
+    json:encode(try Fun()
                 catch throw:{aiv_unreadable, Rows} -> #{unreadable => lists:sublist(Rows, 100)};
                       throw:{aiv_refused, Why} -> #{refused => Why} end).
 
@@ -104,10 +111,11 @@ activation_list(Name) ->
         <<>>
     end).
 
-%% What an operator asks of the table, in one snapshot and only if every table is as the Kit made it.
-activation_open(Name, Fun) ->
+%% What an operator asks of the tables, in one snapshot and only if every one is as the Kit made it.
+activation_open(Name, Fun) -> activation_open(Name, "AIV_ADMIN_DATABASE_URL", Fun).
+activation_open(Name, Env, Fun) ->
     Ns = pg_namespace(Name),
-    pg_transaction(pg_connect("AIV_ADMIN_DATABASE_URL"), fun(Conn) ->
+    pg_transaction(pg_connect(Env), fun(Conn) ->
         pg_snapshot(Conn, pg_schema(Ns)),
         pg_audit(Conn, Ns),
         {Schema, Seal} = pg_storage(Conn, Ns),

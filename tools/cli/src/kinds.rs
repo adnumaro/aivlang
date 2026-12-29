@@ -107,6 +107,8 @@ pub(crate) struct Rows {
     pub(crate) digest: String,
     /// What an erasure takes and leaves, in words that an operator signs.
     pub(crate) leaves: Vec<String>,
+    /// For how many days it can be undone, and how many the last backup lives, if somebody has said it.
+    pub(crate) days: (u32, Option<u32>),
     pub(crate) report: Value,
     pub(crate) spec: Value,
     #[cfg(feature = "server")]
@@ -215,6 +217,7 @@ pub(crate) fn check(
     app: &Checked,
     forms: &BTreeMap<String, KindForms>,
     paged: bool,
+    days: (u32, Option<u32>),
 ) -> Result<(Vec<Kind>, Rows), Diagnostic> {
     if app.mode != Entry::Transaction || !paged && app.effects.values().any(|row| !row.is_empty()) {
         return Err(Diagnostic::project(
@@ -248,7 +251,7 @@ pub(crate) fn check(
     }
     let mut kinds = placed(kinds)?;
     let leaves = holders(&mut kinds)?;
-    let rows = rows(app, &kinds, leaves)?;
+    let rows = rows(app, &kinds, leaves, days)?;
     Ok((kinds, rows))
 }
 
@@ -719,6 +722,12 @@ impl Kind {
         named.map(|(field, role)| (field.as_str(), role.as_str())).collect()
     }
 
+    /// Whether a whole record goes with somebody whom these fields are about.
+    #[cfg(feature = "server")]
+    pub(crate) fn goes(&self, fields: &[&str]) -> bool {
+        self.whom != Whose::Nobody && fields.iter().any(|field| self.whose.get(*field) == Some(&self.whom))
+    }
+
     /// Whether each person creates records of their own.
     pub(crate) fn owned(&self) -> Option<u32> {
         self.served.as_ref()?.owned
@@ -885,7 +894,7 @@ fn spelled(app: &Checked, path: &str, ty: &Ty, lines: &mut BTreeSet<String>) {
 }
 
 /// What the kinds have together, for the operator, a client and the host.
-fn rows(app: &Checked, kinds: &[Kind], leaves: Vec<String>) -> Result<Rows, Diagnostic> {
+fn rows(app: &Checked, kinds: &[Kind], leaves: Vec<String>, days: (u32, Option<u32>)) -> Result<Rows, Diagnostic> {
     let mut bases = BTreeSet::new();
     for web in kinds.iter().filter_map(|kind| kind.served.as_ref()) {
         bases.insert(web.base.clone());
@@ -901,6 +910,7 @@ fn rows(app: &Checked, kinds: &[Kind], leaves: Vec<String>) -> Result<Rows, Diag
     Ok(Rows {
         digest,
         leaves,
+        days,
         report,
         spec: crate::web::openapi::kinds(app, kinds),
         #[cfg(feature = "server")]

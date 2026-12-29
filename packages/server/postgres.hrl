@@ -618,7 +618,8 @@ pg_migrate(Ns, Operation) ->
             {wrap, Former} -> pg_wrap(Conn, Ns, Schema, Former);
             {renew, Former} -> pg_count(Conn, Schema, pg_renew(Conn, Ns, Schema, Former));
             answers -> people_answers(Conn, Ns, Schema);
-            import -> pg_count(Conn, Schema, pg_import(Conn, Ns, Schema))
+            import -> pg_count(Conn, Schema, pg_import(Conn, Ns, Schema));
+            _ when is_function(Operation) -> Operation(Conn, Ns, Schema)
         end,
         %% What the service will do at its next start.
         {_, New} = pg_storage(Conn, Ns),
@@ -681,6 +682,34 @@ pg_renew(Conn, Ns, Schema, Former) ->
     >>, pg_binding(New)),
     pg_hold(Conn, Ns, Schema, Next),
     N.
+
+%% PostgreSQL writes the table `keys` anew. A row that got other contents stays in the file of its table
+%% until something needs the place, and the old row of somebody opens what was about them. Every request
+%% waits meanwhile. The answer is for how many milliseconds, or `busy` if an old row can still be there,
+%% because somebody reads the database for longer, such as a backup.
+pg_compact(Pool, Schema) ->
+    #{rows := [[Now]]} = pg_query(Pool, <<"SELECT pg_catalog.pg_current_xact_id()::xid::text">>, []),
+    pg_compact(Pool, Schema, Now, 5).
+
+pg_compact(_, _, _, 0) -> busy;
+pg_compact(Pool, Schema, Now, Tries) ->
+    Once = fun(Conn) ->
+        Run = fun(Sql, Params, Mode) -> pg_execute(Conn, none, Sql, Params, Mode) end,
+        %% Whoever waits for this lock holds up every request that comes after it.
+        Run(<<"SET lock_timeout = '1s'">>, [], more),
+        Start = erlang:monotonic_time(millisecond),
+        Run(<<"VACUUM (FULL) ", Schema/binary, ".keys">>, [], more),
+        Waited = erlang:monotonic_time(millisecond) - Start,
+        %% It keeps every row that an older transaction could still see, and does not say so. But it writes
+        %% down the first transaction from which on it has kept any, and all the changes lie before `Now`.
+        #{rows := [[true]]} = Run(<<
+            "SELECT pg_catalog.age($1::text::xid)>=pg_catalog.age(relfrozenxid) FROM pg_catalog.pg_class WHERE oid=pg_catalog.to_regclass($2)"
+        >>, [Now, <<Schema/binary, ".keys">>], more),
+        Run(<<"SET lock_timeout = '0'">>, [], done),
+        Waited
+    end,
+    try pg_borrow(Pool, infinity, Once)
+    catch error:_ -> timer:sleep(2000), pg_compact(Pool, Schema, Now, Tries - 1) end.
 
 pg_cursor(Conn, Schema) ->
     pg_query(Conn, <<
@@ -765,7 +794,7 @@ pg_sized_cursor(Conn, Columns, Size, From, Params) ->
 %% The cursors see the original rows even as their indexes are replaced. One
 %% statement replaces a batch. It ends with the number of rows or with their size,
 %% so that rows of the largest size need no more memory than small ones. Reject
-%% gaps and compare each record that PostgreSQL returns with the original texts.
+%% gaps, and in pg_again/4 compare each record that PostgreSQL returns with the original texts.
 -define(AIV_CONVERT_ROWS, 1000).
 -define(AIV_CONVERT_BYTES, 4194304).
 %% `With` says for the rows of a batch what opens them, what seals them again, and what becomes of the
@@ -785,20 +814,27 @@ pg_convert(Conn, Schema, With, Sizes, State) ->
     {Many, Rest} = pg_fitting(Sizes, 0, 0),
     Rows = pg_forward(Conn, <<"aiv_history">>, Many),
     Many = length(Rows),
-    {Old, New, Change} = With(Rows),
-    {Batch, Next} = lists:mapfoldl(fun([Id, Key, V | _] = Row, {LastKey, LastV, N}) ->
+    Next = lists:foldl(fun([_, Key, V | _], {LastKey, LastV, N}) ->
         V = case Key of LastKey -> LastV + 1; _ -> 1 end,
+        {Key, V, N + 1}
+    end, State, Rows),
+    pg_again(Conn, Schema, With(Rows), Rows),
+    pg_convert(Conn, Schema, With, Rest, Next).
+
+%% Seal these versions again, and look at what PostgreSQL has stored.
+pg_again(Conn, Schema, {Old, New, Change}, Rows) ->
+    Batch = [begin
         {Command, Before} = pg_original(Old, Row),
         Texts = Change(Command, Before),
         %% Keep the texts only. A decoded record can take many times their space.
-        {{Id, seal_frame(New, 0, Command, Texts), Texts}, {Key, V, N + 1}}
-    end, State, Rows),
+        {Id, seal_frame(New, 0, Command, Texts), Texts}
+    end || [Id | _] = Row <- Rows],
+    Many = length(Rows),
     #{rows := Saved, num_rows := Many} = pg_replace(Conn, Schema, Old, Batch),
     ByRequest = #{Request => Row || [Request | _] = Row <- Saved},
     lists:foreach(fun({_, [Request | _], Texts}) ->
         {_, Texts} = pg_auth_frame(New, maps:get(Request, ByRequest))
-    end, Batch),
-    pg_convert(Conn, Schema, With, Rest, Next).
+    end, Batch).
 
 %% At least one row, because none is larger than a batch.
 pg_fitting([Size | Rest], Many, Bytes) when Many =:= 0; Bytes + Size =< ?AIV_CONVERT_BYTES ->

@@ -17,7 +17,7 @@ walk(Most) ->
     Heap = #{size => 1 bsl 27, kill => true, error_logger => false},
     _ = {process_flag(max_heap_size, Heap), erlang:system_flag(max_heap_size, Heap)},
     ok = io:setopts(standard_io, [binary, {encoding, latin1}]),
-    {Records, Missing} = walk_records(),
+    {Records, Missing, Stuck} = walk_records(),
     %% An operator starts some records. Before anybody adds one they are the only ones there.
     Begun = [One || {{Kind, <<"main">>}, _} = One <- Records, walk_started(Kind)],
     %% Every process reads the worlds from here, and none has a copy of its own.
@@ -26,7 +26,8 @@ walk(Most) ->
     walk_tell([{records, integer_to_binary(length(Records)), <<>>, lists:join($\n, Missing)},
                {keys, <<>>, <<>>, lists:join($\n, [[Kind, $\t, Key] || Whose <- [mine, theirs], {{Kind, Key}, {_, Own}} <- Records, Own =:= Whose])},
                {written, walk_word(Records), <<>>, lists:join($\n, Written)},
-               {many, <<>>, <<>>, lists:join($\n, walk_many(Records))}]),
+               {many, <<>>, <<>>, lists:join($\n, walk_many(Records))},
+               {stuck, <<>>, <<>>, lists:join($\n, Stuck)}]),
     walk_next().
 
 walk_next() ->
@@ -144,7 +145,7 @@ walk_stopped({refused, 503, _}) -> true;
 walk_stopped(_) -> false.
 
 -ifndef(AIV_WEB).
-walk_records() -> {[], []}.
+walk_records() -> {[], [], []}.
 walk_started(_) -> false.
 walk_reader(_, _) -> none.
 walk_offer(_, Person) -> page_offer(Person, none, none).
@@ -283,7 +284,7 @@ walk_record(Records, Person, Kind, Key) ->
             Own = walk_role(K, Whose, Person),
             Best = case people_height(Own) >= people_height(Upper) of true -> Own; false -> Upper end,
             [#{kind => Kind, key => Key, entity => people_name(K, Key), above => Above, names => Names, version => 1, seen => [1, 1, 1, 1],
-               value => Value, made => none, clear => Clear, role => Best, grant => none}];
+               value => Value, parts => [], made => none, clear => Clear, role => Best, grant => none}];
         _ -> []
     end.
 
@@ -706,8 +707,8 @@ walk_text(_, _) -> none.
 walk_records() ->
     Kinds = walk_kinds(),
     Found = walk_search([{Kind, [Of || Of <- lists:takewhile(fun(One) -> One =/= Kind end, Kinds), walk_names(own_shape(Kind), Of)]} || Kind <- Kinds], #{}),
-    {Records, Missing} = lists:unzip([map_get(Kind, Found) || Kind <- Kinds]),
-    {lists:append(Records), lists:append(Missing)}.
+    {Records, Missing, Stuck} = lists:unzip3([map_get(Kind, Found) || Kind <- Kinds]),
+    {lists:append(Records), lists:append(Missing), lists:append(Stuck)}.
 
 %% A record that another one names comes first, so that there is a key to name. Kinds that wait for
 %% no other one are searched side by side.
@@ -747,7 +748,7 @@ walk_kind_records(Kind) ->
     Page = [case Several of true -> [<<"a second page of the list of ">>, Kind]; false -> <<"a second page of the list">> end
             || Found =/= [], walk_paged(Kind), length(Records) =< web_collection_default() + 1],
     Missing = [[<<"found no record with ">>, walk_of(Of, Text)] || Found =/= [], {Name, Shape} <- Fields, Text <- walk_missing(Shape, Name, Seen)],
-    {Records, None ++ Missing ++ Page ++ walk_unheld(Kind, length(Records) - 1) ++ Cut}.
+    {Records, None ++ Missing ++ Page ++ walk_unheld(Kind, length(Records) - 1) ++ Cut, walk_stuck(Kind, Found)}.
 
 %% When somebody is erased, what was about them goes, and nobody asks the rule. So for each of these
 %% people there is a record as it is after that, also if the rule accepts none like it.
@@ -755,6 +756,19 @@ walk_erased(Kind, Found) ->
     [{walk_call(Kind, <<"left", (integer_to_binary(At))/binary>>, maps:merge(Full, maps:from_keys(Fields, null))), none}
      || {At, Fields} <- lists:enumerate(walk_going(Kind)),
         Full <- lists:sublist([Record || {Record, _} <- Found, lists:any(fun(Field) -> map_get(Field, Record) =/= null end, Fields)], 1)].
+
+%% The fields without which nobody can change a record any more: the rule took a change of it before they
+%% went, and takes none after that. One record says it for all.
+walk_stuck(Kind, Found) ->
+    {record, _, _, Shapes} = own_shape(Kind),
+    lists:append([begin
+        Others = [{Name, walk_values(Shape)} || {Name, Shape} <- Shapes, not lists:member(Name, Fields)],
+        Changes = fun(Record) -> lists:any(fun({Name, All}) ->
+            lists:any(fun(Value) -> Value =/= map_get(Name, Record) andalso walk_accepts(Kind, Record#{Name := Value}, Record) end, All)
+        end, Others) end,
+        Stuck = [Full || {Full, _} <- Found, Left <- [maps:merge(Full, maps:from_keys(Fields, null))], Left =/= Full, Changes(Full), not Changes(Left)],
+        [[Kind, $\t, lists:join(<<" and ">>, Fields), $\t, walk_said(Kind, Full)] || Full <- lists:sublist(Stuck, 1)]
+    end || Fields <- walk_going(Kind)]).
 
 %% Whether somebody can have a second page of a list.
 walk_paged(Kind) -> walk_lists(Kind) andalso walk_most(Kind) > web_collection_default().

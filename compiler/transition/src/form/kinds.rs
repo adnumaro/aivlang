@@ -814,6 +814,25 @@ pub static ACTS: Kind = Kind {
     ..PLAIN
 };
 
+/// What a service says about all of its people, if they are in the database. Without this form every
+/// field has the value that it starts with.
+pub static PEOPLE: Kind = Kind {
+    folder: "people",
+    about: "what a service says about all of its people, if they are in the database",
+    fields: &[
+        field("erase_days", "0..36500", "7", Take::Number, "36500 days are 100 years. With 0 nobody can undo an erasure.")
+            .told(
+                "How many days an operator can take somebody back after aivk people erase. Nobody gets anything of theirs meanwhile. After that they are erased, and nobody can undo it.",
+                "30",
+            )
+            .saying(|days| match days {
+                "0" => "nobody can undo an erasure".into(),
+                days => format!("an operator can undo an erasure for {days} day{}", if days == "1" { "" } else { "s" }),
+            }),
+    ],
+    ..PLAIN
+};
+
 /// The columns of a table that SQL shows as they are.
 pub static VISIBLE: Kind = Kind {
     folder: "visible",

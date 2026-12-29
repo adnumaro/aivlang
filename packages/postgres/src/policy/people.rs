@@ -276,6 +276,13 @@ pub(super) fn functions(schema: &str) -> [Function; 3] {
         "EXISTS (SELECT FROM unnest(a_owned, a_owners) AS x(e, p) WHERE NOT EXISTS (
       SELECT FROM {schema}.grants g WHERE g.entity_key = x.e AND g.person = x.p AND g.role = 3))"
     );
+    // Whether the row of somebody whose key seals a part is another one by now: they are closed, erased
+    // or back again. Whoever erases somebody waits for every call that has begun, so none that has
+    // the key stores anything afterwards.
+    let turned = format!(
+        "EXISTS (SELECT FROM unnest(a_whose, a_rows) AS x(h, s) WHERE NOT EXISTS (
+      SELECT FROM {schema}.{KEPT} k WHERE k.holder = x.h AND k.sealed = x.s))"
+    );
     // The role here, or the one in a record above, where an owner counts as an editor.
     let role = format!(
         "SELECT CASE WHEN g.entity_key = a_entity THEN g.role ELSE least(g.role, 2) END INTO mine
@@ -289,7 +296,7 @@ pub(super) fn functions(schema: &str) -> [Function; 3] {
     [
         Function {
             name: "write",
-            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_revision bigint, a_frame bytea, a_shown boolean, a_line bytea, a_name bytea, a_given bytea[], a_seen bigint[], a_owned bytea[], a_owners bytea[]",
+            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_revision bigint, a_frame bytea, a_shown boolean, a_line bytea, a_name bytea, a_given bytea[], a_seen bigint[], a_owned bytea[], a_owners bytea[], a_whose bytea[], a_rows bytea[]",
             result: "integer",
             language: "plpgsql",
             body: format!(
@@ -301,7 +308,7 @@ BEGIN
   {role}
   IF (mine >= (SELECT c.lowest FROM {schema}.kinds c WHERE c.kind = own AND {rules})) IS NOT TRUE THEN RETURN 0; END IF;
   {}
-  IF {moved} OR {others} OR a_revision <> 1 + coalesce({}, 0) THEN RETURN 2; END IF;
+  IF {moved} OR {others} OR {turned} OR a_revision <> 1 + coalesce({}, 0) THEN RETURN 2; END IF;
   IF EXISTS (SELECT FROM {schema}.records r WHERE r.name = a_name AND octet_length(r.name) = 32
       AND r.entity_key <> a_entity) THEN RETURN 3; END IF;
   INSERT INTO {schema}.ledger (request_id, entity_key, revision, frame)
@@ -322,7 +329,7 @@ END ",
         // is ever deleted or moved, so a record above needs no lock.
         Function {
             name: "create_record",
-            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_kind bigint, a_parent bytea, a_above bytea[], a_record bytea, a_shown boolean, a_name bytea, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_frame bytea, a_given bytea[], a_seen bigint[], a_sealed bytea, a_history bytea, a_at bigint, a_owned bytea[], a_owners bytea[], a_holder bytea, a_keys bytea, a_found bytea",
+            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_kind bigint, a_parent bytea, a_above bytea[], a_record bytea, a_shown boolean, a_name bytea, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_frame bytea, a_given bytea[], a_seen bigint[], a_sealed bytea, a_history bytea, a_at bigint, a_owned bytea[], a_owners bytea[], a_whose bytea[], a_rows bytea[], a_holder bytea, a_keys bytea, a_found bytea",
             result: "integer",
             language: "plpgsql",
             body: format!(
@@ -344,7 +351,7 @@ BEGIN
     IF NOT FOUND THEN RETURN 0; END IF;
   END IF;
   {}
-  IF {moved} OR {others} THEN RETURN 2; END IF;
+  IF {moved} OR {others} OR {turned} THEN RETURN 2; END IF;
   IF most > 0 THEN
     INSERT INTO {schema}.people (person, kind, owned) VALUES (p, a_kind, 0) ON CONFLICT DO NOTHING;
     SELECT o.owned INTO had FROM {schema}.people o WHERE o.person = p AND o.kind = a_kind FOR NO KEY UPDATE;
@@ -378,8 +385,9 @@ END ",
         },
         // Somebody gives only roles below their own, and changes only people below
         // them. Whoever does not own the record can leave it. If nobody has the name
-        // yet, the row of a new person comes along and goes in with the role. The answer
-        // for whoever asked is the same.
+        // yet, the row of a new person comes along and goes in with the role. Without a digest it is
+        // the row of whoever has the name, and it has to be the same still. The answer for whoever asked
+        // is the same.
         Function {
             name: "share",
             arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_person bytea, a_role smallint, a_sealed bytea, a_history bytea, a_at bigint, a_keys bytea, a_name bytea",
@@ -416,7 +424,7 @@ BEGIN
       IF octet_length(a_name) = 32 AND had IS NULL THEN
         {};
         IF NOT FOUND THEN RETURN 2; END IF;
-      ELSIF NOT EXISTS (SELECT FROM {schema}.{KEPT} k WHERE k.holder = {}) THEN RETURN 2;
+      ELSIF NOT EXISTS (SELECT FROM {schema}.{KEPT} k WHERE k.holder = {} AND k.sealed = a_keys) THEN RETURN 2;
       END IF;
       INSERT INTO {schema}.grants AS g (entity_key, person, kind, parent, role, seq, sealed)
         VALUES (a_entity, a_person, own, coalesce(line[cardinality(line)], ''::bytea), a_role, nextval('{schema}.{SEQUENCE}'), a_sealed)

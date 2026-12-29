@@ -50,6 +50,7 @@
       ["outside-services", "Calling an outside service"],
       ["delivery-and-recovery", "Delivery and recovery"],
       ["storage-keys-and-audit", "Storage, keys and audit"],
+      ["erasing-a-person", "Erasing a person"],
       ["deployment", "Deployment"]
     ]],
     ["Experimental targets", [

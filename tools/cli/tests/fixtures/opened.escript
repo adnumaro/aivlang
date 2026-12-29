@@ -5,8 +5,10 @@
 %% one for the whole row as PostgreSQL prints it, where bytes are digits.
 %% opened.escript PROGRAM NAMESPACE parts: a line for each version, KIND REVISION KEY, and then for
 %% each part HOLDER=FIELD,.. with the name of a person, KIND/KEY of a record, or nobody.
-%% opened.escript PROGRAM NAMESPACE erase NAME or KIND KEY: the row that says so in `keys`. No
-%% command writes one yet.
+%% opened.escript PROGRAM NAMESPACE erase NAME or KIND KEY: the one statement that is the erasure, and
+%% nothing of what `aivk people erase --due` does after it.
+%% opened.escript PROGRAM NAMESPACE row HEX KIND KEY: what somebody reads in an old row of a person, the
+%% name and the reference that stands for them in this record.
 -mode(compile).
 
 main([File, Name | What]) ->
@@ -23,18 +25,24 @@ main([File, Name | What]) ->
 main(["erase" | Whom], Ns, Schema, Pool) ->
     {ok, 1} = aiv_entry:pg_transaction(Pool, fun(Conn) ->
         {_, #{people := Own} = Seal} = aiv_entry:pg_storage(Conn, Ns),
-        {Index, Kept} = case [list_to_binary(One) || One <- Whom] of
-            [Person] -> {aiv_entry:people_index(Seal, Person), []};
-            [Kind, Key] ->
-                Whole = crypto:hash(sha256, aiv_entry:people_name(aiv_entry:kind(Kind), Key)),
-                {aiv_entry:people_stands(Seal, Whole), [{4, 1, Whole}]}
+        Index = case [list_to_binary(One) || One <- Whom] of
+            [Person] -> aiv_entry:people_index(Seal, Person);
+            [Kind, Key] -> aiv_entry:people_stands(Seal, crypto:hash(sha256, aiv_entry:people_name(aiv_entry:kind(Kind), Key)))
         end,
-        #{rows := [[Holder]]} = aiv_entry:pg_query(Conn, <<"SELECT holder FROM ", Schema/binary, ".keys WHERE name=$1">>, [Index]),
-        #{num_rows := Done} = aiv_entry:pg_query(Conn, <<"UPDATE ", Schema/binary, ".keys SET sealed=$2, name=$3 WHERE holder=$1">>,
-            [Holder | aiv_entry:people_held(Seal, Holder, [{6, 1, <<>>} | Kept])]),
-        297 = byte_size(aiv_entry:seal_keep(Own, Holder, [{6, 1, <<>>} | Kept])),
+        #{rows := [[Holder, Row]]} = aiv_entry:pg_query(Conn, <<"SELECT holder, sealed FROM ", Schema/binary, ".keys WHERE name=$1">>, [Index]),
+        [New, _] = Gone = aiv_entry:people_held(Seal, Holder, aiv_entry:seal_erased(Holder, aiv_entry:seal_kept(Own, Holder, Row), 1, 0)),
+        297 = byte_size(New),
+        #{num_rows := Done} = aiv_entry:pg_query(Conn, <<"UPDATE ", Schema/binary, ".keys SET sealed=$2, name=$3 WHERE holder=$1">>, [Holder | Gone]),
         Done
     end, [{timeout, infinity}]);
+main(["row", Row, Kind, Key], Ns, _, Pool) ->
+    {ok, Said} = aiv_entry:pg_transaction(Pool, fun(Conn) ->
+        {_, Seal} = aiv_entry:pg_storage(Conn, Ns),
+        <<Holder:17/binary, Sealed/binary>> = binary:decode_hex(list_to_binary(Row)),
+        #{name := Name} = Who = aiv_entry:people_who(Seal, binary:part(Holder, 1, 16), Sealed),
+        [Name, $\s, aiv_entry:people_ref(Seal, Ns, aiv_entry:kind(list_to_binary(Kind)), list_to_binary(Key), Who)]
+    end, [{timeout, infinity}]),
+    io:put_chars(Said);
 main(["parts"], Ns, Schema, Pool) ->
     {ok, Lines} = aiv_entry:pg_transaction(Pool, fun(Conn) ->
         {_, Seal} = aiv_entry:pg_storage(Conn, Ns),

@@ -23,6 +23,7 @@ fn values(kind: &Kind) -> &'static [&'static str] {
         "records" => &["create=a.b", "defaults=effort 1, tag \"x\""],
         "pages" => &["view=site.view", "Post.path=/blog/{slug}/", "Post.state=page 1, sort Due"],
         "acts" => &["done=site.done", "say=site.say", "Rename.does=task.change"],
+        "people" => &["erase_days=30"],
         "visible" => &["columns=id, title"],
         "transitions" => &["balances=free, held"],
         "modules" => &["exports=main", "grants=Print", "main.via=main.total"],

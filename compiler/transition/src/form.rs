@@ -154,6 +154,7 @@ pub static KINDS: &[&Kind] = &[
     &QUEUE,
     &PAGES,
     &ACTS,
+    &PEOPLE,
     &OUTBOUND,
     &VISIBLE,
     &TRANSITIONS,
@@ -995,7 +996,7 @@ impl<'a> Slot<'a> {
             .into_iter()
             .zip(1..)
             .map(|(item, n)| {
-                let digits = !item.starts_with('0') && item.bytes().all(|b| b.is_ascii_digit());
+                let digits = (item == "0" || !item.starts_with('0')) && item.bytes().all(|b| b.is_ascii_digit());
                 item.parse()
                     .ok()
                     .filter(|n| digits && (low..=high).contains(n))

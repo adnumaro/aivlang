@@ -71,20 +71,37 @@ seal_standing() -> <<3, (crypto:strong_rand_bytes(16))/binary>>.
 %% any more, and could count as their own reviewer. Only the row of a person or of a record that
 %% stands for one has the fourth one, which says who it is. Only the service has the fifth one. It
 %% seals the rows of people in `keys` and nothing else, so a process of its own can have it some day,
-%% and the one with the pages need not. The last one is no key. It says that whoever has this row is
-%% erased, whatever else is in it. Then nobody opens anything of theirs.
+%% and the one with the pages need not.
 %%
-%% A row with any other use is closed for this program. The uses from 128 on are free for what a
-%% program that does not know them may pass over.
+%% The last two are no keys. They say what became of a person or of a record that stands for one, with
+%% the number 1, and a row has one of them at most:
+%%
+%%   ERASED    a state 1, the day on which it was 8, and for a person 16 random bytes. The state is 1 as
+%%             long as parts of theirs can be left in the versions, and then 2. No key is left in the
+%%             row and no name. A record keeps the SHA-256 of its name, because others name it
+%%   ENDS      whoever has the row is closed: from which moment on they can be erased 8, and for a
+%%             person 16 random bytes. Everything else is there as before, so until then it can be undone
+%%
+%% Each of the two times is an unsigned number of seconds since 1970 in UTC, in network order, by the
+%% clock of PostgreSQL. A day is its first second.
+%%
+%% The table does not say who is closed or erased. So the digest of such a person in its column `name` is
+%% HMAC-SHA-256 with the second key of seal_bound(["nobody", the 16 random bytes]), and each step of an
+%% erasure takes new ones.
+%%
+%% A row with any other use, or with one of these two in another form, is closed for this program. The
+%% uses from 128 on are free for what a program that does not know them may pass over.
 -define(SEALS, 1).
 -define(FINDS, 2).
 -define(REFERS, 3).
 -define(NAMES, 4).
 -define(WRAPS, 5).
 -define(ERASED, 6).
+-define(ENDS, 7).
 
-%% Every row of `keys` has this size before it is sealed, so none tells how long a name is. The
-%% longest one has 128 letters and leaves 64 bytes, enough for a day, a state and a second key.
+%% Every row of `keys` has this size before it is sealed, so none tells how long a name is, or who is
+%% closed or erased. The longest name has 128 letters. Whoever has it and is closed leaves 36 bytes, which
+%% is what a second key needs.
 -define(KEPT_TEXT, 256).
 
 %% The one place that reads the root key. The approved policy names the environment variable,
@@ -133,11 +150,45 @@ seal_stands(#{number := Number}, <<Whole:32/binary>>) ->
 %% erased can have none.
 seal_says(Keys) -> case lists:keyfind(?NAMES, 1, Keys) of {_, _, Name} -> Name; false -> none end.
 
-%% What opens the parts of a holder: their key, or `erased`.
+%% What opens the parts of a holder: their key, {ends, Key} if they are closed, or `erased`.
 seal_opens(Keys) ->
-    case lists:keymember(?ERASED, 1, Keys) of
-        true -> erased;
-        false -> {?SEALS, Number, Key} = lists:keyfind(?SEALS, 1, Keys), {Number, seal_key(Key)}
+    case seal_state(Keys) of
+        {erased, _, _} -> erased;
+        At ->
+            {?SEALS, Number, Key} = lists:keyfind(?SEALS, 1, Keys),
+            Own = {Number, seal_key(Key)},
+            case At of open -> Own; {ends, _} -> {ends, Own} end
+    end.
+
+%% For whoever seals a version again. What it has about somebody who is closed stays theirs, so their key
+%% opens it for that. Everybody else gets nothing of theirs, as if they were erased.
+seal_carries(#{holders := Holders} = Seal) ->
+    Seal#{holders := maps:map(fun(_, {ends, Own}) -> Own; (_, Own) -> Own end, Holders)}.
+
+%% Where an erasure stands: `open` without one, {ends, When}, {erased, State, When}, or `closed` if this
+%% program does not know what the row says.
+seal_state(Keys) ->
+    case [Entry || {Use, _, _} = Entry <- Keys, Use =:= ?ERASED orelse Use =:= ?ENDS] of
+        [] -> open;
+        [{?ENDS, 1, <<When:64, _/binary>>}] -> {ends, When};
+        [{?ERASED, 1, <<State, When:64, _/binary>>}] when State =:= 1; State =:= 2 -> {erased, State, When};
+        _ -> closed
+    end.
+
+%% The row of somebody who is closed from now on, as before again, and erased.
+seal_ends(Holder, Keys, When) -> Keys ++ [{?ENDS, 1, <<When:64, (seal_unnamed(Holder))/binary>>}].
+seal_back(Keys) -> lists:keydelete(?ENDS, 1, Keys).
+seal_erased(Holder, Keys, State, When) ->
+    [{?ERASED, 1, <<State, When:64, (seal_unnamed(Holder))/binary>>} | [Whole || <<3, _/binary>> <- [Holder], {?NAMES, _, _} = Whole <- Keys]].
+
+seal_unnamed(<<2, _/binary>>) -> crypto:strong_rand_bytes(16);
+seal_unnamed(<<3, _/binary>>) -> <<>>.
+
+%% What the digest of a person comes from who is closed or erased, or `none`.
+seal_hides(Keys) ->
+    case [Text || {Use, _, Text} <- Keys, Use =:= ?ERASED orelse Use =:= ?ENDS] of
+        [Text] when byte_size(Text) > 16 -> binary:part(Text, byte_size(Text), -16);
+        _ -> none
     end.
 
 %% The same person with another name.
@@ -155,11 +206,21 @@ seal_keep(Seal, Holder, Keys) ->
 seal_kept(Seal, Holder, Row) ->
     case seal_row_open(Seal, <<"keys">>, [Holder], Row) of
         error -> closed;
-        Text -> seal_uses(Text)
+        Text ->
+            Keys = seal_uses(Text),
+            case Keys =:= closed orelse seal_state(Keys) =:= closed orelse not seal_whole(Holder, Keys) of
+                true -> closed;
+                false -> Keys
+            end
     end.
 
+%% Only a person has the random bytes, and only a person or a record can be closed or erased.
+seal_whole(<<Sort, _/binary>>, Keys) ->
+    More = case Sort of 2 -> 16; 3 -> 0; _ -> none end,
+    lists:all(fun({?ENDS, _, Text}) -> byte_size(Text) - 8 =:= More; ({?ERASED, _, Text}) -> byte_size(Text) - 9 =:= More; (_) -> true end, Keys).
+
 seal_uses(<<>>) -> [];
-seal_uses(<<Use, Number, Size:16, Own:Size/binary, Rest/binary>>) when Use >= ?SEALS, Use =< ?ERASED; Use >= 128 ->
+seal_uses(<<Use, Number, Size:16, Own:Size/binary, Rest/binary>>) when Use >= ?SEALS, Use =< ?ENDS; Use >= 128 ->
     case seal_uses(Rest) of closed -> closed; Keys -> [{Use, Number, Own} | Keys] end;
 seal_uses(_) -> closed.
 
@@ -386,13 +447,14 @@ seal_laid([_ | _] = Parts) ->
     true = lists:all(fun([]) -> true; ([<<Sort, _:16/binary>>]) -> Sort =:= 2 orelse Sort =:= 3; (_) -> false end, All),
     ok.
 
-%% The key of a part, or `erased`. The key of a person has the number of the version too, or it is
-%% another one.
+%% The key of a part, or `erased` if nobody gets it. The key of a person has the number of the version
+%% too, or it is another one.
 seal_holds(#{seals := Keys}, Number, []) when is_map_key(Number, Keys) -> map_get(Number, Keys);
 seal_holds(Seal, Number, [Holder]) ->
     case Seal of
         #{holders := #{Holder := {Number, Key}}} -> Key;
         #{holders := #{Holder := erased}} -> erased;
+        #{holders := #{Holder := {ends, _}}} -> erased;
         _ -> error(seal)
     end;
 seal_holds(_, _, _) -> error(seal).

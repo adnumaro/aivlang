@@ -428,6 +428,34 @@ fn a_page_that_breaks_after_an_erasure_is_a_finding() {
     assert_eq!(empty(&walked(dir.path(), &[])), 0);
 }
 
+/// Nobody can change a bill any more if its rule wants a field that went with somebody. No page shows that,
+/// so the walk says it, and it is no finding. A rule that lets the field be missing, that asks for it only
+/// where it was there before, or that never takes a change is quiet.
+#[test]
+fn a_rule_that_wants_what_an_erasure_takes_is_said() {
+    let dir = projects::example("practice");
+    let said = |rule: &str| {
+        fs::write(dir.path().join("src/bill.aivl"), rule).unwrap();
+        let report = walked(dir.path(), &[]);
+        assert!(findings(&report).iter().all(|(code, _)| code != "Y021"), "{report}");
+        report["after_erasure"].as_array().unwrap().iter().map(|one| one.as_str().unwrap().to_owned()).collect::<Vec<_>>()
+    };
+    let given = |nothing: &str| format!("given address = case address\n  Ok(text) -> text != \"\"\n  Error(Nil) -> {nothing}\n");
+    let wants = |rest: &str, nothing: &str| format!("main next Bill{rest}\n{}", given(nothing));
+    assert_eq!(said(&wants(" = next.total > 0 && given(next.address)", "False")),
+        ["The rule of bill refuses each change of a record whose address went with somebody, as of one with total 1. Let it accept Error(Nil) there."]);
+    assert!(said(&wants(" = next.total > 0 && given(next.address)", "True")).is_empty());
+    // With the record from before a rule gives a vote.
+    projects::fill(dir.path(), "modules/bill", &["imports+=aiv/tx"]);
+    let votes = |later: &str| said(&format!(
+        "main _ next Bill prior = case prior\n  Ok(old) -> {later}\n  Error(Nil) -> vote(given(next.address))\nvote good = case good\n  True -> Commit\n  False -> Reject(\"no address\")\nsame next Bill old Bill = next.address == old.address\n{}",
+        given("False")
+    ));
+    assert!(votes("vote(same(next, old) || given(next.address))").is_empty());
+    assert!(votes("vote(same(next, old) && False)").is_empty());
+    assert_eq!(votes("vote(old != next && given(next.address))").len(), 1);
+}
+
 /// The service gives an operation at most 100 records. An order gets the cart, the shop and each
 /// product of the cart, so a cart with 99 lines can never be ordered.
 #[test]
