@@ -1,0 +1,86 @@
+docs/guide/live.json
+  s_1f216073481f8a::t_57ceffcb5df2c0 2
+tools/cli/tests/every_command.rs
+  s_1f216073481f8a::t_57ceffcb5df2c0 95-96
+tools/cli/src/judge/compare/pixels.mjs
+  s_1f216073481f8a::t_57ceffcb5df2c0 1-239
+docs/guide/pages/aivk-commands.md
+  s_1f216073481f8a::t_57ceffcb5df2c0 9
+tools/cli/tests/compare.rs
+  s_1f216073481f8a::t_57ceffcb5df2c0 1-1258
+tools/cli/src/judge/compare/server.rs
+  s_1f216073481f8a::t_57ceffcb5df2c0 1-235
+docs/guide/pages/comparing-with-a-design.md
+  s_1f216073481f8a::t_57ceffcb5df2c0 1-192
+tools/cli/tests/compare/hostile/shared.js
+  s_1f216073481f8a::t_57ceffcb5df2c0 1
+tools/cli/src/judge/compare/tests.rs
+  s_1f216073481f8a::t_57ceffcb5df2c0 1-66
+tools/cli/src/judge/compare/browser.rs
+  s_1f216073481f8a::t_57ceffcb5df2c0 1-474
+docs/guide/run.mjs
+  s_1f216073481f8a::t_57ceffcb5df2c0 13,97
+tools/cli/src/main.rs
+  s_1f216073481f8a::t_57ceffcb5df2c0 752-754,1041-1042,1401-1403
+  s_1f216073481f8a::t_129f01cef1d6fc 1404-1406
+docs/guide/pages/walking-through-a-site.md
+  s_1f216073481f8a::t_57ceffcb5df2c0 362
+tools/cli/src/judge/compare/page.mjs
+  s_1f216073481f8a::t_57ceffcb5df2c0 1-175
+docs/guide/pages/trust-and-known-limits.md
+  s_1f216073481f8a::t_57ceffcb5df2c0 54-55
+tools/cli/src/dev.rs
+  s_1f216073481f8a::t_57ceffcb5df2c0 139,158,162,341,360,496
+tools/cli/src/judge.rs
+  s_1f216073481f8a::t_57ceffcb5df2c0 19-20,195-206,234-235
+tools/cli/src/runtime.rs
+  s_1f216073481f8a::t_57ceffcb5df2c0 599-616,672
+tools/cli/tests/page_script/browser.rs
+  s_1f216073481f8a::t_57ceffcb5df2c0 27-28,58
+justfile
+  s_1f216073481f8a::t_57ceffcb5df2c0 96-97,100-104,392
+tools/cli/src/pages.rs
+  s_1f216073481f8a::t_57ceffcb5df2c0 30-31
+docs/guide/menu.json
+  s_1f216073481f8a::t_57ceffcb5df2c0 28
+tools/cli/src/teach.rs
+  s_1f216073481f8a::t_57ceffcb5df2c0 450,1324-1335
+tools/cli/src/judge/compare.rs
+  s_1f216073481f8a::t_57ceffcb5df2c0 1-1949
+tools/cli/tests/compare/hostile/index.html
+  s_1f216073481f8a::t_57ceffcb5df2c0 1-60
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_57ceffcb5df2c0 1
+CHANGELOG.md
+  s_1f216073481f8a::t_57ceffcb5df2c0 11
+tools/cli/src/judge/pages.rs
+  s_1f216073481f8a::t_57ceffcb5df2c0 74
+tools/cli/tests/compare/hostile/service.js
+  s_1f216073481f8a::t_57ceffcb5df2c0 1
+docs/guide/README.md
+  s_1f216073481f8a::t_57ceffcb5df2c0 27,55
+tools/cli/src/chromium.rs
+  s_1f216073481f8a::t_57ceffcb5df2c0 1-45
+docs/research/tour/evidence.json
+  s_1f216073481f8a::t_57ceffcb5df2c0 3
+tools/cli/tests/verdicts.rs
+  s_1f216073481f8a::t_57ceffcb5df2c0 54
+docs/research/current.md
+  s_1f216073481f8a::t_57ceffcb5df2c0 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f9a5505a4e41be52e994deaeb3e018d3811cd378",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
