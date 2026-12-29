@@ -1,0 +1,72 @@
+tools/cli/tests/walk.rs
+  s_1efe148ed4d180::t_806b87f8892de3 118,196,298,317,491,592,600
+tools/cli/tests/acts.rs
+  s_1efe148ed4d180::t_86be91201f74f4 170,261,269
+  s_1efe148ed4d180::t_b91621cc04a586 776,778-779,845
+  s_1efe148ed4d180::t_a20ceb20a74c75 179,268,270,762-763,769-770,774-775,777,782-783,791-792,797-844,846-866
+  s_1efe148ed4d180::t_94debcc9c9d81a 621,796
+  s_1efe148ed4d180::t_806b87f8892de3 22,144,146,190,198,263,266-267,277,307,309,317-318,338,437-438,459,468,498,648-649,706,723-724,746-748,750
+examples/wiki/src/site.aivl
+  s_1efe148ed4d180::t_806b87f8892de3 25-27,45
+tools/cli/src/pages/tests.rs
+  s_1efe148ed4d180::t_806b87f8892de3 95
+tools/cli/tests/page_script/other_site.rs
+  s_1efe148ed4d180::t_806b87f8892de3 22
+tools/cli/tests/projects/mod.rs
+  s_1efe148ed4d180::t_806b87f8892de3 640-642,668,701
+tools/cli/tests/serve_site.rs
+  s_1efe148ed4d180::t_86be91201f74f4 523
+tools/cli/src/pages/texts.rs
+  s_1efe148ed4d180::t_ffa5d94a7b5c10 739-742,745
+runtime/beam/twice.hrl
+  s_1efe148ed4d180::t_ffa5d94a7b5c10 193-196
+tools/cli/tests/people_postgres/kinds.rs
+  s_1efe148ed4d180::t_806b87f8892de3 1057
+examples/desk/src/site.aivl
+  s_1efe148ed4d180::t_806b87f8892de3 52,54,77
+tools/cli/tests/twice.rs
+  s_1efe148ed4d180::t_806b87f8892de3 68,451,458
+tools/cli/src/judge/twice.rs
+  s_1efe148ed4d180::t_ffa5d94a7b5c10 67
+bench/pages/host.mjs
+  s_1efe148ed4d180::t_806b87f8892de3 53-54
+examples/pages/src/search.aivl
+  s_1efe148ed4d180::t_a20ceb20a74c75 11
+tools/cli/src/library.rs
+  s_1efe148ed4d180::t_8ee68093f13c2e 83,85-88,95,143-144
+tools/cli/tests/fixtures/practice/src/site.aivl
+  s_1efe148ed4d180::t_806b87f8892de3 23
+tools/cli/src/equations/names.rs
+  s_1efe148ed4d180::t_86be91201f74f4 296
+tools/cli/src/judge/walk.rs
+  s_1efe148ed4d180::t_ffa5d94a7b5c10 87
+examples/shop/src/site.aivl
+  s_1efe148ed4d180::t_806b87f8892de3 48,50-51,88-89,115
+examples/blog/src/site.aivl
+  s_1efe148ed4d180::t_806b87f8892de3 54-57,80
+tools/cli/tests/page_cases.rs
+  s_1efe148ed4d180::t_806b87f8892de3 569
+tools/cli/tests/leaks/mod.rs
+  s_1efe148ed4d180::t_806b87f8892de3 109,115
+tools/cli/tests/access_postgres/records.rs
+  s_1efe148ed4d180::t_806b87f8892de3 74
+tools/cli/src/equations/html.rs
+  s_1efe148ed4d180::t_94debcc9c9d81a 787-792,966-967
+  s_1efe148ed4d180::t_0c5de3e75d81a9 712,728
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6da66cb1451c005da28d4dea2307d05ef592a00b",
+  "prompts": {},
+  "sessions": {
+    "s_1efe148ed4d180": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c733ff32-02cd-4ec7-ad12-05370bd3f0fe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
