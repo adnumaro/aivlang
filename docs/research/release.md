@@ -65,4 +65,4 @@ The stable tag pins the [published checks and signed observation](https://github
 
 For each further trial, freeze the requirement, oracle, mutation controls and cost budget before the first attempt. Report source tokens independently of tool calls, retries, elapsed time and total cost. Treat the first unseen change as a milestone within 0.3.
 
-The [0.3 exit test](roadmap.md#0-3-autonomous-changes) includes an unannounced change, a revised quorum and a reply to a reopened view. Require a plan, checked implementation, tests, formatted artifact and observations for each requirement. Business clarification is allowed. Manual code repair disqualifies the run. Independent acceptance must reject behavior that contradicts the request.
+The [0.3 exit test](roadmap.md#the-audit-the-licence-and-the-release) includes an unannounced change, a revised quorum and a reply to a reopened view. Require a plan, checked implementation, tests, formatted artifact and observations for each requirement. Business clarification is allowed. Manual code repair disqualifies the run. Independent acceptance must reject behavior that contradicts the request.

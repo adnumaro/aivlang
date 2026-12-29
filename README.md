@@ -2,7 +2,7 @@
 
 Aiv is an experimental programming language for software that an AI agent writes from the requirements of a person. It has static types and runs on the Erlang virtual machine. Its compiler checks which modules may call each other, and what each function may do besides computing a value, such as printing or writing to a database.
 
-**Aiv 0.3.0-dev.49** is a development build. It changes often, and a new version can refuse a program that an older one accepted. The stable release is [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0).
+**Aiv 0.3.0-dev.50** is a development build. It changes often, and a new version can refuse a program that an older one accepted. The stable release is [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0).
 
 **Not audited.** Aiv has had no security audit. Use it only with data that you can afford to lose. Read [what you trust and the known limits](docs/guide/pages/trust-and-known-limits.md) first.
 
@@ -141,7 +141,7 @@ The guides on [storage, keys and audit](docs/guide/pages/storage-keys-and-audit.
 | [BEAM adapters](packages/adapters/) | Give console programs three functions from a Gleam and an Elixir package |
 | [Linux packaging](packaging/linux/Dockerfile) | Build the Kit, server or complete toolchain image |
 
-The Kit is one command, `aivk`, and it can be built in several variants. One has no parts for services, and others add an experimental target. The [workspace map](docs/research/workspace.md) describes the boundaries between the components and [which variant a project needs](docs/research/workspace.md#select-a-kit). The [JavaScript target](docs/guide/pages/browser-clients.md) and [Linux ARM64 target](docs/guide/pages/linux-arm64.md) are experimental. A web service provides a JSON API. Applications supply their own interface.
+The Kit is one command, `aivk`, and it can be built in several variants. One has no parts for services, and others add an experimental target. The [workspace map](docs/research/workspace.md) describes the boundaries between the components and [which variant a project needs](docs/research/workspace.md#select-a-kit). The [JavaScript target](docs/guide/pages/browser-clients.md) and [Linux ARM64 target](docs/guide/pages/linux-arm64.md) are experimental. A web service provides a JSON API and can have [pages and forms](docs/guide/pages/html-pages.md) written in Aiv.
 
 ## Acknowledgments
 
