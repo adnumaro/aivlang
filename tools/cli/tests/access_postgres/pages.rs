@@ -431,21 +431,7 @@ fn a_deployment_adds_the_table_of_the_sessions() {
 #[test]
 fn a_draft_is_not_public() {
     let f = Fixture::new();
-    let (project, policy) = tasks_with(&f, |root| {
-        projects::public(root);
-        for (file, from, to) in [
-            ("src/domain.aivl", "Open | Done", "Draft | Published"),
-            ("src/task.aivl", "next.status == Open", "next.status == Draft"),
-            ("src/task.aivl", "old.status == Open && next == Task(..old, status: Done)", "next.title == old.title"),
-            ("src/task.aivl", "task.status == Done", "task.status == Published"),
-        ] {
-            projects::edit(root, file, from, to);
-        }
-        projects::fill(root, "access/task", &["publish.field=status", "publish.minimum=1"]);
-        // This view decides itself what it reads for whom.
-        let own = "case person.signed_in() || after == Ok(\"all\")\n    True -> after |> task.list tasks Ok\n    False -> Ok(frame(\"Tasks\", []))";
-        projects::edit(root, "src/site.aivl", "after |> task.list tasks Ok", own);
-    });
+    let (project, policy) = tasks_with(&f, projects::published);
     let host = f.start(&project);
     let url = host.address.as_str();
     let draft = VALUE.replace("Open", "Draft");

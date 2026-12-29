@@ -364,6 +364,12 @@ twice_item(World, Right, {Kind, Key} = Name) ->
         _ -> none
     end.
 
+%% Whether one of these fields opens this record to everybody, as public.when says.
+twice_published(World, {Kind, _} = Name, Fields) ->
+    #{says := When} = Own = kind(Kind),
+    #{Name := {Value, _}} = World,
+    lists:any(fun(Field) -> is_map_key(Field, When) end, Fields) andalso people_shown(Own, Value).
+
 %% What a person can ask about a record: the whole value back, with every field that they like, or
 %% an operation.
 twice_requests(World, Person, {Kind, Key} = Name) ->
@@ -421,6 +427,11 @@ twice_requests(World, Person, {Kind, Key} = Name) ->
     [#{place => <<>>, nth => <<"main">>, act => <<"main">>, does => <<"main">>, kind => Kind, about => Name, label => <<>>, open => Fields, given => Item,
        intent => fun(Given) -> {write, Kind, Key, <<"twice">>, 1, Given} end} || Item <- [twice_item(World, Person, Name)], Item =/= none].
 people_height(Role) -> maps:get(Role, #{denied => 0, public => 0, member => 1, editor => 2, owner => 3}).
+%% Whether one of these fields opens this record to everybody, as publish.field says.
+twice_published(World, Name, Fields) ->
+    {_, Own, _, _} = gate_policy(),
+    #{Name := {Value, _}} = World,
+    lists:member(Own, Fields) andalso gate_shows(Value).
 %% Nobody erases a person who stands in a file.
 twice_about(_, _) -> nobody.
 twice_whose(_, _, _, _) -> nobody.
@@ -546,8 +557,15 @@ twice_compare(Stores, Person, {Kind, _} = Name, Fields, Values, Typing, First, D
 twice_differ(Seen) -> length(lists:usort(Seen)) > 1.
 
 %% In which of these stores a reader may read none of these fields. A draft that one of them
-%% publishes is open there and nowhere else, so only that store does not count for a stranger.
-twice_blind(Stores, Right, Name, Fields) -> [not lists:any(fun(Field) -> twice_reads(Store, Right, Name, Field) end, Fields) || Store <- Stores].
+%% publishes is open there and nowhere else, so only that store does not count for a stranger. A form
+%% can publish by a field that strangers may not read. That they see such a record tells them what the
+%% field says, and the form wants that. So for them either the stores count in which the record is
+%% published or the others, whichever are more: what differs among those is told by nothing in a form.
+twice_blind(Stores, Right, Name, Fields) ->
+    All = [{not lists:any(fun(Field) -> twice_reads(Store, Right, Name, Field) end, Fields),
+            twice_role(Store, Right, Name) =:= denied andalso twice_published(Store, Name, Fields)} || Store <- Stores],
+    Most = length([x || {true, true} <- All]) > length([x || {true, false} <- All]),
+    [Blind andalso Published =:= Most || {Blind, Published} <- All].
 twice_only(_, []) -> [];
 twice_only(Blind, All) -> [One || {true, One} <- lists:zip(Blind, All)].
 
