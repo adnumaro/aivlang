@@ -160,12 +160,13 @@ fn literal(text: &str) -> String {
 fn parts(random: &mut Random, place: &str, depth: usize) -> String {
     let mut list = Vec::new();
     while random.below(4) == 0 {
-        let name = random.pick(&["class", "id", "lang"]);
+        let name = random.pick(&["class", "id", "lang", "data"]);
         let value = match name {
             "lang" => random.pick(&["en", "es"]),
             _ => random.pick(WORDS),
         };
-        list.push(format!("html.{name}({})", literal(value)));
+        let first = if name == "data" { "\"part\", " } else { "" };
+        list.push(format!("html.{name}({first}{})", literal(value)));
     }
     let mut fits = if place == "NoContent" {
         vec![]
@@ -213,7 +214,28 @@ fn parts(random: &mut Random, place: &str, depth: usize) -> String {
                 };
                 format!("html.img({to}, {alt}, {inner})")
             }
-            (name @ ("nav" | "aside"), Some(inner)) => {
+            ("label", _) => format!("html.label(same({}))", literal(random.pick(WORDS))),
+            (name @ ("current" | "pressed" | "disabled"), _) => {
+                format!("html.{name}({})", random.pick(&["True", "False"]))
+            }
+            ("svg", Some(inner)) => {
+                // Chromium hears a gap where a drawing has no words, and the judge refuses that.
+                let words = random.pick(WORDS);
+                let alt = match words.trim() {
+                    "" => "Decoration".to_owned(),
+                    _ => format!("Alt({})", literal(words)),
+                };
+                format!("html.svg(16, 9, {alt}, {inner})")
+            }
+            ("shape", _) => "html.shape(\"M1 1h4\")".into(),
+            ("circle", _) => "html.circle(1, 2.5, 3)".into(),
+            ("rect", _) => "html.rect(1, 2, 0.5, 4)".into(),
+            ("progress", _) => format!(
+                "html.progress(same({}), {}, 4)",
+                literal(random.pick(WORDS)),
+                random.below(6)
+            ),
+            (name @ ("nav" | "aside" | "group"), Some(inner)) => {
                 format!(
                     "html.{name}(same({}), {inner})",
                     literal(random.pick(WORDS))
@@ -274,9 +296,9 @@ Size = Small | Large
 const ASKING: &str = "view page = case page
   Home -> frame(html.form(Book(name: _, note: _, size: _, cabin: Small, seats: 2, on: _, insured: True, tags: [Large], then: _), booking))
   Tasks(words) -> frame(html.form(Tasks(words), searching))
-booking name note size cabin seats on insured tags then = [html.h2(\"Book\"), html.input(name, \"Name\", [html.hint(\"As in your passport\"), html.autocomplete(\"name\")]), html.textarea(note, \"Note\", []), html.radios(size, \"Size\", sizes, html.hint(\"Pick one\")), html.select(cabin, \"Cabin\", sizes, []), html.number(seats, \"Seats\", html.signed), html.date(on, \"Day\", []), html.checkbox(insured, \"With insurance\", html.hint(\"Free\")), html.checkboxes(tags, \"Tags\", sizes, []), html.p([html.text(\"Now \"), html.a(Home, \"leave\")]), html.choose(then, Small, [html.text(\"Book \"), html.strong(\"now\")]), html.choose(then, Large, \"Book later\")]
+booking name note size cabin seats on insured tags then = [html.h2(\"Book\"), html.input(name, \"Name\", [html.hint(\"As in your passport\"), html.placeholder(\"Ada Lovelace\"), html.autocomplete(\"name\")]), html.textarea(note, \"Note\", html.placeholder(\"A window seat\")), html.radios(size, \"Size\", sizes, html.hint(\"Pick one\")), html.select(cabin, \"Cabin\", sizes, []), html.number(seats, \"Seats\", html.signed), html.date(on, \"Day\", []), html.checkbox(insured, \"With insurance\", html.hint(\"Free\")), html.checkboxes(tags, \"Tags\", sizes, []), html.p([html.text(\"Now \"), html.a(Home, \"leave\")]), html.choose(then, Small, [html.text(\"Book \"), html.strong(\"now\")]), html.choose(then, Large, \"Book later\")]
 sizes = [html.option(Small, \"Small\"), html.option(Large, \"Large & wide\")]
-searching words = [html.input(words, \"Search\", []), html.submit(\"Go\")]
+searching words = [html.input(words, \"Search\", []), html.submit([html.pressed(True), html.label(\"Go and look\"), html.text(\"Go\")]), html.submit([html.pressed(False), html.disabled(True), html.text(\"Later\")])]
 done _ _ _ = html.go(Home)
 say trouble _ = case trouble
   Empty -> \"Fill this in.\"
@@ -385,12 +407,63 @@ main(_) ->
     P = 'aiv@pages',
     Answer = fun(Offers, Refused) -> 'aiv@html':answer('aivapp@@site':view(home), Offers, fun(_, _, _) -> [] end, <<>>, Refused, <<>>) end,
     All = Answer(fun(_) -> true end, {error, nil}),
-    Id = <<"dialog::name:key=2-name">>,
+    Id = <<"dialog::name:key=2;-name">>,
     {_, _} = binary:match(All, <<"id=\"", Id/binary, "\"">>),
     Pairs = P:pairs(<<"Act=name+x&key=2&title=Boat">>),
     Refused = P:refused({{refused, <<"Not now.">>}, <<"name">>, Id, Pairs}, home),
     ok = file:write_file("answers", lists:join(1, [All, Answer(fun(_) -> false end, {error, nil}), Answer(fun(_) -> true end, {ok, Refused})])).
 "##;
+
+/// Two rows whose dialogs have one act in common and one of their own.
+const COMMON: &str = "view page = case page
+  Home -> Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.h1(\"A\"), row(1, \"Ana\"), row(2, \"Bea\")], after: [])
+row key Int name =
+  every = html.form(Name(key: 0, title: _), naming)
+  html.dialog(html.summary(\"About \" <> name), [html.close(\"No\"), every, html.p(name), html.form(Drop(key, why: _), dropping)])
+";
+
+/// The host takes out an act that this person may not do, and what is left says who it is about.
+#[test]
+fn two_dialogs_without_their_own_act_are_still_two() {
+    let (_, rest) = BOXES.split_once("dropping _ why").unwrap();
+    let sources = [
+        ("sitemap", "Page = Home\n".to_owned()),
+        (
+            "asks",
+            "Act = Drop(key Int, why String) | Name(key Int, title String)\n".to_owned(),
+        ),
+        ("site", format!("{COMMON}dropping _ why{rest}")),
+    ];
+    let sources = sources.map(|(name, text)| (name.to_owned(), text));
+    let config = ASKED.lines().filter(|line| !line.starts_with("page.Tasks"));
+    let config = config.collect::<Vec<_>>().join("\n");
+    let app = project::check_config(&config, &mut sources.into(), &Default::default()).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    runtime::compile(&app, dir.path()).unwrap();
+    let (start, _) = OFFERS.split_once("    All = Answer(").unwrap();
+    let ask = "    ok = file:write_file(\"answers\", Answer(fun({drop, _, _}) -> false; (_) -> true end, {error, nil})).\n";
+    std::fs::write(dir.path().join("asked.escript"), format!("{start}{ask}")).unwrap();
+    runtime::tool(&app, "escript", dir.path(), &["asked.escript".into()]).unwrap();
+    let text = std::fs::read_to_string(dir.path().join("answers")).unwrap();
+    assert!(
+        !text.contains("Drop it") && text.contains("<p>Bea</p>"),
+        "{text}"
+    );
+    let ids = text
+        .split("<dialog ")
+        .skip(1)
+        .map(|rest| rest.split_once(" id=\"").unwrap().1);
+    let ids: Vec<_> = ids.map(|rest| rest.split_once('"').unwrap().0).collect();
+    assert!(ids.len() == 2 && ids[0] != ids[1], "{ids:?}");
+    for id in ids {
+        assert!(id.starts_with("dialog::name:key=0;"), "{id}");
+        assert_eq!(
+            text.matches(&format!("commandfor=\"{id}\" command=\"show-modal\""))
+                .count(),
+            1
+        );
+    }
+}
 
 /// Nobody gets a menu or a dialog for what they may not ask, and a form that comes back shows
 /// with everything around it.
@@ -438,11 +511,16 @@ fn the_host_leaves_out_a_dialog_without_its_act_and_opens_the_one_that_was_refus
     assert!(!lines(0).contains("alert"));
 }
 
-/// Menus and dialogs in pairs. Those of a pair begin with the same and do not do the same, and
-/// the last two do.
+/// Menus and dialogs in pairs. Those of a pair begin with the same and differ somewhere, in what
+/// they do or in what they say, and the last two in nothing.
 const PAIRS: &str = "view page = case page
   Home -> Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.h1(\"A\"), ..pairs], after: [])
-pairs = [first(1), first(2), second(1), second(2), third(Small), third(Large), left, right, leads(\"#a\"), leads(\"#b\"), listed(\"#a\"), listed(\"#b\"), one, one]
+pairs = [first(1), first(2), second(1), second(2), third(Small), third(Large), left, right, leads(\"#a\"), leads(\"#b\"), listed(\"#a\"), listed(\"#b\"), about(\"Ana\"), about(\"Bea\"), begins(\"a\"), begins(\"b\"), chooses(\"Small\"), chooses(\"Little\"), boat(\"Boat\"), boat(\"Boat-pair\"), one, one]
+about name = sure([every, html.p(name)])
+begins title = sure([html.form(Name(key: 4, title), naming)])
+chooses word = sure([html.form(Set(key: 5, size: _), picking(word))])
+picking _ size word = [html.select(size, \"Size\", [html.option(Small, word), html.option(Large, \"Large\")], []), html.submit(\"Go\")]
+boat name = sure([html.form(Pair(one: name, two: _), leaving)])
 sure parts = html.dialog(html.summary(\"Sure?\"), [html.close(\"No\"), ..parts])
 every = html.form(Name(key: 0, title: _), naming)
 first key Int = sure([every, html.form(Name(key, title: _), naming)])
@@ -464,7 +542,7 @@ done act _ _ = case act
 ";
 
 /// A button opens the first part with the id that it names. So two of them share one only if
-/// they ask the same and lead to the same.
+/// they do the same and say the same.
 #[test]
 fn a_menu_has_the_id_of_all_that_it_does() {
     let (_, say) = BOXES.split_once("say trouble").unwrap();
@@ -484,14 +562,39 @@ fn a_menu_has_the_id_of_all_that_it_does() {
     let own = page.children(page.find("main").unwrap());
     let own = own.filter(|at| page.nodes[*at].opens());
     let ids: Vec<_> = own.map(|at| page.nodes[at].get("id").unwrap()).collect();
-    assert_eq!(ids.len(), 14, "{ids:?}");
-    for pair in ids[..12].chunks(2) {
+    assert_eq!(ids.len(), 22, "{ids:?}");
+    for pair in ids[..20].chunks(2) {
         assert_ne!(pair[0], pair[1]);
     }
-    assert_eq!(ids[12], ids[13]);
+    assert_eq!(ids[20], ids[21]);
     let known: std::collections::BTreeSet<_> = ids.iter().collect();
-    assert_eq!(known.len(), 13, "{ids:?}");
-    assert_eq!(ids[1], "dialog::name:key=0;name:key=2");
+    assert_eq!(known.len(), 21, "{ids:?}");
+    let number = |id: &str, start: &str| {
+        let rest = id.strip_prefix(start).unwrap_or_else(|| panic!("{id}"));
+        assert!(rest.bytes().all(|byte| byte.is_ascii_digit()), "{id}");
+    };
+    number(ids[1], "dialog::name:key=0;name:key=2;");
+    // A text or what a control begins with changes the number alone, and the forms have none. So
+    // the host finds a form again after somebody else has changed the record.
+    for at in [12, 14, 16] {
+        let bare = |id: &str| id.trim_end_matches(|c: char| c.is_ascii_digit()).to_owned();
+        assert_eq!(bare(ids[at]), bare(ids[at + 1]));
+    }
+    let forms = page.nodes.iter().filter(|node| node.tag == "form");
+    let forms: Vec<_> = forms.filter_map(|node| node.get("id")).collect();
+    assert_eq!(
+        forms
+            .iter()
+            .filter(|id| **id == "dialog::name:key=4;-name")
+            .count(),
+        2,
+        "{forms:?}"
+    );
+    // The form of one record has not the id of the dialog of another.
+    assert!(forms.contains(&"dialog::pair:one=Boat;-pair"), "{forms:?}");
+    number(ids[18], "dialog::pair:one=Boat;");
+    number(ids[19], "dialog::pair:one=Boat-pair;");
+    assert!(forms.iter().all(|form| !ids.contains(form)));
 }
 
 #[test]
@@ -615,7 +718,7 @@ fn a_form_says_its_labels_its_choices_and_what_is_wrong() {
     let trees = trees(&forms());
     for text in &trees {
         let page = tree::read(text).unwrap();
-        let found: Vec<_> = rules::judge(&page, None)
+        let found: Vec<_> = rules::judge(&page, None, None)
             .into_iter()
             .map(|one| one.message)
             .collect();
@@ -879,6 +982,8 @@ fn their_lines(
             ("required", "required"),
             ("invalid", "wrong"),
             ("checked", "checked"),
+            ("pressed", "pressed"),
+            ("disabled", "disabled"),
         ] {
             if is(at, name) {
                 out.node(depth + 1, word, "");
@@ -915,8 +1020,8 @@ fn our_lines(page: &str) -> Lines {
         above.truncate(depth);
         match role {
             "text" => out.text(depth - 1, name),
-            "to" | "language" | "address" | "columns" | "rows" | "chosen" => {}
-            "value" if above.last() == Some(&"date") => {}
+            "to" | "language" | "address" | "columns" | "rows" | "chosen" | "current" => {}
+            "value" if matches!(above.last(), Some(&"date" | &"progressbar")) => {}
             "heading" => {
                 let (level, name) = name.split_once(' ').unwrap_or((name, ""));
                 out.node(depth - 1, &format!("heading {level}"), name);
@@ -946,10 +1051,22 @@ fn chromium_gives_the_same_tree() {
     let browser = browser::Browser::start();
     let tab = browser.tab("");
     let frame = tab.call("Page.getFrameTree", json!({}));
-    let (mut nodes, mut lines, mut wrong) = (0, 0, Vec::new());
+    let (mut nodes, mut lines, mut wrong, mut vast) = (0, 0, Vec::new(), 0);
     let trees = trees(&texts);
     for (at, text) in texts.iter().enumerate() {
         let page = tree::read(&trees[at]).unwrap();
+        // Chromium reads a hundred parts for a name and leaves out the rest. The quotes of a q are
+        // four more.
+        let named = "heading link cell rowheader columnheader term button summary table";
+        let long = |(at, node): (usize, &tree::Node)| {
+            let quotes = page.nodes[at..node.end].iter().filter(|one| one.tag == "q");
+            let parts = node.end - at + 4 * quotes.count();
+            named.split(' ').any(|role| role == node.role) && parts > 100
+        };
+        if page.nodes.iter().enumerate().any(long) {
+            vast += 1;
+            continue;
+        }
         let mut own = Lines::default();
         ours(&page, page.find("body").unwrap(), 0, &mut own);
         // What a closed part holds comes once a person opens it, and the judge has it at once.
@@ -993,10 +1110,26 @@ fn chromium_gives_the_same_tree() {
         let placing = all
             .iter()
             .any(|node| node["role"]["value"] == "LayoutTableCell");
+        // And it drops a space that stands alone between two elements, if one of them has a
+        // drawing or an amount and no text. The name of the part around them keeps ours.
+        let gap = |text: &str| !text.is_empty() && text.trim().is_empty();
+        let mut between = html.split('>').filter_map(|text| text.split_once('<'));
+        let gaps = (html.contains("<svg") || html.contains("<progress"))
+            && between.any(|(text, _)| gap(&text.replace("&#13;", " ")));
         let cells = |lines: Vec<String>| -> Vec<String> {
-            let cell = |line: String| match placing {
-                true => (line.replacen("rowheader", "cell", 1)).replacen("columnheader", "cell", 1),
-                false => line,
+            let cell = |line: String| {
+                let line = match placing {
+                    true => {
+                        line.replacen("rowheader", "cell", 1)
+                            .replacen("columnheader", "cell", 1)
+                    }
+                    false => line,
+                };
+                let text = line.trim_start();
+                match gaps {
+                    true => line[..line.len() - text.len()].to_owned() + &text.replace(' ', ""),
+                    false => line,
+                }
             };
             lines.into_iter().map(cell).collect()
         };
@@ -1026,9 +1159,9 @@ fn chromium_gives_the_same_tree() {
         }
     }
     println!(
-        "{} · {} pages, {nodes} nodes, {lines} lines, {} differences",
+        "{} · {} pages, {nodes} nodes, {lines} lines, {} differences, {vast} pages with a name of more than 100 parts left out",
         browser.version(),
-        texts.len(),
+        texts.len() - vast,
         wrong.len()
     );
     assert!(
@@ -1050,6 +1183,9 @@ fn printed(app: &project::Checked) -> String {
     String::from_utf8(out.stdout).unwrap()
 }
 
+/// A text, and what takes no list.
+const NO_LIST: [&str; 7] = ["", "br", "hr", "progress", "path", "circle", "rect"];
+
 /// The judged program is the shipped one. Without its marks each page is, byte for byte, what
 /// the program writes, and the program has no mark. The random pages have every element.
 #[test]
@@ -1061,8 +1197,7 @@ fn the_judge_reads_the_page_that_the_program_writes() {
         assert_eq!(unmarked(&text), written);
         let page = tree::read(&parts).unwrap();
         // Every element that takes a list says where it was built.
-        let placed =
-            |node: &tree::Node| node.place.is_some() || ["", "br", "hr"].contains(&node.tag);
+        let placed = |node: &tree::Node| node.place.is_some() || NO_LIST.contains(&node.tag);
         let body = page.find("body").unwrap();
         assert!(page.nodes[body..].iter().all(placed), "{text}");
         seen.extend(page.nodes.iter().map(|node| node.tag.to_owned()));
@@ -1113,6 +1248,7 @@ fn the_judge_reads_the_page_that_the_program_writes() {
         "InRows(Around(WithLinks(NoBox), NoForm))",
         "InRow(Around(WithLinks(NoBox), NoForm))",
         "Inside(FlowContent, NoCaption, Around(WithLinks(InBox), NoForm))",
+        "InDrawing",
         "InDetails",
     ];
     for (name, _) in every
@@ -1123,6 +1259,8 @@ fn the_judge_reads_the_page_that_the_program_writes() {
         let tag = match name {
             "popover" => "div",
             "close" => "button",
+            "group" => "section",
+            "shape" => "path",
             name => name,
         };
         assert!(seen.contains(tag), "{name}");
@@ -1217,7 +1355,7 @@ nest n =
 fn a_chain_that_a_browser_cuts_is_refused() {
     let texts = trees(&pages(DEEP, &["fits".into(), "cut".into()]));
     let said = |text| {
-        rules::judge(&tree::read(text).unwrap(), None)
+        rules::judge(&tree::read(text).unwrap(), None, None)
             .into_iter()
             .map(|one| one.message)
             .collect::<Vec<_>>()
@@ -1250,7 +1388,7 @@ rows n =
         let once = |_| {
             let start = std::time::Instant::now();
             let page = tree::read(&trees[at]).unwrap();
-            assert!(rules::judge(&page, None).is_empty());
+            assert!(rules::judge(&page, None, None).is_empty());
             start.elapsed().as_secs_f64()
         };
         let judged = (0..5).map(once).reduce(f64::min).unwrap();
@@ -1285,6 +1423,15 @@ fn words_of_two_parts_are_joined_as_in_a_browser() {
         (
             "<q>x</q><button type=\"button\" popovertarget=\"a\">y</button>z",
             "“x” y z",
+        ),
+        // Such a group takes no name from what is in it.
+        (
+            "x<section role=\"group\"><nav aria-label=\"N\">c</nav></section>",
+            "x",
+        ),
+        (
+            "x<section role=\"group\" aria-label=\"N\">c</section>",
+            "x N",
         ),
         // The part between them has no words, and stands in the same run as the second.
         ("<footer>N</footer><em></em>y", "Ny"),

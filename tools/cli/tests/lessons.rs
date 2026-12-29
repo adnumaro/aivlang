@@ -86,6 +86,17 @@ fn lessons_and_discovery_use_the_checked_program() {
     projects::modules(&own, &grants.replace("aiv/dict", "aiv/html"));
     fs::write(own.join("src/main.aivl"), program).unwrap();
     assert!(kit(&own, &["check"]).starts_with("OK · 1 module · 3 functions"));
+    // The icon of this one stands in a page, and its rule in the stylesheet.
+    let design = kit(root, &["teach", "--design"]);
+    let line = |start: &str| design.lines().find(|line| line.starts_with(start)).unwrap();
+    let own = root.join("icon");
+    fs::create_dir_all(own.join("src")).unwrap();
+    fs::create_dir_all(own.join("static")).unwrap();
+    projects::modules(&own, &grants.replace("aiv/dict", "aiv/html"));
+    let page = "main = page |> html.render\npage = Html(lang: \"en\", title: \"T\", head: html.stylesheet(\"/site.css\"), before: [], main: [html.h1(\"A\"), html.p(icon)], after: [])\n";
+    fs::write(own.join("src/main.aivl"), format!("{page}{}\n", line("icon ="))).unwrap();
+    fs::write(own.join("static/site.css"), line(".icon")).unwrap();
+    assert!(kit(&own, &["check"]).starts_with("OK · 1 module · 3 functions"));
     // And this one is a whole site, with the command that fills its contract.
     let pages = kit(root, &["teach", "--pages"]);
     let line = |start: &str| pages.lines().find(|line| line.starts_with(start)).unwrap();
@@ -152,8 +163,8 @@ fn lessons_and_discovery_use_the_checked_program() {
     assert!(judged.contains(" · 22 cases · "), "{judged}");
     // They stand as the Kit writes them.
     assert!(!kit(desk.path(), &["build"]).contains("Corrected"));
-    // Every function of the module is in one of the three lessons.
-    let html = format!("{html}{acts}{cases}");
+    // Every function of the module is in one of the four lessons.
+    let html = format!("{html}{design}{acts}{cases}");
     let context: serde_json::Value = serde_json::from_str(&kit(&own, &["context", "main", "--json"])).unwrap();
     for name in context["available"].as_object().unwrap().keys().filter_map(|name| name.strip_prefix("aiv/html.")) {
         assert!(html.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').any(|word| word == name), "{name}");

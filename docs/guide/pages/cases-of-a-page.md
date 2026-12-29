@@ -64,7 +64,7 @@ Three words mean more in a case than in the tree. `text free` stands for these w
 
 What a [`details`, a menu or a dialog](menus-and-dialogs.md) holds has its lines too, as if somebody had opened it. A menu is a `group` with the words of its button, and a dialog is a `dialog` with them, as in `dialog Finish Boat`. Both stand after the button. A line with `no` looks into them too, so `no text done` fails if a closed menu has that word.
 
-The lines of one part are heard in the order in which they stand, and others can stand between them. A line with `no` holds for the whole part, wherever it stands. What a part is, such as `wrong` or `value 3`, has no place in that order. If the order of two things does not matter, write two cases.
+The lines of one part are heard in the order in which they stand, and others can stand between them. A line with `no` holds for the whole part, wherever it stands. What a part is, such as `wrong`, `current`, `disabled` or `value 3`, has no place in that order. If the order of two things does not matter, write two cases.
 
 ## A case that fails
 

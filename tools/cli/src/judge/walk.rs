@@ -539,6 +539,8 @@ struct Walk {
     found: Vec<Defect>,
     known: BTreeMap<(&'static str, String), usize>,
     judged: HashSet<String>,
+    /// What the stylesheets of the project have a rule for.
+    looks: Option<crate::pages::Looks>,
     /// The acts that some page offers, as the hidden value of a form names them.
     offered: BTreeSet<String>,
     /// Kinds of pages that somebody got, and those whose view failed.
@@ -614,14 +616,19 @@ impl Walk {
     /// another website is none back into this one, and the button to sign out is none either.
     fn dead_end(&mut self, plan: &Plan, page: &Page, answer: &Answer, person: &str) {
         let own = |to: &str| to.split('#').next() == Some(&*answer.address);
-        let leads = |node: &tree::Node| match node.tag {
-            "form" => node.get("action") != Some("/aiv/session/end"),
+        // The form of a button that nobody can press now asks nothing.
+        let asks = |at: usize| {
+            let named = |at: usize| page.nodes[at].get("name").is_some();
+            page.nodes[at].get("action").is_some() || page.inside(at).any(named)
+        };
+        let leads = |(at, node): (usize, &tree::Node)| match node.tag {
+            "form" => node.get("action") != Some("/aiv/session/end") && asks(at),
             "a" => node
                 .get("href")
                 .is_some_and(|to| to.starts_with('/') && !own(to)),
             _ => false,
         };
-        if plan.site.pages.len() < 2 || page.nodes.iter().any(leads) {
+        if plan.site.pages.len() < 2 || page.nodes.iter().enumerate().any(leads) {
             return;
         }
         let mut others = plan.site.pages.iter().filter(|page| page.plain());
@@ -950,7 +957,7 @@ impl<'a> Tour<'a> {
 fn read<'a>(walk: &mut Walk, site: &Site, answer: &'a Answer) -> Result<Page<'a>, Diagnostic> {
     let page = tree::read(&answer.text).ok_or_else(|| super::unread(&answer.address))?;
     if walk.judged.insert(answer.text.clone()) {
-        for finding in rules::judge(&page, Some(site)) {
+        for finding in rules::judge(&page, Some(site), walk.looks.as_ref()) {
             let place = finding
                 .place
                 .map(|(module, offset)| (module.to_owned(), offset));
@@ -1216,7 +1223,10 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     } else {
         &["full"]
     };
-    let mut walk = Walk::default();
+    let mut walk = Walk {
+        looks: app.statics.as_ref().map(crate::pages::Files::looks),
+        ..Walk::default()
+    };
     for line in many.text.lines() {
         let [kind, name, of, field, wanted, limit, most] = line.split('\t').collect::<Vec<_>>()[..] else { continue };
         let place = plan.places.get(&format!("{of}.main")).cloned();

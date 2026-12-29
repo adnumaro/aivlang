@@ -84,8 +84,9 @@ fn the_example_is_walked_through_without_a_finding() {
     let dir = projects::example("pages");
     let (good, text) = asked(dir.path(), &["walk"]);
     assert!(good, "{text}");
-    // The search is sent empty, with a word of its results and with one that nothing has.
-    assert_eq!(text, "OK · 7 pages of 5 kinds\n");
+    // The search is sent empty, with a word of its results and with one that nothing has, and it
+    // has two links with words of their own.
+    assert_eq!(text, "OK · 9 pages of 5 kinds\n");
 }
 
 /// What one page alone cannot show, each once.
@@ -381,6 +382,12 @@ fn the_host_says_who_gets_a_form_in_the_walk_too() {
     let found = findings(&report);
     // The menu of the list still has the other act.
     assert!(found.len() == 1 && found.iter().all(|(code, says)| code == "Y018" && says.contains(" for a record that /desk/r0") && says.contains("offers the owner Change ")), "{report:#}");
+
+    // A button that nobody can press offers nothing.
+    write(&[("\"Finish it\")", "[html.disabled(True), html.text(\"Finish it\")])")]);
+    let report = walked(root, &[]);
+    let found = findings(&report);
+    assert!(found.len() == 1 && found[0].0 == "Y016" && found[0].1.starts_with("No page offers Finish to anybody"), "{report:#}");
 }
 
 /// A record comes after the one in which it lies, and everybody walks who has other rights than
