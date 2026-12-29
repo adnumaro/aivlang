@@ -40,7 +40,7 @@ fn every_copy_in_a_desk_is_told_to_whom_it_goes() {
 
 #[test]
 fn every_copy_in_a_blog_is_told_to_whom_it_goes() {
-    assert_eq!(swept(projects::example("blog").path(), 1), "176 of 176 copies tried, 3 that somebody can notice");
+    assert_eq!(swept(projects::example("blog").path(), 1), "181 of 181 copies tried, 3 that somebody can notice");
 }
 
 #[test]
@@ -52,7 +52,7 @@ fn copies_among_sixteen_fields_are_told_to_whom_they_go() {
 /// tells people what they have done with their own field.
 #[test]
 fn the_check_finds_a_comparison_that_is_wrong() {
-    let first = ("{Answers ++ Replaced ++ Learns, ", "{Answers ++ Replaced ++ lists:sublist(Learns, 1), ");
+    let first = ("{Answers ++ Replaced ++ Learns ++ ", "{Answers ++ Replaced ++ lists:sublist(Learns, 1) ++ ");
     let (wrong, _) = sweep(desk().path(), 5, &[first]);
     assert!(!wrong.is_empty() && wrong.iter().all(|text| text.contains("MISSED: ")), "{wrong:#?}");
     let own = ("Mine = [Which || Knows, ", "Mine = [Which || Knows, false, ");

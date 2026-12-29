@@ -2010,7 +2010,7 @@ A control with choices goes through the reader of the forms and the same functio
 | Program | Copies | That somebody can notice | Named with everybody who can |
 |---|---|---|---|
 | `examples/desk` | 96 | 34 | 34 |
-| `examples/blog` | 176 | 3 | 3 |
+| `examples/blog` | 181 | 3 | 3 |
 | Tasks with 16 fields, every thirteenth of 1,728 copies | 132 | 51 | 51 |
 
 Where nobody could notice the copy, the walk said nothing. A comparison that names only the first reader fails this check, and so does one that tells people what they did with their own field.
