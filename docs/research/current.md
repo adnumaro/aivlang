@@ -1,8 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.48 · 28 December 2026**
+**0.3.0-dev.49 · 28 December 2026**
 
-**New in this build** · A service has [random keys of its own](../guide/pages/storage-keys-and-audit.md#the-key), and each value is encrypted with a key that only this value has. Another key of the operator touches one row, and `aivk migrate --leaked` gives every record other keys after a leak. A namespace that an earlier version deployed does not open any more, and no command brings its records over.
+**New in this build** · With the people in the database, [a person is a random number in the tables](../guide/pages/access-and-roles.md#people-in-the-database) and has a key of their own. The form of each kind of record says [whom a record is about](../guide/pages/access-and-roles.md) in `about.whom`, and what is about a person is encrypted with the key of that person. Whoever signs the forms reads what an erasure would take and what stays. No command erases anybody yet. `session_minutes` says how long a browser stays signed in. A namespace that an earlier version deployed does not open any more, and no command brings its records over.
 
 The number of a version [counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version). So nobody [learns from it](escapes.md#what-a-number-and-a-refusal-tell) that something hidden has changed, and a hidden change is in nobody's way.
 
