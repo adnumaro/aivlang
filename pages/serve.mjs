@@ -10,7 +10,7 @@ const base = fileURLToPath(new URL(process.argv.includes('--preview') ? 'build/p
 const sums = readFileSync(join(base, 'SHA256SUMS'), 'utf8').trimEnd().split('\n')
 const files = new Map([...sums.map(line => line.slice(66)), 'SHA256SUMS'].map(name =>
   ['/aivlang/' + name, readFileSync(join(base, name))]))
-const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.csv': 'text/csv' }
+const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.csv': 'text/csv', '.svg': 'image/svg+xml' }
 const server = createServer((req, res) => {
   const path = req.url.split('?')[0]
   const file = path === '/aivlang/' ? path + 'index.html' : path

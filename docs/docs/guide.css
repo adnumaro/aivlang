@@ -125,3 +125,19 @@ td:first-child { min-width: 128px }
   .result pre { padding: 0 }
 }
 @media print { #menu, .copy, .near { display: none } .frame { display: block } }
+
+/* Apply the site palette to the published guide only. */
+:root {
+  --ink: var(--aiv-ink); --green: var(--aiv-link); --rust: var(--aiv-link);
+  --muted: var(--aiv-muted); --paper: var(--aiv-paper); --line: var(--aiv-line);
+  --mint: var(--aiv-soft); --deep: var(--aiv-ink);
+}
+:focus-visible { outline-color: var(--aiv-accent) }
+.filter input, .ready #menu-open { border-color: var(--muted) }
+#menu nav { scrollbar-color: var(--muted) transparent }
+#menu li a, main .intro { color: var(--aiv-text) }
+blockquote { border-color: var(--aiv-accent); color: var(--rust) }
+code { background: var(--mint) }
+.example { color: var(--paper) }
+.result { background: var(--aiv-result) }
+.file, .copy, .types i { color: var(--line) }

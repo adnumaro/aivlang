@@ -4,14 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Contracts · Aiv</title>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/svg+xml" sizes="any" href="../aiv-sloth.svg">
 <style>
-:root { --aiv-site-height: 77px }
+:root {
+  --aiv-site-height: 77px;
+  --aiv-ink: #1a1a1a;
+  --aiv-text: #473e39;
+  --aiv-muted: #655953;
+  --aiv-link: #984122;
+  --aiv-accent: #c16b49;
+  --aiv-soft: #f8efe1;
+  --aiv-paper: #fcf9f7;
+  --aiv-line: #e3d9d2;
+  --aiv-result: #302b28;
+}
 /* The offline documents style all nav elements, including the book's sidebar. */
 .aiv-site-header, .aiv-site-nav, .aiv-site-nav > a { all: revert; box-sizing: border-box }
 .aiv-site-header {
   display: block; position: sticky; top: 0; z-index: 8; height: var(--aiv-site-height);
-  border-bottom: 1px solid #d3dcd4; background: #fcfbf7;
+  border-bottom: 1px solid var(--aiv-line); background: var(--aiv-paper);
   font: 560 15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 .aiv-site-nav {
@@ -20,29 +31,29 @@
 }
 .aiv-site-nav > a {
   display: inline-flex; align-items: center; gap: .42em; min-height: 44px;
-  color: #35534b; font: inherit; white-space: nowrap; text-decoration: none; text-underline-offset: 4px;
+  color: var(--aiv-text); font: inherit; white-space: nowrap; text-decoration: none; text-underline-offset: 4px;
 }
-.aiv-site-nav > .aiv-site-brand {
-  color: #006554; font: italic bold 43px/1 Georgia, "Times New Roman", serif;
-  letter-spacing: -.075em; margin-right: 1.6vw;
-}
+.aiv-site-nav > .aiv-site-brand { margin-right: 1.6vw }
+.aiv-site-brand > svg { display: block; width: 96px; height: auto }
 .aiv-site-nav > .aiv-site-github { margin-left: auto }
 .aiv-site-nav > a[aria-current] {
-  color: #006554; background: transparent; box-shadow: none;
+  color: var(--aiv-link); background: transparent; box-shadow: none;
   text-decoration: underline 2px; text-underline-offset: 7px;
 }
-.aiv-site-nav > a:hover { background: transparent; color: #006554 }
+.aiv-site-nav > a:hover { background: transparent; color: var(--aiv-link) }
 .aiv-site-nav > a:not(.aiv-site-brand):hover { text-decoration: underline }
-.aiv-site-nav > a:focus-visible { outline: 3px solid #bf4a1f; outline-offset: 2px; border-radius: 2px }
+.aiv-site-nav > a:focus-visible { outline: 3px solid var(--aiv-accent); outline-offset: 2px; border-radius: 2px }
 @media (max-width: 760px) {
   :root { --aiv-site-height: 65px }
   .aiv-site-nav { width: calc(100% - 40px); gap: 20px }
-  .aiv-site-nav > .aiv-site-brand { font-size: 37px; margin-right: auto }
+  .aiv-site-nav > .aiv-site-brand { margin-right: auto }
+  .aiv-site-brand > svg { width: 80px }
   .aiv-site-nav > .aiv-site-github { margin-left: 0 }
 }
-@media (max-width: 400px) {
+@media (max-width: 460px) {
   .aiv-site-nav { width: calc(100% - 30px); gap: 14px; font-size: 14px }
-  .aiv-site-nav > .aiv-site-brand { font-size: 32px }
+}
+@media (max-width: 400px) {
   .aiv-site-nav > .aiv-site-github { display: none }
 }
 @media print {
@@ -57,7 +68,109 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="aiv-site-header">
   <nav class="aiv-site-nav" aria-label="Main">
-    <a class="aiv-site-brand" href="../index.html" aria-label="Aiv home">Aiv</a>
+    <a class="aiv-site-brand" href="../index.html" aria-label="Aiv home"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="96" height="54" viewBox="627 147 1024 576" aria-hidden="true">
+  <defs>
+    <path id="aiv-integrated-chevron" d="M0 0 H105 L326 166 105 332 H0 V284 L165 166 0 48 Z"/>
+    <clipPath id="aiv-integrated-perch-clearance">
+      <path transform="translate(-12 -9)" d="M0 0 H379 V500 L411.5 516.5 C377.6 546 368 595 387 621 L410 585 H600 V930 H0 Z"/>
+    </clipPath>
+  </defs>
+  <g id="aiv-integrated-wordmark" fill="#1A1A1A">
+    <path id="aiv-integrated-a" fill-rule="evenodd" d="
+      M923 382.5 V357 H1026 V689 H923 V663.5
+      C895.5 685.3 862.5 697 825 697
+      C730 697 653 619 653 523
+      C653 427 730 349 825 349
+      C862.5 349 895.5 360.7 923 382.5 Z
+      M914 523 A80 80 0 1 1 754 523 A80 80 0 1 1 914 523 Z"/>
+    <rect id="aiv-integrated-i" x="1054" y="357" width="103" height="332"/>
+    <circle id="aiv-integrated-dot" cx="1105.5" cy="278" r="59" fill="#C16B49"/>
+  </g>
+  <g id="aiv-integrated-final-symbol" transform="translate(1043 -54)">
+    <g id="aiv-integrated-perch" fill="#1A1A1A" clip-path="url(#aiv-integrated-perch-clearance)">
+      <use xlink:href="#aiv-integrated-chevron" transform="translate(142 411)"/>
+    </g>
+    <g id="aiv-integrated-sloth" transform="translate(-12 -9)">
+      <path id="aiv-integrated-coat" fill="#C16B49" d="
+        M186.3 398.7
+        C175.8 358.5 179.1 321.6 207.8 284.3
+        C230 255.5 263 240.6 294 240.6
+        C335 240.6 375.7 262 401 294.9
+        C513 311.5 593.3 398.7 593.3 502
+        C593.3 569.1 552.4 624.5 504.6 624.5
+        C484.1 624.5 478.9 610.8 464 610.8
+        C446.9 610.8 427.4 630.3 408.7 630.3
+        C391.2 630.3 382.1 620.7 382.1 604.6
+        C382.1 551.1 424 503.4 474.4 503.4
+        C496.6 503.4 520.7 513.3 535 525.4
+        C516.4 495.4 471.9 481.6 434.4 499
+        C451.5 475.9 460.1 453.8 461.3 432.3
+        C442.6 481.8 401.4 523.7 352.4 523.7
+        C298.5 523.7 273.8 474.5 224.9 459.1
+        C198 450.6 164 455.1 164 425.5
+        C164 412 173.7 402.3 186.3 398.7 Z"/>
+      <g id="aiv-integrated-claws" fill="#F8EFE1">
+        <path d="M188.2 320.3
+          C181.1 300.8 199.3 281.1 215.7 283.4
+          C229.7 285.4 241.5 298.3 241.5 310.5
+          C241.5 316.2 238.3 317.8 234 314.4
+          C218.3 301.6 197.5 304.6 188.2 320.3 Z"/>
+        <path d="M208.4 283.4
+          C215.3 258.8 232.6 246.8 252.5 254.1
+          C265.1 258.7 274.8 277 270.6 290.7
+          C269 295.6 265.4 295.3 262.5 291.3
+          C250.1 274.2 222.1 267.4 208.4 283.4 Z"/>
+        <path d="M247.7 253
+          C259.6 235.7 279.8 230.2 292.8 240.7
+          C305.1 250.6 308.2 266.5 302.6 276.2
+          C300.4 280 296.8 280 295 275.7
+          C287.6 258.3 266.7 246.5 247.7 253 Z"/>
+      </g>
+      <g id="aiv-integrated-face">
+        <path id="aiv-integrated-face-patch" fill="#F8EFE1" d="
+          M210.3 405.1
+          C195.6 370.3 217 337.1 246.3 325.6
+          C270.8 316 279.6 330.3 298.8 312.2
+          C327.5 285.2 373.6 293.9 396.9 332
+          C404.9 345.1 405.3 363.2 400 376.4
+          C389.4 402.3 359.2 425.4 326 431.1
+          C289.3 419.5 246.2 408.7 210.3 405.1 Z"/>
+        <g id="aiv-integrated-mask" fill="#1A1A1A">
+          <path d="M207.6 396.6
+            C218.1 374.1 241.1 353.8 257.9 353.8
+            C270.3 353.8 277.6 362.4 275.3 376.5
+            C272.6 393.5 254.5 395.2 244.1 409.7
+            Q224.7 406.5 210.3 405.1
+            Q208.6 400.9 207.6 396.6 Z"/>
+          <path d="M396.9 332
+            C374.6 320.6 326.7 314.6 322.2 338.1
+            C319.3 353.6 333.9 364.2 353.1 362.9
+            C373.2 361.5 388.5 366.6 400 376.4
+            C405.3 363.2 404.9 345.1 396.9 332 Z"/>
+          <path id="aiv-integrated-nose" d="M287.4 376.8
+            C285.2 365.3 306.2 354.6 317.6 359.2
+            C328.9 363.8 323.3 379.2 310.1 383.4
+            C301.1 386.3 288.8 384.2 287.4 376.8 Z"/>
+          <path id="aiv-integrated-smile" d="M283.3 399.6
+            C280.8 397.8 283 393.8 286 395.1
+            C296 399.9 307.9 398.5 318.3 394.7
+            C321.2 393.7 320.1 397.3 318.4 399.1
+            C312.7 405.4 292.8 407.2 283.3 399.6 Z"/>
+        </g>
+        <g id="aiv-integrated-eyes" transform="translate(250 378) rotate(-18.6)">
+          <g fill="#F8EFE1">
+            <path d="M-11.9 -0.5 Q-12 -1.6 -10.9 -1.8 Q0 -3.8 10.9 -1.8 Q12 -1.6 11.9 -0.5 C10.4 12.5 -10.4 12.5 -11.9 -0.5 Z"/>
+            <path transform="translate(106.6 0)" d="M-11.9 -0.5 Q-12 -1.6 -10.9 -1.8 Q0 -3.8 10.9 -1.8 Q12 -1.6 11.9 -0.5 C10.4 12.5 -10.4 12.5 -11.9 -0.5 Z"/>
+          </g>
+          <g fill="#1A1A1A">
+            <circle cx="1.3" cy="0.2" r="6.6"/>
+            <circle cx="107.9" cy="0.2" r="6.6"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg></a>
     <a href="../index.html">Home</a>
     <a href="introduction.html" aria-current="page">Docs</a>
     <a href="../research.html">Research</a>

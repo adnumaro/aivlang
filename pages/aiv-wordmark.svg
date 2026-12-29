@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="896" height="512" viewBox="634 202 896 512" role="img" aria-labelledby="aiv-wordmark-title aiv-wordmark-description">
+  <title id="aiv-wordmark-title">Aiv — Wordmark</title>
+  <desc id="aiv-wordmark-description">The Aiv wordmark. A lowercase a and i followed by a greater-than sign.</desc>
+  <defs>
+    <path id="aiv-wordmark-chevron" d="M0 0 H105 L326 166 105 332 H0 V284 L165 166 0 48 Z"/>
+  </defs>
+  <g id="aiv-wordmark-wordmark" fill="#1A1A1A">
+    <path id="aiv-wordmark-a" fill-rule="evenodd" d="
+      M923 382.5 V357 H1026 V689 H923 V663.5
+      C895.5 685.3 862.5 697 825 697
+      C730 697 653 619 653 523
+      C653 427 730 349 825 349
+      C862.5 349 895.5 360.7 923 382.5 Z
+      M914 523 A80 80 0 1 1 754 523 A80 80 0 1 1 914 523 Z"/>
+    <rect id="aiv-wordmark-i" x="1054" y="357" width="103" height="332"/>
+    <circle id="aiv-wordmark-dot" cx="1105.5" cy="278" r="59" fill="#C16B49"/>
+    <use id="aiv-wordmark-greater-than" xlink:href="#aiv-wordmark-chevron" x="1185" y="357"/>
+  </g>
+</svg>
