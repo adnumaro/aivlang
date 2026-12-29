@@ -1,0 +1,21 @@
+tools/cli/tests/people_postgres/service.rs
+  s_1efe148ed4d180::t_ea5c9a74e83c1f 64-66,68
+tools/cli/tests/people_postgres/pages.rs
+  s_1efe148ed4d180::t_ffb5589404ad97 120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f4a3c0e26f4c47b046b1ad8d2c945176e8e24afa",
+  "prompts": {},
+  "sessions": {
+    "s_1efe148ed4d180": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c733ff32-02cd-4ec7-ad12-05370bd3f0fe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
