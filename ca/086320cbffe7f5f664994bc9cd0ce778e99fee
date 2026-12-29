@@ -1,0 +1,24 @@
+tools/cli/src/judge/rules.rs
+  s_1efe148ed4d180::t_eba753e1302813 409-410,413-423,448-460
+tools/cli/src/judge/tests.rs
+  s_1efe148ed4d180::t_6ca10657df0e0c 749,769
+  s_1efe148ed4d180::t_b385a0749e1961 925-935,943-948
+  s_1efe148ed4d180::t_895c9bcd78aaba 299,301,338,384-385,522,534,536-537
+  s_1efe148ed4d180::t_a10da4b7fb196b 949
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ca086320cbffe7f5f664994bc9cd0ce778e99fee",
+  "prompts": {},
+  "sessions": {
+    "s_1efe148ed4d180": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c733ff32-02cd-4ec7-ad12-05370bd3f0fe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
