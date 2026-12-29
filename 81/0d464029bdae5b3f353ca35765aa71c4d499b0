@@ -1,0 +1,23 @@
+pages/browser-check.js
+  s_4ac54d2fd87c27::t_2593decc7aca59 142
+pages/build.mjs
+  s_4ac54d2fd87c27::t_2593decc7aca59 146,149,204
+pages/README.md
+  s_4ac54d2fd87c27::t_2593decc7aca59 46,99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "810d464029bdae5b3f353ca35765aa71c4d499b0",
+  "prompts": {},
+  "sessions": {
+    "s_4ac54d2fd87c27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f268a98-4ec6-4c81-a5bf-4f3b0388b9a8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
