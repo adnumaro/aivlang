@@ -106,6 +106,8 @@ The Kit goes on until nothing new comes up: no value of a field, no two alternat
 
 If the forms say that a field goes [when somebody is erased](access-and-roles.md#whom-a-record-is-about), there is also a record without it, whatever the rule says about that. So a page that shows it badly is a finding. For [who learns a field](#who-learns-a-field-that-they-may-not-read) that is no value, so nobody learns one from it.
 
+The service asks the rule about every later change of such a record. If the rule took a change of it before and takes none after that, nobody can change it any more. The walk says so in a line that begins with `After an erasure`, and with `--json` in `after_erasure`. That is no finding, because no page shows it.
+
 With several kinds, a record comes after the one in which it lies. Most of them lie in the record that an operator starts or in one that everybody may see, and one lies in a record of somebody else. In a list nobody has more records of their own than the service lets them create. If the walk found more different ones than all these people together may have, it says so in the line `Not shown`.
 
 The view asks for these records as it asks in the service. Which record a person gets, which of its fields and which forms comes from the same functions that serve them. There is one exception, and the last line says it: the walk itself divides a list into pages. No database runs and no address is opened. A clock stands still, so the same program gives the same answer.
@@ -209,6 +211,27 @@ OK · 0 pages · 13 records
 
 This is a help and no protection. The service does what the program says, whatever the walk tells about it. And [no line proves nothing](#what-it-does-not-reach).
 
+### What an erasure leaves
+
+The forms say [whom each field is about](access-and-roles.md#whom-a-record-is-about), and what is about somebody goes [when they are erased](erasing-a-person.md). An act can write the same into another field, which is about nobody or about somebody else. Then the copy stays. The walk of the shop says that too:
+
+```run
+rm order/build/.told
+aivk walk order
+```
+
+```output
+...
+Y043 · An erasure leaves lines of a cart, which is about its owner: order.place writes it into lines and total of an order.
+  With lines [(count: 1, product: "r001")]: total 1. With [(count: 1, product: "r002")]: total 2
+  Is this intended? If it is, do nothing. If not, leave lines out of what order.place writes into lines and total. Whoever signs the contracts hears of it too.
+...
+```
+
+An order is about nobody, so it stays in the books of the shop. If that is not meant, leave the field out of what the act writes, or say in the form of access that the copy is about the same person. With `about.whom=owner` an order goes with whoever ordered, and the walk says nothing, because only its owner sees a cart. If a cart is shared, somebody else can order from it, and the sentence is there again.
+
+The walk looks at the same runs for this. It also types two words into each input of an operation, one after the other. If the operation stores them in a field about a person and in another one too, the sentence says `what somebody types as`. Here it does not matter who may read the field, so a copy of what everybody may read counts as well. A copy that only says yes or no, as whether there is a phone, gets no line.
+
 ### It stands in the contracts
 
 In Aiv a form says who reads a field, and a person confirms each change of it. A program that hands a field on does the same by another way. So the walk also writes a form, with a line for each way:
@@ -219,10 +242,10 @@ aivk form learns/task --project other
 
 ```output
 notes.task.main=editors (one yes or no), members (one yes or no)
-learns/task says who learns a field of task that they may not read, and aivk walk writes it. If it has no line, that proves nothing.
+learns/task says who learns a field of task that they may not read, and which field keeps a copy after an erasure. aivk walk writes it. If it has no line, that proves nothing.
 ```
 
-The line has the field, what hands it on and who learns it. That is `page.One` for a page, `act.Change` for an act that a form or a button asks for, and the name of the function for an operation or a rule, as `order.place` and `task.main`. Who learns it has a role, is everybody, or is another site by its address. If one place in the source leads to more than one site, the line says `several sites`, and it stays the same if one more comes. Nobody fills this form. If the program tells nobody anything, there is none.
+The line has the field, what hands it on and who learns it. That is `page.One` for a page, `act.Change` for an act that a form or a button asks for, and the name of the function for an operation or a rule, as `order.place` and `task.main`. Who learns it has a role, is everybody, or is another site by its address. If one place in the source leads to more than one site, the line says `several sites`, and it stays the same if one more comes. A copy that [an erasure leaves](#what-an-erasure-leaves) stands there as `order.total after an erasure`. Nobody fills this form. If the program tells nobody anything, there is none.
 
 Another text on a button, another place in the source or another example changes no line. If somebody else learns the field, if they learn the value and no longer one yes or no, or if something else hands it on, a line changes. The program still passes `aivk check`, `aivk build` and `aivk walk`. But whoever [signs the forms](access-and-roles.md#signing-the-rules) signs this one too, and a service [waits for `aivk grants`](deployment.md#changing-the-program) after a change of it.
 
@@ -274,7 +297,7 @@ With `--json`, the field `complete` says whether everything was shown, and `chan
 
 ## What it finds
 
-The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), and eleven codes for what needs more than one page, a person or two stores. It fails for each of them but `Y040` and `Y041`:
+The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), and twelve codes for what needs more than one page, a person or two stores. It fails for each of them but `Y040`, `Y041` and `Y043`:
 
 | Code | What is wrong |
 |---|---|
@@ -289,6 +312,7 @@ The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), an
 | [`Y040`](diagnostics.md#y040) | Another site learns a field as soon as somebody opens the page |
 | [`Y041`](diagnostics.md#y041) | Somebody learns a field that they may not read |
 | [`Y042`](diagnostics.md#y042) | The service itself gave somebody such a field, or let them replace it |
+| [`Y043`](diagnostics.md#y043) | An act copies a field about somebody into one that an erasure leaves |
 
 ## What it does not reach
 

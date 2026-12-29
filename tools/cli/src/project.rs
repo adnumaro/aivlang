@@ -1590,6 +1590,7 @@ fn check_once(
         kinds,
         pages,
         acts,
+        people,
         entry,
         mut modules,
         transitions,
@@ -1624,6 +1625,7 @@ fn check_once(
             app.dispatch.is_some(),
         )?;
         let distributed = web.as_ref().is_some_and(|web| !web.shards.is_empty());
+        let backups = postgres.as_ref().and_then(|own| own.backup_days);
         app.storage = crate::database::storage(&app.mode, encryption, postgres, distributed)?;
         if let Some(web) = web {
             if app.dispatch.is_some() {
@@ -1635,7 +1637,8 @@ fn check_once(
             true => app.kinds.extend(crate::kinds::of_file(app)),
             false => {
                 let paged = pages.is_some();
-                (app.kinds, app.rows) = crate::kinds::check(app, &kinds, paged).map(|(all, rows)| (all, Some(rows)))?;
+                let days = people.clone().unwrap_or_default().erase_days;
+                (app.kinds, app.rows) = crate::kinds::check(app, &kinds, paged, (days, backups)).map(|(all, rows)| (all, Some(rows)))?;
             }
         }
         app.manifest_hash = runtime::shape_id(config);

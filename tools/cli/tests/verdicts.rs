@@ -246,7 +246,7 @@ fn no_command_accepts_a_tree_that_check_refuses() {
 #[test]
 fn an_option_that_could_go_round_the_comparison_is_known() {
     for (command, known) in [
-        ("audit", "active deep help json postgres"),
+        ("audit", "active deep erased help json postgres"),
         ("grants", "disable expect help history leave postgres"),
         ("inspect", "crypto help json samples web"),
         (

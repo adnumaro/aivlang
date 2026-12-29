@@ -328,12 +328,13 @@ pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
         policy.push_str(&format!("\n-define(AIV_PROJECTED, [{keys}]).\n"));
     }
     Ok(format!(
-        "{policy}\naiv_storage() -> {{\"{}\",<<\"{role}\">>}}.\n{}\n{}\n{}\n{}\n{}\n{}",
+        "{policy}\naiv_storage() -> {{\"{}\",<<\"{role}\">>}}.\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
         seal.key_env,
         aiv_postgres::CONNECT,
         aiv_postgres::QUERY,
         aiv_server::POSTGRES,
         aiv_server::PEOPLE,
+        aiv_server::ERASE,
         aiv_server::SEAL,
         aiv_server::MAINTENANCE
     ))
@@ -499,7 +500,13 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             let modes = if app.rows.is_some() {
                 let start = head.split_once("main(").expect("worker entry").0;
                 format!(
-                    "{start}{PAST}main([\"--people-check\",Name|People]) -> people_check(Name,People);\nmain([\"--people-kinds\",Name]) -> people_kinds(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\nmain([\"--people-name\",Name,Old,New]) -> people_renamed(Name,Old,New);\nmain([\"--people-start\",Name,Person,Kind,Key,Role]) -> people_start(Name,Person,Kind,Key,Role);\nmain([\"--people-list\",Name]) -> people_list(Name);\nmain([\"--people-told\",Name,Kinds]) -> people_corrected(Name,Kinds);\nmain([\"--people-answers\",Name]) -> seal_answers(Name);\n"
+                    "{start}{PAST}main([\"--people-check\",Name|People]) -> people_check(Name,People);\nmain([\"--people-kinds\",Name]) -> people_kinds(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\nmain([\"--people-name\",Name,Old,New]) -> people_renamed(Name,Old,New);\nmain([\"--people-start\",Name,Person,Kind,Key,Role]) -> people_start(Name,Person,Kind,Key,Role);\nmain([\"--people-list\",Name]) -> people_list(Name);\nmain([\"--people-told\",Name,Kinds]) -> people_corrected(Name,Kinds);\nmain([\"--people-answers\",Name,Expect]) -> seal_answers(Name,Expect);\n\
+                     main([\"--people-look\",Name,Whom,Days,Backups]) -> erase_look(Name,Whom,Days,Backups);\n\
+                     main([\"--people-close\",Name,Whom,Number,Days]) -> erase_close(Name,Whom,Number,Days);\n\
+                     main([\"--people-undo\",Name,Whom,Called,How]) -> erase_undo(Name,Whom,Called,How);\n\
+                     main([\"--people-there\",Name]) -> erase_there(Name);\n\
+                     main([\"--people-gone\",Name,Env]) -> erase_list(Name,Env);\n\
+                     main([\"--people-end\",Name,Mode]) -> erase_end(Name,Mode);\n"
                 )
             } else if app.gate.is_some() {
                 // A guarded program has neither a raw decision channel nor a file host.
@@ -630,7 +637,7 @@ pub(crate) fn walked(
                 ("people_receipt({postgres, Pool, {Schema, Seal}}, Request) ->", "people_receipt({postgres, {twice, _, _}, _}, _) -> none;"),
                 ("people_taken({postgres, Pool, {Schema, Seal}}, K, Label) ->", "people_taken({postgres, {twice, _, _}, _}, _, _) -> throw({aiv_rejected, <<\"taken\">>});"),
                 ("people_entity(Seal, K, Key) ->", "people_entity(#{twice := true}, K, Key) -> people_name(K, Key);"),
-                ("people_laid({postgres, Pool, {Schema, Seal}}, Self,", "people_laid({postgres, {twice, _, _}, {_, Seal}}, _, _, _, _, Next, _) -> {Seal, [{[], Next}], [], []};"),
+                ("people_laid({postgres, Pool, {Schema, Seal}}, Self,", "people_laid({postgres, {twice, _, _}, {_, Seal}}, _, _, _, _, Next, _) -> {Seal, [{[], Next}], []};"),
                 ("seal_frame(Seal, Position, #{<<\"value\">> := Value} = Command, [About, Fields]) when", "seal_frame(#{twice := true}, _, Bound, _) -> twice_frame(Bound);"),
                 ("people_call({postgres, Pool, {Schema, #{proof := Proof} = Seal}},", "people_call({postgres, {twice, World, _}, _}, _, K, _, _) -> twice_store(World, K);"),
             ] {

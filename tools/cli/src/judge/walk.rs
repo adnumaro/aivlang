@@ -1073,7 +1073,7 @@ pub(crate) fn sited(app: Checked) -> Checked {
 
 /// The program with its records, what it says about them, and where every walk of it starts.
 /// `check` says that the pages are for `aivk check`.
-fn started<'a>(app: &'a Checked, functions: &Functions, limit: usize, most: Option<u64>, check: bool) -> Result<(Program, [Answer; 2], Plan<'a>), Diagnostic> {
+fn started<'a>(app: &'a Checked, functions: &Functions, limit: usize, most: Option<u64>, check: bool) -> Result<(Program, [Answer; 3], Plan<'a>), Diagnostic> {
     let Some(site) = &app.pages else {
         return Err(Diagnostic::project(
             "Y010",
@@ -1100,6 +1100,7 @@ fn started<'a>(app: &'a Checked, functions: &Functions, limit: usize, most: Opti
     }
     let written = program.answer()?;
     let many = program.answer()?;
+    let stuck = program.answer()?;
     let mut starts: Vec<_> = site
         .pages
         .iter()
@@ -1121,7 +1122,7 @@ fn started<'a>(app: &'a Checked, functions: &Functions, limit: usize, most: Opti
             .collect(),
         limit,
     };
-    Ok((program, [records, many], plan))
+    Ok((program, [records, many, stuck], plan))
 }
 
 /// Go through these worlds as each of these people, until nobody finds another page.
@@ -1197,7 +1198,7 @@ const UNSURE: [&str; 2] = ["same-title", "one-title"];
 /// each kind than `aivk walk` and has no limit of time, so every check of a program sees the same
 /// pages, and it writes nothing.
 pub(super) fn judged(app: &Checked, functions: &Functions) -> Result<Judged, Diagnostic> {
-    let (mut program, [_, many], plan) = started(app, functions, CHECKED, None, true)?;
+    let (mut program, [_, many, _], plan) = started(app, functions, CHECKED, None, true)?;
     let mut walk = Walk::of(app);
     too_many(&mut walk, &plan, &many);
     let worlds = ["empty", "full"];
@@ -1355,7 +1356,13 @@ pub(crate) fn out(root: &Path, app: Checked, sources: &mut BTreeMap<String, Stri
 /// Walk through the pages of a project. The answer says whether all of them are right.
 pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagnostic> {
     let functions = functions(app);
-    let (mut program, [records, many], plan) = started(app, &functions, args.limit, None, false)?;
+    let (mut program, [records, many, stuck], plan) = started(app, &functions, args.limit, None, false)?;
+    // Nothing is wrong with a page here, and nobody would notice it before somebody is erased.
+    let stuck: Vec<_> = stuck.text.lines().map(|line| {
+        let [kind, fields, state] = line.split('\t').collect::<Vec<_>>()[..] else { return line.to_owned() };
+        let with = if state.is_empty() { String::new() } else { format!(", as of one with {state}") };
+        format!("The rule of {kind} refuses each change of a record whose {fields} went with somebody{with}. Let it accept Error(Nil) there.")
+    }).collect();
     let site = plan.site;
     let mut missing: Vec<_> = records.text.lines().map(str::to_owned).collect();
     let service = app.service();
@@ -1502,7 +1509,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         match (whole && args.limit == LIMIT).then(|| learns(root, &learned)) {
             Some(Ok(lines)) => changed = lines,
             Some(Err(why)) => out.push(shown!["a change of contracts/learns/, which nobody could write · ", Name(&why.code)]),
-            None if !whole => out.push("who learns a field where something had no time left or was at fault, so contracts/learns/ stays as it is".into()),
+            None if !whole => out.push("who learns a field or what keeps a copy of it where something had no time left or was at fault, so contracts/learns/ stays as it is".into()),
             None => {}
         }
         let (fails, others): (Vec<_>, _) = found.into_iter().partition(|one| twice::fails(one.code));
@@ -1521,7 +1528,8 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     // It comes once, and again if somebody else learns the field, or by another way.
     let (now, earlier) = (Record::of(told.iter().map(Defect::sentence)), Record::read(root, record::TOLD));
     let before = |one: &Defect| earlier.as_ref().is_some_and(|old| old.told(&one.sentence()));
-    let old = told.iter().filter(|one| before(one)).count();
+    let told_before: Vec<_> = told.iter().filter(|one| before(one)).map(|one| one.code).collect();
+    let old = told_before.len();
     let pages: usize = counts.iter().map(|(_, count)| count).sum();
     let kinds = walk.kinds.len();
     if args.json {
@@ -1534,7 +1542,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         show::json(&json!({
             "ok":good, "complete":complete, "pages":pages, "kinds":kinds, "people":people,
             "records":known,
-            "findings":findings, "notices":notices, "not_shown":left,
+            "findings":findings, "notices":notices, "not_shown":left, "after_erasure":stuck,
             "changed":changed.iter().skip(1).map(|line| line.trim_start()).collect::<Vec<_>>(),
         }));
         if show::intact() {
@@ -1566,8 +1574,13 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     if !complete {
         say(shown!["Not shown · ", Shown::list(out.into_iter(), " · ")]);
     }
+    for text in &stuck {
+        say(shown!["After an erasure · ", Name(text)]);
+    }
     if old > 0 {
-        say(shown!["Told before · ", many(old, "thing"), " that somebody learns · aivk walk --json has all of them"]);
+        // Whoever is erased leaves a copy, and nobody learns anything by that.
+        let kept = told_before.iter().any(|code| *code == twice::KEPT);
+        say(shown!["Told before · ", many(old, "thing"), " that somebody learns", if kept { " or an erasure leaves" } else { "" }, " · aivk walk --json has all of them"]);
     }
     changed.iter().for_each(|line| say((&Message::from(line.clone())).into()));
     if !site.pages.is_empty() && app.kinds.iter().any(|kind| !kind.lists.is_empty()) {

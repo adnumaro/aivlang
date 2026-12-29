@@ -162,7 +162,7 @@ pub fn faulty(dir: &Path, changes: &[(&str, &str)], more: &str) -> PathBuf {
 }
 
 /// Where the host leaves out the fields of a record that somebody may not read.
-pub const GIVES: &str = "    #{<<\"key\">> => Key, <<\"version\">> => gate_number(Role, Seen), <<\"value\">> => people_fields(Kind, Role, Value),\n      <<\"role\">> => Role";
+pub const GIVES: &str = "    #{<<\"key\">> => Key, <<\"version\">> => people_version(Record), <<\"value\">> => people_fields(Kind, Role, Value),\n      <<\"role\">> => Role";
 
 /// The tools for a host that gives everybody all of them.
 pub fn giving(root: &Path) -> PathBuf {

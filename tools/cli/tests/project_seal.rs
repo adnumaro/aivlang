@@ -202,6 +202,27 @@ fn the_review_says_what_an_erasure_leaves() {
     desk.refused(&["build"], "This is no seal that this Kit writes");
 }
 
+/// Whoever signs also reads for how many days an operator can take somebody back. Without this form there are 7.
+#[test]
+fn the_review_says_for_how_long_an_erasure_can_be_undone() {
+    let desk = Desk::new("practice", 1);
+    assert!(!desk.sign("alice").contains("people/"));
+    for (days, says) in [("7", "an operator can undo an erasure for 7 days"), ("1", "an operator can undo an erasure for 1 day"), ("0", "nobody can undo an erasure")] {
+        projects::fill(desk.root(), "people/service", &[&format!("erase_days={days}")]);
+        let review = desk.good(&["contract", "seal", "--key", &desk.key("alice")]);
+        assert!(review.contains(&format!("\n  + people/service\n  + people/service erase_days={days} ({says})\n")), "{review}");
+    }
+    for wrong in ["36501", "none", "07", "1.5"] {
+        let why = "erase_days · This value is not accepted. erase_days takes 0..36500. 36500 days are 100 years. With 0 nobody can undo an erasure.";
+        desk.refused(&["form", "people/service", &format!("erase_days={wrong}")], why);
+    }
+    let file = projects::example("tasks");
+    projects::fill(file.path(), "people/service", &["erase_days=30"]);
+    let out = Command::new(KIT).arg("check").arg(file.path()).output().unwrap();
+    let said = String::from_utf8(out.stderr).unwrap();
+    assert!(!out.status.success() && said.starts_with("U017 · contracts/people/service.aivf · The people of this program are not in its database, so it erases nobody."), "{said}");
+}
+
 #[test]
 fn enough_listed_keys_have_to_sign_the_same_lines() {
     let desk = Desk::new("tasks", 2);

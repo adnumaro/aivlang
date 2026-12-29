@@ -9,6 +9,7 @@ mod projects;
 mod people_postgres {
     mod about;
     mod activations;
+    mod erase;
     mod keys;
     mod kinds;
     mod numbers;

@@ -14,6 +14,7 @@ use tempfile::TempDir;
 const SITE: &str = "src/site.aivl";
 const NOTES: &str = "Members and editors of a task learn notes, which only its owner may read: ";
 const CART: &str = "Y041 · Editors and the owner of the shop learn lines of a cart, which only its owner may read: order.place writes it into lines and total of an order.";
+const ORDER: &str = "Y043 · An erasure leaves lines of a cart, which is about its owner: order.place writes it into lines and total of an order.";
 const NOTED: &str = "[noted(found.value.notes), ..open(found)]";
 const TOLD: &str = "\ntold notes = case notes\n  Ok(\"\") -> \"none\"\n  Ok(text) -> text\n  Error(Nil) -> \"hidden\"\n";
 
@@ -42,10 +43,11 @@ fn operated(root: &Path, seen: &str) {
 }
 
 /// What the shop tells was looked at by hand: an order is what its cart was, and the staff reads
-/// it. Nothing in a run says whether a program means what it tells, so the walk accepts it.
+/// it. It is about nobody, so it stays when whoever ordered is erased. Nothing in a run says whether a
+/// program means what it tells, so the walk accepts it.
 #[test]
 fn the_examples_tell_what_they_are_meant_to() {
-    for (name, wanted) in [("desk", &[][..]), ("tasks", &[]), ("blog", &[]), ("wiki", &[]), ("shop", &[CART])] {
+    for (name, wanted) in [("desk", &[][..]), ("tasks", &[]), ("blog", &[]), ("wiki", &[]), ("shop", &[CART, ORDER])] {
         let dir = projects::example(name);
         let report = report(dir.path(), None);
         assert_eq!((sentences(&report), &report["ok"]), (wanted.iter().map(|text| text.to_string()).collect(), &json!(true)), "{name}");
@@ -103,6 +105,8 @@ fn a_page_that_hands_a_field_on_is_told_with_everybody_who_learns_it() {
         "Y041 · Members and editors of a task learn memo, which only its owner may read: the button \"Publish the memo\" writes it into title.".into(),
         "Y041 · Members and editors of a task, and members and editors of another task without a role on this one, learn notes, which only its owner may read: it decides which task the button \"Pick one\" changes.".into(),
         "Y041 · Members and editors of another task without a role on this one learn title of a task, which only its members, editors and owner may read: the button \"Tidy up\" writes it into title of another task.".into(),
+        // A member of the first task who owns the second one can press it.
+        "Y043 · An erasure leaves title of a task, which is about its owner: the button \"Tidy up\" writes it into title of another task.".into(),
     ];
     wanted.sort();
     let mut found = told(root);
@@ -175,7 +179,7 @@ fn an_operation_that_never_ends_does_not_hold_the_walk() {
     let report = report(root, None);
     assert!(start.elapsed().as_secs() < 100, "{:?}", start.elapsed());
     assert!(sentences(&report)[0].starts_with("Y015 · The view takes more than a second for /desk/r0"), "{report}");
-    assert!(report["not_shown"][0].as_str().unwrap().starts_with("who learns a field where something had no time left"), "{report}");
+    assert!(report["not_shown"][0].as_str().unwrap().starts_with("who learns a field or what keeps a copy of it where something had no time left"), "{report}");
 }
 
 /// The same for the rule, which the walk asks for every record that it makes. Whoever checks the
@@ -378,12 +382,13 @@ fn a_shop_tells_what_a_product_costs() {
         cost("Everybody learns", "the button \"Price from cost\" writes it into price"),
         cost("Everybody who has signed in learns", "it decides whether cart.put refuses a change of a cart"),
         cost("The owner of the order, and editors and the owner of another shop, learn", "order.place writes it into lines and total of an order"),
+        ORDER.into(),
     ]);
     // Whoever orders hears that something is sold at a loss, because then there is no order.
     let dir = projects::example("shop");
     edit(dir.path(), "src/order.aivl", "Ok(Product(name, price, sale: Selling, ..)) -> Bought(product: line.product, name, count: line.count, price)", "Ok(Product(name, price, cost, sale: Selling, ..)) -> Bought(product: line.product, name, count: line.count, price: fair(price, cost))");
     add(dir.path(), "src/order.aivl", "fair price cost =\n  cost > price -> 0\n  _ -> price\n");
-    assert_eq!(told(dir.path()), [CART.into(), cost("Everybody who has signed in learns", "it decides whether order.place refuses an order")]);
+    assert_eq!(told(dir.path()), [CART.into(), cost("Everybody who has signed in learns", "it decides whether order.place refuses an order"), ORDER.into()]);
 }
 
 /// The title of a draft goes into a field that everybody reads, and a service without pages.
@@ -654,7 +659,7 @@ fn what_an_erasure_leaves_tells_nobody_a_value() {
     let root = dir.path();
     fs::write(root.join("src/bill.aivl"), "main next Bill = next.total > 0 && given(next.address)\ngiven address = case address\n  Ok(text) -> text != \"\"\n  Error(Nil) -> False\n").unwrap();
     fs::write(root.join("src/asks.aivl"), "Act = Raise(key bill.Key, total Int)\n").unwrap();
-    edit(root, SITE, "One(found.key), told(found.value) |> html.a html.li", "html.li([html.a(One(found.key), told(found.value)), html.button(Raise(key: found.key, total: found.value.total + 1), \"Raise it\")])");
+    edit(root, SITE, "One(found.key), f\"Bill $place:d, $rest\" |> html.a html.li", "html.li([html.a(One(found.key), f\"Bill $place:d, $rest\"), html.button(Raise(key: found.key, total: found.value.total + 1), \"Raise it\")])");
     edit(root, SITE, "said(value.address)", "seen(value.address)");
     add(root, SITE, "\ndone _ _ page = html.done(page, \"Raised.\")\nrefused _ _ _ = html.refused(\"You may not do that.\")\nsay trouble _ = case trouble\n  Empty -> \"Fill this in.\"\n  NoNumber -> \"Write a number.\"\n  NoDay -> \"Write a day.\"\n  NoChoice -> \"Choose one.\"\n  Stale -> \"Look again.\"\n  SentBefore -> \"Sent before.\"\n  Unknown -> \"Nobody knows.\"\n");
     fill(root, "modules/asks", &["exports=none", "imports=aiv/store/bill"]);
@@ -668,6 +673,125 @@ fn what_an_erasure_leaves_tells_nobody_a_value() {
     // The same walk, if that counted as a value.
     let tools = faulty(&root.join("tools"), &[(" not twice_gone(Kind, Value, Field),", "")], "");
     assert_eq!(learned(report(root, Some(&tools))), ["Y041 · Editors and the owner of the practice learn address of a bill, which only its owner may read: it decides whether the rule of bill refuses."]);
+}
+
+/// The practice with an operation that makes a bill from what somebody types, and a memo in the bill. `takes` is
+/// what the operation asks of a phone, `memo` what it writes there, and `forms` says whom that is about.
+fn drafted(takes: &str, memo: &str, ty: &str, forms: &[&str]) -> Vec<String> {
+    let dir = projects::example("practice");
+    let root = dir.path();
+    edit(root, "src/domain.aivl", "remark Result(String, Nil))", &format!(
+        "remark Result(String, Nil), memo {ty})\nDraft(practice practice.Key, client client.Key, total Int, phone String, address String, note String)"
+    ));
+    add(root, "src/bill.aivl", &format!(
+        "draw input Draft =\n  {takes} -> Ok(Bill(practice: input.practice, client: input.client, total: input.total, phone: Ok(input.phone), address: Ok(input.address), remark: Error(Nil), memo: {memo}))\n  _ -> Error(\"no_phone\")\nasked phone = case phone\n  \"none\" -> \"Ask for a phone\"\n  _ -> \"Call\"\n"
+    ));
+    fill(root, "modules/bill", &["exports=draw,main", "imports+=aiv/text"]);
+    fill(root, "access/bill", &[&["memo=member"], forms].concat());
+    fill(root, "web/bills", &["create=bill.draw"]);
+    // This operation copies three fields of a bill, which has a test of its own.
+    fill(root, "web/diaries", &["update=none"]);
+    let report = report(root, None);
+    let mut kept: Vec<_> = sentences(&report).into_iter().filter(|said| said.starts_with("Y04")).collect();
+    kept.sort();
+    let lines = report["changed"].as_array().unwrap().iter().map(|line| line.as_str().unwrap().to_owned());
+    kept.into_iter().chain(lines).collect()
+}
+
+/// Somebody types a phone, and the operation stores it in the field about the owner of the bill and once more in
+/// a memo about nobody. When the owner is erased the memo keeps it.
+#[test]
+fn a_copy_of_what_somebody_types_stays_after_an_erasure() {
+    let wanted = [
+        "Y043 · An erasure leaves what somebody types as phone of a bill, which is about its owner: bill.draw writes it into memo of a bill too.",
+        "+ learns/bill phone.bill.draw=bill.memo after an erasure",
+    ];
+    let some = "text.nonblank(input.phone)";
+    assert_eq!(drafted(some, "\"Call \" <> input.phone", "String", &[]), wanted);
+    // A memo about the client goes with the address of the client, and keeps the phone of the owner.
+    assert_eq!(drafted(some, "Ok(input.address <> input.phone)", "Result(String, Nil)", &["memo.about=client"]), wanted);
+    // An operation that takes no plain word gets one with what it compares behind it.
+    assert_eq!(drafted("text.matches(input.phone, \"^.+@.+$\")", "\"Call \" <> input.phone", "String", &[]), wanted);
+}
+
+/// The same program, and nothing of anybody stays: the memo has what somebody types into a field of its own, it is
+/// about the same person as the phone, or it says only whether there is one.
+#[test]
+fn a_memo_that_keeps_nothing_of_anybody_gets_no_line() {
+    for (memo, ty, forms) in [
+        ("input.note", "String", &[][..]),
+        ("Ok(\"Call \" <> input.phone)", "Result(String, Nil)", &["memo.about=owner"]),
+        ("asked(input.phone)", "String", &[]),
+    ] {
+        assert_eq!(drafted("text.nonblank(input.phone)", memo, ty, forms), [""; 0], "{memo}");
+    }
+}
+
+/// An operation copies three fields of a bill into a diary, which is about whoever writes it. Each of the three
+/// is about somebody else, so an erasure of any of them leaves its copy. If everybody reads the bill nobody learns
+/// anything by that, and the copies stay all the same. Then only its owner writes a diary, who can copy a bill of
+/// somebody else into it, although whoever walks as an owner owns both.
+#[test]
+fn a_copy_of_a_stored_field_stays_after_an_erasure() {
+    let dir = projects::example("practice");
+    let root = dir.path();
+    let copies = |root: &Path| {
+        let mut kept: Vec<_> = told(root).into_iter().filter(|said| said.starts_with("Y04")).collect();
+        kept.sort();
+        kept
+    };
+    let kept = |field: &str, person: &str| format!("Y043 · An erasure leaves {field} of a bill, which is about {person}: diary.copy writes it into text of a diary.");
+    let wanted = [kept("address", "the person for whom its client stands"), kept("phone", "its owner"), kept("remark", "the owner of the practice around it")];
+    assert_eq!(copies(root)[3..], wanted);
+    let form = Command::new(KIT).args(["form", "learns/bill"]).current_dir(root).output().unwrap();
+    let form = String::from_utf8(form.stdout).unwrap();
+    assert!(form.contains("address.diary.copy=diary.text after an erasure, the owner of the diary\n"), "{form}");
+    fill(root, "access/bill", &["address=public", "client=public", "phone=public", "practice=public", "remark=public", "total=public"]);
+    fill(root, "access/practice", &["name=public"]);
+    edit(root, SITE, "seen(value.phone)", "said(value.phone)");
+    edit(root, SITE, "seen(value.remark)", "said(value.remark)");
+    fill(root, "access/diary", &["write.by=owner"]);
+    assert_eq!(copies(root), wanted);
+}
+
+/// An operation copies a field into another one of the same record, and the same people read both. The walk first
+/// compares stores in which every field of the record is another one, so there the copy has to stand out.
+#[test]
+fn a_copy_inside_a_record_stays_after_an_erasure() {
+    let dir = projects::example("practice");
+    let root = dir.path();
+    add(root, "src/domain.aivl", "Move(total Int)\n");
+    add(root, "src/bill.aivl", "move input Move old Bill = Bill(..old, total: input.total, address: old.phone)\n");
+    fill(root, "modules/bill", &["exports=main,move"]);
+    fill(root, "access/bill", &["address=member", "phone=member", "remark=member"]);
+    edit(root, SITE, "seen(value.phone)", "said(value.phone)");
+    edit(root, SITE, "seen(value.remark)", "said(value.remark)");
+    fill(root, "web/bills", &["update=move bill.move"]);
+    fill(root, "web/diaries", &["update=none"]);
+    let kept: Vec<_> = told(root).into_iter().filter(|said| said.starts_with("Y04")).collect();
+    assert_eq!(kept, ["Y043 · An erasure leaves phone of a bill, which is about its owner: bill.move writes it into address of a bill."]);
+}
+
+/// Nobody but its owner sees a cart, and whoever orders owns the order. So an order about its owner goes with the
+/// same person. If others may order from a cart, the two can be different people.
+#[test]
+fn a_copy_about_the_same_person_goes_with_them() {
+    let dir = projects::example("shop");
+    let root = dir.path();
+    let kept = |root: &Path| told(root).into_iter().filter(|said| said.starts_with("Y043")).collect::<Vec<_>>();
+    fill(root, "access/order", &["about.whom=owner"]);
+    assert_eq!(kept(root), [""; 0]);
+    fill(root, "access/cart", &["share.by=owner", "lines=member", "shop=member", "about.whom=owner"]);
+    assert_eq!(kept(root), [ORDER]);
+}
+
+/// A button stores what the page has read, without an operation. Then the button is named.
+#[test]
+fn a_button_that_copies_leaves_something_too() {
+    let dir = projects::example("shop");
+    edit(dir.path(), SITE, "\"Take out \" <> found.value.name)]", "\"Take out \" <> found.value.name), html.button(Reprice(key: line.product, price: line.count, sale: Selling), \"Copy it\")]");
+    let kept: Vec<_> = told(dir.path()).into_iter().filter(|said| said.starts_with("Y043")).collect();
+    assert_eq!(kept, [ORDER, "Y043 · An erasure leaves lines of a cart, which is about its owner: the button \"Copy it\" writes it into price of a product."]);
 }
 
 /// Old faults of the host, put back one at a time. No program can cause what they do.
