@@ -1,0 +1,21 @@
+docs/research/tour/evidence.json
+  s_2a294f6a627101::t_b7011d0bc9485e 3,3106,3206
+docs/research/tour/native-evidence.json
+  s_2a294f6a627101::t_9cce7dd5a9a53e 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "609f383e409049eec355d2b68d84456d690c90aa",
+  "prompts": {},
+  "sessions": {
+    "s_2a294f6a627101": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_2a294f6a627101",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
