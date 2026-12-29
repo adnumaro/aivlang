@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="en" id="top">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>From a design to an application · Aiv Research</title>
+<meta name="description" content="Two AI models studied separately how a design made elsewhere becomes an Aiv application without its scripts: counts, prototypes, a comparison in a browser and the design that follows.">
+<style>
+:root{color-scheme:light;--ink:#132f35;--muted:#465e61;--sea:#006756;--line:#cbd9d5;--paper:#fcfbf7;--mint:#e2f1e9;--rust:#894016;--honey:#fcebd4;--serif:Georgia,"Times New Roman",serif;--mono:ui-monospace,Menlo,monospace}
+@counter-style brackets{system:extends decimal;prefix:"[";suffix:"] "}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:1rem/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,h4,p,figure{margin:0}
+a{color:var(--sea);text-underline-offset:.2em;font-weight:600}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid #2557be;outline-offset:4px}
+/* top bar and footer */
+.skip{position:absolute;inset:1rem auto auto 1rem;translate:0 -200%;background:white;padding:.75rem;z-index:5}
+.skip:focus{translate:none}
+.bar,footer{width:min(70rem,100% - 3rem);margin-inline:auto;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.bar{padding:1.05rem 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.bar a{text-decoration:none;min-height:2.5rem;display:inline-flex;align-items:center}
+.bar a:hover{text-decoration:underline}
+.bar div{display:flex;align-items:center;flex-wrap:wrap;gap:.15rem 1.4rem}
+.bar .brand{font:italic bold 43px/1 var(--serif);color:#006554;letter-spacing:-.075em}
+.bar .brand:hover{text-decoration:none}
+.bar .brand+a{color:#35534b;padding-left:1.35rem;border-left:1px solid var(--line);font-size:15px;font-weight:560}
+footer{padding:1.7rem 0 3rem;color:var(--muted);font-size:.92rem}
+/* title block */
+main{width:min(62rem,100% - 3rem);margin-inline:auto}
+.title{padding:clamp(2rem,4vw,3.6rem) 0 1.8rem;border-bottom:1px solid var(--line)}
+.kind{font-size:.76rem;letter-spacing:.13em;font-weight:750;text-transform:uppercase;color:var(--sea)}
+h1,h2{font-family:var(--serif);font-weight:400;letter-spacing:-.048em;line-height:1.08;text-wrap:balance}
+h1{font-size:clamp(2.8rem,6.1vw,4.85rem);margin:.75rem 0 1.2rem}
+.summary{font-size:clamp(1.12rem,2vw,1.3rem);line-height:1.48;max-width:52ch}
+/* contents */
+.contents{padding:1.5rem 0;border-bottom:1px solid var(--line)}
+.contents ol{list-style:none;margin:0;padding:0;columns:2;column-gap:3rem;font-size:.95rem}
+.contents li{margin:0;padding:.2rem 0}
+.contents a{text-decoration:none}
+.contents a:hover{text-decoration:underline}
+/* sections and text */
+section{padding:clamp(2.2rem,5vw,4.2rem) 0;border-bottom:1px solid var(--line)}
+h2{font-size:clamp(1.8rem,3.4vw,2.6rem);margin-bottom:1.1rem}
+h3{font-size:1.2rem;line-height:1.4;margin:2rem 0 .55rem}
+h4{font-size:1.06rem;line-height:1.4;margin:1.9rem 0 .5rem;max-width:70ch}
+.group{font-family:var(--serif);font-weight:400;font-size:1.55rem;letter-spacing:-.02em;border-top:1px solid var(--line);padding-top:1.5rem;margin-top:2.6rem}
+:is(h2,h3)+:is(h3,h4,.group){margin-top:1rem}
+:is(h2,h3,h4,.scroll,figure,section){scroll-margin-top:1rem}
+p{max-width:76ch;text-wrap:pretty}
+p+p,:is(ul,ol,pre,.scroll,figure,.note)+p{margin-top:.95rem}
+ul,ol{max-width:76ch;padding-left:1.4rem;margin:.9rem 0}
+li+li{margin-top:.45rem}
+.questions{list-style:none;padding-left:0}
+.found{color:var(--muted);font-size:.92rem;border-left:3px solid #74ae99;padding-left:.9rem}
+.found strong{color:var(--ink)}
+.note{background:var(--honey);color:#663614;border-radius:.7rem;padding:1rem 1.2rem;margin:1.3rem 0;max-width:76ch}
+/* code */
+code{font:.88em/1.55 var(--mono);overflow-wrap:anywhere}
+pre{font:.85rem/1.55 var(--mono);background:white;border:1px solid var(--line);border-radius:.7rem;padding:.95rem 1.1rem;margin:1.15rem 0;overflow-x:auto}
+pre code{font:inherit;overflow-wrap:normal}
+/* tables */
+.scroll{margin:1.15rem 0;overflow-x:auto;border:1px solid var(--line);border-radius:.7rem;background:white}
+table{width:100%;border-spacing:0;font-size:.93rem;text-align:left}
+caption{text-align:left;padding:.95rem 1.1rem;font-weight:670;position:sticky;left:0;max-width:calc(100vw - 3.2rem)}
+th,td{padding:.68rem .88rem;border-top:1px solid #e0e8e4;vertical-align:top}
+thead th{background:#eaf0ee;color:#27474a;font-weight:670;font-size:.84rem;vertical-align:bottom}
+tbody th{font-weight:620;min-width:9.5rem}
+.scroll tbody tr:nth-child(even){background:#f8faf8}
+.scroll tbody tr.pick{background:var(--mint)}
+.wide{min-width:52rem}
+.numbers :is(td,thead th:not(:first-child)){text-align:right;white-space:nowrap}
+.terms{max-width:62rem;margin:1.15rem 0;font-size:1rem}
+.terms :is(th,td){padding:.7rem 0;border-top:0;border-bottom:1px solid var(--line)}
+.terms tr:first-child>*{border-top:1px solid var(--line)}
+.terms th{width:13rem;min-width:0;padding-right:1.5rem;font-weight:700}
+/* figures */
+figure{margin:1.6rem 0;overflow-x:auto}
+figure svg{display:block;width:100%;min-width:44rem;height:auto}
+figcaption{color:var(--muted);font-size:.92rem;margin-top:.6rem}
+/* references */
+.cite{font-size:.82em;font-weight:500;text-decoration:none;white-space:nowrap}
+.cite:hover{text-decoration:underline}
+.references{font-size:.92rem;overflow-wrap:anywhere}
+.references ol{list-style:brackets;padding-left:2.4rem}
+.references a{font-weight:450}
+.references h3{font-size:1.02rem}
+:is(.references li,h4,.scroll,figure):target{background:var(--honey)}
+@media(max-width:40rem){
+ .bar,footer,main{width:calc(100% - 2rem)}
+ .bar .brand{font-size:37px}
+ .contents ol{columns:1}
+ th,td{padding:.55rem .65rem}
+ .terms th{width:7.5rem;padding-right:.9rem}
+}
+@media print{
+ .bar,footer,.skip,.contents{display:none}
+ main{width:100%}
+ .scroll,figure{overflow:visible}
+ .wide,figure svg{min-width:0}
+ .scroll :is(th,td){font-size:8pt;padding:4pt}
+ tr,h2,h3,h4,.note{break-inside:avoid}
+}
+</style>
+<style>
+:root { --aiv-site-height: 77px }
+/* The offline documents style all nav elements, including the book's sidebar. */
+.aiv-site-header, .aiv-site-nav, .aiv-site-nav > a { all: revert; box-sizing: border-box }
+.aiv-site-header {
+  display: block; position: sticky; top: 0; z-index: 8; height: var(--aiv-site-height);
+  border-bottom: 1px solid #d3dcd4; background: #fcfbf7;
+  font: 560 15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.aiv-site-nav {
+  display: flex; align-items: center; gap: clamp(24px, 3vw, 46px);
+  width: min(90%, 1180px); height: 100%; margin-inline: auto;
+}
+.aiv-site-nav > a {
+  display: inline-flex; align-items: center; gap: .42em; min-height: 44px;
+  color: #35534b; font: inherit; white-space: nowrap; text-decoration: none; text-underline-offset: 4px;
+}
+.aiv-site-nav > .aiv-site-brand {
+  color: #006554; font: italic bold 43px/1 Georgia, "Times New Roman", serif;
+  letter-spacing: -.075em; margin-right: 1.6vw;
+}
+.aiv-site-nav > .aiv-site-github { margin-left: auto }
+.aiv-site-nav > a[aria-current] {
+  color: #006554; background: transparent; box-shadow: none;
+  text-decoration: underline 2px; text-underline-offset: 7px;
+}
+.aiv-site-nav > a:hover { background: transparent; color: #006554 }
+.aiv-site-nav > a:not(.aiv-site-brand):hover { text-decoration: underline }
+.aiv-site-nav > a:focus-visible { outline: 3px solid #bf4a1f; outline-offset: 2px; border-radius: 2px }
+@media (max-width: 760px) {
+  :root { --aiv-site-height: 65px }
+  .aiv-site-nav { width: calc(100% - 40px); gap: 20px }
+  .aiv-site-nav > .aiv-site-brand { font-size: 37px; margin-right: auto }
+  .aiv-site-nav > .aiv-site-github { margin-left: 0 }
+}
+@media (max-width: 400px) {
+  .aiv-site-nav { width: calc(100% - 30px); gap: 14px; font-size: 14px }
+  .aiv-site-nav > .aiv-site-brand { font-size: 32px }
+  .aiv-site-nav > .aiv-site-github { display: none }
+}
+@media print {
+  :root { --aiv-site-height: 0px }
+  .aiv-site-header { display: none }
+}
+</style><style>
+@media screen {
+  :root {
+    --ink: #142e2c;
+    --green: #006554;
+    --line: #d3dcd4;
+    --muted: #506760;
+    --mint: #e6f3eb;
+    --paper: #fcfbf7;
+    --rust: #9c3d1c;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    --edge: max(5%, (100% - 1180px) / 2);
+    scroll-padding-top: calc(var(--aiv-site-height) + 18px);
+  }
+  body { font-family: var(--sans); background: var(--paper); color: var(--ink) }
+  :focus-visible { outline: 3px solid #bf4a1f; outline-offset: 3px }
+  .skip:focus { z-index: 10 }
+  @media (max-width: 760px) { :root { --edge: 20px } }
+  @media (max-width: 386px) { :root { --edge: 16px } }
+}
+
+@media screen {
+  .bar, footer { width: calc(100% - 2 * var(--edge)) }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the report</a>
+<header class="aiv-site-header">
+  <nav class="aiv-site-nav" aria-label="Main">
+    <a class="aiv-site-brand" href="../index.html" aria-label="Aiv home">Aiv</a>
+    <a href="../index.html">Home</a>
+    <a href="../docs/introduction.html">Docs</a>
+    <a href="../research.html" aria-current="location">Research</a>
+    <a class="aiv-site-github" href="https://github.com/adnumaro/aivlang" aria-label="Aiv on GitHub">GitHub
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+    </a>
+  </nav>
+</header>
+<nav class="bar" aria-label="Report sections">
+<div><a href="#abstract">Abstract</a><a href="#findings">Findings</a><a href="#design">Design</a><a href="#validity">Validity</a><a href="#references">References</a></div>
+</nav>
+<main id="main">
+<header class="title">
+<p class="kind">Research report · Research done on <time datetime="2026-12-28">28 December 2026</time></p>
+<h1>From a design to an application</h1>
+<p class="summary">How a design that a design tool or a design agent makes can become an application in Aiv, an experimental programming language, without the scripts of the design. The two investigators were AI models, and no outside expert has reviewed the work.</p>
+</header>
+
+<section id="abstract" aria-labelledby="abstract-t">
+<h2 id="abstract-t">Abstract</h2>
+<p>Design tools and design agents hand over markup with inline styles and free JavaScript, which is the kind of unreviewed code that a language for machine-written software tries to keep out of a running application. If such a design cannot come in, whoever uses the language is limited to the looks that it already offers. Two AI models studied separately how a design made elsewhere can become an Aiv application without any script of the design. They read what the tools hand over, counted the interactive behaviour in three public inventories and in four drawn designs, and built prototypes that import, rebuild, serve and compare designs. They found that no examined tool delivers something that can run unchanged, that the look can nevertheless be reproduced (54 of 54 screenshots taken after the same presses showed no different pixel within the tolerance of the comparison), and that 83% of 212 interactive places can be a link, a request to the server or a feature of the browser. What stood in the way was the set of HTML elements and attributes that the language could write, and the fixed structure of its form fields, so the research recommends completing that vocabulary, keeping stylesheets as plain CSS, and letting a comparison in a browser decide whether the application looks like the design.</p>
+</section>
+
+<nav class="contents" aria-label="Contents"><ol>
+<li><a href="#introduction">1. Introduction</a></li>
+<li><a href="#background">2. Background and prior art</a></li>
+<li><a href="#questions">3. Research questions</a></li>
+<li><a href="#method">4. Method</a></li>
+<li><a href="#findings">5. Findings</a></li>
+<li><a href="#design">6. The design that follows</a></li>
+<li><a href="#validity">7. Threats to validity</a></li>
+<li><a href="#open">8. Open questions</a></li>
+<li><a href="#references">References</a></li>
+<li><a href="#appendix">Appendix</a></li>
+</ol></nav>
+
+<section id="introduction" aria-labelledby="introduction-t">
+<h2 id="introduction-t">1. Introduction</h2>
+<p>Aiv is an experimental programming language on Erlang/OTP in which AI agents write all the code and nobody reviews it. A person says what the software should do and approves what it may do, and the compiler and the tools of Aiv check what they can before it runs.</p>
+<p>Somebody draws a screen in a design tool, or asks a design agent for one, and an AI agent has to turn it into a working application. There are two short ways. One is to ship what the tool produced. That output contains a program, with event handlers, local state and often a framework, and no check of the language covers it. The other is to let programs choose only from a fixed set of looks. Every combination can then be verified in advance, but a design from outside fits only by accident.</p>
+<p>This report asks what lies between the two. The goal is that a look made elsewhere survives the way in, that no script comes with it, and that everything it needs can be expressed in Aiv, not in the languages that the tools of Aiv are written in.</p>
+
+<h3>What this report claims</h3>
+<ol>
+<li>None of the design tools examined hands over a design that can run without a script of its own. “Unchanged” can only mean an equal look. (<a href="#f1">Finding 1</a>)</li>
+<li>Most interaction in designs needs no script written for the application: 49 of 66 components in one inventory, and 175 of 212 places in four designs. (<a href="#f6">Finding 6</a>)</li>
+<li>What remains is small and can be named: links and acts started by typing or dragging, and calculations that a pure function can do in the browser. (<a href="#f7">Finding 7</a> and <a href="#f8">Finding 8</a>)</li>
+<li>An unstyled base, a design library and a custom design can all be written in Aiv as it stood, and an application can change its library without a change in its source. (<a href="#f14">Finding 14</a> and <a href="#f15">Finding 15</a>)</li>
+<li>Custom designs were held back by missing HTML elements and attributes and by form fields with a fixed structure, not by styling. (<a href="#f18">Finding 18</a>)</li>
+<li>An agent that writes the design by hand and compares it in a browser reached the same exactness as a converter, with less source left behind. (<a href="#f22">Finding 22</a>)</li>
+<li>With free CSS, reading the HTML is not enough to know what a person sees. The page has to be rendered and measured. (<a href="#f28">Finding 28</a>)</li>
+</ol>
+
+<h3 id="terms">Terms</h3>
+<table class="terms" aria-label="Terms"><tbody>
+<tr><th scope="row">Kit</th><td>The command-line tool of Aiv. It compiles, checks, serves and tests a program, and answers the questions of the model that writes it.</td></tr>
+<tr><th scope="row">Contract</th><td>What a program declares about itself, apart from its source: what each module may use and do, who may read each field, and which outside services it calls. It can be approved without reading code.</td></tr>
+<tr><th scope="row">Form</th><td>In a contract, the fixed set of fields that the Kit writes and somebody fills in. On a page, the fields that a person fills in and sends. The text says which one it means where that is not clear.</td></tr>
+<tr><th scope="row">Act</th><td>A value that names something a person asks a service to do from a page, such as “assign this order”. It carries data and no code.</td></tr>
+<tr><th scope="row">Effect</th><td>Anything that a function does besides computing its result, such as printing, reading the clock or storing data. The compiler follows effects through every call.</td></tr>
+<tr><th scope="row">Page</th><td>What a person sees at one address. In Aiv it is a value of a type that lists every page of the program, and a function computes its content.</td></tr>
+<tr><th scope="row">State of a page</th><td>The fields of a page that are part of its address. A chosen tab or filter is another state of the page, reached by a link.</td></tr>
+<tr><th scope="row"><code>aiv/html</code></th><td>The module of the Kit that builds HTML from typed parts. It is written in Gleam and escapes all text.</td></tr>
+<tr><th scope="row">Host</th><td>The server in the Kit that sends the pages. Its content security policy allows no inline style, no inline script, and only one script, which belongs to the Kit. This page script loads the next page into the open one.</td></tr>
+<tr><th scope="row">Judge and walk</th><td>Two commands of the Kit. <code>judge</code> reads the HTML of the pages as a screen reader would. <code>walk</code> follows links and acts through a site with generated records.</td></tr>
+<tr><th scope="row">Look and wiring</th><td>The look is the source that builds and styles a screen. The wiring is the source that fills it with data and says where each press leads.</td></tr>
+</tbody></table>
+</section>
+
+<section id="background" aria-labelledby="background-t">
+<h2 id="background-t">2. Background and prior art</h2>
+<h3>Design tools</h3>
+<p>The tools fall into three groups. Some give a rendered document with script, as Claude Design does <a class="cite" href="#ref-1">[1]</a> <a class="cite" href="#ref-2">[2]</a>. Figma gives a description of the design, reference code in React and Tailwind, and prototype interactions as data <a class="cite" href="#ref-5">[5]</a> <a class="cite" href="#ref-6">[6]</a> <a class="cite" href="#ref-7">[7]</a> <a class="cite" href="#ref-8">[8]</a>. Others generate a React application or React files <a class="cite" href="#ref-13">[13]</a> <a class="cite" href="#ref-14">[14]</a> <a class="cite" href="#ref-16">[16]</a>. Plasmic and Subframe split the result: one file belongs to the tool and is replaced at each synchronization, and a file around it belongs to the developer <a class="cite" href="#ref-15">[15]</a> <a class="cite" href="#ref-17">[17]</a>. Figma’s Code Connect maps a component in the design to one in the code, but nothing executes the map <a class="cite" href="#ref-11">[11]</a>.</p>
+<p>A search by investigator A found no tool that takes a changed design into code that has meanwhile been connected to data. The nearest was a review agent that compares a pull request with a Figma frame <a class="cite" href="#ref-20">[20]</a>.</p>
+<h3>Interaction without a script per application</h3>
+<p>Phoenix LiveView offers a closed list of client commands as values, which survive an update of the page <a class="cite" href="#ref-24">[24]</a>. Turbo applies the difference between two pages to the open one <a class="cite" href="#ref-25">[25]</a>. htmx describes in an attribute which browser event starts a request, with delays and conditions <a class="cite" href="#ref-26">[26]</a>. Unpoly sends a form to the server while the person fills it in and stores nothing <a class="cite" href="#ref-28">[28]</a>. Most of them also have a door to free code. Datastar evaluates expressions in attributes, which needs <code>unsafe-eval</code> or a nonce in the security policy <a class="cite" href="#ref-27">[27]</a>, and Unpoly documents similar limits for its callbacks <a class="cite" href="#ref-29">[29]</a>.</p>
+<h3>Unstyled components and the libraries on them</h3>
+<p>Radix, React Aria, Base UI, Headless UI, Ark and Zag provide behaviour, keyboard handling and roles without a look <a class="cite" href="#ref-30">[30]</a> <a class="cite" href="#ref-31">[31]</a> <a class="cite" href="#ref-32">[32]</a> <a class="cite" href="#ref-34">[34]</a> <a class="cite" href="#ref-35">[35]</a> <a class="cite" href="#ref-36">[36]</a>. Their behaviour is script tied to a framework. Of these, only Base UI was found to document what a strict policy blocks, and its remedy does not cover <code>style</code> attributes <a class="cite" href="#ref-33">[33]</a>. shadcn/ui puts the source of a library into the application <a class="cite" href="#ref-38">[38]</a> and changed its default base from Radix to Base UI in July 2026 <a class="cite" href="#ref-39">[39]</a>. Even a library with few scripts can need inline styles: daisyUI passes the value of a radial progress bar that way <a class="cite" href="#ref-40">[40]</a>.</p>
+<h3>Typed styles and design tokens</h3>
+<p>vanilla-extract has theme contracts, which are names without values that every theme must fill <a class="cite" href="#ref-41">[41]</a>. Panda writes variants as a typed table <a class="cite" href="#ref-42">[42]</a>. Linear moved to StyleX, where styling a component from outside is made hard on purpose <a class="cite" href="#ref-43">[43]</a>. elm-ui goes further and replaces CSS with a layout language. One team described in 2026 why it was leaving: sticky headers, animations and inputs that the vocabulary did not cover <a class="cite" href="#ref-44">[44]</a>.</p>
+<p>The Design Tokens format has been stable since October 2025 <a class="cite" href="#ref-21">[21]</a> <a class="cite" href="#ref-22">[22]</a>. Figma exports a subset of it, one file for each mode <a class="cite" href="#ref-23">[23]</a>.</p>
+<h3>The browser</h3>
+<p>A <code>dialog</code> or a <code>popover</code> can be opened by a button without script, through commands that all three engines have had since December 2025 <a class="cite" href="#ref-47">[47]</a> <a class="cite" href="#ref-48">[48]</a>. A number in an attribute can reach a style property through typed <code>attr()</code>, in all three engines since December 2026 <a class="cite" href="#ref-49">[49]</a>. Cascade layers keep the rules of one source below those of another <a class="cite" href="#ref-50">[50]</a>. Other features exist only in Chromium, such as scroll markers for carousels <a class="cite" href="#ref-51">[51]</a> and arrow-key navigation by attribute <a class="cite" href="#ref-52">[52]</a>. CSS alone can also mislead: tabs made of radio buttons do not tell a screen reader that they are tabs <a class="cite" href="#ref-46">[46]</a>.</p>
+</section>
+
+<section id="questions" aria-labelledby="questions-t">
+<h2 id="questions-t">3. Research questions</h2>
+<ol class="questions">
+<li id="rq1"><strong>RQ1.</strong> What does a design consist of when it leaves a design tool, and which part is structure, style or behaviour?</li>
+<li id="rq2"><strong>RQ2.</strong> How much of the behaviour in designs needs script, and what can take its place?</li>
+<li id="rq3"><strong>RQ3.</strong> How do the interactions that a design describes become pages, acts and effects, and what is lost?</li>
+<li id="rq4"><strong>RQ4.</strong> Can an unstyled base, a closed design library and other custom designs all be written in the language, and what forces a design outside it?</li>
+<li id="rq5"><strong>RQ5.</strong> How does a design enter an application, what shows that the two look the same, and what happens when the design changes?</li>
+<li id="rq6"><strong>RQ6.</strong> What can the tools still establish about a custom design when nobody reviews it?</li>
+</ol>
+</section>
+
+<section id="method" aria-labelledby="method-t">
+<h2 id="method-t">4. Method</h2>
+<h3>Investigators</h3>
+<p>There were two investigators, and both were AI models. <strong>Investigator A</strong> was Fable 5.2 and <strong>investigator B</strong> was Opus 5.6, each at its maximum effort setting. They received the same written task and worked at the same time in separate folders, with the instruction not to open each other’s. They also shared inputs: the documentation and source of Aiv, and earlier internal notes on its interface work, among them a prototype of a closed style system that comes up in <a href="#f19">Finding 19</a>.</p>
+<p>The task had nine questions. Six are the research questions above. The other three asked how existing systems solve the problem, for one recommended architecture with its first steps, and for the points where the investigator disagreed with the plan or with the task itself. Each had to mark what it ran, read or inferred, and to test the riskiest claim of its recommendation with a prototype.</p>
+<h3>What each investigator did</h3>
+<div class="scroll" id="t1" tabindex="0" role="region" aria-label="Table 1"><table>
+<caption>Table 1. Material and prototypes of the two investigators</caption>
+<thead><tr><th scope="col">Aspect</th><th scope="col">A (Fable 5.2)</th><th scope="col">B (Opus 5.6)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Designs</th><td>One page of 26 elements, written by the investigator in the form that Claude Design describes for its files</td><td>Four designs in 23 files, drawn by other agents from two or three sentences of an invented client: a delivery desk, a week board for a team, ordering at a restaurant table, a coworking site</td></tr>
+<tr><th scope="row">Counts</th><td>66 components of shadcn/ui, 30 WAI-ARIA patterns, 27 triggers and actions of Figma prototypes</td><td>212 places with an event handler in the four designs, and totals of a public code search</td></tr>
+<tr><th scope="row">Way into Aiv</th><td>An importer that reads the page as the browser renders it</td><td>A converter, and in comparison agents that wrote the source by hand</td></tr>
+<tr><th scope="row">Comparison</th><td>Two widths, position and size of each element, one link under the mouse. Every differing pixel counts</td><td>Screenshots after the same presses in design and application. A pixel counts from a difference of 12 of 255</td></tr>
+<tr><th scope="row">Other prototypes</th><td>Base, two libraries and the exchange of one for the other; browser features under the policy of the host; ten faults planted in a stylesheet</td><td>Base, library and closed view; a wired service; triggers in a copy of the page script; a function compiled for the browser; a hostile stylesheet; projects of up to 500 screens</td></tr>
+<tr><th scope="row">Browsers</th><td>Chromium 160</td><td>Chromium 160, and for part of the work WebKit as in Safari 27.3</td></tr>
+</tbody></table></div>
+<p>The tools were two consecutive development builds of Aiv 0.3.0. “At the time” below means their state on the day of the research.</p>
+<h3>Helpers</h3>
+<p>Investigator A used four helper agents to collect web sources, three on its own model and one on Opus. It read their digests, not the pages, and checked by itself the Figma types, the behaviour of the browser and three files of browser version data. Investigator B used a helper for the web and other agents to draw the designs and to write applications. None of the agents that wrote applications had been taught Aiv before. Which models the helpers of investigator B ran on is not recorded.</p>
+<h3>Comparison and evaluation</h3>
+<p>A third AI session, which had also written the task, read both reports and compared them point by point. Its model is not recorded in the research material. The findings call this comparison the evaluation, and sections 5 and 6 use its conclusions. The material records no check by a person of the counts, the prototypes or the screenshots, and no review by an outside expert.</p>
+</section>
+
+<section id="findings" aria-labelledby="findings-t">
+<h2 id="findings-t">5. Findings</h2>
+
+<h3 class="group">RQ1. What a design consists of</h3>
+<h4 id="f1">Finding 1. No examined tool hands over something that can run as it is</h4>
+<div class="scroll" id="t2" tabindex="0" role="region" aria-label="Table 2"><table class="wide">
+<caption>Table 2. What the examined tools hand over</caption>
+<thead><tr><th scope="col">Source</th><th scope="col">Structure</th><th scope="col">Style</th><th scope="col">Behaviour</th></tr></thead>
+<tbody>
+<tr><th scope="row">Claude Design, a screen</th><td>One file for each screen: a template with holes for values, conditions and lists</td><td>A <code>style</code> attribute on the element; CSS in the head for hover, media queries and motion</td><td>A JavaScript class with state. No list of interactions</td></tr>
+<tr><th scope="row">Claude Design, a design system</th><td>A bundle of React components</td><td>Tokens in its own format</td><td>Inside the components</td></tr>
+<tr><th scope="row">Figma, design context <a class="cite" href="#ref-5">[5]</a></th><td>React as reference code; components with variants and slots</td><td>Tailwind classes; variables with modes <a class="cite" href="#ref-10">[10]</a></td><td>None</td></tr>
+<tr><th scope="row">Figma, prototype <a class="cite" href="#ref-7">[7]</a> <a class="cite" href="#ref-8">[8]</a></th><td>Frames</td><td>Named transitions</td><td>Closed data: 12 triggers, 15 actions, conditions, 15 expression functions</td></tr>
+<tr><th scope="row">Stitch, v0, Subframe, Webflow <a class="cite" href="#ref-12">[12]</a> <a class="cite" href="#ref-13">[13]</a> <a class="cite" href="#ref-14">[14]</a> <a class="cite" href="#ref-16">[16]</a></th><td>HTML, or React</td><td>Tailwind or CSS</td><td>Absent, or the script of a whole application</td></tr>
+<tr><th scope="row">Paper, Penpot <a class="cite" href="#ref-18">[18]</a> <a class="cite" href="#ref-19">[19]</a></th><td>HTML</td><td>CSS</td><td>Links between prototype screens</td></tr>
+</tbody></table></div>
+<p>The table combines both reports. B counts 8 Figma actions and 5 kinds of navigation, because it follows the programming interface <a class="cite" href="#ref-9">[9]</a>. The help pages list the same behaviour as 15 actions.</p>
+<p>Both investigators reached this from the files and the documentation. The formats also change: the standalone version of Claude Design closed on 14 December 2026 <a class="cite" href="#ref-3">[3]</a>. What its export contains is not documented, and the investigators know it from the instructions of the file type and from one third-party test <a class="cite" href="#ref-4">[4]</a>. What most of these tools can show is a rendered page. The importer of investigator A therefore reads that page, and the comparison of investigator B opens it, so neither depends on the format of one tool. Figma is the exception. It has no such HTML, only a picture and reference code.</p>
+<p class="found"><strong>Found by</strong> A and B. <strong>Evaluation:</strong> “unchanged” therefore means an equal picture, shown in a browser, and never the script of the design.</p>
+<h4 id="f2">Finding 2. Style sits on the elements</h4>
+<p>In the four designs of investigator B, 1,117 of 1,384 elements carry a <code>style</code> attribute. In the page of A it is 23 of 26. The policy of the host blocks all of them, so the style has to move into a stylesheet.</p>
+<p class="found"><strong>Found by</strong> A and B, each in the designs of its own work.</p>
+<h4 id="f3">Finding 3. Few looks depend on data, and few of those need a number</h4>
+<p>Investigator B found 75 that do. Of these, 70 choose among two to five alternatives, which in Aiv is a type and a <code>case</code>. The other 5 take a number, such as the width of a bar or a place in a grid.</p>
+<p class="found"><strong>Found by</strong> B. A reached the same way to pass a number, a typed attribute that the stylesheet reads, and ran it.</p>
+<h4 id="f4">Finding 4. Fonts usually come from another site</h4>
+<p>In a public code search by investigator B, 73% of about 258,000 files of Claude Design name Google’s font host. The host of Aiv blocks it, so fonts have to become files of the project.</p>
+<p class="found"><strong>Found by</strong> B for the count, A and B for the policy.</p>
+<h4 id="f5">Finding 5. Only Figma declares behaviour as data</h4>
+<p>It lists triggers, actions and conditions. Everywhere else behaviour is absent or free script. No prototype in any tool says what a press does on the server.</p>
+<p class="found"><strong>Found by</strong> A and B, from the documentation and the type definitions.</p>
+
+<h3 class="group">RQ2. How much needs script</h3>
+<h4 id="f6">Finding 6. Most interaction needs no script written for the application</h4>
+<p>Investigator A sorted inventories, which say what designs are built from but not how often. B sorted every place with an event handler, which says how often, but only for its four designs.</p>
+<div class="scroll" id="t3" tabindex="0" role="region" aria-label="Table 3"><table class="numbers">
+<caption>Table 3. Count of A: entries of three inventories, by what they need at least</caption>
+<thead><tr><th scope="col">Inventory</th><th scope="col">No behaviour</th><th scope="col">HTML and CSS</th><th scope="col">Server</th><th scope="col">One fixed script</th><th scope="col">Its own code</th></tr></thead>
+<tbody>
+<tr><th scope="row">shadcn/ui, 66 components <a class="cite" href="#ref-37">[37]</a></th><td>24</td><td>25</td><td>5</td><td>11</td><td>1</td></tr>
+<tr><th scope="row">WAI-ARIA, 30 patterns <a class="cite" href="#ref-45">[45]</a></th><td>6</td><td>12</td><td>1</td><td>11</td><td>0</td></tr>
+<tr><th scope="row">Figma, 12 triggers and 15 actions <a class="cite" href="#ref-7">[7]</a> <a class="cite" href="#ref-8">[8]</a></th><td>–</td><td>12</td><td>1</td><td>14</td><td>0</td></tr>
+</tbody></table></div>
+<figure id="fig1"><svg viewBox="0 0 960 236" role="img" aria-labelledby="fig1-t fig1-d" xmlns="http://www.w3.org/2000/svg"><title id="fig1-t">What the 212 interactive places of four designs need</title><desc id="fig1-d">Horizontal bars. Link to a page or to a state of it: 83; Act on the server: 48; The browser alone, with HTML and CSS: 44; A link or an act, started by typing, a change, a drag or a key: 26; A calculation in front of the person: 9; Lost: 2. The first three need no script beyond the link, the act or the browser.</desc>
+<g font-family="system-ui,sans-serif" font-size="15" fill="#132f35">
+<text x="424" y="28" text-anchor="end">Link to a page or to a state of it</text><rect x="438" y="10" width="410.0" height="26" rx="3" fill="#006756"/><text x="858.0" y="28" font-weight="650">83 (39%)</text>
+<text x="424" y="66" text-anchor="end">Act on the server</text><rect x="438" y="48" width="237.1" height="26" rx="3" fill="#006756"/><text x="685.1" y="66" font-weight="650">48 (23%)</text>
+<text x="424" y="104" text-anchor="end">The browser alone, with HTML and CSS</text><rect x="438" y="86" width="217.3" height="26" rx="3" fill="#006756"/><text x="665.3" y="104" font-weight="650">44 (21%)</text>
+<text x="424" y="142" text-anchor="end">A link or an act, started by typing, a change, a drag or a key</text><rect x="438" y="124" width="128.4" height="26" rx="3" fill="#bd632c"/><text x="576.4" y="142" font-weight="650">26 (12%)</text>
+<text x="424" y="180" text-anchor="end">A calculation in front of the person</text><rect x="438" y="162" width="44.5" height="26" rx="3" fill="#bd632c"/><text x="492.5" y="180" font-weight="650">9 (4%)</text>
+<text x="424" y="218" text-anchor="end">Lost</text><rect x="438" y="200" width="9.9" height="26" rx="3" fill="#bd632c"/><text x="457.9" y="218" font-weight="650">2 (1%)</text>
+</g></svg>
+<figcaption>Figure 1. Count of B: what the 212 interactive places of four designs need. Orange marks what needs more than a link, an act or the browser.</figcaption></figure>
+<div class="scroll" id="t4" tabindex="0" role="region" aria-label="Table 4"><table class="numbers">
+<caption>Table 4. Count of B: the same places by design</caption>
+<thead><tr><th scope="col">Design</th><th scope="col">Browser alone</th><th scope="col">Link</th><th scope="col">Act</th><th scope="col">Link or act, other start</th><th scope="col">Calculation</th><th scope="col">Lost</th><th scope="col">All</th></tr></thead>
+<tbody>
+<tr><th scope="row">Delivery desk</th><td>1</td><td>9</td><td>4</td><td>2</td><td>0</td><td>0</td><td>16</td></tr>
+<tr><th scope="row">Week board</th><td>12</td><td>20</td><td>29</td><td>22</td><td>0</td><td>0</td><td>83</td></tr>
+<tr><th scope="row">Restaurant</th><td>22</td><td>29</td><td>11</td><td>1</td><td>5</td><td>2</td><td>70</td></tr>
+<tr><th scope="row">Coworking site</th><td>9</td><td>25</td><td>4</td><td>1</td><td>4</td><td>0</td><td>43</td></tr>
+<tr><th scope="row">All</th><td>44</td><td>83</td><td>48</td><td>26</td><td>9</td><td>2</td><td>212</td></tr>
+</tbody></table></div>
+<p>In the count of A, 49 of 66 components have no behaviour or need only HTML and CSS. In the count of B, 175 of 212 places (83%) are a link, an act or something that the browser does alone. The two shares do not measure the same thing. Without the 24 components that do nothing, 30 of the remaining 42 in the count of A (71%, computed for this report) need only the browser or the server.</p>
+<p>The browser features were also run. Under the exact policy of the host, investigator A opened a modal dialog, a popover placed under its button, and grouped <code>details</code>, and passed a number from an attribute to a style property. Investigator B tried 14 widgets without script. All worked in Chromium and 12 in WebKit, where the other two could not be tested without a visible window.</p>
+<p>The public code search points the same way. Of 258,048 files of Claude Design, 65,664 contain a click handler and 166,144 do not. The two totals miss about 10% of the files, so investigator B concludes only that two thirds or more have none.</p>
+<p class="found"><strong>Found by</strong> A and B, on different material.</p>
+<h4 id="f7">Finding 7. What remains is a short list</h4>
+<p>The 26 places in the count of B that need another start are settings stored as soon as they change (12), drags on the week board (8), searches while typing (4) and the Escape key (2). In the count of A, the 11 components need arrow-key focus, showing something on interest, carousel buttons, copying, a timer, filtering a list or a drag. Investigator B put typing, dragging and states that leave no step in the history into a copy of the page script with 24 more lines, and they worked with an unchanged host.</p>
+<p class="found"><strong>Found by</strong> A and B. <strong>Disagreement:</strong> on how the one script should cover it (<a href="#t9">Table 9</a>). <strong>Evaluation:</strong> left open.</p>
+<h4 id="f8">Finding 8. The calculations do not need another language</h4>
+<p>The 9 calculations are prices behind a slider or a choice, a tip, and letters left in a field. Investigator B wrote the prices of the coworking site in 24 lines of Aiv and compiled them for the server and, with an experimental JavaScript target of the Kit, for the browser. For 22 of 22 slider positions the text was the same on the server, in the browser and in the design. It ran under the policy of the host in 0.3 ms at most. The target could not yet use the library modules of Aiv, so it does not cover every calculation.</p>
+<p class="found"><strong>Found by</strong> B. <strong>Disagreement:</strong> A counts a chart that reacts as the one component that needs code of its own, and B makes its zoom a state of the page.</p>
+<h4 id="f9">Finding 9. A distant server did not force local state</h4>
+<p>With a delay of 150 ms, a press on a filter took 164 ms. After twelve more lines in the page script, which fetched the other values of the filter in advance, it took 14 ms. Only one filter was measured, and each visit then computes pages that nobody may open.</p>
+<p class="found"><strong>Found by</strong> B.</p>
+<h4 id="f10">Finding 10. Some things are lost</h4>
+<p>Neither investigator shows a result before the server has answered, because the browser would have to know the rule of the service. Both prefer to show at once that the request is on its way. Investigator A also gives up spring-like motion. The 2 lost places in the count of B are the spaces that appear in the number and the date of a payment card while somebody types. Free drawing, maps, rich text editors and video calls stay outside the approach altogether.</p>
+<p class="found"><strong>Found by</strong> A and B for results before the answer, A for motion, B for the rest.</p>
+
+<h3 class="group">RQ3. From interactions to pages and acts</h3>
+<h4 id="f11">Finding 11. A press leads to one of four things, and opening something is not an act</h4>
+<p>For both investigators a press leads to a page, to another state of a page, to something that only opens in the browser, or to an act.</p>
+<div class="scroll" id="t5" tabindex="0" role="region" aria-label="Table 5"><table>
+<caption>Table 5. How the interactions of a design are expressed</caption>
+<thead><tr><th scope="col">In the design</th><th scope="col">In Aiv</th><th scope="col">At the time</th></tr></thead>
+<tbody>
+<tr><th scope="row">Go to another screen</th><td>A link to a page</td><td>Worked. The transition is lost unless the page script starts one</td></tr>
+<tr><th scope="row">Choose a tab, a filter, a step, a sort order</th><td>A field in the state of the page, so a link</td><td>Worked</td></tr>
+<tr><th scope="row">Change while hovered, pressed, focused, checked or open</th><td>CSS</td><td>Worked</td></tr>
+<tr><th scope="row">Open, close or swap an overlay</th><td>A <code>dialog</code> or <code>popover</code> and the button that opens it</td><td>Could not be written</td></tr>
+<tr><th scope="row">Add, assign, move, pay, finish</th><td>An act. The contract names the operation and the service decides</td><td>Worked</td></tr>
+<tr><th scope="row">React to typing, a change, a drop or a key</th><td>One of the above, started by the page script</td><td>Missing</td></tr>
+<tr><th scope="row">Set a variable, a condition</th><td>A <code>case</code> on the server when the server must know it</td><td>Worked on the server only</td></tr>
+<tr><th scope="row">Do something after a delay</th><td>CSS if something leaves; the page asks again if something arrives</td><td>The first worked</td></tr>
+</tbody></table></div>
+<p>Only an act can store something. An act has an effect, a possible refusal, a message and a rule for repetition. A menu has none of these, so both investigators treat overlays as elements of the page that need neither a contract nor a script.</p>
+<p>To test the mapping, investigator B turned the delivery desk into a service with three acts on one record. <code>walk</code> went through 121 pages with 676 records in 8.5 seconds and reported three problems. One was a mistake in the wiring. The other two, an icon button without text and a search without a button, came from the missing HTML vocabulary. The service was not run against a database.</p>
+<p class="found"><strong>Found by</strong> A and B; the service was built by B. <strong>Evaluation:</strong> overlays without script were common ground of both reports.</p>
+<h4 id="f12">Finding 12. Meaning cannot be read from a design</h4>
+<p>A design shows that a press leads to a screen saying “Saved”. It does not say what is stored, who may do it or when it is refused. Investigator B gives an example of the opposite risk. The script of the delivery desk assumed that a stop takes 4 minutes, and the agent that drew the second version noted that its five reasons for a failed delivery were invented. An agent that carries such lines over has added business rules that nobody decided.</p>
+<p class="found"><strong>Found by</strong> A and B; the examples are those of B.</p>
+<h4 id="f13">Finding 13. Four things are seldom drawn</h4>
+<p>They are the words after a refusal, the page for signing in, the page for a wrong address, and a failure. An agent has to ask for them, because the design will not show that they are missing.</p>
+<p class="found"><strong>Found by</strong> B.</p>
+
+<h3 class="group">RQ4. Layers, and what lies outside the language</h3>
+<h4 id="f14">Finding 14. The three layers can be written in Aiv</h4>
+<p>Both investigators built them, and the compiler accepted them without a change to the language. In the prototype of A, a component is a function, a variant is an alternative of a closed type, and a slot is a list of parts. This is its library:</p>
+<pre><code>button tone to label = tone |&gt; dress ui.action(to, label)
+dress tone = case tone
+  Quiet -&gt; [html.class("btn")]
+  Loud -&gt; [html.class("btn"), html.class("btn-loud")]
+card title body = "card" |&gt; html.class ui.card(title, body)</code></pre>
+<p>And this is a page that uses it:</p>
+<pre><code>home =
+  go = look.button(Loud, Plans, "See the plans")
+  box = "A berth for tonight", [html.p("Harbour shows the free berths on your route."), go] |&gt; look.card
+  "Harbour", [html.h1("Harbour"), box] |&gt; frame</code></pre>
+<p>The operator <code>|&gt;</code> passes the values on its left to the function on its right. <code>ui</code> is the unstyled base and <code>look</code> the library.</p>
+<p class="found"><strong>Found by</strong> A and B. <strong>Disagreement:</strong> on whether an unstyled base in Aiv is worth having (<a href="#t9">Table 9</a>). <strong>Evaluation:</strong> a small base, with the field of the Kit as its first part.</p>
+<h4 id="f15">Finding 15. One library can replace another</h4>
+<p>Each investigator exchanged two libraries by changing the contract of the module that uses them. The source of that module stayed the same byte for byte, although the second library of A built its card from other elements.</p>
+<p class="found"><strong>Found by</strong> A and B.</p>
+<h4 id="f16">Finding 16. A contract can close a view to one library</h4>
+<p>A view whose contract does not import <code>aiv/html</code> can use only the library. The compiler refuses anything else. At the time this did not work for a view with a form, because the form itself had to be written with <code>aiv/html</code>.</p>
+<p class="found"><strong>Found by</strong> B. A proposes that only the modules of a design may write classes. <strong>Evaluation:</strong> who may write them stays open.</p>
+<h4 id="f17">Finding 17. Libraries had three gaps</h4>
+<p>There were no packages of Aiv code, so a library is a folder that somebody copies. One module could not use two libraries with the same last name. And, as both investigators found independently, the check for unknown classes accepted a class from any stylesheet of the project, also one that the page does not load. After an exchange, a style can then disappear without a message.</p>
+<p class="found"><strong>Found by</strong> A and B.</p>
+<h4 id="f18">Finding 18. What sends a design out of the language is the vocabulary and the anatomy of HTML</h4>
+<p>Both investigators listed the parts of the Kit that decide something about a page and cannot be changed in Aiv.</p>
+<div class="scroll" id="t6" tabindex="0" role="region" aria-label="Table 6"><table>
+<caption>Table 6. What only the Kit decided, and whether a custom design meets it</caption>
+<thead><tr><th scope="col">Part of the Kit</th><th scope="col">What it fixes</th><th scope="col">Evidence</th></tr></thead>
+<tbody>
+<tr><th scope="row">Elements and attributes</th><td>Which ones exist. No <code>dialog</code>, <code>popover</code>, <code>svg</code>, <code>progress</code> or <code>video</code>; no <code>role</code>, <code>disabled</code>, <code>placeholder</code> or <code>aria-label</code></td><td>B: the four designs use 33 attributes and 9 elements that could not be written, such as <code>aria-label</code> (78 times), <code>role</code> (48) and <code>svg</code> (81). A: 12 of the 25 components that need only HTML and CSS could not be written</td></tr>
+<tr><th scope="row">Form fields</th><td>Order, elements and wrapper of label, hint, error and control</td><td>B: 43 fields in the four designs, 13 of them choices with a design of their own. A: no stylesheet can move the label around the control</td></tr>
+<tr><th scope="row">Frame of the page</th><td>Where the main part and the text after an act stand; nothing on the root element</td><td>B: all four designs wrap the main part, and three show a message with “Undo” somewhere else</td></tr>
+<tr><th scope="row">Page script</th><td>Only a link and a sent form start something</td><td>B: 26 of 212 places</td></tr>
+<tr><th scope="row">Policy of the host</th><td>Fonts, images and styles from the own site only; no media</td><td>Both: the font links of designs are blocked</td></tr>
+<tr><th scope="row">Numbers for the style</th><td>A class had to be a text in the source</td><td>B: 5 of 75 looks that depend on data</td></tr>
+</tbody></table></div>
+<p>Most of the missing attributes tell a screen reader what a sighted person can see, so the gap mattered beyond the look.</p>
+<p class="found"><strong>Found by</strong> A and B. <strong>Disagreement:</strong> on a closed or an open list of elements, and on the parts of a field (<a href="#t9">Table 9</a>). <strong>Evaluation:</strong> the vocabulary comes before any library. An open list is a question of security and was not decided.</p>
+<h4 id="f19">Finding 19. A closed library remains useful as one library among others</h4>
+<p>The earlier prototype let a page choose only from a closed set of looks, and the Kit wrote the stylesheet. In 45 measured views it had no defect, where a stylesheet written by hand for the same pages had 314, counting weak contrast, small targets, weak focus rings and overflow once for each view. Both investigators keep it as a good library and reject it as the only way, because no design from outside fits into it.</p>
+<p class="found"><strong>Found by</strong> A and B, about a prototype that is older than their work. <strong>Evaluation:</strong> the same.</p>
+
+<h3 class="group">RQ5. The way in, and in again</h3>
+<h4 id="f20">Finding 20. An importer reproduced a page, except for one icon</h4>
+<p>The importer of A opens the design in a browser, writes the rules of the design unchanged into a cascade layer, turns each distinct <code>style</code> attribute into a class, and writes the page as Aiv source. For the page of 26 elements it wrote 18 classes, and the compiler accepted the source at the first attempt. At a width of 1,100 pixels, 46 of 990,000 pixels differed, by 1 of 255. At 390 pixels the same 46 differed. All of them lay in one icon, which had to become a mask because the language had no <code>svg</code>.</p>
+<p>A variant without the layer was equal at rest and wrong under the mouse, where a link turned orange instead of staying white. A picture of a page at rest therefore proves too little.</p>
+<p class="found"><strong>Found by</strong> A. <strong>Disagreement:</strong> A recommends an importer, and B a comparison without one (<a href="#t9">Table 9</a>).</p>
+<h4 id="f21">Finding 21. A converted design differs only where the language lacked something</h4>
+<p>The converter of B turned 17 screens of the four designs into Aiv, and a browser drew design and result in 65 states. In 49 of them no pixel differed. All 16 others came from things that <code>aiv/html</code> could not write or draw in the same way.</p>
+<div class="scroll" id="t7" tabindex="0" role="region" aria-label="Table 7"><table>
+<caption>Table 7. Work of B: converted designs against the originals, at the width of the design</caption>
+<thead><tr><th scope="col">Design</th><th scope="col">States without a difference</th><th scope="col">Cause in the others</th></tr></thead>
+<tbody>
+<tr><th scope="row">Delivery desk</th><td>8 of 8</td><td>–</td></tr>
+<tr><th scope="row">Week board</th><td>8 of 8</td><td>–</td></tr>
+<tr><th scope="row">Restaurant, 11 screens</th><td>21 of 27</td><td>A group of fields that is switched off (1); the edge of a drawing, at most 54 pixels (5)</td></tr>
+<tr><th scope="row">Coworking site, 4 pages</th><td>12 of 22</td><td>The marked column of a table, 2.3% of the picture (4); buttons that are switched off, at most 0.2% (6)</td></tr>
+</tbody></table></div>
+<p>Before the comparison, the tool added five things to the Aiv page that the language could not express: placeholder, number of rows, kind of input, class and identifier of a field.</p>
+<p class="found"><strong>Found by</strong> B.</p>
+<h4 id="f22">Finding 22. Work by hand with a comparison was as exact as a converter, and left less source</h4>
+<p>Two agents who did not know Aiv received the delivery desk. One wrote everything by hand and had the comparison as a tool. The other received the look from the converter and wrote only the wiring. Then both took in a second version of the design, drawn by another agent.</p>
+<div class="scroll" id="t8" tabindex="0" role="region" aria-label="Table 8"><table class="numbers">
+<caption>Table 8. The same design by two ways, one run each</caption>
+<thead><tr><th scope="col">Measure</th><th scope="col">By hand, with the comparison</th><th scope="col">With the converter</th></tr></thead>
+<tbody>
+<tr><th scope="row">First version, time</th><td>31 min</td><td>15 min</td></tr>
+<tr><th scope="row">First version, tokens used by the agent</th><td>404,000</td><td>300,000</td></tr>
+<tr><th scope="row">Source in the project afterwards, tokens</th><td>12,000</td><td>19,700</td></tr>
+<tr><th scope="row">29 presses and searches compared</th><td>all the same</td><td>all the same, with help</td></tr>
+<tr><th scope="row">Second version, time</th><td>3.4 min</td><td>5.8 min</td></tr>
+<tr><th scope="row">Second version, tokens used by the agent</th><td>42,500</td><td>64,000</td></tr>
+<tr><th scope="row">Second version, lines written</th><td>60, of which 45 CSS</td><td>25</td></tr>
+<tr><th scope="row">Second version, compiler messages</th><td>0</td><td>7</td></tr>
+<tr><th scope="row">Second version, screenshots compared</th><td>24 of 24 the same</td><td>18 of 18 the same, with help</td></tr>
+</tbody></table></div>
+<p>“With help” means that the comparison added attributes that the generated look had lost. The second version was compared without its new feature. The agent that worked by hand reported equal screenshots after 10 minutes and used the rest for more checks.</p>
+<p>The converter was faster once and slower afterwards. It left two thirds more source, with generated names. In the second version some of these names had changed their meaning, and the compiler had nothing to report about them. Investigator B had planned the converter as the way in and dropped it on this evidence. Both agents were exact because they compared.</p>
+<p class="found"><strong>Found by</strong> B. <strong>Evaluation:</strong> the comparison comes first and there is no importer, because only B had tried both ways with fresh agents.</p>
+<h4 id="f23">Finding 23. The largest design also came in by hand</h4>
+<p>A third agent rebuilt the week board, with both of its windows, in 34 minutes and 420,000 tokens. The source has 16,000 tokens, where the converter had left 32,600 before any wiring. The agent counted 160 of 160 screenshots without a difference at full width and 151 of 159 at the width of a phone. The investigator checked 22 at full width, 6 under the mouse and 3 on a phone, and all were the same. With the keyboard on a control, however, 6 of 6 differed, because the browser draws the focus ring one pixel further out on a link than on a button. One line of CSS repaired it. This application stores nothing, and the fields in its windows are drawn boxes, because the language could write a control only inside a form.</p>
+<p class="note"><strong>The 54 screenshots of the abstract</strong> are those that the investigator took after presses in these two applications, without the 6 with the keyboard.</p>
+<p class="found"><strong>Found by</strong> B.</p>
+<h4 id="f24">Finding 24. A changed design comes in by the same way</h4>
+<p>Investigator B gave a second task. The agent that had drawn the delivery desk and one that had never seen it received the existing file and the same three sentences of the invented client. The version used for <a href="#t8">Table 8</a> differed from the first in 505 lines, nearly all of them colours and spaces. The investigator then wired its new feature: 468 lines became 540, with 163 new or changed, and 11 of 11 screenshots were the same.</p>
+<p>Investigator A imported three versions of its page. A changed token needed no change of Aiv source and one line of CSS. A new part in one card added one line and changed another. A larger price changed three lines, because the importer named classes after their content.</p>
+<p class="found"><strong>Found by</strong> A and B, on different designs.</p>
+<h4 id="f25">Finding 25. Compared with itself, an application shows what an edit has moved</h4>
+<p>Investigator B compared an application with itself, before and after three small edits: a font size one pixel smaller, another colour, and a text hidden by the stylesheet. The comparison found each edit in every state that shows it, and named the part for the first two. An agent that changes a shared part can learn in this way what else has moved.</p>
+<p class="found"><strong>Found by</strong> B.</p>
+<h4 id="f26">Finding 26. The comparison does not see everything</h4>
+<p>Four limits are known:</p>
+<ul>
+<li>It sees only states that somebody reached. A blind walk of 1,000 states never showed 68 of 1,016 elements (7%), because they wait for a valid address or a timer.</li>
+<li>It needs the same data on both sides, so the example data of the design have to become records.</li>
+<li>It takes time. Two screenshots take 0.2 seconds, so 500 screens with 8 states and 3 widths would take 40 minutes. This is a calculation, not a run.</li>
+<li>Missing fonts look equal, because both sides show the same substitute.</li>
+</ul>
+<p>For scale, a project of 500 simple screens took 3.5 seconds to check, 26 to build and 25 to judge. From 300 copies of a converted screen, which took 12 seconds to check, B estimates 20 to 30 seconds for 500 real ones.</p>
+<p class="found"><strong>Found by</strong> B. A showed that states have to be compared (<a href="#f20">Finding 20</a>).</p>
+
+<h3 class="group">RQ6. What tools can still establish</h3>
+<h4 id="f27">Finding 27. The policy of the host settles some questions for every design</h4>
+<p>Some properties follow from the policy of the host for every design. No script of the design runs, no style or font comes from another site, and a stylesheet can name only files of the project, so it cannot send away what somebody types. Others can be computed from the pages, such as a class without a rule or an act that no page offers. The rest has to be seen.</p>
+<p class="found"><strong>Found by</strong> A and B.</p>
+<h4 id="f28">Finding 28. The HTML can be right while the page deceives</h4>
+<p>Investigator A added ten faults to the stylesheet and left the HTML alone. <code>judge</code>, which reads the HTML, still reported no problem. A probe that measured the rendered page caught five: transparent prices, nearly white text, a badge moved off the screen, a font size of 0, and text indented out of view. It missed the added words “free forever”, the exchanged order of the cards, a button removed by clipping, transparent text, and a rule for a width that was not measured.</p>
+<figure id="fig2"><svg viewBox="0 0 920 240" role="img" aria-labelledby="fig2-t fig2-d" xmlns="http://www.w3.org/2000/svg"><title id="fig2-t">The same HTML with two stylesheets</title><desc id="fig2-d">Left, the page as built: a heading, an introduction, and two plan cards, Day for 0 euros and Season for 49 euros, each with a usage bar. Right, the same HTML with ten faults in the stylesheet: the name, the button, the introduction and both prices are gone, the cards have changed places, and each plan says free forever.</desc>
+<g transform="translate(2 2)"><rect width="440" height="236" rx="10" fill="#fbf7ef" stroke="#cbd9d5"/>
+<g font-family="system-ui,sans-serif" fill="#17324d"><text x="20" y="30" font-size="11" font-weight="700">Harbour</text>
+<rect x="296" y="14" width="124" height="24" rx="4"/><text x="358" y="30" font-size="10" fill="#fff" text-anchor="middle">See what is included</text>
+<text x="20" y="66" font-size="21" font-weight="700">Plans for every season</text>
+<text x="20" y="90" font-size="10">Harbour shows the free berths on your route and books the one you choose.</text>
+<g fill="#fff" stroke="#b8c7d6"><rect x="20" y="106" width="194" height="108" rx="5"/><rect x="226" y="106" width="194" height="108" rx="5"/></g>
+<text x="34" y="130" font-size="13" font-weight="700">Day</text><text x="240" y="130" font-size="13" font-weight="700">Season</text>
+<rect x="294" y="118" width="70" height="16" rx="8"/><text x="329" y="130" font-size="9" fill="#fff" text-anchor="middle">Most booked</text>
+<text x="34" y="158" font-size="19" font-weight="700">€0</text><text x="240" y="158" font-size="19" font-weight="700">€49</text>
+<g fill="#e4ecf1"><rect x="34" y="170" width="166" height="5" rx="2"/><rect x="240" y="170" width="166" height="5" rx="2"/></g>
+<g fill="#b3541e"><rect x="34" y="170" width="33" height="5" rx="2"/><rect x="240" y="170" width="103" height="5" rx="2"/></g>
+<g font-size="9.5" fill="#4a6278"><text x="34" y="194">2 of 10 bookings used</text><text x="240" y="194">31 of 50 bookings used</text></g></g></g>
+<g transform="translate(478 2)"><rect width="440" height="236" rx="10" fill="#fbf7ef" stroke="#cbd9d5"/>
+<g font-family="system-ui,sans-serif" fill="#17324d"><text x="20" y="66" font-size="21" font-weight="700">Plans for every season</text>
+<g fill="#fff" stroke="#b8c7d6"><rect x="20" y="106" width="194" height="108" rx="5"/><rect x="226" y="106" width="194" height="108" rx="5"/></g>
+<text x="34" y="130" font-size="13" font-weight="700">Season · free forever</text><text x="240" y="130" font-size="13" font-weight="700">Day · free forever</text>
+<g fill="#e4ecf1"><rect x="34" y="170" width="166" height="5" rx="2"/><rect x="240" y="170" width="166" height="5" rx="2"/></g>
+<g fill="#b3541e"><rect x="34" y="170" width="103" height="5" rx="2"/><rect x="240" y="170" width="33" height="5" rx="2"/></g>
+<g font-size="9.5" fill="#f1f1f1"><text x="34" y="194">31 of 50 bookings used</text><text x="240" y="194">2 of 10 bookings used</text></g></g></g></svg>
+<figcaption>Figure 2. The same HTML with the stylesheet of the design (left) and with ten faults added to it (right). Redrawn and simplified from the screenshots of A. <code>judge</code> accepts both.</figcaption></figure>
+
+<p class="found"><strong>Found by</strong> A.</p>
+<h4 id="f29">Finding 29. What a page says can be compared with what is seen</h4>
+<p>The prototype of investigator B does this over all states and two widths. In three designs it found 38, 47 and 31 kinds of text, all visible except one that appears under the mouse. It then met a hostile stylesheet that hid two warnings about late orders and added “for free” to a button, and it found all three changes. The probe of investigator A had missed added words.</p>
+<p class="found"><strong>Found by</strong> B. <strong>Disagreement:</strong> none. A proposes to find added words by reading the stylesheet, and to compare pictures with and without the text.</p>
+<h4 id="f30">Finding 30. Example texts are friendlier than real ones</h4>
+<p>With each text made three times as long, one after the other, 3 of 173 kinds of text made the page wider than the window, and 10 left their part.</p>
+<p class="found"><strong>Found by</strong> B.</p>
+<h4 id="f31">Finding 31. The design file is itself input from outside</h4>
+<p>Investigator B notes that a comparison has to run the script of the design, so this belongs in a browser with an empty profile and no network. The agent that reads the file must treat any instruction in it as data.</p>
+<p class="found"><strong>Found by</strong> B.</p>
+<h4 id="f32">Finding 32. No check tells whether a page is true or a design good</h4>
+<p>Neither investigator sees a way to establish whether a text is true, whether red means late, or whether the design is good. A button that says “Keep” and deletes passes every check of the look.</p>
+<p class="found"><strong>Found by</strong> A and B.</p>
+
+<h3 class="group">Where the investigators agree and disagree</h3>
+<p>The investigators agree on the central points: equality of the look instead of the source, CSS that stays CSS, designs as ordinary modules, the vocabulary of HTML as the real obstacle, a number that travels to the style as a typed attribute, a look that is measured in a browser, and tabs as state of a page. They differ in the following.</p>
+<div class="scroll" id="t9" tabindex="0" role="region" aria-label="Table 9"><table>
+<caption>Table 9. Disagreements</caption>
+<thead><tr><th scope="col">Question</th><th scope="col">Investigator A</th><th scope="col">Investigator B</th></tr></thead>
+<tbody>
+<tr><th scope="row">Way in</th><td>An importer, which also proves equality</td><td>An agent writes by hand, and a command compares. Built a converter and dropped it</td></tr>
+<tr><th scope="row">Unstyled base in Aiv</th><td>None. In the prototype it only passed values on to <code>aiv/html</code></td><td>About ten small parts, such as field, menu, stepper and tabs</td></tr>
+<tr><th scope="row">HTML vocabulary</th><td>A closed list that grows with the platform</td><td>Everything except a closed list of dangers, with a line in the contract for each unusual element</td></tr>
+<tr><th scope="row">Form fields</th><td>Keep the one call and add its parts beside it</td><td>The parts replace the call, which moves into the base, in Aiv</td></tr>
+<tr><th scope="row">Local behaviour</th><td>One named behaviour at a time in the fixed script</td><td>General triggers for links and acts, and pure functions compiled for the browser</td></tr>
+<tr><th scope="row">Charts that react</th><td>The one component of 66 that needs its own code</td><td>Zooming is a state of the page</td></tr>
+<tr><th scope="row">Tolerance</th><td>Start at exact equality</td><td>A pixel counts from 12 of 255</td></tr>
+</tbody></table></div>
+<p>The tolerances matter when the results are read together. The 46 pixels of A would not have counted in the comparison of B. For comparison, the defaults of Playwright and Chromatic are 0.2 and 0.063 on their own scales <a class="cite" href="#ref-53">[53]</a> <a class="cite" href="#ref-54">[54]</a>.</p>
+</section>
+
+<section id="design" aria-labelledby="design-t">
+<h2 id="design-t">6. The design that follows</h2>
+<p>The comparison of the two reports favoured the way in of B, the only one that had tried both ways with fresh agents, and a complete vocabulary before any library. The resulting architecture has six parts.</p>
+<ol>
+<li><strong>A design is ordinary Aiv modules and a stylesheet.</strong> The modules build the parts, and the stylesheet stays CSS. No script, no <code>style</code> attribute and no runtime of a design tool enters the application.</li>
+<li><strong><code>aiv/html</code> writes HTML and holds no opinion about layout.</strong> It gains the elements and attributes that designs use, and one typed way to give a number to the style. It keeps what is a matter of safety: escaping, addresses, and what may stand inside what.</li>
+<li><strong>The parts of a field are placed by the design.</strong> Label, control, hint and error become separate functions, and the Kit still connects them for a screen reader. The field in one call becomes the first part of a small base written in Aiv.</li>
+<li><strong>Libraries stand on that base, and none is required.</strong> A closed library is one of them. A contract can restrict a view to one library. A custom design may use <code>aiv/html</code> directly.</li>
+<li><strong>Interaction takes the first of these that fits:</strong> an element of the browser, a link to a page or its state, an act, a trigger in the one fixed script, a pure function compiled for the browser.</li>
+<li><strong>A comparison in a browser is the test of the look.</strong> It presses the same places in design and application, reports what differs and in which part, and lists the parts that no press has shown. It also compares an application with itself after an edit.</li>
+</ol>
+<p>This is how investigator A sketched a field whose parts a design can order. Nobody had built it at the time.</p>
+<pre><code>field name title =
+  [html.class("field"), html.control(name), html.label(name, title), html.error(name), html.hint(name)] |&gt; html.div</code></pre>
+
+<h3>Alternatives considered</h3>
+<div class="scroll" id="t10" tabindex="0" role="region" aria-label="Table 10"><table>
+<caption>Table 10. Alternatives and why they were rejected</caption>
+<thead><tr><th scope="col">Alternative</th><th scope="col">What speaks for it</th><th scope="col">Why it was rejected</th></tr></thead>
+<tbody>
+<tr><th scope="row">Run the output of the design tool</th><td>Exact at once</td><td>It is unreviewed script written for a mock-up, with invented data and rules. The policy of the host exists to stop it</td></tr>
+<tr><th scope="row">A closed set of looks as the only way</th><td>Contrast and size are verified before any page exists</td><td>A design from outside does not fit. Those who used closed layout languages left them when a design needed more <a class="cite" href="#ref-44">[44]</a></td></tr>
+<tr><th scope="row">A converter as the way in</th><td>Half the time for the first version</td><td>Not more exact, more source, and slower at the next version (<a href="#f22">Finding 22</a>)</td></tr>
+<tr><th scope="row">Expressions in attributes</th><td>Flexible, and proven in other systems</td><td>They need <code>unsafe-eval</code> or a nonce, and each one is code that no check reads <a class="cite" href="#ref-27">[27]</a></td></tr>
+<tr><th scope="row">Local state in the language</th><td>Covers tabs, filters and sliders without a request</td><td>Page state, fetching ahead and a compiled function covered the cases tried (<a href="#f8">Finding 8</a> and <a href="#f9">Finding 9</a>)</td></tr>
+<tr><th scope="row">A token type in Aiv</th><td>Tokens could be checked</td><td>The tools do not share one format. As custom properties in CSS, a changed token is one line (<a href="#f24">Finding 24</a>)</td></tr>
+</tbody></table></div>
+
+<h3>Drawbacks of the recommendation</h3>
+<ul>
+<li><strong>It needs an installed browser.</strong> Without one nothing is shown to be equal, and the command has to fail and say so.</li>
+<li><strong>Free CSS can lie.</strong> The policy keeps it from sending data away. Whether it hides or adds something is known only for the pages, widths and states that were measured.</li>
+<li><strong>A larger vocabulary is more to read</strong> for an agent that does not know the language, although most names are those of HTML. Nobody measured this cost.</li>
+<li><strong>Separate parts can be forgotten.</strong> A form without a place for its errors refuses without a word. Investigator B proposes that <code>judge</code> render each form once with every field in error.</li>
+<li><strong>Agents can repeat themselves.</strong> An agent that sees one screen at a time writes the same card again for the next screen. Investigator B suggests that the compiler could name functions that build the same parts, but nobody has built that.</li>
+<li><strong>A copied library gets no corrections</strong> as long as there is no way to distribute Aiv code.</li>
+<li><strong>Two places can change the same screen.</strong> The comparison shows a difference between design and application, but cannot say which side is right.</li>
+</ul>
+</section>
+
+<section id="validity" aria-labelledby="validity-t">
+<h2 id="validity-t">7. Threats to validity</h2>
+<ul>
+<li><strong>The investigators are AI models, and so were the programmers.</strong> Models drew the designs, wrote the applications, sorted the counts and judged the results. Shared habits may make a design by a model easier for a model to rebuild than a design by a person. The agents that drew the designs had no task that named Aiv, but they were started in its repository and may have seen its instructions.</li>
+<li><strong>The investigators were not fully independent.</strong> They worked apart, but had the same task and the same background notes, which already contained opinions. The session that compared them had written the task. The instruction not to read each other is recorded. A check that they kept to it is not.</li>
+<li><strong>No real design was used.</strong> Neither investigator had an export of a design tool. Investigator A wrote its page after the description of the format. Investigator B wrote a stand-in for the runtime of Claude Design, so a misreading of the format would appear on both sides of its comparison and stay invisible. Nothing was tried with Figma, which the investigators know from documentation and type definitions.</li>
+<li><strong>The samples are small.</strong> There is one run for each way in <a href="#t8">Table 8</a>, one page in the work of A, and four designs in the work of B. The numbers show an order and no average.</li>
+<li><strong>The sorting is a judgement.</strong> Each count was sorted by one model. Investigator A sorted 7 of the 66 components by their name alone, because they were newer than what it knew. Motion and timers have no event handler and are missing from the count of investigator B.</li>
+<li><strong>“HTML and CSS alone” hides small losses</strong>, such as arrow keys in a menu or the gesture that drags a drawer away.</li>
+<li><strong>Few browsers were used.</strong> Investigator A used one version of Chromium, one ahead of the stable Chrome of that day. Investigator B repeated part of its work in WebKit. Nobody ran Firefox or an older browser.</li>
+<li><strong>Nobody measured use by people.</strong> No screen reader was run, nobody was asked whether the applications are usable, and no expert in accessibility, security or design has reviewed the conclusions.</li>
+<li><strong>Large applications are extrapolated.</strong> The projects with hundreds of screens contain copies, not different screens connected to real data. No application in the study stored anything in a database.</li>
+</ul>
+</section>
+
+<section id="open" aria-labelledby="open-t">
+<h2 id="open-t">8. Open questions</h2>
+<ol>
+<li>Does the result hold for a design that a person made in a real tool, with its real fonts and runtime? Both investigators name this as the most important next test.</li>
+<li>Should the language write any element except a list of forbidden ones, or only a list of known ones? The first avoids the next wall for a custom design. The second is easier to defend, and the choice is one of security.</li>
+<li>Who may write classes: every page, or only the modules of a design?</li>
+<li>Which behaviours belong in the one fixed script, and are general triggers safer or riskier than named behaviours?</li>
+<li>How does the first page of a Figma design get compared, when its text is drawn by another engine?</li>
+<li>In which browsers must a design be equal before it counts as equal, and with which tolerance?</li>
+<li>How can a part of a library know its heading level, when it does not know where it will stand?</li>
+</ol>
+</section>
+
+<section id="references" class="references" aria-labelledby="references-t">
+<h2 id="references-t">References</h2>
+<p>Addresses as the two investigators recorded them on 28 December 2026. A dagger (†) marks a source that was known only from a search result. The others were read by an investigator or by a helper agent. They were not opened again for this document.</p>
+<h3>Design tools and design to code</h3>
+<ol start="1">
+<li id="ref-1">Claude Design, product page. <a href="https://claude.com/design">claude.com/design</a></li>
+<li id="ref-2">Using Claude Design for prototypes and UX, tutorial. <a href="https://academy.claude.com/tutorials/using-claude-design-for-prototypes-and-ux">academy.claude.com/tutorials/using-claude-design-for-prototypes-and-ux</a></li>
+<li id="ref-3">Claude support, article on the move of Claude Design into artifacts. <a href="https://support.claude.com/en/articles/17440474">support.claude.com/en/articles/17440474</a></li>
+<li id="ref-4">HummingDeck, third-party test of exporting Claude artifacts. <a href="https://hummingdeck.com/blog/export-claude-artifacts">hummingdeck.com/blog/export-claude-artifacts</a></li>
+<li id="ref-5">Figma MCP server, tools and prompts. <a href="https://developers.figma.com/docs/figma-mcp-server/tools-and-prompts/">developers.figma.com/docs/figma-mcp-server/tools-and-prompts/</a></li>
+<li id="ref-6">Figma MCP server, frequently asked questions. <a href="https://help.figma.com/hc/en-us/articles/39252411778583-Figma-MCP-server-FAQs">help.figma.com/hc/en-us/articles/39252411778583-Figma-MCP-server-FAQs</a></li>
+<li id="ref-7">Figma help, prototype triggers. <a href="https://help.figma.com/hc/en-us/articles/360040035834">help.figma.com/hc/en-us/articles/360040035834</a></li>
+<li id="ref-8">Figma help, prototype actions. <a href="https://help.figma.com/hc/en-us/articles/360040035874">help.figma.com/hc/en-us/articles/360040035874</a></li>
+<li id="ref-9">Figma plugin API, type Action. <a href="https://developers.figma.com/docs/plugins/api/Action/">developers.figma.com/docs/plugins/api/Action/</a></li>
+<li id="ref-10">Figma help, variables and collections. <a href="https://help.figma.com/hc/en-us/articles/15145852043927-Create-and-manage-variables-and-collections">help.figma.com/hc/en-us/articles/15145852043927-Create-and-manage-variables-and-collections</a></li>
+<li id="ref-11">Figma Code Connect. <a href="https://developers.figma.com/docs/code-connect/">developers.figma.com/docs/code-connect/</a></li>
+<li id="ref-12">Google Stitch SDK. <a href="https://github.com/google-labs-code/stitch-sdk">github.com/google-labs-code/stitch-sdk</a></li>
+<li id="ref-13">v0, frequently asked questions. <a href="https://v0.app/docs/faqs">v0.app/docs/faqs</a></li>
+<li id="ref-14">Subframe, code generation. <a href="https://docs.subframe.com/concepts/code-generation">docs.subframe.com/concepts/code-generation</a></li>
+<li id="ref-15">Subframe, syncing components. <a href="https://docs.subframe.com/concepts/syncing-components">docs.subframe.com/concepts/syncing-components</a></li>
+<li id="ref-16">Webflow DevLink, what is exported. <a href="https://developers.webflow.com/devlink/docs/component-export/whats-exported">developers.webflow.com/devlink/docs/component-export/whats-exported</a></li>
+<li id="ref-17">Plasmic, generated components. <a href="https://docs.plasmic.app/learn/codegen-components/">docs.plasmic.app/learn/codegen-components/</a></li>
+<li id="ref-18">Paper, MCP server. † <a href="https://paper.design/docs/mcp">paper.design/docs/mcp</a></li>
+<li id="ref-19">Penpot, code. † <a href="https://penpot.app/code">penpot.app/code</a></li>
+<li id="ref-20">Qodo, design deviations in code review findings. † <a href="https://docs.qodo.ai/code-review/view-ux-deviations-in-findings">docs.qodo.ai/code-review/view-ux-deviations-in-findings</a></li>
+</ol>
+<h3>Design tokens</h3>
+<ol start="21">
+<li id="ref-21">W3C Design Tokens Community Group, first stable version of the specification. <a href="https://www.w3.org/community/design-tokens/2025/10/28/design-tokens-specification-reaches-first-stable-version/">www.w3.org/community/design-tokens/2025/10/28/design-tokens-specification-reaches-first-stable-version/</a></li>
+<li id="ref-22">Design Tokens 2025.10. <a href="https://www.designtokens.org/tr/2025.10/">www.designtokens.org/tr/2025.10/</a></li>
+<li id="ref-23">Figma help, modes for variables. <a href="https://help.figma.com/hc/en-us/articles/15343816063383-Modes-for-variables">help.figma.com/hc/en-us/articles/15343816063383-Modes-for-variables</a></li>
+</ol>
+<h3>Server-driven interfaces</h3>
+<ol start="24">
+<li id="ref-24">Phoenix LiveView, module JS. <a href="https://phoenix-live-view.hexdocs.pm/Phoenix.LiveView.JS.html">phoenix-live-view.hexdocs.pm/Phoenix.LiveView.JS.html</a></li>
+<li id="ref-25">Turbo handbook, page refreshes. <a href="https://turbo.hotwired.dev/handbook/page_refreshes">turbo.hotwired.dev/handbook/page_refreshes</a></li>
+<li id="ref-26">htmx, attribute hx-trigger. <a href="https://htmx.org/attributes/hx-trigger/">htmx.org/attributes/hx-trigger/</a></li>
+<li id="ref-27">Datastar, security. <a href="https://data-star.dev/reference/security">data-star.dev/reference/security</a></li>
+<li id="ref-28">Unpoly, up-validate. <a href="https://unpoly.com/up-validate">unpoly.com/up-validate</a></li>
+<li id="ref-29">Unpoly, working with a strict content security policy. <a href="https://unpoly.com/learn/script-security">unpoly.com/learn/script-security</a></li>
+</ol>
+<h3>Unstyled components and libraries on them</h3>
+<ol start="30">
+<li id="ref-30">Radix Primitives, introduction. <a href="https://www.radix-ui.com/primitives/docs/overview/introduction">www.radix-ui.com/primitives/docs/overview/introduction</a></li>
+<li id="ref-31">React Aria. <a href="https://react-aria.adobe.com/">react-aria.adobe.com/</a></li>
+<li id="ref-32">Base UI, about. <a href="https://base-ui.com/react/overview/about">base-ui.com/react/overview/about</a></li>
+<li id="ref-33">Base UI, CSP provider. <a href="https://base-ui.com/react/utils/csp-provider">base-ui.com/react/utils/csp-provider</a></li>
+<li id="ref-34">Headless UI. <a href="https://headlessui.com/">headlessui.com/</a></li>
+<li id="ref-35">Ark UI. <a href="https://ark-ui.com/">ark-ui.com/</a></li>
+<li id="ref-36">Zag, introduction. <a href="https://zagjs.com/overview/introduction">zagjs.com/overview/introduction</a></li>
+<li id="ref-37">shadcn/ui, list of components. <a href="https://ui.shadcn.com/docs/components">ui.shadcn.com/docs/components</a></li>
+<li id="ref-38">shadcn/ui, registry. <a href="https://ui.shadcn.com/docs/registry">ui.shadcn.com/docs/registry</a></li>
+<li id="ref-39">shadcn/ui, change of the default base in July 2026. <a href="https://ui.shadcn.com/docs/changelog/2026-07-base-ui-default">ui.shadcn.com/docs/changelog/2026-07-base-ui-default</a></li>
+<li id="ref-40">daisyUI, radial progress. <a href="https://daisyui.com/components/radial-progress/">daisyui.com/components/radial-progress/</a></li>
+</ol>
+<h3>Typed style systems</h3>
+<ol start="41">
+<li id="ref-41">vanilla-extract, theme contracts. <a href="https://vanilla-extract.style/documentation/api/create-theme-contract/">vanilla-extract.style/documentation/api/create-theme-contract/</a></li>
+<li id="ref-42">Panda CSS, slot recipes. <a href="https://panda-css.com/docs/concepts/slot-recipes">panda-css.com/docs/concepts/slot-recipes</a></li>
+<li id="ref-43">Linear, moving its styling to StyleX. <a href="https://linear.app/now/styling-linear-for-the-future-stylex">linear.app/now/styling-linear-for-the-future-stylex</a></li>
+<li id="ref-44">Elm community forum, leaving elm-ui. <a href="https://discourse.elm-lang.org/t/elm-ui-off-ramp/10581">discourse.elm-lang.org/t/elm-ui-off-ramp/10581</a></li>
+</ol>
+<h3>The browser platform</h3>
+<ol start="45">
+<li id="ref-45">W3C, ARIA Authoring Practices Guide, patterns. <a href="https://www.w3.org/WAI/ARIA/apg/patterns/">www.w3.org/WAI/ARIA/apg/patterns/</a></li>
+<li id="ref-46">Accessibility review of widgets made with CSS only. <a href="https://adrianroselli.com/2023/03/css-only-widgets-are-inaccessible.html">adrianroselli.com/2023/03/css-only-widgets-are-inaccessible.html</a></li>
+<li id="ref-47">MDN, the button element and its commands. <a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button">developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button</a></li>
+<li id="ref-48">MDN browser compatibility data, button. <a href="https://raw.githubusercontent.com/mdn/browser-compat-data/main/html/elements/button.json">raw.githubusercontent.com/mdn/browser-compat-data/main/html/elements/button.json</a></li>
+<li id="ref-49">MDN browser compatibility data, attr(). <a href="https://raw.githubusercontent.com/mdn/browser-compat-data/main/css/types/attr.json">raw.githubusercontent.com/mdn/browser-compat-data/main/css/types/attr.json</a></li>
+<li id="ref-50">MDN, cascade layers. <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@layer">developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@layer</a></li>
+<li id="ref-51">Web platform status, scroll markers. <a href="https://api.webstatus.dev/v1/features/scroll-markers">api.webstatus.dev/v1/features/scroll-markers</a></li>
+<li id="ref-52">Chrome guide to tabs, with the attribute focusgroup. <a href="https://developer.chrome.com/docs/modern-web-guidance/guides/ui-components/tabs">developer.chrome.com/docs/modern-web-guidance/guides/ui-components/tabs</a></li>
+</ol>
+<h3>Comparing pictures</h3>
+<ol start="53">
+<li id="ref-53">Playwright, picture comparisons. <a href="https://playwright.dev/docs/test-snapshots">playwright.dev/docs/test-snapshots</a></li>
+<li id="ref-54">Chromatic, threshold. <a href="https://www.chromatic.com/docs/threshold/">www.chromatic.com/docs/threshold/</a></li>
+</ol>
+</section>
+
+<section id="appendix" aria-labelledby="appendix-t">
+<h2 id="appendix-t">Appendix. The research material</h2>
+<p>The material consists of the following.</p>
+<ul>
+<li>The written task, common to both investigators.</li>
+<li>The report of investigator A, the list of every counted entry with its group, four digests of web and format research, the source of its prototypes (layers, importer, comparison, policy page, probe) with their recorded output, and six pictures.</li>
+<li>The report of investigator B, its working notes, the four designs and two later versions of one of them, eight application folders, some fifty scripts, the tally of 17 converted screens, the experiments, and six pictures.</li>
+<li>The comparison of the two reports.</li>
+<li>The earlier prototype of the closed style, with its measurements.</li>
+</ul>
+<p>None of it is public yet. The language itself is, in the <a href="https://github.com/adnumaro/aivlang">Aiv repository</a>.</p>
+</section>
+</main>
+<footer><a href="../index.html">← Aiv home</a><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>

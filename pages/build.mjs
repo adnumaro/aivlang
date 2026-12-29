@@ -21,6 +21,8 @@ assert(searched, 'The site is public. It needs a search, so AIV_PRIVATE_TERMS ca
 const target = join(root, 'build', preview ? 'preview/aivlang' : 'aivlang')
 const pilot = 'branching-stories'
 const pilotFiles = ['index.html', 'meter.csv', 'prompt.txt']
+// Research reports, in the order of the Research page. Only their references and what follows them may lead to other sites.
+const papers = ['design-research', 'security-research', 'ui-research']
 const promptDigest = '0c4814a4aaab720cf1fc986940e1b3447ceaebc476a416d15a0de53a7e5602d7'
 const digest = data => createHash('sha256').update(data).digest('hex')
 const stat = path => lstatSync(path, { throwIfNoEntry: false })
@@ -86,6 +88,7 @@ if (!preview) {
     assert(site.get(pilot + '/index.html').includes('href="' + href + '"'), 'Missing pilot link: ' + href)
   }
 }
+for (const paper of papers) site.set(paper + '/index.html', decorate('paper', read(join(root, paper, 'index.html'))))
 // The documentation runs its own examples. It writes to a directory of its own, so --check changes no page.
 const guide = join(root, '..', 'docs', 'guide')
 const stage = realpathSync(mkdtempSync(join(tmpdir(), 'aiv-guide-')))
@@ -143,15 +146,21 @@ for (const id of ids) assert(targets.get('version-notes.html').has('study-' + id
 for (const name of ['index.html', 'research.html']) {
   assert(![...targets.get(name)].some(id => /^(?:study-|v-\d)/.test(id)), 'Keep the version notes on version-notes.html, not on ' + name)
 }
-assert(preview || targets.get('research.html').has(pilot), 'Missing research page: ' + pilot)
+for (const id of [...papers, ...(preview ? [] : [pilot])]) assert(targets.get('research.html').has(id), 'Missing research page: ' + id)
 let links = 0
 for (const file of targets.keys()) {
-  for (const [, type, , url] of site.get(file).matchAll(/\s(href|src)=(["'])(.*?)\2/gi)) {
+  const paper = papers.includes(posix.dirname(file))
+  const references = paper && site.get(file).indexOf('<section id="references"')
+  assert(!paper || references > 0, 'Missing references in ' + file)
+  for (const { 1: type, 3: url, index } of site.get(file).matchAll(/\s(href|src)=(["'])(.*?)\2/gi)) {
     if (url === 'data:,') continue
     if (/^https?:\/\//i.test(url)) {
       assert(type === 'href' && new URL(url).hostname, 'Unexpected external asset in ' + file)
       if (['index.html', 'research.html', 'version-notes.html'].includes(file) || file.startsWith(pilot + '/')) {
         assert(url === 'https://github.com/adnumaro/aivlang', 'Unexpected external link in ' + file)
+      }
+      if (paper && url !== 'https://github.com/adnumaro/aivlang') {
+        assert(index > references, 'Unexpected external link in ' + file + ': ' + url)
       }
       continue
     }
@@ -201,5 +210,5 @@ if (!args.has('--check')) {
 }
 verifyDirectory(target, '', true)
 console.log((preview ? 'PREVIEW WITHOUT PILOT' : 'Pages') + ' · ' + target)
-console.log(entries.length + ' version notes · ' + Number(!preview) + ' research pages · ' + order.length + ' versions · ' + links + ' local links · ' + site.size + ' verified files')
+console.log(entries.length + ' version notes · ' + (papers.length + Number(!preview)) + ' research pages · ' + order.length + ' versions · ' + links + ' local links · ' + site.size + ' verified files')
 console.log('SHA256SUMS  ' + digest(site.get('SHA256SUMS')))

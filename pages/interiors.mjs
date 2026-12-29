@@ -31,12 +31,16 @@ function groupTopics(html) {
 }
 
 export function decorate(page, html) {
-  assert(['book', 'tour', 'pilot'].includes(page), 'Unknown interior page')
-  const styles = base + (page === 'pilot' ? pilot : tour) + (page === 'book' ? book : '')
+  assert(['book', 'tour', 'pilot', 'paper'].includes(page), 'Unknown interior page')
+  const styles = base + (page === 'pilot' ? pilot : page === 'paper' ? paper : tour) + (page === 'book' ? book : '')
   // These two addresses held the documentation before it had pages of its own. A link with an anchor stays here.
-  const moved = page === 'pilot' ? '' : "<script>if (!location.hash) location.replace('docs/introduction.html')</script>\n"
+  const moved = page === 'pilot' || page === 'paper' ? '' : "<script>if (!location.hash) location.replace('docs/introduction.html')</script>\n"
   html = replaceOnce(html, '</head>', moved + siteStyles() + '<style>' + styles + '</style>\n</head>')
-  const header = siteHeader(page)
+  const header = siteHeader(page === 'paper' ? 'pilot' : page)
+  if (page === 'paper') {
+    const nav = '<nav class="bar" aria-label="Site and report">\n<div><a class="brand" href="../index.html" aria-label="Aiv home">Aiv</a><a href="../index.html#research">Research archive</a></div>'
+    return replaceOnce(html, nav, header + '\n<nav class="bar" aria-label="Report sections">')
+  }
   if (page === 'pilot') {
     const nav = '<nav aria-label="Site and report">\n<div class="site-links"><a class="brand" href="../index.html" aria-label="Aiv home">Aiv</a><a href="../index.html#research">Research archive</a></div>'
     return replaceOnce(html, nav, header + '\n<nav class="report-nav" aria-label="Report sections">')
@@ -154,6 +158,13 @@ const tour = `
     #tour .tour-tabs { gap: 9px }
     #tour .tour-tabs a, #tour .open-index { font-size: 13px }
   }
+}
+`
+
+// A research report brings its own style. Only its bar and its footer follow the width of the site.
+const paper = `
+@media screen {
+  .bar, footer { width: calc(100% - 2 * var(--edge)) }
 }
 `
 
