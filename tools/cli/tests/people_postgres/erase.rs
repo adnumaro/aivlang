@@ -124,6 +124,18 @@ impl Practice {
     }
 }
 
+/// An answer without what the people who are closed add to its numbers.
+fn unmarked(answer: Value) -> Value {
+    match answer {
+        Value::Array(all) => all.into_iter().map(unmarked).collect(),
+        Value::Object(all) => all.into_iter().map(|(name, own)| match own.as_i64() {
+            Some(number) if name == "version" => (name, json!(number % 1_000_000_000)),
+            _ => (name, unmarked(own)),
+        }).collect(),
+        one => one,
+    }
+}
+
 fn hexed(text: &str) -> String {
     text.bytes().map(|byte| format!("{byte:02x}")).collect()
 }
@@ -786,19 +798,23 @@ fn whoever_reads_for_longer_is_in_the_way_of_the_end() {
 }
 
 /// Other keys after a leak, in the moment between the erasure and the end of the walk. Nothing of
-/// somebody who is erased is in the way, and whoever is closed keeps their part.
+/// somebody who is erased is in the way, and whoever is closed keeps their part. What they add to a number
+/// comes from the keys, so it is another one.
 #[test]
 fn other_keys_meet_an_erasure_that_has_not_ended() {
     let mut all = practice(&["bob"]);
     all.site.opened(&["erase", "client", &all.a]);
     all.site.close("owner");
     assert_eq!(all.site.audited(&[]).unwrap()["erasures"], json!({"closed":1,"overdue":0,"unfinished":1,"erased":0}));
-    let seen = ["editor", "member"].map(|name| all.everything(name));
+    let seen = |all: &Practice| ["editor", "member"].map(|name| unmarked(json!(all.everything(name))));
+    let number = |all: &Practice| all.site.ask("editor", "GET", &all.path("bills"), &GONE).1["version"].as_i64().unwrap();
+    let (before, marked) = (seen(&all), number(&all));
     let (mut migrate, _) = renew(&mut all.site.app);
     let done = all.site.app.ok(&mut migrate, None);
     assert!(done["requests_waited_ms"].is_i64(), "{done}");
     all.site.host = all.site.app.serve();
-    assert_eq!(["editor", "member"].map(|name| all.everything(name)), seen);
+    assert_eq!(seen(&all), before);
+    assert!(marked > 1_000_000_000 && number(&all) > 1_000_000_000 && number(&all) != marked, "{marked}");
     assert_eq!(all.parts(&all.bill), ["1 editor=phone nobody=address,client,practice,total owner=remark"]);
     assert_eq!(all.site.due().unwrap()["ok"], true);
     assert_eq!(all.site.audited(&[]).unwrap()["erasures"], json!({"closed":1,"overdue":0,"unfinished":0,"erased":1}));

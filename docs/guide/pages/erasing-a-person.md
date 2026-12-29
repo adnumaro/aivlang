@@ -46,7 +46,7 @@ Each of these commands says the moment, such as `2027-01-05 00:00 UTC`, and in J
 
 The undo also says how many roles on records of others are in force again. If an owner takes a role away from her while she is closed, nothing happens to it: her name is free, so the owner names somebody else, and the service does not say so. The role is there again after the undo, and an owner has to take it away once more.
 
-Whoever would read a field about somebody who is closed gets another [number](access-and-roles.md#the-number-of-a-version) of the record, larger by a multiple of 1,000,000,000. Which multiple it is depends on who is closed, so it is another one as soon as somebody comes back or somebody else is closed. A form or a program that has read the record without a field sends the number of that moment, and the service refuses it later. So nobody stores an empty field over what is there again. The number also tells whoever reads the record that somebody in it is closed, and later that they are back or erased.
+Whoever would read a field about somebody who is closed gets another [number](access-and-roles.md#the-number-of-a-version) of the record, larger by a multiple of 1,000,000,000. Which multiple it is depends on who is closed, so it is another one as soon as somebody comes back or somebody else is closed, and after [new keys](storage-keys-and-audit.md#after-a-leak-of-the-key). A form or a program that has read the record without a field sends the number of that moment, and the service refuses it later. So nobody stores an empty field over what is there again. The number also tells whoever reads the record that somebody in it is closed, and later that they are back or erased.
 
 How many days there are is for the app to say:
 
