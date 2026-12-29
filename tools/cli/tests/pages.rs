@@ -383,17 +383,17 @@ fn every_class_stands_in_a_stylesheet() {
     assert!(refused(&["check"], dir.path()).contains("because there is no stylesheet in static/. Write one, as static/site.css with a rule for the class, or take the class out."));
 }
 
-/// The class of one library on a page that loads the other one. `check` sees that some page
-/// loads it, and the judge sees which.
+/// The class of one library on a page that loads the other one. The source shows only that some page
+/// loads it, and the judge of a check sees which.
 #[test]
 fn a_page_has_the_rules_for_its_own_classes() {
     let more = "plain = Html(lang: \"en\", title: \"Plain\", head: html.stylesheet(\"/plain.css\"), before: [], main: [html.h1(\"Plain\"), html.p([html.class(\"wide\"), html.data(\"part\", 3), html.text(\"a\")])], after: [])\n";
-    let dir = site("html.h1(\"Home\"), html.p([html.class(\"lead\"), html.data(\"part\", 3), html.text(\"a\")])", more);
+    let dir = site("html.p([html.class(\"lead\"), html.data(\"part\", 3), html.text(\"a\")])", more);
     let write = |name: &str, text: &str| fs::write(dir.path().join("static").join(name), text).unwrap();
     write("plain.css", ".wide { width: calc(attr(data-part type(<number>), 0) * 1%) }");
-    accepted(&["check"], dir.path());
     let says = |page: &str| refused(&["judge", "--page", page], dir.path());
     let home = says("/");
+    assert_eq!(refused(&["check"], dir.path()).lines().next(), home.lines().next());
     assert!(home.starts_with("H009 · The value \"part\" does nothing, because this page does not load static/plain.css, which has a rule that reads it. Put html.stylesheet(\"/plain.css\") into head of Html, or take the value out."), "{home}");
     assert_eq!(home.matches("H009").count(), 1, "{home}");
     write("site.css", ".lead, .wide { color: red } [data-part='3'] { color: blue }");
