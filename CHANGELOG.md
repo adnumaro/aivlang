@@ -4,7 +4,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
-- `aivk check` judges the pages of a site. A finding of `aivk judge` fails the check, so nobody has to ask for the judge. The pages of a service are judged as each person gets them, with the records of `aivk walk`. A link that leads nowhere for one of them fails the check too. A page that nobody can judge is named and fails nothing. The answer about pages without a finding stays in `~/.cache/aivk`, so a check of the same program does not judge them again. `aivk check --json` has the report in `judged`. A check of a site now needs Erlang/OTP. With 500 simple pages it takes about 11 seconds after a change, and 3 if nothing has changed. A service with 1,226 pages took about 40. The next step is to compile only what has changed.
+- `aivk check` judges the pages of a site. A finding of `aivk judge` fails the check, so nobody has to ask for the judge. The pages of a service are judged as each person gets them, with the records of `aivk walk`. A link that leads nowhere for one of them fails the check too. A page that nobody can judge is named and fails nothing. The answer about pages without a finding stays in `~/.cache/aivk`, so a check of the same program does not judge them again. `aivk check --json` has the report in `judged`. A check of a site now needs Erlang/OTP. With 500 simple pages it took 11.5 seconds after a change, between 8.3 and 52.6 on a busy computer, and 3.3 if nothing had changed. Compiling and linking are two thirds of what the judge adds, and the check does not share them with `aivk build` yet.
+
+- A check gets 60 pages of a kind for each person, with one record of each state first, and says how many pages it knows and has not judged. `aivk walk` still gets up to 1,000. A service with 676 records took between 13 and 20 seconds that way, and between 40 and 49 with the 1,226 pages of a walk.
 
 - A rule that never ends no longer holds `aivk walk`. It gets the second that it has in the service, three times at most, and `Y015` names it. An operation that never ends is named too.
 

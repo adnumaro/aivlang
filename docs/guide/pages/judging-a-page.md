@@ -120,11 +120,13 @@ The page itself is still not judged with its real data, because the judge does n
 
 ## The check judges too
 
-In a project with a site `aivk check` judges the pages as `aivk judge` does, and a finding fails the check. The pages of a service it judges as each person gets them, with the records of [`aivk walk`](walking-through-a-site.md). It names the pages that it cannot judge, and they fail nothing. `aivk build` does not run the judge.
+In a project with a site `aivk check` judges the pages as `aivk judge` does, and a finding fails the check. The pages of a service it judges as each person gets them, with the records of [`aivk walk`](walking-through-a-site.md). It names the pages that it cannot judge, and they fail nothing.
+
+Of each kind of page a check gets 60 for each person, and `aivk walk` up to 1,000. If there are more, the check says how many it has judged and how many it knows. Where the address has the key of a record, one record of each state comes first, so no state is left out because its records come late. Pages that only a link leads to come in the order of the links. `aivk build` does not run the judge.
 
 In a service the check also fails on what the walk finds between pages, such as a link that leads nowhere for one person. It leaves two things to `aivk walk`, because other records could show that nothing is wrong: titles that are the same, and an act that no page offers. Who learns a field that they may not read stays there too.
 
-The Kit keeps the answer about pages without a finding in the folder `aivk` of your cache, `~/.cache/aivk` or the one in `XDG_CACHE_HOME`. A check of the same program takes it from there. Nobody else can open that folder, and nothing of it lies in the project. Any change of the source, a form, a stylesheet or the Kit makes the check judge all pages again. For a site with 500 simple pages that takes about 11 seconds, and 3 if nothing has changed. A service takes longer, because the check gets each page as each person: 1,226 pages took about 40 seconds. Compiling is most of it in a site, and a later version is to compile only what has changed.
+The Kit keeps the answer about pages without a finding in the folder `aivk` of your cache, `~/.cache/aivk` or the one in `XDG_CACHE_HOME`. A check of the same program takes it from there. Nobody else can open that folder, and nothing of it lies in the project. Any change of the source, a form, a stylesheet or the Kit makes the check judge all pages again. For a site with 500 simple pages that took 11.5 seconds, and between 8.3 and 52.6 on a busy computer. If nothing has changed, it took 3.3. Compiling and linking the program are two thirds of what the judge adds. A service with 676 records took between 13 and 20 seconds, and between 40 and 49 with the 1,226 pages that `aivk walk` gets.
 
 ## Pages without a site
 
