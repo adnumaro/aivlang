@@ -1,0 +1,28 @@
+tools/cli/tests/twice.rs
+  s_1efe148ed4d180::t_7df43e5c05c83f 208,677
+tools/cli/tests/leaks/mod.rs
+  s_1efe148ed4d180::t_7df43e5c05c83f 164-183
+tools/cli/tests/people_postgres/service.rs
+  s_1efe148ed4d180::t_7df43e5c05c83f 61
+tools/cli/tests/people_postgres/pages.rs
+  s_1efe148ed4d180::t_7df43e5c05c83f 4,112-126
+  s_1efe148ed4d180::t_781e7daf7acd3a 127
+tools/cli/tests/people_postgres.rs
+  s_1efe148ed4d180::t_7df43e5c05c83f 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "410c7ee3388991a552af9b7963f4e6dd98be8f71",
+  "prompts": {},
+  "sessions": {
+    "s_1efe148ed4d180": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c733ff32-02cd-4ec7-ad12-05370bd3f0fe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
