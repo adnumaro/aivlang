@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.51',
-  status: 'Development build',
-  notesDigest: 'f1924b1f11e36097905f0724b8d9d242cc01e437ae6cbf5fde457f8cef9caa12'
+  version: '0.3.0',
+  status: 'Stable release',
+  notesDigest: '74a71f9ce6fd66b6e9f93e68deb61998c0a217daddf94382ac1817b6d29a09bd'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -81,6 +81,38 @@ function feature(id) {
 </article>`
 }
 
+const uiResearch = `<article id="ui-research" class="feature">
+  <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="#146858" stroke-width="2" aria-hidden="true">
+    <g fill="#f3faf5"><rect x="5" y="20" width="42" height="58" rx="4"/><rect x="65" y="20" width="42" height="58" rx="4"/></g>
+    <path d="M5 32H47M65 32H107M12 41H34M72 41H94M12 49H40M72 49H100"/>
+    <path d="M27 65H85" stroke="#b44922" stroke-dasharray="4 4"/>
+    <circle cx="22" cy="65" r="5" fill="#b44922" stroke="none"/><circle cx="90" cy="65" r="5" fill="#b44922" stroke="none"/>
+  </svg>
+  <div>
+    <div class="meta"><strong>Research</strong><time datetime="2026-12-29">29 Dec 2026</time><span>0.3.0</span></div>
+    <h3><a href="./ui-research/index.html">From a design to an application ${arrow}</a></h3>
+    <p>How the UI of Aiv was researched: two audits, 59 ideas and two design studies by different models with the same brief. Agents rebuilt two designs in Aiv, and all 54 screenshots matched. The author refused one complete proposal on the way.</p>
+    <p class="interim"><strong>Open</strong> A command that compares a design with a page, the parts of a form field and a style library are planned for 0.3.1.</p>
+  </div>
+</article>`
+
+const dataSecurity = `<article id="data-security" class="feature">
+  <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="#146858" stroke-width="2" aria-hidden="true">
+    <rect x="6" y="14" width="46" height="70" rx="6" fill="#f3faf5"/>
+    <path d="M14 30H34M14 49H34M14 68H34"/>
+    <path d="M52 26H100M52 34H66Q74 34 78 40L82 45Q85 49 91 49H100"/>
+    <path d="M52 68H76M82 60V76" stroke="#b44922"/>
+    <g fill="#f3faf5"><circle cx="100" cy="26" r="5"/><circle cx="100" cy="49" r="5"/></g>
+    <circle cx="100" cy="68" r="6" fill="#b44922" stroke="none"/>
+  </svg>
+  <div>
+    <div class="meta"><strong>Paper</strong><time datetime="2026-12-29">29 Dec 2026</time><span>0.3.0</span></div>
+    <h3><a href="./data-security/index.html">Who learns what · Data security ${arrow}</a></h3>
+    <p>An AI agent writes the program, and nobody reviews its code. How can the data of the people who use it stay protected? Five independent reports, 140 ideas, experiments, and four attacks by a second model before a version went out.</p>
+    <p class="interim"><strong>Limits</strong> Nobody outside the project has checked it, and no cryptographer has read the format.</p>
+  </div>
+</article>`
+
 const options = (values, format = s => s) => values.map(value => `<option value="${value}">${format(value)}</option>`).join('')
 function section(version, date, entries) {
   return `<section class="version" aria-labelledby="${edition(version)}" data-version="${version}" data-date="${date}">
@@ -109,7 +141,8 @@ function home(version, date, pilot, example) {
   <div class="wrap sample">
     <div>
       <h2 id="example-title">A function says what it does</h2>
-      <p>In this program <code>main</code> calls a function that prints, but the first line of <code>main</code> does not say so. Aiv refuses the program before it runs, and the message shows where the problem is.</p>
+      <p>Printing is an effect, and a function names its effects after a <code>!</code>. In the first program <code>main</code> and <code>greeting</code> both say <code>Print</code>, and it runs.</p>
+      <p>The second program is the same without those two words. Aiv refuses it before it runs, and the message shows the way from <code>main</code> to the call that prints.</p>
       <p>The same check follows every call. An agent cannot hide a write to the database inside a helper, and nobody has to read all the code to find it.</p>
       <a href="docs/effects.html">How effects work ${arrow}</a>
     </div>
@@ -166,12 +199,14 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>A number that tells nobody of a hidden change</h3>
-        <p>Whoever reads a record gets a number with it and sends it back with a change. That number now counts what its reader could see, in JSON, in lists, on pages, in forms and in receipts. So somebody who reads one field of a record no longer notices how often the rest changes, and a hidden change is no reason to refuse another one. Where a form asks for approvals, editors have the number of the owner. Somebody whose token was removed gets the pages of a visitor, also if the browser still has the cookie. A namespace with its people in the database that an earlier version deployed does not open any more, and no command brings its records over. AI agents wrote it.</p>
+        <h3>Security by default and pages written in Aiv</h3>
+        <p>This is the first stable version since 0.2.0. A service keeps its records encrypted, and with its people in the database, what is about a person is encrypted with a key of their own. An operator can erase somebody by destroying that key. The contracts say who may read each field, and <code>aivk walk</code> looks for people who learn one in another way. Pages and forms are written in Aiv and hold no script of the program. <code>aivk check</code> judges what a person who hears a page gets from it. AI agents wrote it.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>Where several people change lists inside a record, or documents, the number counts every version and is the same for everybody, so whoever reads a part sees how often the rest changes. Where a form asks for approvals, editors see from their number that something has changed which they do not read. How long an answer takes still says whether a record is there whose key somebody has, and roughly how long a hidden text in it is. In a service with several kinds of record a button with <code>html.disabled</code> is not in the page if its operation refuses now, so it cannot show as out of use there. A rule that reads a number from <code>html.data</code> needs Chrome 133, Firefox 155 or Safari 27.3, and an older browser leaves the rule out. Nobody has written a whole design again with the new words. No command erases a person yet, and once one does, an older copy of a row of <code>keys</code> undoes it unnoticed. Nobody checks whether an answer to <code>about.whom</code> is true. A rule that demands a field which can go refuses every later change of that record. After a leak the numbers of people stay, so whoever had the root key and a copy knows whose they are. Whoever writes the tables can give somebody back an earlier name, or put back a session that has ended until its time is over, and nobody notices either. Without the table <code>keys</code> nobody opens a record, not even with the key of the operator, so every backup of the database has to hold it. An old key of the operator and the row of <code>keys</code> from before open later copies too, until <code>aivk migrate --leaked</code>. After a leak the key behind <code>actor</code> and <code>author</code> stays, so whoever had it still finds out who is behind one. The time in the history of roles comes from the clock of the computer of the service. Nobody has measured <code>aivk migrate --leaked</code> with this format, and nobody outside the project has looked at the format. <code>aivk walk</code> finds only what its values show, so its silence proves nothing. It does not see how long an answer takes, how long it is, or whether a record exists, and it does not look into outside services, publications, documents and lists inside a record. The service does not stop a program that tells somebody a field, and <code>aivk serve</code> starts a program from its sources without looking. A change is about one record, so a stock and an order cannot change together. A list has the order of creation and no search, nothing can be removed, and an operation gets at most 100 records. After a change of who sees a kind or of its names, <code>aivk grants</code> holds the service while it reads all its records. Publications, queues, lists inside a record, documents and several databases need a service with one kind of record. Nobody has opened a menu or a dialog in Firefox or Safari, and Safari before 26.2 and Firefox before 144 open a dialog without blocking the page behind it. Both parts of a private key lie in one file, and whoever reads it can approve. To sign and to check an approval, Erlang/OTP needs OpenSSL 3.5 or newer. PostgreSQL as it is installed agrees to a classical key exchange, and the Kit only says so unless the setting insists. A case does not see the view that chooses a page, nor who gets a form. No independent author has written a case. A site that the contract lists for images learns whatever the program writes into the address of an image. A link that somebody presses takes its address along, with whatever the program wrote into it. No trial has shown yet whether a model writes its next view with named parts after it has read what a build says. The Kit still stops with an internal error at an empty first argument, as in <code>Heading( , title)</code>. In a program of 8,000 equations, one check of a missing bracket with twelve possible places, one of them right, took 7.4 seconds, and 2.0 seconds without the mistake, on a computer with other work. A build writes the correction, so the next check takes the shorter time again. The style of a page is free CSS, and nothing checks contrast or whether a part shows. What <code>aivk judge</code> works out was compared with Chromium only, and not with Firefox, Safari or a screen reader. <code>aivk walk</code> makes up the records that it walks with, so its <code>OK</code> does not prove that a site is right. Nobody has run the pages of a service over a real network or under load. Every build compiles all modules of a program again, because the Kit does not keep the compiled modules of an earlier build, and each <code>aivk run</code> builds the program. Compiling now needs more memory: 227 MB instead of 73 for a project of 300 modules on a computer with 10 cores. A service with <code>owned</code> and lists inside a record keeps its people in the file of the operator. A change of its key makes the service refuse every request while it runs, for about two minutes with a million small records in one run and longer with more versions, and a role that somebody made with a leaked key stays after it. Somebody who can change the tables and has an old copy of a row can put back a token or a role that was removed, and a new key ends that only for the copies made before it. If somebody changes a table or a function while a service runs, so that a statement returns other types, up to four requests can fail, one on each of its connections to the database. Nobody has tried a service behind a connection pooler. A type annotation that its equation needs still costs one more inference of that equation on every check. In Erlang, the rows of a decision with a condition such as <code>x &gt; 1</code> are still one inside another, and 4,900 of them take 3.0 seconds to build. The type checker still reads every decision as one <code>case</code> inside another for each row, so the time of <code>aivk check</code> grows faster than the number of rows, and the Kit refuses a decision with about 5,000 rows or more. When it builds for Linux ARM64, the Kit refuses a decision with 510 or more rows such as <code>x == 1</code>. The limits in the notes of 0.3.0-dev.31 to 0.3.0-dev.49 still hold, except those about Aiv UI and those that the notes of this version name as repaired. Among them: each fault that the audit of 0.3.0-dev.31 found was corrected by the agent that found it, and nobody else reviewed the corrections. Nobody outside the project has audited Aiv.</p>
+        <p>Aiv has had no security audit, and nobody outside the project has reviewed this version. Use it only with data that you can afford to lose.</p>
+        <p>A program cannot yet find records by a field or page through a large list, remove a record, or add a field that the records of before need. The version after this one may not open what this one stores.</p>
+        <p><a href="docs/trust-and-known-limits.html">All known limits ${arrow}</a></p>
       </div>
     </div>
   </div>
@@ -202,6 +237,8 @@ function research({ pilot }) {
     ${pilot ? '<p>Branching Stories is older than this rule. It is an interim report, and it does not name its models.</p>' : ''}
     <p>The questions that each version answered are in the <a href="version-notes.html">version notes</a>.</p>
   </div>
+  ${uiResearch}
+  ${dataSecurity}
   ${pilot ? feature('branching-stories') : ''}
 </div>
 </section>`
@@ -245,7 +282,7 @@ function notes({ versions, topics, entries }) {
     <h3>What was measured</h3>
     <p>Open a note for its method, limits and original evidence. A replay checks a saved answer, including any failed attempts. It adds no new author submission. Source tokens, repair effort and full session costs measure different things. A general cost advantage remains unproven.</p>
     <h3>Reproducing a result</h3>
-    <p>Follow the changelog of the version and use the matching compiler, inputs and test conditions. Commands through 0.2.0-dev.11 are historical. The book and tour here come from the ${Object.keys(versions)[0]} development snapshot. Tagged release assets may differ.</p>
+    <p>Follow the changelog of the version and use the matching compiler, inputs and test conditions. Commands through 0.2.0-dev.11 are historical. The book and tour here come from version ${Object.keys(versions)[0]}. Tagged release assets may differ.</p>
     <div class="actions">
       <a href="Aiv.html#principles">Design principles ${out}</a>
       <a href="Aiv.html#evidence">Evidence ${out}</a>
@@ -295,9 +332,10 @@ ${body()}
 </main>
 <footer><div class="wrap">
   <a href="index.html" class="brand" aria-label="Aiv home">Aiv</a>
+  <a href="version-notes.html">Version notes</a>
+  <a href="docs/trust-and-known-limits.html">Known limits</a>
+  <a href="https://github.com/adnumaro/aivlang">Licence: Apache 2.0</a>
   <a href="Aiv.html#current">Product book</a>
-  <a href="Aiv-tour.html#tour-hello">Language tour</a>
-  <a href="Aiv.html#archive">Source archive</a>
   <a href="SHA256SUMS" download>SHA-256 checksums</a>
   <a href="#top">Back to top ↑</a>
 </div></footer>

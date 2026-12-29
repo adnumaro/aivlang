@@ -139,7 +139,7 @@ async page => {
 
   await visit(RESEARCH)
   await checkHeader(RESEARCH)
-  verify(await page.locator('#branching-stories').isVisible() && !await page.locator('.study, .version').count(), 'The research page lists something else')
+  verify(await page.locator('#ui-research').isVisible() && await page.locator('#data-security').isVisible() && await page.locator('#branching-stories').isVisible() && !await page.locator('.study, .version').count(), 'The research page lists something else')
   await visit(HOME)
   await page.locator('.latest a[href="version-notes.html"]').click()
   await page.waitForURL(home + 'version-notes.html')
@@ -199,6 +199,13 @@ async page => {
   await page.locator('#branching-stories a').click()
   await checkHeader(RESEARCH, true)
   for (const id of ['method','pairs','meter','prompt']) {
+    await page.locator('.links a[href="#' + id + '"]').click()
+    await landed('#' + id)
+  }
+  await visit(RESEARCH)
+  await page.locator('#ui-research a').click()
+  await checkHeader(RESEARCH, true)
+  for (const id of ['author','method','results','decisions','references']) {
     await page.locator('.links a[href="#' + id + '"]').click()
     await landed('#' + id)
   }

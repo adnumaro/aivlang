@@ -195,6 +195,7 @@ footer a { font-size: 14px }
 .latest { padding-bottom: 46px }
 .sample { display: grid; grid-template-columns: 1fr 1.12fr; gap: 24px clamp(28px, 5vw, 76px); align-items: center }
 .sample > * { min-width: 0 }
+.sample .pair { display: grid; gap: 14px }
 .sample h2 { margin-bottom: 18px }
 .sample p { color: #3e554f; margin-bottom: 14px; max-width: 52ch }
 .sample p code { font: .87em/1.5 var(--mono); background: #e6ede4; padding: .12em .32em; border-radius: 4px }
