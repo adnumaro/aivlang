@@ -272,6 +272,8 @@ twice_frame(#{<<"kind">> := Tag, <<"key">> := Key, <<"version">> := V} = Bound) 
 
 -ifdef(AIV_KINDS).
 twice_height(Kind, Field) -> #{roles := #{Field := Role}} = kind(Kind), people_height(Role).
+%% Whether every version counts for somebody with this role, also one in which they see no change.
+twice_counts(_) -> false.
 
 twice_apply(World, Person, Intent) ->
     %% The same keys each time, because the program can store a reference that comes from them.
@@ -381,7 +383,7 @@ twice_role(_, {_, _}, _) -> denied;
 twice_role(World, Person, Name) -> case World of #{Name := {_, mine}} when Person =/= nobody -> Person; _ -> denied end.
 twice_item(World, Right, {_, Key} = Name) ->
     case World of
-        #{Name := {Value, _}} -> try gate_seen(Key, twice_role(World, Right, Name), fun() -> {1, Value} end) of {#{<<"value">> := Own}, read} -> Own catch throw:_ -> none end;
+        #{Name := {Value, _}} -> try gate_seen(Key, twice_role(World, Right, Name), fun() -> {1, Value, [1, 1, 1, 1]} end) of {#{<<"value">> := Own}, read} -> Own catch throw:_ -> none end;
         _ -> none
     end.
 twice_requests(World, Person, {Kind, Key} = Name) ->
@@ -390,6 +392,7 @@ twice_requests(World, Person, {Kind, Key} = Name) ->
        intent => fun(Given) -> {write, Kind, Key, <<"twice">>, 1, Given} end} || Item <- [twice_item(World, Person, Name)], Item =/= none].
 people_height(Role) -> maps:get(Role, #{denied => 0, public => 0, member => 1, editor => 2, owner => 3}).
 twice_height(_, Field) -> {_, _, _, Roles} = gate_policy(), people_height(maps:get(Field, Roles, owner)).
+twice_counts(Role) -> {_, Field, _, _} = gate_policy(), not gate_counting() orelse Role =:= editor andalso Field =/= <<>>.
 -endif.
 
 %% ---- The stores that differ
@@ -565,15 +568,18 @@ twice_act(Stores, Person, Knows, Blind, #{name := Name, fields := Fields, values
               || Right <- lists:uniq([Right || Which <- Written, Store <- After, is_map_key(Which, Store), Right <- twice_rights(Store, Which)]),
                  not lists:any(fun(Which) -> Right =:= {Which, owner} end, Mine),
                  Shut <- [[A andalso B || {A, B} <- lists:zip(twice_blind(Stores, Right, Name, Fields), twice_blind(After, Right, Name, Fields))]],
-                 {What, Seen, To} <- twice_seen(Right, Name, twice_only(Shut, Done), twice_only(Shut, After), Same, Raw)],
+                 {What, Seen, To} <- twice_seen(Right, Name, twice_only(Shut, lists:zip3(Done, Stores, After)), Same, Raw)],
     {Answers ++ Replaced ++ Learns, #{{element(1, Name), hd(Fields), {act, Place, Nth}} => length(Stores) - 1, {stored, map_get(kind, Asked), Act} => length(Written)}}.
 
-%% The records that changed, as somebody with this right reads them in each store. Whoever reads
-%% something of a record sees that it has another version. Nobody else does.
-twice_seen(Right, {Kind, _} = Name, Done, After, Same, Raw) ->
+%% The records that changed, as somebody with this right reads them in each store. The number that they
+%% get with a record moves only if they see something of the change (gate_counted). So a change of
+%% something else says nothing to them, unless every version counts for them.
+twice_seen(Right, {Kind, _} = Name, All, Same, Raw) ->
+    Done = [One || {One, _, _} <- All],
     Written = lists:usort([Which || {stored, Which, _} <- Done]),
-    Reads = [[{Which, Item, Item =/= none andalso One =/= none andalso element(1, One) =:= stored andalso element(2, One) =:= Which}
-              || Which <- Written, Item <- [twice_item(Store, Right, Which)]] || {Store, One} <- lists:zip(After, Done)],
+    Moved = fun(Before, Which, Item) -> Item =/= twice_item(Before, Right, Which) orelse twice_counts(twice_role(Before, Right, Which)) end,
+    Reads = [[{Which, Item, Item =/= none andalso One =/= none andalso element(1, One) =:= stored andalso element(2, One) =:= Which andalso Moved(Before, Which, Item)}
+              || Which <- Written, Item <- [twice_item(Store, Right, Which)]] || {One, Before, Store} <- All],
     Stored = [Which || {stored, Which, _} <- Done],
     To = case Written of [] -> none; [Name] -> same; [{Kind, _}] -> another; [{Other, _} | _] -> Other end,
     case twice_differ(Reads) andalso lists:usort(Stored) of

@@ -71,16 +71,16 @@ record_grows(Kind, Role) ->
 
 %% Only open_frame reads a stored command. No client sends these fields.
 gate_stored(Stored) ->
-    #{<<"actor">> := Actor, <<"kind">> := Tag, <<"made">> := [Author, Created], <<"asked">> := Asked} = people_headed(maps:remove(<<"value">>, Stored)),
+    #{<<"actor">> := Actor, <<"kind">> := Tag, <<"made">> := [Author, Created], <<"asked">> := Asked, <<"seen">> := Seen} = people_headed(maps:remove(<<"value">>, Stored)),
     [match = hex(Value) || Value <- [Actor, Author, Asked]],
-    true = is_binary(Tag) andalso is_integer(Created),
+    true = is_binary(Tag) andalso lists:all(fun is_integer/1, [Created | Seen]),
     {write, _} = validate_write(maps:with([<<"id">>, <<"key">>, <<"version">>, <<"value">>], Stored)),
     ok.
 
 %% What the head of a version says, with exactly these names. One name more comes from a later program
 %% and can change what the others mean, so nobody gets anything of that version here.
-people_headed(#{<<"actor">> := _, <<"asked">> := _, <<"id">> := _, <<"key">> := _, <<"kind">> := _, <<"made">> := _, <<"version">> := _} = Head)
-        when map_size(Head) =:= 7 -> Head.
+people_headed(#{<<"actor">> := _, <<"asked">> := _, <<"id">> := _, <<"key">> := _, <<"kind">> := _, <<"made">> := _, <<"seen">> := [_, _, _, _], <<"version">> := _} = Head)
+        when map_size(Head) =:= 8 -> Head.
 
 pg_requests({aiv_pg, First, _}, _) ->
     true = unlink(First),
@@ -224,7 +224,7 @@ people_passed(Ns, Seal, #{tag := Tag, about := About} = K, Key, Who, Keys) ->
             #{rows := []} -> #{seen => 0};
             #{rows := [[_, _, Seen | _] = Row]} ->
                 #{holders := All} = Keyed = people_frames(Ask, Schema, Seal, [Row]),
-                {_, _, Parts} = people_head(Seal, K, Key, Row),
+                {_, _, _, Parts} = people_head(Seal, K, Key, Row),
                 Whose = #{Field => Holder || {[Holder], Names, _} <- Parts, Field <- Names},
                 [throw({aiv_refused, {lost, people_where(<<"keys">>, [Holder])}}) || _ := Holder <- Whose, not is_map_key(Holder, All)],
                 %% A record that went with somebody is not there, whoever has a role on it.
@@ -478,12 +478,13 @@ people_best(Schema) ->
 %% Every record of `m` with where it lies, the role of this person and its latest version. For
 %% somebody without a role it brings the rows of the records above too, each as one byte for
 %% whether everybody may see it and then its seal. The host opens those before it believes them.
-people_whole(Schema) ->
+%% `Also` says when everybody gets them.
+people_whole(Schema, Also) ->
     <<" LEFT JOIN LATERAL (SELECT entity_key, kind, parent, above, shown, sealed FROM ", Schema/binary,
       ".records WHERE entity_key=m.entity LIMIT 1) AS r ON true", (people_best(Schema))/binary,
       " LEFT JOIN LATERAL (SELECT pg_catalog.array_agg(pg_catalog.set_byte('\\x00'::bytea, 0, p.shown::integer) || p.sealed ORDER BY e.n) AS lines "
       "FROM pg_catalog.unnest(r.above) WITH ORDINALITY AS e(entity, n) CROSS JOIN LATERAL (SELECT shown, sealed FROM ", Schema/binary,
-      ".records WHERE entity_key=e.entity LIMIT 1) AS p WHERE g.entity_key IS NULL) AS u ON true"
+      ".records WHERE entity_key=e.entity LIMIT 1) AS p WHERE g.entity_key IS NULL", Also/binary, ") AS u ON true"
       " LEFT JOIN LATERAL (SELECT " ?AIV_COLUMNS " FROM ", Schema/binary,
       ".ledger WHERE entity_key=r.entity_key ORDER BY revision DESC LIMIT 1) AS latest ON true">>.
 
@@ -525,12 +526,15 @@ people_ask({postgres, Pool, {Schema, Seal}}, Token, Name, Fields, Joins, Params)
 %%   read    what their role reads
 %%   page    the same, and everything if a button has to try an operation of the program with it
 %%   whole   everything, for whoever changes the record and for an operation that gets it
+%%
+%% A change counts for visitors too. So `whole` and `none`, which come before one, bring the rows
+%% above for everybody.
 people_load(_, _, Wanted, _) when length(Wanted) > ?PEOPLE_GIVEN -> throw({aiv_many, length(Wanted)});
 people_load({postgres, _, {Schema, Seal}} = Live, Digest, Wanted, Want) ->
     Names = #{people_entity(Seal, kind(Kind), Key) => {Kind, Key} || {Kind, Key} <- Wanted},
     {Self, Rows} = people_select(Live, Digest, <<"aiv_people_load">>, <<", " ?PEOPLE_WHOLE>>,
-        <<" LEFT JOIN LATERAL pg_catalog.unnest($2::bytea[]) AS m(entity) ON true", (people_whole(Schema))/binary>>,
-        [maps:keys(Names)]),
+        <<" LEFT JOIN LATERAL pg_catalog.unnest($2::bytea[]) AS m(entity) ON true", (people_whole(Schema, <<" OR $3">>))/binary>>,
+        [maps:keys(Names), Want =:= whole orelse Want =:= none]),
     Records = people_opened(Live, Self, [{kind(element(1, maps:get(Entity, Names))), Row} || [Entity | _] = Row <- Rows, Entity =/= nil], Want),
     {Self, #{maps:get(Entity, Names) => Record || #{entity := Entity} = Record <- Records}}.
 
@@ -561,24 +565,24 @@ people_record(Seal, Self, #{name := Kind, tag := Tag, reads := Most} = K,
     case people_line(Seal, [Entity, Number, Parent, Above, Shown, Sealed]) of
         {<<Whole/binary>>, Names} ->
             [Tag, Key] = binary:split(Whole, <<0>>),
-            {Version, Made, Parts} = people_head(Seal, K, Key, Frame),
+            {Version, Made, Seen, Parts} = people_head(Seal, K, Key, Frame),
             {Own, Given} = people_right(Seal, Self, Entity, Above, [Upper, Role, Of, Place, Grant]),
-            %% Only somebody without a role depends on what everybody may see.
-            {Clear, Now} = case Own =:= denied andalso Most =:= public of
+            %% Only somebody without a role depends on what everybody may see, and a change.
+            {Clear, Now} = case Own =/= denied orelse Most =:= public of
                 true -> people_clear(Seal, Above, Names, Lines, Known);
                 false -> {false, Known}
             end,
-            {[#{kind => Kind, key => Key, entity => Entity, above => Above, names => Names, version => Version, shown => Shown,
+            {[#{kind => Kind, key => Key, entity => Entity, above => Above, names => Names, version => Version, seen => Seen, shown => Shown,
                 made => Made, clear => Clear, role => Own, grant => Given, frame => Frame, parts => Parts}], Now};
         invalid -> {[], Known}
     end.
 
-people_head(_, _, _, [nil, nil, nil, nil]) -> {0, none, []};
+people_head(_, _, _, [nil, nil, nil, nil]) -> {0, none, [0, 0, 0, 0], []};
 people_head(Seal, #{tag := Tag}, Key, [Request, Entity, Revision, Frame]) ->
     {Parts, About} = open_head(Seal, 0, [Request, Entity, Revision, byte_size(Frame), Frame]),
-    #{<<"kind">> := Tag, <<"key">> := Key, <<"version">> := V, <<"made">> := Made} = Command = people_headed(json:decode(About)),
+    #{<<"kind">> := Tag, <<"key">> := Key, <<"version">> := V, <<"made">> := Made, <<"seen">> := Seen} = Command = people_headed(json:decode(About)),
     [Request, Entity, Revision] = seal_metadata(Seal, Command),
-    {V + 1, Made, Parts}.
+    {V + 1, Made, Seen, Parts}.
 
 %% The fields that an answer needs of a record, and the holders whose keys that takes. The one with
 %% whom the whole record goes is always among them, because it is not there without them. Nothing is
@@ -716,10 +720,16 @@ people_field(denied, _) -> false;
 people_field(_, member) -> true;
 people_field(Role, Least) -> Role =:= Least.
 
+%% The counts of the next version of a record (gate.hrl), from what each role gets of both.
+people_counted(#{seen := Seen} = Old, New) -> gate_counted(Seen, people_gives(Old), people_gives(New)).
+
+people_gives(#{kind := Kind, value := Value} = Record) ->
+    fun(Role) -> case people_reads(Record#{role => Role}) of true -> people_fields(Kind, Role, Value); false -> none end end.
+
 %% For a page: what the person reads, and for the host alone the role and the whole value, on
 %% which the forms of the page depend.
-people_raw(#{kind := Kind, key := Key, version := Version, value := Value, role := Role}) ->
-    #{<<"key">> => Key, <<"version">> => Version, <<"value">> => people_fields(Kind, Role, Value),
+people_raw(#{kind := Kind, key := Key, seen := Seen, value := Value, role := Role}) ->
+    #{<<"key">> => Key, <<"version">> => gate_number(Role, Seen), <<"value">> => people_fields(Kind, Role, Value),
       <<"role">> => Role, <<"open">> => true, <<"whole">> => Value}.
 
 people_get(Found, Name) ->
@@ -731,9 +741,9 @@ people_get(Found, Name) ->
 %% `held` is for a question about the record, which only people with a role ask.
 people_apply({What, Kind, Key}, _, Digest, Live) when What =:= read; What =:= held ->
     {_, Found} = people_load(Live, Digest, [{Kind, Key}], read),
-    #{version := Version, value := Value, role := Role} = people_get(Found, {Kind, Key}),
+    #{seen := Seen, value := Value, role := Role} = people_get(Found, {Kind, Key}),
     gate_require(What =:= read orelse Role =/= denied),
-    {#{<<"key">> => Key, <<"version">> => Version, <<"value">> => people_fields(Kind, Role, Value)}, read};
+    {#{<<"key">> => Key, <<"version">> => gate_number(Role, Seen), <<"value">> => people_fields(Kind, Role, Value)}, read};
 %% Several records for a view, each only if this person gets it.
 people_apply({get, Kind, Keys}, _, Digest, Live) ->
     {_, Found} = people_load(Live, Digest, [{Kind, Key} || Key <- Keys], page),
@@ -749,7 +759,7 @@ people_apply({named, Kind, Place, Text}, _, Digest, {postgres, _, {Schema, Seal}
     end,
     {Self, Rows} = people_select(Live, Digest, <<"aiv_people_named">>, <<", " ?PEOPLE_WHOLE>>,
         <<" LEFT JOIN LATERAL (SELECT r.entity_key AS entity FROM ", Schema/binary, ".records AS r "
-          "WHERE r.name=$2 AND pg_catalog.octet_length(r.name)=32) AS m ON true", (people_whole(Schema))/binary>>,
+          "WHERE r.name=$2 AND pg_catalog.octet_length(r.name)=32) AS m ON true", (people_whole(Schema, <<>>))/binary>>,
         [case Text of <<>> -> <<0:256>>; _ -> people_labelled(Seal, K, Parent, Text) end]),
     Records = [Record || Record <- people_opened(Live, Self, [{K, Row} || [Entity | _] = Row <- Rows, Entity =/= nil], page),
                          people_reads(Record), maps:get(Field, maps:get(value, Record), none) =:= Text,
@@ -760,7 +770,7 @@ people_apply({What, Kind, Place, After, Limit}, _, Digest, Live) when What =:= l
     {#{<<"items">> => [people_raw(Record) || Record <- Records], <<"next">> => Next}, read};
 people_apply({keys, What, Kind, Place, After, Limit}, _, Digest, Live) ->
     {Records, Next} = people_page(What, kind(Kind), Place, After, Limit, Digest, Live, none),
-    Items = [#{<<"key">> => Key, <<"version">> => Version} || #{key := Key, version := Version} <- Records],
+    Items = [#{<<"key">> => Key, <<"version">> => gate_number(Role, Seen)} || #{key := Key, role := Role, seen := Seen} <- Records],
     {#{<<"items">> => Items, <<"next">> => Next}, read};
 %% Everybody whom the service knows may create a record of their own, in a record that they see.
 %% Whoever creates one in a record without owning it writes there. How many is no right.
@@ -889,7 +899,7 @@ people_page(What, #{list := true, newest := Newest, within := Within} = K, Place
     end,
     {Self, Rows} = people_select(Live, Digest, <<Name/binary, (case Newest of true -> <<"_new">>; false -> <<>> end)/binary>>,
         <<", m.mode, m.ord, " ?PEOPLE_WHOLE>>,
-        <<Has/binary, " LEFT JOIN LATERAL (", Source/binary, ") AS m ON true", (people_whole(Schema))/binary,
+        <<Has/binary, " LEFT JOIN LATERAL (", Source/binary, ") AS m ON true", (people_whole(Schema, <<>>))/binary,
           " ORDER BY m.ord", (case Newest of true -> <<" DESC">>; false -> <<>> end)/binary>>,
         [Number, case Parent of none -> <<>>; _ -> Parent end, From, Limit + 1 | Least]),
     people_position_known(Known),
@@ -923,9 +933,23 @@ people_again(#{<<"asked">> := Before}, [_ | Parts], Ask) ->
 %% kinds can have a record with the same key, so the kind counts too.
 people_ref(Seal, Ns, #{name := Kind}, Key, #{refers := Refers}) -> gate_ref(Seal, Ns, [Kind, Key], Refers).
 
+%% Whoever sends a request again gets the receipt of the first time, also if the same one would be
+%% refused now. PostgreSQL finds it by its id, because the number that they sent can still be the one
+%% of the last version.
+people_repeated(Live, Request, Id, Role, Ask, Refusal) ->
+    case people_receipt(Live, Request) of
+        {#{<<"key">> := Key, <<"seen">> := Seen} = Then, Texts} ->
+            people_again(Then, Texts, Ask),
+            {people_done(Id, Key, Role, Seen), replay};
+        _ -> throw(Refusal)
+    end.
+
+people_done(Id, Key, Role, Seen) -> #{<<"commit">> => true, <<"id">> => Id, <<"key">> => Key, <<"version">> => gate_number(Role, Seen)}.
+
 %% Change one record: look at it, find out what it becomes, and store that if everything that
 %% it rests on is still as it was. No lock waits for code of the program. If something has
-%% changed in between, all of it happens again.
+%% changed in between, all of it happens again. `V` is the number that this person has seen, so a
+%% change that they could not see is no reason to refuse theirs.
 people_changes(#{name := Kind, operated := Operated} = K, Key, Id, V, Ask, Ns, Digest, {postgres, _, {_, Seal}} = Live, Tries) ->
     case Ask of
         {operation, Name, _} -> kind_ask(Kind, Name) =/= none orelse throw(aiv_invalid);
@@ -933,65 +957,71 @@ people_changes(#{name := Kind, operated := Operated} = K, Key, Id, V, Ask, Ns, D
         {write, _} when V =:= 0 -> ok;
         _ -> Operated andalso throw(aiv_invalid)
     end,
-    Input = case Ask of {operation, _, Sent} -> Sent; _ -> none end,
     {Self, Found} = people_load(Live, Digest, lists:usort([{Kind, Key} | people_named(Ask, Kind)]), whole),
-    #{version := Now, value := Old, role := Role, made := Made, entity := Entity, grant := {Upper, Grant}} = Record =
-        people_role_on(Found, {Kind, Key}),
+    #{role := Role, seen := Before} = Record = people_role_on(Found, {Kind, Key}),
     gate_require(people_writes(Record)),
     Request = gate_named(Seal, [<<"change">>, people_name(K, Key), maps:get(refers, Self), <<V:64>>, Id]),
-    Command = #{<<"id">> => Id, <<"key">> => Key, <<"version">> => V},
-    case V =:= Now of
-        %% Somebody else has changed it, or this request has.
-        false ->
-            {Then, Texts} = people_revision(Live, Entity, V + 1),
-            gate_fresh(maps:get(<<"id">>, Then, none) =:= Request),
-            people_again(Then, Texts, Ask),
-            {receipt(Command), replay};
-        true ->
-            Actor = people_ref(Seal, Ns, K, Key, Self),
-            Time = erlang:system_time(second),
-            First = [Author, Created] = case Made of none -> [Actor, Time]; _ -> Made end,
-            {Asked, Given} = case Ask of
-                {write, Value} when is_map(Value) ->
-                    %% Whoever does not read a field sends the value without it.
-                    Hidden = people_hidden(K, Role),
-                    gate_require(map_size(maps:with(Hidden, Value)) =:= 0),
-                    {maps:merge(maps:with(Hidden, Old), Value), #{}};
-                {change, Fields} ->
-                    gate_require(map_size(maps:with(people_hidden(K, Role), Fields)) =:= 0),
-                    {maps:merge(Old, Fields), #{}};
-                {operation, Run, _} ->
-                    Ctx = #{<<"role">> => people_word(Role), <<"actor">> => Actor, <<"author">> => Author,
-                            <<"now">> => Time, <<"created">> => Created, <<"key">> => Key},
-                    people_run(K, Run, Ctx, Input, Old, Found, Digest, Live)
-            end,
-            Next = people_former(K, Old, Asked),
-            ok = people_vote(K, Command#{<<"value">> => Next}, Old),
-            ok = people_stays(K, V, Old, Next),
-            ok = people_refers(K, Old, Next, maps:merge(Found, Given), Digest, Live),
-            Bound = Command#{<<"id">> := Request, <<"value">> => Next, <<"actor">> => Actor, <<"kind">> => maps:get(tag, K),
-                             <<"made">> => First, <<"asked">> => Ask},
-            Known = maps:merge(people_same(K, Record, Next), case Role of owner -> #{owner => people_me(Self)}; _ -> #{} end),
-            {Keyed, Values, Owned, Owners} = people_laid(Live, Self, K, Record#{whole => people_name(K, Key)}, Known, Next, Ask),
-            [Index, Entity, Revision, Frame] = seal_frame(Keyed, 0, Bound, seal_texts(Bound, Values)),
-            {Rest, Seen} = people_rests(maps:remove({Kind, Key}, Given)),
-            #{above := Above, names := Names, shown := Before} = Record,
-            {Parent, Shown} = {people_parent(Above), people_shown(K, Next)},
-            Label = people_label(Seal, K, Parent, Next),
-            %% The seal of the place covers what everybody may see. Most changes leave that alone.
-            Line = case Shown of
-                Before -> <<>>;
-                _ -> people_line_seal(Seal, Entity, people_number(Seal, maps:get(tag, K)), Parent, Above, Shown, people_name(K, Key), Names)
-            end,
-            case people_call(Live, Self, K, <<"write">>, [Entity, Upper, Grant, Index, Revision, Frame, Shown, Line, Label, Rest, Seen, Owned, Owners]) of
-                1 -> {receipt(Command), commit};
-                3 -> people_taken(Live, K, Label);
-                0 -> throw(aiv_denied);
-                2 when Tries > 1 -> people_changes(K, Key, Id, V, Ask, Ns, Digest, Live, Tries - 1);
-                %% Nothing is written, and that is known.
-                2 -> throw(aiv_changed)
-            end
-    end.
+    Again = fun(Refusal) -> people_repeated(Live, Request, Id, Role, Ask, Refusal) end,
+    try gate_fresh(V =:= gate_number(Role, Before)), people_changed(K, Record, Request, Ask, Ns, Self, Found, Digest, Live) of
+        {1, Seen} -> {people_done(Id, Key, Role, Seen), commit};
+        {2, _} when Tries > 1 -> people_changes(K, Key, Id, V, Ask, Ns, Digest, Live, Tries - 1);
+        %% Nothing is written, and that is known.
+        {2, _} -> throw(aiv_changed);
+        {3, Label} -> Again(try people_taken(Live, K, Label) catch throw:Taken -> Taken end);
+        {0, _} -> throw(aiv_denied)
+    catch throw:Refusal -> Again(Refusal) end.
+
+%% What PostgreSQL answers to the next version of this record, with its counts, or with the digest of
+%% its name if that is the answer.
+people_changed(#{tag := Tag} = K, #{key := Key, version := Now, value := Old, role := Role, made := Made, entity := Entity, grant := {Upper, Grant}} = Record,
+               Request, Ask, Ns, Self, Found, Digest, {postgres, _, {_, Seal}} = Live) ->
+    Actor = people_ref(Seal, Ns, K, Key, Self),
+    Time = erlang:system_time(second),
+    First = [Author, Created] = case Made of none -> [Actor, Time]; _ -> Made end,
+    %% Whoever does not read a field sends the value without it.
+    Hidden = people_hidden(K, Role),
+    {Asked, Given} = case Ask of
+        {write, Value} when is_map(Value) ->
+            gate_require(map_size(maps:with(Hidden, Value)) =:= 0),
+            {maps:merge(maps:with(Hidden, Old), Value), #{}};
+        {change, Fields} ->
+            gate_require(map_size(maps:with(Hidden, Fields)) =:= 0),
+            {maps:merge(Old, Fields), #{}};
+        {operation, Run, Input} ->
+            Ctx = #{<<"role">> => people_word(Role), <<"actor">> => Actor, <<"author">> => Author,
+                    <<"now">> => Time, <<"created">> => Created, <<"key">> => Key},
+            people_run(K, Run, Ctx, Input, Old, Found, Digest, Live)
+    end,
+    Next = people_former(K, Old, Asked),
+    ok = people_fits(Hidden, Next),
+    Command = #{<<"id">> => Request, <<"key">> => Key, <<"version">> => Now, <<"value">> => Next},
+    ok = people_vote(K, Command, Old),
+    ok = people_stays(K, Now, Old, Next),
+    ok = people_refers(K, Old, Next, maps:merge(Found, Given), Digest, Live),
+    Seen = people_counted(Record, Record#{version := Now + 1, value := Next}),
+    Bound = Command#{<<"actor">> => Actor, <<"kind">> => Tag, <<"made">> => First, <<"asked">> => Ask, <<"seen">> => Seen},
+    Known = maps:merge(people_same(K, Record, Next), case Role of owner -> #{owner => people_me(Self)}; _ -> #{} end),
+    {Keyed, Values, Owned, Owners} = people_laid(Live, Self, K, Record#{whole => people_name(K, Key)}, Known, Next, Ask),
+    [Index, Entity, Revision, Frame] = seal_frame(Keyed, 0, Bound, seal_texts(Bound, Values)),
+    {Rest, Read} = people_rests(maps:remove({maps:get(name, K), Key}, Given)),
+    #{above := Above, names := Names, shown := Before} = Record,
+    {Parent, Shown} = {people_parent(Above), people_shown(K, Next)},
+    Label = people_label(Seal, K, Parent, Next),
+    %% The seal of the place covers what everybody may see. Most changes leave that alone.
+    Line = case Shown of
+        Before -> <<>>;
+        _ -> people_line_seal(Seal, Entity, people_number(Seal, Tag), Parent, Above, Shown, people_name(K, Key), Names)
+    end,
+    Done = people_call(Live, Self, K, <<"write">>, [Entity, Upper, Grant, Index, Revision, Frame, Shown, Line, Label, Rest, Read, Owned, Owners]),
+    {Done, case Done of 3 -> Label; _ -> Seen end}.
+
+%% Whoever does not read a field could find its length, by filling up the others until nothing more
+%% fits. So what this person does not read counts with its rounded size, and there is room for all
+%% that the host adds.
+people_fits([], _) -> ok;
+people_fits(Hidden, Value) ->
+    [Own, Rest] = [iolist_size(json:encode(Part)) || Part <- [maps:without(Hidden, Value), maps:with(Hidden, Value)]],
+    gate_require(Own + seal_rounded(Rest) =< ?MAX_FRAME - 2048).
 
 %% A record never leaves the one in which it lies, and one that is about the person behind a field as
 %% a whole stays about them.
@@ -1243,14 +1273,7 @@ people_create(#{name := Kind, created := Built} = K, Id, Ask, Ns, Digest, {postg
     Built =:= (element(1, Ask) =:= input) orelse throw(aiv_invalid),
     {#{refers := Refers} = Self, Found} = people_load(Live, Digest, lists:usort(people_named(Ask, Kind)), whole),
     Request = gate_named(Seal, [<<"create">>, maps:get(tag, K), Refers, Id]),
-    Again = fun(Refusal) ->
-        case people_receipt(Live, Request) of
-            {#{<<"key">> := Key} = Then, Texts} ->
-                people_again(Then, Texts, Ask),
-                {receipt(#{<<"id">> => Id, <<"key">> => Key, <<"version">> => 0}), replay};
-            _ -> throw(Refusal)
-        end
-    end,
+    Again = fun(Refusal) -> people_repeated(Live, Request, Id, owner, Ask, Refusal) end,
     try people_made(K, Id, Ask, Ns, Self, Found, Request, Digest, Live) of
         {1, Command} -> {receipt(Command), commit};
         {2, _} when Tries > 1 -> people_create(K, Id, Ask, Ns, Digest, Live, Tries - 1);
@@ -1277,16 +1300,17 @@ people_made(#{tag := Tag, within := Within, owned := Most} = K, Id, Ask, Ns, #{r
     Command = #{<<"id">> => Id, <<"key">> => Key, <<"version">> => 0},
     ok = people_vote(K, Command#{<<"value">> => Value}, #{}),
     All = people_all(kind_keys(maps:get(shape, K), Value), maps:merge(Found, Given), Digest, Live, none),
-    {Parent, Above, Names, {Upper, Grant}} = case Within of
-        none -> {<<>>, [], [], {<<>>, <<>>}};
+    {Parent, Above, Names, {Upper, Grant}, Clear} = case Within of
+        none -> {<<>>, [], [], {<<>>, <<>>}, true};
         {In, Kind} ->
             #{entity := Outer, above := Line, names := Whole, grant := Right} = Around =
                 people_under(K, maps:get({Kind, maps:get(In, Value)}, All)),
             {Outer, Line ++ [Outer], Whole ++ [people_name(kind(Kind), maps:get(key, Around))],
-             case Most of 0 -> Right; _ -> {<<>>, <<>>} end}
+             case Most of 0 -> Right; _ -> {<<>>, <<>>} end, maps:get(clear, Around) andalso maps:get(shown, Around)}
     end,
+    New = #{kind => maps:get(name, K), clear => Clear, version => 1, value => Value},
     Bound = Command#{<<"id">> := Request, <<"value">> => Value, <<"actor">> => Actor, <<"kind">> => Tag,
-                     <<"made">> => [Actor, Time], <<"asked">> => Ask},
+                     <<"made">> => [Actor, Time], <<"asked">> => Ask, <<"seen">> => people_counted(New#{version := 0, seen => [0, 0, 0, 0]}, New)},
     {Number, Name, Entity} = {people_number(Seal, Tag), people_name(K, Key), people_entity(Seal, K, Key)},
     {Known, Row} = people_standing(Seal, K, Name),
     {Keyed, Values, Owned, Owners} = people_laid(Live, Self, K, #{above => Above}, Known#{owner => people_me(Self)}, Value, Ask),
@@ -1338,17 +1362,13 @@ people_taken({postgres, Pool, {Schema, Seal}}, K, Label) ->
         [Entity | _] -> people_damaged(<<"records">>, [Entity])
     end.
 
-%% One version of a record, and what a request has left, each with its texts. Without a row there
-%% is nothing in it. The caller has looked at the rights.
-people_revision(Live, Entity, Revision) ->
-    people_stored(Live, <<"aiv_people_revision">>, <<"entity_key=$1 AND revision=$2">>, [Entity, Revision]).
-
-people_receipt({postgres, _, {_, Seal}} = Live, Request) ->
-    people_stored(Live, <<"aiv_people_receipt">>, <<"request_id=$1">>, [seal_index(Seal, <<"request">>, Request)]).
-
-people_stored({postgres, Pool, {Schema, Seal}}, Name, Where, Params) ->
+%% The version that a request has left, with its texts. Without a row there is nothing in it. The
+%% caller has looked at the rights.
+people_receipt({postgres, Pool, {Schema, Seal}}, Request) ->
     Ask = fun(Of, Sql, Given) -> people_query(Pool, Of, Sql, Given) end,
-    case Ask(Name, <<"SELECT " ?AIV_COLUMNS " FROM ", Schema/binary, ".ledger WHERE ", Where/binary>>, Params) of
+    case Ask(<<"aiv_people_receipt">>, <<
+        "SELECT " ?AIV_COLUMNS " FROM ", Schema/binary, ".ledger WHERE request_id=$1"
+    >>, [seal_index(Seal, <<"request">>, Request)]) of
         #{rows := []} -> {#{}, []};
         #{rows := [Row]} -> pg_auth_frame(people_frames(Ask, Schema, Seal, [Row]), Row)
     end.
@@ -1558,7 +1578,7 @@ people_answer(Conn, Schema, Seal, Others, Rows) ->
     Plans = [begin
         {#{<<"kind">> := Tag, <<"key">> := Key, <<"value">> := Value}, _} = pg_auth_frame(From, Row),
         {#{about := About} = K, _, _, Was} = map_get(Tag, Others),
-        {_, _, Parts} = people_head(Seal, K, Key, Row),
+        {_, _, _, Parts} = people_head(Seal, K, Key, Row),
         Whose = #{Field => Holder || {[Holder], Names, _} <- Parts, Field <- Names},
         %% Who had an answer in this version, by the fields whose answer stays.
         Then = #{map_get(Field, About) => {holder, Holder} || Field := Holder <- Whose, not is_map_key(Field, Was)},

@@ -206,32 +206,33 @@ web_read(Key, Call) ->
 %% Resolve the bearer even for an empty page. The directory is bounded
 %% by snapshot/1. Apply the same role check as a record read before SQL.
 web_page({_,Tokens,Records}, Digest, After, Limit, Live) ->
-    Actor = gate_lookup(Digest, Tokens),
-    Keys = lists:sort([Key || Key := Grant <- Records, Key > After,
-                      Key =/= <<".">>, Key =/= <<"..">>, gate_role(Actor,Grant) =/= denied]),
-    web_page_keys(Keys, Limit, Live).
+    web_page_keys(web_roles(gate_lookup(Digest, Tokens), Records, After), Limit, fun doc_project_key/1, Live, keys).
+
+%% The records on which somebody has a role, in the order of their keys, each with that role.
+web_roles(Actor, Records, After) ->
+    lists:sort([{Key, Role} || Key := Grant <- Records, Key > After, Key =/= <<".">>, Key =/= <<"..">>,
+                               Role <- [gate_role(Actor, Grant)], Role =/= denied]).
 
 %% The same page with the value of each record, as far as this person may read it.
 web_shown({_,Tokens,Records}, Digest, After, Limit, Live) ->
-    Actor = gate_lookup(Digest, Tokens),
-    Roles = #{Key => Role || Key := Grant <- Records, Key > After, Key =/= <<".">>, Key =/= <<"..">>,
-                             Role <- [gate_role(Actor, Grant)], Role =/= denied},
-    {#{<<"items">> := Items} = Page, read} =
-        web_page_keys(lists:sort(maps:keys(Roles)), Limit, fun doc_project_key/1, Live, values),
-    {Page#{<<"items">> := [gate_shown(maps:get(Key, Roles), Item) || #{<<"key">> := Key} = Item <- Items]}, read}.
+    Roles = web_roles(gate_lookup(Digest, Tokens), Records, After),
+    {#{<<"items">> := Items} = Page, read} = web_page_keys(Roles, Limit, fun doc_project_key/1, Live, values),
+    Own = maps:from_list(Roles),
+    {Page#{<<"items">> := [gate_shown(maps:get(Key, Own), Item) || #{<<"key">> := Key} = Item <- Items]}, read}.
 
+%% These keys come without a role, because there each version counts for everybody.
 web_page_keys(Keys, Limit, Live) ->
     web_page_keys(Keys, Limit, fun doc_project_key/1, Live).
 
-web_page_keys(Keys, Limit, StorageKey, Live) -> web_page_keys(Keys, Limit, StorageKey, Live, keys).
+web_page_keys(Keys, Limit, StorageKey, Live) -> web_page_keys([{Key, owner} || Key <- Keys], Limit, StorageKey, Live, keys).
 
-web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live, What) ->
+web_page_keys(Roles, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live, What) ->
     {Name, Columns} = case What of
         keys -> {<<"aiv_page">>, pg_page_columns()};
         values -> {<<"aiv_page_values">>, <<"l.*">>}
     end,
-    Pairs = [{Key, StorageKey(Key)} || Key <- Keys],
-    Indexes = [seal_index(Seal, <<"entity">>, Physical) || {_, Physical} <- Pairs],
+    Places = [{Key, StorageKey(Key), Role} || {Key, Role} <- Roles],
+    Indexes = [seal_index(Seal, <<"entity">>, Physical) || {_, Physical, _} <- Places],
     %% Send only keyed indexes in byte-sorted key order. Select the latest
     %% request per existing key in one snapshot, then load at most Limit+1
     %% frames. The catalog check binds ledger column order including visible.
@@ -246,7 +247,7 @@ web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live, Wha
         "SELECT page.ord, ", Columns/binary, " FROM page JOIN ", Schema/binary,
         ".ledger AS l USING (request_id) ORDER BY page.ord"
     >>, [Indexes, Limit + 1]),
-    Rows = web_fetch(Live, list_to_tuple(Pairs), [], What),
+    Rows = web_fetch(Live, list_to_tuple(Places), [], What),
     pg_cached(Conn, <<"aiv_page_close">>, <<"CLOSE aiv_web_page">>, []),
     {Items, Next} = case length(Rows) of
         Count when Count > Limit ->
@@ -263,15 +264,15 @@ web_fetch({postgres, Conn, {_, Seal}} = Live, Keys, Acc, What) ->
         #{rows := []} -> lists:reverse(Acc);
         #{rows := Rows} ->
             Next = lists:foldl(fun([Pos|Frame], Items) ->
-                {Key, Physical} = element(Pos, Keys),
-                Item = case What of
-                    keys -> #{<<"version">> => pg_page_revision(Seal, Physical, Frame)};
+                {Key, Physical, Role} = element(Pos, Keys),
+                {Head, Item} = case What of
+                    keys -> {gate_headed(pg_page_head(Seal, Physical, Frame)), #{}};
                     values ->
                         {Command, _} = pg_auth_frame(Seal, Frame),
-                        {Version, Value} = pg_value(Physical, Command),
-                        #{<<"version">> => Version, <<"value">> => Value}
+                        {_, Value} = pg_value(Physical, Command),
+                        {Command, #{<<"value">> => Value}}
                 end,
-                [Item#{<<"key">> => Key}|Items]
+                [Item#{<<"key">> => Key, <<"version">> => gate_number(Role, gate_counts(Head))}|Items]
             end, Acc, Rows),
             web_fetch(Live, Keys, Next, What)
     end.

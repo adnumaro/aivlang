@@ -282,7 +282,7 @@ walk_record(Records, Person, Kind, Key) ->
             end,
             Own = walk_role(K, Whose, Person),
             Best = case people_height(Own) >= people_height(Upper) of true -> Own; false -> Upper end,
-            [#{kind => Kind, key => Key, entity => people_name(K, Key), above => Above, names => Names, version => 1,
+            [#{kind => Kind, key => Key, entity => people_name(K, Key), above => Above, names => Names, version => 1, seen => [1, 1, 1, 1],
                value => Value, made => none, clear => Clear, role => Best, grant => none}];
         _ -> []
     end.
@@ -413,7 +413,7 @@ walk_service({may, _} = Intent, _, {Records, Person}) ->
 walk_seen(Records, Person, Kind, Key) ->
     {Value, Whose} = maps:get({Kind, Key}, Records, {none, theirs}),
     Role = case Whose of theirs -> denied; mine when Person =:= nobody -> denied; mine -> Person end,
-    gate_seen(Key, Role, fun() -> case Value of none -> {0, #{}}; _ -> {1, Value} end end).
+    gate_seen(Key, Role, fun() -> case Value of none -> {0, #{}, [0, 0, 0, 0]}; _ -> {1, Value, [1, 1, 1, 1]} end end).
 
 %% The file of an operator that gives this person this role, or lets them own records.
 walk_directory(Records, Person) ->

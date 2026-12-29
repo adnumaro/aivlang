@@ -627,7 +627,7 @@ pub(crate) fn walked(
                 ("page_service(Intent, Digest, Owner) ->", "page_service(Intent, Person, {walk, World}) -> walk_service(Intent, Person, World);"),
                 ("page_knows(none, _, Known, _) ->", "page_knows(_, {walk, _}, Known, _) -> Known;"),
                 ("people_load(_, _, Wanted, _) when", "people_load({walk, World}, _, Wanted, _) -> walk_load(World, Wanted);\npeople_load({postgres, {twice, World, Person}, _}, _, Wanted, _) -> twice_load(World, Person, Wanted);"),
-                ("people_receipt({postgres, _, {_, Seal}} = Live, Request) ->", "people_receipt({postgres, {twice, _, _}, _}, _) -> none;"),
+                ("people_receipt({postgres, Pool, {Schema, Seal}}, Request) ->", "people_receipt({postgres, {twice, _, _}, _}, _) -> none;"),
                 ("people_taken({postgres, Pool, {Schema, Seal}}, K, Label) ->", "people_taken({postgres, {twice, _, _}, _}, _, _) -> throw({aiv_rejected, <<\"taken\">>});"),
                 ("people_entity(Seal, K, Key) ->", "people_entity(#{twice := true}, K, Key) -> people_name(K, Key);"),
                 ("people_laid({postgres, Pool, {Schema, Seal}}, Self,", "people_laid({postgres, {twice, _, _}, {_, Seal}}, _, _, _, _, Next, _) -> {Seal, [{[], Next}], [], []};"),

@@ -93,6 +93,8 @@ curl -q --config $member $url/columns/todo/references
 
 The whole board is one record with one version. It is simple, and every change sees all of it. But two people who change different columns at the same moment get in each other's way, and each change stores the whole board again.
 
+The number of the version goes up with every change and is the same for everybody. So somebody who reads only the title of a board notices that something in the cards has changed. In other services [each reader has a number of their own](access-and-roles.md#the-number-of-a-version).
+
 ## Documents with a version of their own
 
 `document=true` gives each item of a list a version of its own. Here each column becomes a document, together with its cards. We also say with `rooms=true` that people work on them together. The rest of the project is as before:

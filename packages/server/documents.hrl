@@ -260,7 +260,7 @@ doc_list(Key, Name, Params, {postgres, Conn, {Schema, Seal}} = Live) ->
     >>, [Entity]) of
         #{rows := []} -> {#{<<"error">> => <<"missing">>}, missing};
         #{rows := [Frame]} ->
-            1 = pg_page_revision(Seal, Physical, Frame),
+            #{<<"version">> := 0} = pg_page_head(Seal, Physical, Frame),
             doc_page(Key, Name, Params, Live)
     end.
 

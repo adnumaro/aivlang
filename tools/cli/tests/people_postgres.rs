@@ -10,8 +10,10 @@ mod people_postgres {
     mod activations;
     mod keys;
     mod kinds;
+    mod numbers;
     mod pages;
     mod persons;
     mod rows;
     mod service;
+    mod two;
 }

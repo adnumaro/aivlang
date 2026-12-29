@@ -48,7 +48,8 @@ fn a_form_adds_a_record_once() {
     let kind = "Content-Type: application/x-www-form-urlencoded\r\nSec-Fetch-Site: same-origin\r\n";
     let (code, head, _) = ask(url, "", "POST", "/aiv/session", kind, &format!("Back=%2F&token={}", token("alice")));
     assert_eq!((code, header(&head, "Location")), (303, "/"));
-    let (_, _, main) = page(url, "", "/", &kept(&head));
+    let session = kept(&head);
+    let (_, _, main) = page(url, "", "/", &session);
     assert!(main.contains("value=\"add ") && main.contains("Leave") && !main.contains("sign-in"), "{main}");
     // The page has values for this person, so no browser fetches it before somebody opens it.
     let (_, head, _) = page(url, &token("alice"), "/", "");
@@ -83,6 +84,24 @@ fn a_form_adds_a_record_once() {
     assert_eq!(send(url, "alice", place, &body.replace("Mine", "Other")).0, 409);
     let main = get(url, "alice", place).1;
     assert!(main.starts_with("<h1>Mine</h1>") && main.contains("<p>Version 2, Mine</p>"), "{main}");
+    // The operator takes the key of Alice away, and her browser still has the session. To every form she
+    // hears what a visitor hears, also to one of somebody else and to one that is out of date.
+    app.ok(&mut app.command(&["people", "remove", "alice"]), None);
+    for theirs in [form("bob", "Theirs"), first, body] {
+        let [visitor, former] = ["", session.as_str()].map(|cookie| {
+            let (code, _, main) = ask(url, "", "POST", "/", &format!("{kind}{cookie}"), &theirs);
+            (code, main)
+        });
+        assert!(visitor.0 == 401 && visitor == former, "{former:?}");
+    }
+    // No page says that the session was a real one either, also not one that asks the service nothing.
+    for path in ["/", "/desk/", "/desk/a%20b/", "/nowhere/"] {
+        let [visitor, former] = ["", session.as_str()].map(|cookie| {
+            let (code, head, main) = page(url, "", path, cookie);
+            (code, header(&head, "Cache-Control").to_owned(), header(&head, "Content-Security-Policy").to_owned(), main)
+        });
+        assert_eq!(visitor, former, "{path}");
+    }
 }
 
 /// Everybody reads what is public in a record of one person, and nobody else its notes.

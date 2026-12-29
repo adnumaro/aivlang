@@ -28,6 +28,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Found by the tests with a database, after the functions for a list were merged | 2, [G1 and G2](#a-wrong-answer-on-one-target), both fixed |
 | Found while the seals of a service got their final format | 1, [M7](#a-name-behind-a-digest), fixed |
 | Known as a rule that only the operator could keep, and shown as a leak when each person got a number | 1, [M8](#a-name-that-somebody-else-gets), fixed for people in the database |
+| Found by asking two services that differ in one datum | 3, [M9 to M11](#what-a-number-and-a-refusal-tell), fixed |
 
 ## What happened
 
@@ -911,7 +912,7 @@ One agent wrote [several kinds of record](evidence.md#several-kinds-of-record) i
 
 M1 broke a rule that the [lists inside a record](../guide/pages/lists-and-documents.md) already had: whoever writes something reads it. It stood in the check of one form and in no other place.
 
-**What Aiv could do.** M2 and M3 are one question: does the answer to a person depend on something that they may not read? A test can ask it without knowing any fault. It sends the same request to two services that differ only in what this person may not read, and both answers have to be the same. The Kit knows who reads each field, so it can build both services itself. `aivk walk` [does that now](#a-field-that-a-program-hands-on) in memory. With the old text of M1 in the host it says that editors replace the notes. It does not find M2 and M3, because they are in SQL and the walk divides the lists itself. Those need two services on two databases, and nobody has built that.
+**What Aiv could do.** M2 and M3 are one question: does the answer to a person depend on something that they may not read? A test can ask it without knowing any fault. It sends the same request to two services that differ only in what this person may not read, and both answers have to be the same. The Kit knows who reads each field, so it can build both services itself. `aivk walk` [does that now](#a-field-that-a-program-hands-on) in memory. With the old text of M1 in the host it says that editors replace the notes. It does not find M2 and M3, because they are in SQL and the walk divides the lists itself. `just two-check` is the same comparison with a database, a dozen services at a time, and [its test](../../tools/cli/tests/people_postgres/two.rs) builds M2 into the host and finds it.
 
 These faults were in the host of the service, in Erlang and SQL. The checks of Aiv read Aiv, so none of them could see it.
 
@@ -957,6 +958,22 @@ The guide said that a name is permanent and that nobody else may get a used one.
 Now a person is 16 random bytes. Every table has these and no name, not even an encrypted one. One row has the name, and `aivk people rename` changes it there. The references and the ids come from 16 other bytes in that row. So somebody who gets a free name has nothing of the person before, and `aivk people add` says what a person has if they are there already. The tests are `somebody_gets_another_name_and_keeps_everything`, `a_person_has_another_reference_in_each_record` and `no_other_table_has_the_name_of_a_person_not_even_sealed`.
 
 **What is left.** A service whose people stand in a file has no such row. There the name is still all that says who somebody is, and the operator has to keep the rule.
+
+## What a number and a refusal tell
+
+| Id | What was wrong | Why no test showed it |
+|---|---|---|
+| M9 | A version had one number for everybody. Whoever read one field of a record saw that another one had changed, how often and when. For a public field that was everybody | The tests asked which fields somebody gets, and compared the number with the one that the table should have |
+| M10 | A person has a session and their key was taken away. To the form of somebody else the service answered that it was out of date, and not that they have to sign in. A page that did not ask the service about them was still the one of a person: it had other headers, and for a key that no record can have it said 404 and not 401. The log of the operator got one more line, with a status that no answer had | The tests sent such a cookie with a form of the person themselves, and looked at the words of a page and not at all of the answer |
+| M11 | An editor who does not read a field found its length to about a byte, by filling up the others to the limit of a record | The limit was tested with one reader, who sees everything |
+
+[Two services that differ in one datum](../../tools/cli/tests/people_postgres/two.rs) showed the first two. A patient who may read a field of their own record could tell each time that somebody had written a note about them. An editor who sent a change with the number from before was refused for the same reason. For the third one, 16 requests by hand were enough: the longest title that still fitted had 1,048,095 letters beside a short note and 1,048,032 beside a longer one.
+
+Every test had looked at the fields of an answer. The comparison was the first one to look at all of it.
+
+Now each version has a count for everybody without a role, for members, for editors and for the owner. It goes up by one with a change that this reader sees. Whoever changes a record is compared with their own count, so a hidden change is not in their way, and PostgreSQL goes on counting every row. The service looks at the person before it says anything about a form, and once more after a page on which nothing has shown that their key is still there. What somebody does not read counts with its rounded size. The tests are `a_number_counts_what_its_reader_could_see`, `only_a_change_that_somebody_could_see_is_in_the_way`, `what_was_a_draft_begins_with_one_for_everybody` and `a_full_record_tells_only_roughly_how_much_is_hidden` in [numbers.rs](../../tools/cli/tests/people_postgres/numbers.rs), `a_form_adds_a_record_once` in [pages.rs](../../tools/cli/tests/people_postgres/pages.rs) for the key that was taken away, and `just two-check`, which now has none of these in its list of known differences.
+
+**What is left.** Where several people change lists inside one record, or documents, a version still has one number for everybody. Where editors approve a publication, every change counts for them, because an approval is for one version and no other. The length shows roughly, and how long an answer takes says something too. The guide says all of it in [the number of a version](../guide/pages/access-and-roles.md#the-number-of-a-version) and among the [known limits](../guide/pages/trust-and-known-limits.md).
 
 ## Where the defects lived
 

@@ -11,16 +11,14 @@ owned_directory(#{<<"tokens">> := Tokens, <<"owners">> := Owners}) ->
 %% Pipe commands and keyed PUTs always go through the update-only path.
 owned_action({seen,Key}, Quota) ->
     fun({_,Tokens,{owners,Set}}, Ns, Digest, Live) ->
+        gate_require(Digest =:= none orelse is_map_key(Digest,Tokens)),
         Subject = maps:get(Digest, Tokens, none),
         Own = sets:is_element(Subject, Set) andalso lists:member(Key, element(4, owned_scope(Ns, Subject, Quota))),
-        gate_seen(Key, case Own of true -> owner; false -> denied end, fun() -> row(Key, Live) end)
+        gate_seen(Key, case Own of true -> owner; false -> denied end, fun() -> gate_row(Key, Live) end)
     end;
 owned_action({view,Key}, Quota) ->
     Seen = owned_action({seen,Key}, Quota),
-    fun({_,Tokens,_}=Directory, Ns, Digest, Live) ->
-        gate_require(Digest =:= none orelse is_map_key(Digest,Tokens)),
-        gate_viewed(Seen(Directory, Ns, Digest, Live))
-    end;
+    fun(Directory, Ns, Digest, Live) -> gate_viewed(Seen(Directory, Ns, Digest, Live)) end;
 owned_action(Payload, Quota) ->
     Intent = case Payload of
         {create,_,_} -> Payload;
@@ -54,7 +52,7 @@ owned_apply({collection,After,Limit}, {_,_,_,Keys}, Live) ->
     web_page_keys([K || K <- Keys, K > After], Limit, Live);
 owned_apply({shown,After,Limit}, {_,_,_,Keys}, Live) ->
     {#{<<"items">> := Items} = Page, read} =
-        web_page_keys([K || K <- Keys, K > After], Limit, fun doc_project_key/1, Live, values),
+        web_page_keys([{K, owner} || K <- Keys, K > After], Limit, fun doc_project_key/1, Live, values),
     {Page#{<<"items">> := [gate_shown(owner, Item) || Item <- Items]}, read};
 %% Whoever comes here may create records. How many is no right, and the refusal says it.
 owned_apply({may,create}, _, _) -> {#{},read};
@@ -92,7 +90,7 @@ owned_apply({create,Id,Value}, {Ns,Subject,Prefix,Keys}, Live) ->
     Command = #{<<"key">> => Key, <<"id">> => Id, <<"version">> => 0, <<"value">> => Value},
     Bound = Command#{<<"id">> := Request, <<"actor">> => owned_ref(Ns, Key, Subject, Live)},
     case Saved of
-        none -> gate_commit(Command, Bound, #{}, Live);
+        none -> gate_commit(owner, Command, Bound, {0,#{},[0,0,0,0]}, Live);
         Bound -> {receipt(Command),replay};
         _ -> throw(aiv_sent)
     end;

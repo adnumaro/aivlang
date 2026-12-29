@@ -1727,7 +1727,7 @@ fn a_failure_inside_one_delivery_leaves_the_others_alone() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "lost-1"), ("p2", "lost-2")]);
     let large = trial.variant("large", one_large_conclusion);
-    let limit = "iolist_size(seal_texts(All)) =< ?MAX_FRAME";
+    let limit = "iolist_size(seal_texts(All)) =< ?MAX_FRAME-?DELIVERY_COUNTS";
     assert!(include_str!("../../../packages/server/delivery.hrl").contains(limit));
     let path = trial.changed_host("changed", &std::env::var("PATH").unwrap(), limit, "true");
     let pass = |trial: &Trial| {

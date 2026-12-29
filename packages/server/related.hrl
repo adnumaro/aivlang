@@ -177,14 +177,14 @@ related_write(Key, Id, V, Changes, Ops, Actor, StoredId, {postgres, Conn, Storag
             gate_require(Asked =:= seal_asked(Part, Ask)),
             {receipt(Saved#{<<"id">> := Id}), replay};
         none ->
-            {Current, Previous} = row(Key, Live),
+            {Current, Previous, _} = Last = gate_row(Key, Live),
             case related_base(Ops, Key, V, Current, Previous, Live) of
                 conflict -> {#{<<"error">> => <<"conflict">>, <<"version">> => Current}, conflict};
                 ok ->
                     Next = lists:foldl(fun related_apply/2, Previous, Ops),
                     Command = #{<<"key">> => Key, <<"id">> => Id, <<"version">> => Current, <<"value">> => Next},
                     Bound = Command#{<<"id">> := StoredId, <<"actor">> => Actor, <<"asked">> => Ask},
-                    gate_commit(Command, Bound, Previous, Live)
+                    gate_commit(owner, Command, Bound, Last, Live)
             end;
         _ -> throw(aiv_denied)
     end.

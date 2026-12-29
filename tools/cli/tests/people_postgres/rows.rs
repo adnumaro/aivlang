@@ -51,7 +51,8 @@ fn named(name: &str) -> Named {
 
 pub(super) struct Space {
     pub(super) admin: Client,
-    endpoint: String,
+    /// The host, the port and the database.
+    pub(super) endpoint: String,
     pub(super) ns: String,
     share: &'static str,
     owned: i32,
@@ -72,12 +73,15 @@ impl Drop for Space {
 }
 
 impl Space {
-    // Two rights on one database cannot change at once, so the tests take turns.
     pub(super) fn empty() -> Self {
-        let url = std::env::var("AIV_TEST_DATABASE_URL").unwrap();
+        Self::at(&std::env::var("AIV_TEST_DATABASE_URL").unwrap())
+    }
+
+    // Two rights on one database cannot change at once, so the tests take turns.
+    pub(super) fn at(url: &str) -> Self {
         let (_, endpoint) = url.split_once('@').unwrap();
         assert!(endpoint.starts_with("127.0.0.1:") || endpoint.starts_with("localhost:"));
-        let mut admin = Client::connect(&url, NoTls).unwrap();
+        let mut admin = Client::connect(url, NoTls).unwrap();
         let id: String = admin
             .query_one("SELECT substr(md5(gen_random_uuid()::text), 1, 12)", &[])
             .unwrap()
@@ -737,9 +741,10 @@ fn a_write_needs_the_next_number_and_a_new_request() {
     assert!(service.create("alice", "one"));
     assert!(service.share("alice", "one", "carol", 1));
     assert_eq!(service.write("alice", "one", "r2", 2), Some(2));
-    assert_eq!(service.write("alice", "one", "r2", 3), None);
-    assert_eq!(service.write("alice", "one", "r9", 9), None);
-    assert_eq!(service.write("alice", "one", "again", 2), None);
+    // The service hears of a request that is there already, and of a number that somebody else has taken.
+    for (request, revision, answer) in [("r2", 3, 3), ("r9", 9, 2), ("again", 2, 2)] {
+        assert_eq!(Write::new("alice", "one", request, revision).on(&mut service.db, &service.own), answer, "{request}");
+    }
     assert_eq!(service.write("carol", "one", "r3", 3), None);
     assert_eq!(service.write("nobody", "one", "r3", 3), None);
     assert_eq!(service.write("alice", "other", "r3", 1), None);

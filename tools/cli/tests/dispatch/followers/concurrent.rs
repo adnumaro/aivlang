@@ -30,9 +30,10 @@ fn chapters(fx: &Followers) {
         .env("AIV_IDENTITY_FILE", file)
         .env_remove("AIV_DISPATCH_KEY");
     f.ok(grants);
+    // The same text once more would be no change, and editors would still have the first number.
     for (chapter, version) in [("east", 0), ("east", 1), ("west", 0)] {
         let draft = json!({"id":format!("save-{chapter}-{version}"),"key":chapter,"version":version,
-                           "value":{"status":"Draft","text":MARK}});
+                           "value":{"status":"Draft","text":format!("{MARK} {version}")}});
         assert_eq!(fx.write(&fx.owner, draft)["commit"], true);
     }
 }

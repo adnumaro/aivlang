@@ -155,7 +155,9 @@ invoke(#{<<"intent">>:=Command,<<"state">>:=Previous}) ->
 
 gate_policy() ->
     case get(reads) of undefined -> ok; N -> put(reads,N+1) end,
-    {<<"sample">>,<<"status">>,2,#{}}.
+    {<<"sample">>,<<"status">>,2,#{<<"status">>=>member,<<"title">>=>editor}}.
+%% A version has a count for each reader, as in every service without lists inside a record.
+gate_counting() -> true.
 token(P) -> binary:encode_hex(crypto:hash(sha256,P),lowercase).
 aiv_shape() -> <<"offline-access-v2">>.
 keys() -> seal_keys(seal_scope([<<"example">>]),aiv_shape(),seal_new()).

@@ -59,13 +59,20 @@ impl App {
 
     /// An example with a login and a key of its own, before anything is deployed.
     fn empty(example: &str) -> Self {
-        let (space, root) = (Space::empty(), tempdir().unwrap());
+        Self::on(Space::empty(), example)
+    }
+
+    /// The same where the test wants it. An absolute path is a program that is no example.
+    pub(super) fn on(space: Space, example: &str) -> Self {
+        let root = tempdir().unwrap();
         projects::place(example, root.path());
-        let (role, key) = (format!("aiv_{example}"), format!("AIV_{}_KEY", example.to_uppercase()));
-        projects::edit(root.path(), "aiv.toml", &role, &space.role());
-        if example != "tasks" {
-            projects::edit(root.path(), "aiv.toml", &key, "AIV_TASKS_KEY");
-        }
+        let file = root.path().join("aiv.toml");
+        let mut config: toml::Table = fs::read_to_string(&file).unwrap().parse().unwrap();
+        config["postgres"]["role"] = space.role().into();
+        config["encryption"]["key_env"] = "AIV_TASKS_KEY".into();
+        // The forms say where a service begins, and an older program names it here too.
+        config.remove("entry");
+        fs::write(file, toml::to_string(&config).unwrap()).unwrap();
         Self {
             space,
             root,

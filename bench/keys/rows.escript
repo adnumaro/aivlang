@@ -69,7 +69,7 @@ main([Ns, Shape, Keys, Kind, Records, Grants, People, Bytes, Dir]) ->
     end) end),
     Rows("ledger", R, fun(N) ->
         Actor = hex(crypto:hash(sha256, name(N))),
-        More = case Number of none -> #{}; _ -> #{<<"kind">> => Tag, <<"made">> => [Actor, 0], <<"asked">> => Actor} end,
+        More = case Number of none -> #{}; _ -> #{<<"kind">> => Tag, <<"made">> => [Actor, 0], <<"asked">> => Actor, <<"seen">> => [0, 1, 1, 1]} end,
         Value = #{<<"title">> => <<"Task">>, <<"status">> => <<"Open">>, <<"effort">> => 3, <<"notes">> => Notes},
         Command = More#{<<"id">> => hex(crypto:hash(sha256, key(N))), <<"key">> => key(N), <<"version">> => 0,
             <<"actor">> => Actor, <<"value">> => Value},
