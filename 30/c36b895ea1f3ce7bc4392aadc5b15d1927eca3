@@ -1,0 +1,92 @@
+docs/guide/pages/forms-and-acts.md
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 181-182
+docs/guide/pages/pages-of-a-service.md
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 49-51,85-86,230-231
+tools/cli/src/database/live.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 1424-1426
+tools/cli/src/project.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 107-109,2374-2375
+tools/cli/src/teach.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 1310
+tools/cli/tests/acts.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 129,141-145,420,450-451,520,549
+tools/cli/tests/walk.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 136-137,146-149,466-482,681-703
+  s_4ac54d2fd87c27::t_5cdbe1fb67f91c 704
+docs/guide/modules/aiv-person.md
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 36-37
+runtime/beam/twice.hrl
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 239-248,250
+tools/cli/src/pages/css.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 143-148
+tools/cli/tests/kinds.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 125-127
+tools/cli/tests/access_roles.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 12,15,24-34,197,255,271,282,284,305
+tools/cli/tests/leaks/mod.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 164-183
+tools/cli/tests/pages.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 26,87,339-340,347,386-387,391,396,576,609
+tools/cli/tests/people_postgres/service.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 61
+CHANGELOG.md
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 5
+  s_4ac54d2fd87c27::t_16dce87f58ea9c 6-14
+tools/cli/src/cache.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 1-51
+tools/cli/src/judge/walk.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 37-38,208-209,214,563-567,1026,1038-1039,1077-1078,1085-1087,1091-1102,1186-1263,1281-1283,1287-1288,1290-1292,1294,1303-1342,1350-1351,1354,1357,1363,1379-1380,1385,1507
+runtime/beam/walk.hrl
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 9-11,16-19,26,33,36,97,166-167,352-357,367-372,708-717,782-787,837-838,841-869
+  s_4ac54d2fd87c27::t_5ff6632d9bd2c6 870
+docs/guide/pages/trust-and-known-limits.md
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 70
+tools/cli/src/contract/approve.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 234-238
+docs/guide/pages/judging-a-page.md
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 121-129
+docs/research/evidence.md
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 1671-1672
+docs/guide/pages/walking-through-a-site.md
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 109,254-255,294,307,346
+tools/cli/tests/judge.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 812-899
+tools/cli/tests/people_postgres/pages.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 4,131-145
+  s_4ac54d2fd87c27::t_8acb3ceb14d905 146
+tools/cli/tests/lessons.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 127
+tools/cli/tests/twice.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 185-227,808,820-837,839
+  s_4ac54d2fd87c27::t_bec6253f3d0a77 838
+docs/guide/modules/aiv-html.md
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 964
+tools/cli/tests/people_postgres.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 6
+tools/cli/tests/project_seal.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 80-81,168,182-184
+docs/guide/pages/introduction-to-the-kit.md
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 35
+tools/cli/src/main.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 11,541,623-624,1309-1313,1323-1325,1328-1333,1361-1365,1543,1545-1548,1667
+tools/cli/src/judge.rs
+  s_4ac54d2fd87c27::t_6aeaf33a2a0411 3,248-304,311,317,339,357-359,361-373,375-380,382-393,398-413,416,418,423,426,430,439-495,497-522,524,526-530
+docs/research/current.md
+  s_4ac54d2fd87c27::t_af3269b72699a0 7-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "30c36b895ea1f3ce7bc4392aadc5b15d1927eca3",
+  "prompts": {},
+  "sessions": {
+    "s_4ac54d2fd87c27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f268a98-4ec6-4c81-a5bf-4f3b0388b9a8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
