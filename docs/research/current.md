@@ -6,7 +6,7 @@
 
 **Unreleased work** · A page has [icons, states and values](../guide/pages/icons-and-states.md): inline drawings, words for a sign, a button that is on or out of use, an amount, and a value that a stylesheet reads. `H009` counts only the stylesheets that a page loads.
 
-The number of a version [counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version). So nobody [learns from it](escapes.md#what-a-number-and-a-refusal-tell) that something hidden has changed, and a hidden change is in nobody's way. An operator can [erase a person](../guide/pages/erasing-a-person.md).
+**Unreleased work** · The number of a version [counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version). So nobody [learns from it](escapes.md#what-a-number-and-a-refusal-tell) that something hidden has changed, and a hidden change is in nobody's way. An operator can [erase a person](../guide/pages/erasing-a-person.md).
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
