@@ -205,13 +205,7 @@ fn a_rule_that_never_ends_does_not_hold_a_check() {
 fn a_program_that_goes_out_says_what_is_wrong_on_its_pages() {
     let dir = desk();
     let root = dir.path();
-    fs::create_dir_all(root.join("static")).unwrap();
-    fs::write(root.join("static/site.css"), ".wide { width: 100% }\n.thin { width: 50% }\n").unwrap();
-    let parts = "[html.p([html.class(\"wide\"), html.text(\"One\")]), html.p([html.class(\"thin\"), html.text(\"Two\")]), noted(found.value.notes), ";
-    edit(root, SITE, "[noted(found.value.notes), ", parts);
-    let source = fs::read_to_string(root.join(SITE)).unwrap();
-    let lost = source.lines().find(|line| line.starts_with("lost = ")).unwrap();
-    edit(root, SITE, lost, "lost = Html(lang: \"en\", title: \"No page here\", head: html.stylesheet(\"/site.css\"), before: [], main: [html.h1(\"No page here\"), html.p(html.a(Home, \"The start\"))], after: [])");
+    unloaded(root);
     let out = tempfile::tempdir().unwrap();
     let (good, said) = bundle(root, &out.path().join("text"), None);
     assert!(good && said.lines().filter(|line| line.starts_with("H009 · ")).count() == 1, "{said}");
@@ -653,9 +647,6 @@ fn what_an_erasure_leaves_tells_nobody_a_value() {
     assert_eq!(learned(report(root, Some(&tools))), ["Y041 · Editors and the owner of the practice learn address of a bill, which only its owner may read: it decides whether the rule of bill refuses."]);
 }
 
-/// Where the host leaves out the fields of a record that somebody may not read.
-const GIVES: &str = "    #{<<\"key\">> => Key, <<\"version\">> => Version, <<\"value\">> => people_fields(Kind, Role, Value),\n      <<\"role\">> => Role";
-
 /// Old faults of the host, put back one at a time. No program can cause what they do.
 #[test]
 fn a_fault_of_the_service_is_a_finding() {
@@ -683,7 +674,7 @@ fn a_fault_of_the_service_is_a_finding() {
 fn a_service_that_gives_a_field_away_does_not_go_out() {
     let dir = edited();
     let root = dir.path();
-    let tools = faulty(&root.join("tools"), &[(GIVES, &GIVES.replace("people_fields(Kind, Role, Value)", "Value"))], "");
+    let tools = giving(root);
     let path = std::env::var("PATH").unwrap();
     for (path, code) in [(path.clone(), 0), (format!("{}:{path}", tools.display()), 1)] {
         let out = tempfile::tempdir().unwrap();

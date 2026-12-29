@@ -3,6 +3,7 @@
 //! itself, and what a service answers.
 #![cfg(unix)]
 
+mod leaks;
 mod projects;
 
 mod people_postgres {

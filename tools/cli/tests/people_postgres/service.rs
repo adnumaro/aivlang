@@ -58,7 +58,7 @@ impl App {
     }
 
     /// An example with a login and a key of its own, before anything is deployed.
-    fn empty(example: &str) -> Self {
+    pub(super) fn empty(example: &str) -> Self {
         let (space, root) = (Space::empty(), tempdir().unwrap());
         projects::place(example, root.path());
         let (role, key) = (format!("aiv_{example}"), format!("AIV_{}_KEY", example.to_uppercase()));
