@@ -1,0 +1,25 @@
+runtime/beam/twice.hrl
+  s_55ab8401dc7297::t_75fca427175992 367-372,430-434,560-568
+tools/cli/tests/access_postgres/pages.rs
+  s_55ab8401dc7297::t_03532f0f4de721 434
+tools/cli/tests/projects/mod.rs
+  s_55ab8401dc7297::t_6bde1f0faa2b48 741-759
+tools/cli/tests/twice.rs
+  s_55ab8401dc7297::t_e0b2562e739101 411-435
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ac8069739b02cb37273e3560383c472d7bb096fe",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
