@@ -1,0 +1,31 @@
+tools/cli/src/judge/rules.rs
+  s_1efe148ed4d180::t_b623ec6bfa59eb 449-452
+tools/cli/src/equations/forms.rs
+  s_1efe148ed4d180::t_b623ec6bfa59eb 444-446,451-453,832
+tools/cli/tests/pages.rs
+  s_1efe148ed4d180::t_a1901412132170 444-448
+tools/cli/src/equations/html/refused.rs
+  s_1efe148ed4d180::t_b623ec6bfa59eb 204-205,726-731,733-735,738-740
+tools/cli/tests/acts.rs
+  s_1efe148ed4d180::t_0a0c93e7bc2176 823-835
+tools/cli/src/equations/html.rs
+  s_1efe148ed4d180::t_b623ec6bfa59eb 385-387,714-723,832-834,839-841,877-879,1209-1214
+docs/guide/modules/aiv-html.md
+  s_1efe148ed4d180::t_02ec8fea37ee10 262
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5fca04fbfd5bf339dc08633badd3a447c335bd9d",
+  "prompts": {},
+  "sessions": {
+    "s_1efe148ed4d180": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c733ff32-02cd-4ec7-ad12-05370bd3f0fe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
