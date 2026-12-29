@@ -1,10 +1,10 @@
 # Aiv today
 
-**0.3.0-dev.50 · 29 December 2026**
+**0.3.0-dev.51 · 29 December 2026**
 
-**New in this build** · A page has [icons, states and values](../guide/pages/icons-and-states.md): drawings in the page itself, words for a button that shows only a sign, a button that is on or out of use, an amount, and a value that a stylesheet reads. Each button opens the menu or the dialog of its own row, also if two rows do the same and say something different. `H009` counts only the stylesheets that a page loads. When `aivk walk` compares who learns a field, it looks into the button of an act too.
+**New in this build** · The number of a version [counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version). So nobody [learns from it](escapes.md#what-a-number-and-a-refusal-tell) that something hidden has changed, and a hidden change is in nobody's way. Somebody whose token was removed gets the pages of a visitor, also if the browser still has the cookie. A namespace with its people in the database that an earlier version deployed does not open any more, and no command brings its records over.
 
-The number of a version [counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version). So nobody [learns from it](escapes.md#what-a-number-and-a-refusal-tell) that something hidden has changed, and a hidden change is in nobody's way. An operator can [erase a person](../guide/pages/erasing-a-person.md).
+An operator can [erase a person](../guide/pages/erasing-a-person.md).
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
@@ -31,6 +31,8 @@ Aiv is an experimental language for software written by an agent from product re
 **What a page has to contain** · A program says what a page has to contain in [cases](../guide/pages/cases-of-a-page.md), in the words that a person hears, and `aivk judge` holds them. The tree of `aivk judge --tree`, the function `html.heard` and the lines of a case have one notation.
 
 **Menus and dialogs** · A page has [menus and dialogs](../guide/pages/menus-and-dialogs.md) that open without a script, an `id` in the source or an act. `aivk judge`, `aivk walk` and a case read what a menu or a dialog holds as if it were open.
+
+**Icons, states and values** · A page has [icons, states and values](../guide/pages/icons-and-states.md): drawings in the page itself, words for a button that shows only a sign, a button that is on or out of use, an amount, and a value that a stylesheet reads. Each button opens the menu or the dialog of its own row, also if two rows do the same and say something different. `H009` counts only the stylesheets that a page loads. When `aivk walk` compares who learns a field, it looks into the button of an act too.
 
 **Signatures and the key exchange** · An approval and a signed recording have [two signatures](../guide/pages/contracts.md#signing), one of Ed25519 and one of SLH-DSA-SHA2-128s, and count only if both are good. A command of the operator [says when PostgreSQL agreed to a classical key exchange](../guide/pages/deployment.md), which a quantum computer could undo later, and with `AIV_PG_KEY_EXCHANGE=hybrid` a service and the Kit accept only the hybrid one.
 

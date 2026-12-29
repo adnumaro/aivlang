@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0-dev.50",
-  "fingerprint": "c319191b643058bb19554fb35877c98e0155c7c04406684198638a7e4b596453",
+  "version": "0.3.0-dev.51",
+  "fingerprint": "6ed9e2e976145af4af1e7d0bb383a92d093cfe9c804f4a65a4137b7a27dd731f",
   "reference": {
     "api": {
       "available": {
@@ -3103,7 +3103,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "Invalid aiv.toml near byte 0. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with backup_days, and shards and rebalance for several servers. Never paste key material.",
+        "message": "Invalid aiv.toml near byte 0. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material.",
         "ok": false
       }
     },
@@ -3203,7 +3203,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "Invalid aiv.toml near byte 87. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with backup_days, and shards and rebalance for several servers. Never paste key material.",
+        "message": "Invalid aiv.toml near byte 87. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material.",
         "ok": false
       }
     },

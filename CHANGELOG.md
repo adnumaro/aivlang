@@ -2,6 +2,22 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.3.0-dev.51
+
+- **A namespace with its people in the database that an earlier version deployed does not open any more, and no command brings its records over.** `aivk audit` says `P404` and `aivk deploy` says `P407`. One with its people in a file goes on, and its numbers continue where they are.
+
+- The number of a version counts what its reader could see, in JSON, in lists, on pages, in forms and in receipts. A change of something hidden moves nobody else's number and is no reason to refuse another change. Before, the number went up with every change, so whoever read one field of a record noticed how often the rest changed. The [guide](docs/guide/pages/access-and-roles.md#the-number-of-a-version) shows the numbers of two people for one record.
+
+- Whoever stores the same record again gets the same number.
+
+- Where a form asks for approvals, editors have the number of the owner. So each approval is for one version and no other.
+
+- Somebody whose token was removed, and whose browser still has the cookie, gets the pages of a visitor, and 401 for every form. The log has one line for it, with the status of the answer. From 0.3.0-dev.40 to 0.3.0-dev.50 such a browser still got the pages that ask the service for no record as if it were signed in.
+
+- Whoever does not read a field, and may change the others, finds out only roughly how long it is.
+
+- `just two-check` runs two services whose databases differ in one hidden datum and compares every answer. It takes about ten minutes, and a release has to call it.
+
 ## 0.3.0-dev.50
 
 - A page can say what a design shows without words. The new [guide](docs/guide/pages/icons-and-states.md) has an example of each, `examples/pages` uses them, and `aivk teach --design` says how to write them.
