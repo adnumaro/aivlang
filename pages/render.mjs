@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.52',
-  status: 'Development build',
-  notesDigest: '324a7c2e9164e589a95ce76d15249e8a5223b7bbf53abde34bf8a7a1446864fe'
+  version: '0.3.0',
+  status: 'Stable release',
+  notesDigest: '74a71f9ce6fd66b6e9f93e68deb61998c0a217daddf94382ac1817b6d29a09bd'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -167,8 +167,8 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>A person can be erased</h3>
-        <p>An operator can erase a person, or a record that stands for one, from a service whose store never deletes. What is about somebody is encrypted with a key of their own, and <code>aivk people erase</code> destroys that key. First it says who it is, what goes, what stays and which copies no erasure reaches. Whoever is being erased is closed for some days, 7 to start, and <code>--undo</code> takes them back. After a restore of a backup, a list that lies outside the database says who has to be erased again. <code>aivk walk</code> names an act that copies a field about somebody into one that an erasure leaves. A namespace with its people in the database that an earlier version deployed does not open any more, and no command brings its records over. AI agents wrote it.</p>
+        <h3>Security by default and pages written in Aiv</h3>
+        <p>This is the first stable version since 0.2.0. A service keeps its records encrypted, and with its people in the database, what is about a person is encrypted with a key of their own. An operator can erase somebody by destroying that key. The contracts say who may read each field, and <code>aivk walk</code> looks for people who learn one in another way. Pages and forms are written in Aiv and hold no script of the program. <code>aivk check</code> judges what a person who hears a page gets from it. AI agents wrote it.</p>
       </div>
       <div>
         <h3>Limits</h3>
@@ -248,7 +248,7 @@ function notes({ versions, topics, entries }) {
     <h3>What was measured</h3>
     <p>Open a note for its method, limits and original evidence. A replay checks a saved answer, including any failed attempts. It adds no new author submission. Source tokens, repair effort and full session costs measure different things. A general cost advantage remains unproven.</p>
     <h3>Reproducing a result</h3>
-    <p>Follow the changelog of the version and use the matching compiler, inputs and test conditions. Commands through 0.2.0-dev.11 are historical. The book and tour here come from the ${Object.keys(versions)[0]} development snapshot. Tagged release assets may differ.</p>
+    <p>Follow the changelog of the version and use the matching compiler, inputs and test conditions. Commands through 0.2.0-dev.11 are historical. The book and tour here come from version ${Object.keys(versions)[0]}. Tagged release assets may differ.</p>
     <div class="actions">
       <a href="Aiv.html#principles">Design principles ${out}</a>
       <a href="Aiv.html#evidence">Evidence ${out}</a>
@@ -298,9 +298,10 @@ ${body()}
 </main>
 <footer><div class="wrap">
   <a href="index.html" class="brand" aria-label="Aiv home">Aiv</a>
+  <a href="version-notes.html">Version notes</a>
+  <a href="docs/trust-and-known-limits.html">Known limits</a>
+  <a href="https://github.com/adnumaro/aivlang">Licence: Apache 2.0</a>
   <a href="Aiv.html#current">Product book</a>
-  <a href="Aiv-tour.html#tour-hello">Language tour</a>
-  <a href="Aiv.html#archive">Source archive</a>
   <a href="SHA256SUMS" download>SHA-256 checksums</a>
   <a href="#top">Back to top ↑</a>
 </div></footer>

@@ -2,19 +2,9 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0
 
-- `aivk check` judges the pages of a site. A finding of `aivk judge` fails the check, so nobody has to ask for the judge. The pages of a service are judged as each person gets them, with the records of `aivk walk`. A link that leads nowhere for one of them fails the check too. A page that nobody can judge is named and fails nothing. The answer about pages without a finding stays in `~/.cache/aivk`, so a check of the same program does not judge them again. `aivk check --json` has the report in `judged`. A check of a site now needs Erlang/OTP. With 500 simple pages it took 11.5 seconds after a change, between 8.3 and 52.6 on a busy computer, and 3.3 if nothing had changed. Compiling and linking are two thirds of what the judge adds, and the check does not share them with `aivk build` yet.
-
-- A check gets 60 pages of a kind for each person, with one record of each state first, and says how many pages it knows and has not judged. `aivk walk` still gets up to 1,000. A service with 676 records took between 13 and 20 seconds that way, and between 40 and 49 with the 1,226 pages of a walk.
-
-- A rule that never ends no longer holds `aivk walk`. It gets the second that it has in the service, three times at most, and `Y015` names it. An operation that never ends is named too.
-
-- `aivk bundle` and `aivk deploy` print the first finding of each kind on the pages that they walk through and how many there are. Their report has all of them in `findings`, and `aivk bundle` has `--json` for it. Only `Y042` stops them: the service itself gives somebody a field that the contracts keep from them. An approval says how many findings there are and their codes, and never stops.
-
-- The whole repository is licensed under the [Apache License 2.0](LICENSE). The [notice](NOTICE) says that the compiler core started from Gleam, with its revision and copyright lines.
-
-## 0.3.0-dev.52
+This is the first stable version since 0.2.0. It holds everything of the versions from 0.3.0-dev.1 to 0.3.0-dev.51, which have their own entries below, and the changes listed here. Against 0.2.0 it brings one syntax in place of four editions, contracts that somebody signs before a program calls a real service, pages and forms written in Aiv, several kinds of record in one service, and a key for each person, so that a person can be erased. The Kit does not migrate a project of 0.2.0, and a namespace that 0.2.0 deployed does not open. AI agents wrote this version. Nobody outside the project has reviewed or audited it.
 
 - **A namespace with its people in the database that an earlier version deployed does not open any more, and no command brings its records over.** `aivk audit` says `P404` and `aivk deploy` says `P407`. One with its people in a file goes on, with its records and its numbers.
 
@@ -33,6 +23,16 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - `aivk migrate --leaked` also takes the old keys out of the file of their table.
 
 - While somebody is closed, the number of a version is larger by a multiple of 1,000,000,000 for whoever would read a field about them. So a form from before is refused, and nobody stores an empty field over a value. A client keeps the number in 64 bits.
+
+- `aivk check` judges the pages of a site. A finding of `aivk judge` fails the check, so nobody has to ask for the judge. The pages of a service are judged as each person gets them, with the records of `aivk walk`. A link that leads nowhere for one of them fails the check too. A page that nobody can judge is named and fails nothing. The answer about pages without a finding stays in `~/.cache/aivk`, so a check of the same program does not judge them again. `aivk check --json` has the report in `judged`. A check of a site now needs Erlang/OTP. With 500 simple pages it took 11.5 seconds after a change, between 8.3 and 52.6 on a busy computer, and 3.3 if nothing had changed. Compiling and linking are two thirds of what the judge adds, and the check does not share them with `aivk build` yet.
+
+- A check gets 60 pages of a kind for each person, with one record of each state first, and says how many pages it knows and has not judged. `aivk walk` still gets up to 1,000. A service with 676 records took between 13 and 20 seconds that way, and between 40 and 49 with the 1,226 pages of a walk.
+
+- A rule that never ends no longer holds `aivk walk`. It gets the second that it has in the service, three times at most, and `Y015` names it. An operation that never ends is named too.
+
+- `aivk bundle` and `aivk deploy` print the first finding of each kind on the pages that they walk through and how many there are. Their report has all of them in `findings`, and `aivk bundle` has `--json` for it. Only `Y042` stops them: the service itself gives somebody a field that the contracts keep from them. An approval says how many findings there are and their codes, and never stops.
+
+- The whole repository is licensed under the [Apache License 2.0](LICENSE). The [notice](NOTICE) says that the compiler core started from Gleam, with its revision and copyright lines.
 
 ## 0.3.0-dev.51
 

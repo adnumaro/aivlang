@@ -1,16 +1,12 @@
 # Aiv today
 
-**0.3.0-dev.52 · 29 December 2026**
+**0.3.0 · 29 December 2026**
 
-**New in this build** · An operator can [erase a person](../guide/pages/erasing-a-person.md), or a record that stands for one: `aivk people erase` destroys the key under which everything about them is encrypted. Whoever is being erased is closed first for some days, and `--undo` takes them back. After a restore of a backup, a list that lies outside the database says who has to be erased again. `aivk walk` names an act that copies a field about somebody into one that an erasure leaves. Nothing here says that this fulfils a law. A namespace with its people in the database that an earlier version deployed does not open any more, and no command brings its records over.
-
-**Unreleased work** · `aivk check` [judges the pages](../guide/pages/judging-a-page.md#the-check-judges-too) of a site, and those of a service as each person gets them.
-
-**Unreleased work** · The whole repository is licensed under the [Apache License 2.0](../../LICENSE), with a [notice](../../NOTICE) that names Gleam as the origin of the compiler core.
+**New in this build** · An operator can [erase a person](../guide/pages/erasing-a-person.md), or a record that stands for one: `aivk people erase` destroys the key under which everything about them is encrypted. Whoever is being erased is closed first for some days, and `--undo` takes them back. After a restore of a backup, a list that lies outside the database says who has to be erased again. `aivk walk` names an act that copies a field about somebody into one that an erasure leaves. Nothing here says that this fulfils a law. A namespace with its people in the database that an earlier version deployed does not open any more, and no command brings its records over. `aivk check` [judges the pages](../guide/pages/judging-a-page.md#the-check-judges-too) of a site, and those of a service as each person gets them, so a finding of the judge fails the check. The whole repository is licensed under the [Apache License 2.0](../../LICENSE), with a [notice](../../NOTICE) that names Gleam as the origin of the compiler core.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
-**Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Read the [language tour](tour.md) or the [reference](reference.md). Before a change, read the [agent handoff](handoff.md). Use `just brief offline docs-check` with cached dependencies or `just test` with disposable PostgreSQL. The stable release is [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0).
+**Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Read the [language tour](tour.md) or the [reference](reference.md). Before a change, read the [agent handoff](handoff.md). Use `just brief offline docs-check` with cached dependencies or `just test` with disposable PostgreSQL. This version is the stable release.
 
 **Work on a program**
 
@@ -110,4 +106,4 @@ In the [worked example](advice.md), the owner requests three approvals for futur
 
 The guarded service requires an activated local directory. SQL orders local changes. External identity changes can lag. Ordinary transaction services trust their clients. The owner-only email profile prevents a narrow class of leaks. There is no general confidentiality guarantee for arbitrary strings. The default inbox records a local marker. The optional follower channel stores individually retrievable notices. An operator starts each delivery pass. Inbound events, general online schema evolution and automatic failover remain open. Aiv has had no security audit. Use disposable data.
 
-The next stable version is 0.3.0, and it is in development. The [version history](../../CHANGELOG.md) tracks delivered changes. The [roadmap](roadmap.md) says what comes next and what ends each step.
+This version is stable, and the next one is 0.3.1. The [version history](../../CHANGELOG.md) tracks delivered changes. The [roadmap](roadmap.md) says what comes next and what ends each step.

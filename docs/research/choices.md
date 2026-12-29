@@ -1,6 +1,6 @@
 # Design decisions
 
-The [original design record](decisions.md) explains why Aiv moved beyond its first verifier. These decisions apply to the current development version. Each one has a cheaper alternative and an observation that could change the decision.
+The [original design record](decisions.md) explains why Aiv moved beyond its first verifier. These decisions apply to the current version. Each one has a cheaper alternative and an observation that could change the decision.
 
 ## Core and optional components
 

@@ -5,7 +5,7 @@ debug = 0
 strip = true
 
 [workspace.package]
-version = "0.3.0-dev.52"
+version = "0.3.0"
 license = "Apache-2.0"
 
 [workspace]

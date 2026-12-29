@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.0-dev.52.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current release · 0.3.0.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit. Test whether [generating information on demand](principles.md#5-generate-information-on-demand) reduces total work without hiding a changed obligation.
 
@@ -8,9 +8,9 @@ The roadmap says what comes next. It does not limit a design. The [principles](p
 
 | Step | What it brings | What ends it |
 |---|---|---|
-| [0.3.0](#0-3-0-security-by-default-and-the-base-of-the-ui) | Security by default and the base of the UI | A complete audit of the language, a licence and the stable release |
-| [0.3.1](#0-3-1-the-style-library) | A closed library of styles on that base, then more operations on data | A page takes its look from the library, and another one brings a stylesheet of its own |
-| [The study again](#the-branching-stories-study-again) | Branching Stories on the stable version, with a functional test | Its result, and an announcement that follows it |
+| [0.3.0](#0-3-0-security-by-default-and-the-base-of-the-ui) | Security by default and the base of the UI | Released on 29 December 2026 |
+| [0.3.1](#0-3-1-the-style-library) | A closed library of styles on that base, what 0.3.0 left open, and more operations on data | A page takes its look from the library, another one brings a stylesheet of its own, and a complete audit of the language |
+| [The study again](#the-branching-stories-study-again) | Branching Stories on 0.3.1, with a functional test | Its result, and an announcement that follows it |
 | [0.4.0](#0-4-0-concurrency-and-recovery) | Concurrency and recovery | Every job explained after failures and under continuous load |
 | [Without a version](#later-0-x-work) | Types and lifetimes, adapters and deployment, a versioned specification | The exit test of each |
 
@@ -18,42 +18,40 @@ The [targets, the Kit and the storage](#regular-work-of-the-development-line) ge
 
 ## 0.3.0 Security by default and the base of the UI
 
-The stable version waits for two pieces of work and then for an audit. The first is security by default. The second is a base on which the design of an application is written in Aiv.
+This version is released, on 29 December 2026. It has security by default, and a base on which the design of an application is written in Aiv. The whole repository is licensed under the [Apache License 2.0](../../LICENSE).
 
-### Next development builds
-
-Each development build carries one checked piece and the small corrections that belong to the same code. A correction does not wait for a piece that is late. It goes out alone, and the piece takes the next number.
+It went out before the [complete audit](#the-complete-audit) of the language, and nobody repeated the [independent acceptance](#0-2-authority-and-acceptance) of 0.2.0 for it. Both belong to 0.3.1, with the parts that are missing below.
 
 ### Security by default
 
-These parts work: [images and stylesheets only from the own site](../guide/pages/serving-a-site.md#images-of-another-site) unless the contract lists another one for images, [two signatures](../guide/pages/contracts.md#signing) under an approval, a [key exchange](../guide/pages/deployment.md#the-connection-to-the-database) that the Kit names and can insist on, [who learns a field that they may not read](../guide/pages/walking-through-a-site.md#who-learns-a-field-that-they-may-not-read), [random keys of the service](../guide/pages/storage-keys-and-audit.md#the-key), a key for each person, [whom a record is about](../guide/pages/access-and-roles.md#whom-a-record-is-about), the [length of a session](../guide/pages/pages-of-a-service.md#signing-in-with-a-browser), a [number of a version that counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version) and the [erasure of a person](../guide/pages/erasing-a-person.md), with a notice when an act copies what is about somebody. Two parts are missing:
-
-1. **The root key in a file.** The key of the operator [arrives in an environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys), which other programs of the same account can read on some systems. A file takes its place.
-2. **The last change of the stored format.** A namespace gets a number for its format, so a later version can tell which one it opens.
-
-A part belongs to this list if it changes what is stored or signed, or closes a known hole.
+These parts work: [images and stylesheets only from the own site](../guide/pages/serving-a-site.md#images-of-another-site) unless the contract lists another one for images, [two signatures](../guide/pages/contracts.md#signing) under an approval, a [key exchange](../guide/pages/deployment.md#the-connection-to-the-database) that the Kit names and can insist on, [who learns a field that they may not read](../guide/pages/walking-through-a-site.md#who-learns-a-field-that-they-may-not-read), [random keys of the service](../guide/pages/storage-keys-and-audit.md#the-key), a key for each person, [whom a record is about](../guide/pages/access-and-roles.md#whom-a-record-is-about), the [length of a session](../guide/pages/pages-of-a-service.md#signing-in-with-a-browser), a [number of a version that counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version) and the [erasure of a person](../guide/pages/erasing-a-person.md), with a notice when an act copies what is about somebody. Two parts are missing, and [0.3.1](#0-3-1-the-style-library) brings them: the root key in a file and the last change of the stored format.
 
 ### The base of the UI
 
-The base is [pages](../guide/pages/html-pages.md), [forms](../guide/pages/forms-and-acts.md), [menus and dialogs](../guide/pages/menus-and-dialogs.md), [icons, states and values](../guide/pages/icons-and-states.md), and the [judge](../guide/pages/judging-a-page.md) of what somebody gets who hears a page. Three parts are missing:
-
-1. **`aivk check` judges the pages.** An author then gets the findings of the judge without asking for them.
-2. **`aivk compare`.** It puts a design beside the page of the program in a browser and names each difference.
-3. **The parts of a form field.** A program can place the label, the control and the words about a mistake itself. They come from `aiv/ui`, a module of the Kit that is written in Aiv.
+The base is [pages](../guide/pages/html-pages.md), [forms](../guide/pages/forms-and-acts.md), [menus and dialogs](../guide/pages/menus-and-dialogs.md), [icons, states and values](../guide/pages/icons-and-states.md), and the [judge](../guide/pages/judging-a-page.md) of what somebody gets who hears a page. `aivk check` [judges the pages](../guide/pages/judging-a-page.md#the-check-judges-too), so an author gets the findings without asking for them. Two parts are missing, and [0.3.1](#0-3-1-the-style-library) brings them: `aivk compare` and the parts of a form field.
 
 The style of a page is a stylesheet of the application. The compiler understands only Aiv.
-
-### The audit, the licence and the release
-
-A complete audit of the language follows when both pieces are finished. The repository has no licence of its own yet, and its owner decides which one it gets. The stable release follows both.
-
-**Exit test.** This test is a part of the audit. Give an agent a new requirement followed by an unannounced change, including the quorum revision and a response to a reopened view. Require a plan, checked implementation, tests, formatted artifact and a report connecting each requirement to an observation. A business clarification is allowed. A manual code repair disqualifies the run. A confidently generated service that contradicts the prose must fail independent acceptance.
 
 ## 0.3.1 The style library
 
 The version starts with a closed library of styles on the base of the UI. An application that wants another look writes it in Aiv with a stylesheet of its own. The library is a choice and no limit.
 
 **Exit test.** Build one application with the library alone, and another one from a design that the library does not have. `aivk check` accepts both, and neither needs a change of the Kit.
+
+### What 0.3.0 left open
+
+1. **The root key in a file.** The key of the operator [arrives in an environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys), which other programs of the same account can read on some systems. A file takes its place.
+2. **The last change of the stored format.** A namespace gets a number for its format, so a later version can tell which one it opens.
+3. **`aivk compare`.** It puts a design beside the page of the program in a browser and names each difference.
+4. **The parts of a form field.** A program can place the label, the control and the words about a mistake itself. They come from `aiv/ui`, a module of the Kit that is written in Aiv.
+
+### The complete audit
+
+A complete audit of the language covers security by default and the base of the UI.
+
+**Exit test.** This test is a part of the audit. Give an agent a new requirement followed by an unannounced change, including the quorum revision and a response to a reopened view. Require a plan, checked implementation, tests, formatted artifact and a report connecting each requirement to an observation. A business clarification is allowed. A manual code repair disqualifies the run. A confidently generated service that contradicts the prose must fail independent acceptance.
+
+### More operations on data
 
 What follows has no fixed order.
 
@@ -65,9 +63,13 @@ What follows has no fixed order.
 - **Lists that people edit item by item, documents, rooms, approvals and several databases** in a service with several kinds. They work with one kind and its people in a file.
 - **The words about a whole form.** [They stand at the start of the page or of the form](../guide/pages/trust-and-known-limits.md#pages). A program should be able to put them in another place.
 
+### Next development builds
+
+Each development build carries one checked piece and the small corrections that belong to the same code. A correction does not wait for a piece that is late. It goes out alone, and the piece takes the next number.
+
 ## The Branching Stories study again
 
-After the stable release a smaller form of the [Branching Stories study](https://adnumaro.github.io/aivlang/branching-stories/index.html) runs on it. The published one used 0.3.0-dev.2 and compared what authoring costs. This one adds a functional test, so it also says whether each application does what the brief asks. An announcement of Aiv follows its result.
+A smaller form of the [Branching Stories study](https://adnumaro.github.io/aivlang/branching-stories/index.html) runs on 0.3.1, the first version with the style library, so that what it builds stands beside the other stacks. The published one used 0.3.0-dev.2 and compared what authoring costs. This one adds a functional test, so it also says whether each application does what the brief asks. An announcement of Aiv follows its result.
 
 **Exit test.** Fix the brief, the functional test and the budget before the first author starts. Report every build, also those that do not finish or fail the test.
 
@@ -151,7 +153,7 @@ No release waits for these trials.
 
 ### Next author trials
 
-Use one application for these trials. Freeze the manifest, projections, trusted identity source, types, independent Aiv tests and author budget before each change. The [exit test](#the-audit-the-licence-and-the-release) of the stable version is separate.
+Use one application for these trials. Freeze the manifest, projections, trusted identity source, types, independent Aiv tests and author budget before each change. The [exit test](#the-complete-audit) of the audit is separate.
 
 **Two writers and a picture.** Test whether one writer can replace a picture while another edits text offline. Require both changes to survive, a choice on conflicting edits and recovery after a disconnect.
 
