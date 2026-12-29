@@ -1,0 +1,23 @@
+tools/cli/src/teach.rs
+  s_55ab8401dc7297::t_ef2ab639b071b6 1476
+tools/cli/src/database/live/erase.rs
+  s_55ab8401dc7297::t_9f3272373b0f8c 600,611-621,638,655,673,678,693
+  s_55ab8401dc7297::t_f00c3d1acf0818 96-105,664-672,674-677
+  s_55ab8401dc7297::t_52b6937b280cf2 679
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "74b2ae547f448a2e87afd562190c3ae3e10fe52d",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
