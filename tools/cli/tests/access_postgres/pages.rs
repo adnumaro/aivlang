@@ -163,6 +163,14 @@ fn a_visitor_reads_what_is_public() {
             assert_eq!(page(url, other, path, &tag).0, 200, "{path}");
         }
     }
+    // A token that nobody has is one of a visitor, whatever a page asks of the service.
+    for path in ["/", "/desk/a/", "/desk/ungranted/", "/desk/a%20b/", "/desk/", "/nowhere/"] {
+        let [visitor, former] = ["", &secret()].map(|token| {
+            let (code, head, main) = page(url, token, path, "");
+            (code, header(&head, "Cache-Control").to_owned(), header(&head, "Content-Security-Policy").to_owned(), main)
+        });
+        assert_eq!(visitor, former, "{path}");
+    }
     // The route in JSON says the same as the page. A token that nobody has is no visitor there.
     for token in ["", stranger] {
         assert_eq!(request(url, token, "GET", TASK, "", 200), json!({"key":"a","version":1,"value":{"title":"Paint <it>"}}));
@@ -452,7 +460,10 @@ fn a_draft_is_not_public() {
     f.directory(&policy, 1, &["cam"], false);
     f.activate(&project, 1);
     request(url, &f.editor, "POST", "/tasks/a/publish", r#"{"id":"out","version":1}"#, 200);
-    assert_eq!(page(url, "", "/desk/a/", "").2, "<h1>Paint &lt;it&gt;</h1><p>Version 2, notes hidden</p>");
+    // For a visitor this is the first version, whatever happened to the draft. A member has seen both.
+    for (token, version) in [("", 1), (f.member.as_str(), 2)] {
+        assert!(page(url, token, "/desk/a/", "").2.starts_with(&format!("<h1>Paint &lt;it&gt;</h1><p>Version {version}, notes hidden</p>")));
+    }
     assert_eq!(request(url, "", "GET", TASK, "", 200)["value"], json!({"title":"Paint <it>"}));
 }
 

@@ -360,9 +360,10 @@ fn publish(k: &str) -> Value {
 }
 
 // Observe the actual lock queue. Each filter uses only fixture-created
-// schema names, PostgreSQL process IDs and fixed lock names.
+// schema names, PostgreSQL process IDs and fixed lock names. A command of the operator builds
+// the host first, which takes 7 seconds on a busy computer.
 fn blocked(tx: &mut postgres::Transaction<'_>, filter: &str) -> i32 {
-    wait_for_lock(tx, filter, Duration::from_secs(4))
+    wait_for_lock(tx, filter, Duration::from_secs(40))
 }
 
 fn wait_for_lock(tx: &mut postgres::Transaction<'_>, filter: &str, budget: Duration) -> i32 {

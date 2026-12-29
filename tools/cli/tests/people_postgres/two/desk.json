@@ -1,0 +1,51 @@
+{
+  "forms": [["access/task", "write.by=editor"]],
+  "fill": [
+    ["ada", "POST", "/tasks", {"value": {"title": "Paint the door", "status": "Open", "effort": 3, "notes": "Green"}}, "task/door"],
+    ["ada", "POST", "/tasks/{task/door}/people", {"person": "eve", "role": "editor"}],
+    ["ada", "POST", "/tasks/{task/door}/people", {"person": "mia", "role": "member"}],
+    ["ada", "POST", "/tasks", {"value": {"title": "Clean the window", "status": "Open", "effort": 2, "notes": ""}}, "task/window"],
+    ["ada", "POST", "/tasks/{task/window}/people", {"person": "eve", "role": "editor"}],
+    ["ada", "POST", "/tasks/{task/window}/people", {"person": "mia", "role": "member"}],
+    ["oto", "POST", "/tasks", {"value": {"title": "Sweep", "status": "Open", "effort": 1, "notes": "Mine"}}, "task/own"]
+  ],
+  "data": [
+    {"what": "a field that only the owner reads", "seen": ["ada", "/tasks/{task/door}"],
+     "one": [["ada", "PUT", "/tasks/{task/door}", {"value": {"title": "Paint the door", "status": "Open", "effort": 3, "notes": "Blue"}}]],
+     "other": [["ada", "PUT", "/tasks/{task/door}", {"value": {"title": "Paint the door", "status": "Open", "effort": 3, "notes": "He argued about the money the last time, so ask him before you begin"}}]]},
+    {"what": "one more change of a field that only the owner reads", "seen": ["ada", "/tasks/{task/window}"],
+     "one": [["ada", "PUT", "/tasks/{task/window}", {"value": {"title": "Clean the window", "status": "Open", "effort": 2, "notes": "Later"}}]],
+     "other": [
+       ["ada", "PUT", "/tasks/{task/window}", {"value": {"title": "Clean the window", "status": "Open", "effort": 2, "notes": "Sooner"}}],
+       ["ada", "PUT", "/tasks/{task/window}", {"value": {"title": "Clean the window", "status": "Open", "effort": 2, "notes": "Later"}}]]},
+    {"what": "a record that is there or not", "seen": ["ada", "/tasks/{task/lock}"],
+     "other": [["ada", "POST", "/tasks", {"value": {"title": "Change the lock", "status": "Open", "effort": 2, "notes": "Quietly"}}, "task/lock"]]},
+    {"what": "how many records lie between two others", "seen": ["ada", "/tasks"],
+     "one": [["ada", "POST", "/tasks", {"value": {"title": "First", "status": "Open", "effort": 1, "notes": ""}}, "task/first"]],
+     "other": [
+       ["ada", "POST", "/tasks", {"value": {"title": "First", "status": "Open", "effort": 1, "notes": ""}}, "task/first"],
+       ["ada", "POST", "/tasks", {"value": {"title": "Second", "status": "Open", "effort": 1, "notes": ""}}, "task/second"],
+       ["ada", "POST", "/tasks", {"value": {"title": "Third", "status": "Open", "effort": 1, "notes": ""}}, "task/third"]]},
+    {"what": "a role of somebody else", "seen": ["ada", "/tasks/{task/door}/people"],
+     "other": [["ada", "POST", "/tasks/{task/door}/people", {"person": "zoe", "role": "editor"}]]},
+    {"what": "an old version",
+     "one": [
+       ["ada", "POST", "/tasks", {"value": {"title": "Oil the hinge", "status": "Open", "effort": 5, "notes": ""}}, "task/hinge"],
+       ["ada", "PUT", "/tasks/{task/hinge}", {"value": {"title": "Oil the hinge", "status": "Open", "effort": 1, "notes": ""}}]],
+     "other": [
+       ["ada", "POST", "/tasks", {"value": {"title": "Sell the house before March", "status": "Open", "effort": 70, "notes": "To the neighbour"}}, "task/hinge"],
+       ["ada", "PUT", "/tasks/{task/hinge}", {"value": {"title": "Oil the hinge", "status": "Open", "effort": 1, "notes": ""}}]]}
+  ],
+  "then": [
+    ["ada", "POST", "/tasks/{task/hinge}/people", {"person": "eve", "role": "editor"}],
+    ["ada", "POST", "/tasks/{task/hinge}/people", {"person": "mia", "role": "member"}],
+    ["oto", "POST", "/tasks", {"value": {"title": "Dust", "status": "Open", "effort": 1, "notes": ""}}, "task/dust"]
+  ],
+  "asks": [
+    ["PUT", "/tasks/{task}", {"value": {"title": "Another title", "status": "Open", "effort": 4, "notes": "Another note"}}],
+    ["PUT", "/tasks/{task}", {"value": {"title": "Without the notes", "status": "Open", "effort": 5}}],
+    ["PUT", "/tasks/{task}", {"value": {"title": "", "status": "Open", "effort": 4, "notes": ""}}],
+    ["POST", "/tasks", {"value": {"title": "New", "status": "Open", "effort": 4, "notes": ""}}],
+    ["POST", "/tasks/{task}/estimate", {"hours_per_day": 4}]
+  ]
+}

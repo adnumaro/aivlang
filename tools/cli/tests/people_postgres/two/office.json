@@ -1,0 +1,27 @@
+{
+  "acting": true,
+  "records": {
+    "main": {"owner": "ada", "members": ["mia"], "editors": ["eve"], "revision": 0, "approvals": []},
+    "other": {"owner": "oto", "members": [], "editors": [], "revision": 0, "approvals": []}
+  },
+  "forms": [["access/task", "title=public"]],
+  "fill": [
+    ["ada", "PUT", "/tasks/main", {"value": {"title": "Paint", "status": "Open", "effort": 3, "notes": "Green"}}],
+    ["oto", "PUT", "/tasks/other", {"value": {"title": "Sweep", "status": "Open", "effort": 1, "notes": ""}}]
+  ],
+  "data": [
+    {"what": "one more change of a field that only the owner reads", "seen": ["ada", "/tasks/main"],
+     "one": [["ada", "PUT", "/tasks/main", {"value": {"title": "Paint", "status": "Open", "effort": 3, "notes": "Later"}}]],
+     "other": [
+       ["ada", "PUT", "/tasks/main", {"value": {"title": "Paint", "status": "Open", "effort": 3, "notes": "Sooner"}}],
+       ["ada", "PUT", "/tasks/main", {"value": {"title": "Paint", "status": "Open", "effort": 3, "notes": "Later"}}]]},
+    {"what": "how long a field is that only the owner reads", "seen": ["ada", "/tasks/main"],
+     "one": [["ada", "PUT", "/tasks/main", {"value": {"title": "Paint", "status": "Open", "effort": 3, "notes": "Now"}}]],
+     "other": [["ada", "PUT", "/tasks/main", {"value": {"title": "Paint", "status": "Open", "effort": 3, "notes": "Ask him about the money before he begins"}}]]}
+  ],
+  "asks": [
+    ["PUT", "/tasks/{task}", {"value": {"title": "Another title", "status": "Open", "effort": 4, "notes": "Another note"}}],
+    ["PUT", "/tasks/{task}", {"value": {"title": "", "status": "Open", "effort": 4, "notes": ""}}],
+    ["POST", "/tasks/{task}/estimate", {"hours_per_day": 4}]
+  ]
+}

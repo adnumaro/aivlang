@@ -1,0 +1,30 @@
+{
+  "records": {
+    "main": {"owner": "ada", "members": ["mia"], "editors": ["eve"], "revision": 0, "approvals": []},
+    "other": {"owner": "oto", "members": [], "editors": [], "revision": 0, "approvals": []}
+  },
+  "fill": [
+    ["ada", "PUT", "/feeds/main", {"value": {"stage": "Idle", "source": "news", "cursor": "first", "titles": []}}],
+    ["oto", "PUT", "/feeds/other", {"value": {"stage": "Idle", "source": "letters", "cursor": "first", "titles": []}}]
+  ],
+  "data": [
+    {"what": "a record that is there or not", "seen": ["ada", "/feeds/hidden"],
+     "other": [
+       ["operator", "grant", "hidden", {"owner": "ada", "members": [], "editors": [], "revision": 0, "approvals": []}],
+       ["ada", "PUT", "/feeds/hidden", {"value": {"stage": "Idle", "source": "secret", "cursor": "first", "titles": []}}]]},
+    {"what": "a role of somebody else", "seen": ["zoe", "/feeds/main"],
+     "other": [["operator", "grant", "main", {"owner": "ada", "members": ["mia"], "editors": ["eve", "zoe"], "revision": 0, "approvals": []}]]},
+    {"what": "one more version in which nothing changes",
+     "one": [
+       ["ada", "PUT", "/feeds/main", {"value": {"stage": "Reading", "source": "news", "cursor": "first", "titles": []}}],
+       ["ada", "PUT", "/feeds/main", {"value": {"stage": "Idle", "source": "news", "cursor": "first", "titles": []}}]],
+     "other": [
+       ["ada", "PUT", "/feeds/main", {"value": {"stage": "Reading", "source": "news", "cursor": "first", "titles": []}}],
+       ["ada", "PUT", "/feeds/main", {"value": {"stage": "Idle", "source": "news", "cursor": "first", "titles": []}}],
+       ["ada", "PUT", "/feeds/main", {"value": {"stage": "Idle", "source": "news", "cursor": "first", "titles": []}}]]}
+  ],
+  "asks": [
+    ["PUT", "/feeds/{feed}", {"value": {"stage": "Idle", "source": "news", "cursor": "first", "titles": []}}],
+    ["PUT", "/feeds/{feed}", {"value": {"stage": "Reading", "source": "letters", "cursor": "first", "titles": []}}]
+  ]
+}

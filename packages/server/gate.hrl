@@ -28,6 +28,31 @@ gate_ref(Seal,Ns,Record,Person) -> gate_named(Seal,[<<"actor">>,Ns,Record,Person
 %% What refers to a person comes from this key.
 gate_named(#{refers := Key},Parts) -> binary:encode_hex(seal_mac(Key,Parts),lowercase).
 
+%% ---- the number of a version ----
+
+%% Whoever reads a record gets a number with it, and sends that number with a change. It counts the
+%% changes that this reader could see, so it tells nobody that something hidden has changed. The head
+%% of a version has these counts in `seen`: for everybody without a role, for members, for editors and
+%% for the owner. How many versions there really are PostgreSQL knows, and nobody who asks.
+%%
+%% The owner sees every value. So without a count for them there is no version. Whoever gets a record
+%% that has no count for them, since another form or since a record around it is public, has the first
+%% version.
+gate_number(_, [_, _, _, 0]) -> 0;
+gate_number(Role, [Public, Member, Editor, Owner]) ->
+    max(1, case Role of owner -> Owner; editor -> Editor; member -> Member; _ -> Public end).
+
+%% The counts of the next version. Both functions say what the host gives of a version to a role, or
+%% none.
+gate_counted(Seen, Before, After) ->
+    lists:zipwith(fun(Role, Count) ->
+        case {Before(Role), After(Role)} of
+            {Same, Same} -> Count;
+            {none, _} -> Count + 1;
+            _ -> max(1, Count) + 1
+        end
+    end, [denied, member, editor, owner], Seen).
+
 gate_voted(Outcome) ->
     case Outcome of
         commit -> ok;

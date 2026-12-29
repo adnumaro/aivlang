@@ -168,8 +168,70 @@ gate_stored(#{<<"actor">> := Actor} = Stored) ->
             #{<<"value">> := #{Field := <<"Published">>}} = Rest,
             Rest
     end,
-    {write,_} = validate_write(gate_unasked(maps:remove(<<"actor">>,Command))),
+    [_,_,_,_] = maps:get(<<"seen">>,Command,[0,0,0,0]),
+    {write,_} = validate_write(gate_unasked(maps:without([<<"actor">>,<<"seen">>],Command))),
     ok.
+
+%% The head of a version by itself, as a list opens it. One with another name comes from a later
+%% program, and that can change what the rest means.
+gate_headed(Head) ->
+    [] = maps:keys(Head) -- [<<"actor">>,<<"asked">>,<<"id">>,<<"key">>,<<"publication">>,<<"seen">>,<<"version">>],
+    Head.
+
+%% How many versions a record has, the value of the last one and its counts (gate.hrl).
+gate_row(Key,{postgres,Conn,Storage}) ->
+    Command = pg_current_command(Conn,Storage,Key),
+    {V,Value} = pg_value(Key,Command),
+    {V,Value,gate_counts(Command)};
+gate_row(Key,Live) ->
+    {V,Value} = row(Key,Live),
+    {V,Value,[V,V,V,V]}.
+
+%% Only a service without lists inside a record has such counts, which the Kit says in
+%% gate_counting/0. Where many people change parts of one record at once, and in what lies beside a
+%% record, each version counts for everybody.
+gate_counts(none) -> [0,0,0,0];
+gate_counts(#{<<"seen">> := Seen}) -> gate_approving(Seen);
+gate_counts(#{<<"version">> := V}) -> lists:duplicate(4,V+1).
+
+%% Where editors approve what goes out, they have the number of the owner. So each change is one for
+%% them, also one of a field that they do not read, or from a time when the forms asked for no
+%% approvals, and an approval is for one version and no other.
+gate_approving([Public,Member,_,Owner]=Seen) ->
+    case gate_policy() of {_,<<>>,_,_} -> Seen; _ -> [Public,Member,Owner,Owner] end.
+
+%% The next version with its counts, for the ledger.
+gate_seen_by(#{<<"value">> := Next}=Stored,Previous,Seen) ->
+    Gives = fun(Value) -> fun(Role) -> gate_gives(Role,Value) end end,
+    Before = case Seen of [_,_,_,0] -> fun(_) -> none end; _ -> Gives(Previous) end,
+    case gate_counting() of
+        true -> Stored#{<<"seen">> => gate_approving(gate_counted(Seen,Before,Gives(Next)))};
+        false -> Stored
+    end.
+
+%% What somebody with this role gets of a record, or none. Without a role that is what is public, and
+%% nothing of a draft.
+gate_gives(denied,Value) ->
+    case gate_open() andalso gate_shows(Value) of true -> gate_read(public,Value); false -> none end;
+gate_gives(Role,Value) -> gate_read(Role,Value).
+
+gate_shows(Value) ->
+    {_,Field,_,_} = gate_policy(),
+    Field =:= <<>> orelse maps:get(Field,Value,none) =:= <<"Published">>.
+
+%% Whether somebody who has not signed in reads a part of a record.
+gate_open() ->
+    {_,_,_,Fields} = gate_policy(),
+    lists:member(public,maps:values(Fields)).
+
+%% What whoever has sent a request gets for the version that it left.
+gate_receipt(Role,#{<<"id">> := Id,<<"key">> := Key},Stored) ->
+    #{<<"commit">> => true,<<"id">> => Id,<<"key">> => Key,<<"version">> => gate_number(Role,gate_counts(Stored))}.
+
+%% Whether the owner can have sent this number with the request that left this version. It is the one
+%% before it, or the same one if they have stored the same value again.
+gate_left(#{<<"seen">> := [_,_,_,Owner]},Number) -> Owner =:= Number+1 orelse Owner =:= Number;
+gate_left(#{<<"version">> := V},Number) -> V =:= Number.
 
 gate_read(owner,Value) -> Value;
 gate_read(Role,Value) ->
@@ -230,38 +292,43 @@ gate_parse(Bytes) when byte_size(Bytes) =< ?MAX_FRAME ->
 %% Unmarked history is readable, but does not prove a publish intent. A
 %% previous owner-only policy could have written exactly the same payload.
 %% A route in JSON does not tell a changed record from a refusal. A form does.
-gate_publish({Publisher,editor,_}=Scope,Ns,Key,Id,V,Live) ->
+gate_publish({Publisher,editor,_}=Scope,Ns,Key,Id,Number,Live) ->
     {_,Field,_,_} = gate_policy(),
     gate_require(Field =/= <<>>),
     StoredId = gate_request(Publisher,Id),
+    Sent = #{<<"id">> => Id, <<"key">> => Key},
     case prior(StoredId,Key,Live) of
-        #{<<"key">> := Key, <<"version">> := V, <<"actor">> := Publisher, <<"publication">> := Field,
+        #{<<"key">> := Key, <<"actor">> := Publisher, <<"publication">> := Field,
           <<"value">> := #{Field := <<"Published">>}} = Saved ->
-            {receipt(Saved#{<<"id">> := Id}),replay};
+            %% A publication is a change for each editor, so they sent the number before it.
+            gate_again(gate_number(editor,gate_counts(Saved)) =:= Number+1),
+            {gate_receipt(editor,Sent,Saved),replay};
         none ->
-            Previous = gate_ready(Scope,Ns,Key,V,Live),
-            Next = Previous#{Field := <<"Published">>},
-            Command = #{<<"id">> => Id, <<"key">> => Key, <<"version">> => V, <<"value">> => Next},
+            {V,Previous,Seen} = gate_ready(Scope,Ns,Key,Number,Live),
+            Command = Sent#{<<"version">> => V, <<"value">> => Previous#{Field := <<"Published">>}},
             ok = gate_vote(Command,Previous),
-            _ = persist(Command#{<<"id">> := StoredId, <<"actor">> => Publisher, <<"publication">> => Field},Live),
-            {receipt(Command),commit};
+            Stored = gate_seen_by(Command#{<<"id">> := StoredId, <<"actor">> => Publisher, <<"publication">> => Field},Previous,Seen),
+            _ = persist(Stored,Live),
+            {gate_receipt(editor,Sent,Stored),commit};
         _ -> throw(aiv_sent)
     end;
 gate_publish(_,_,_,_,_,_) -> throw(aiv_denied).
 
-%% The value of a draft that this person may publish now. To store it, pg_prior has locked the
-%% request and the document before.
-gate_ready({Publisher,editor,Grant},Ns,Key,V,{postgres,Conn,{_,Seal}=Storage}) ->
+%% The last version of a draft that this person may publish now. To store the next one, pg_prior has
+%% locked the request and the document before. The number is the one that editors have for it, because
+%% they are the ones who approve and publish.
+gate_ready({Publisher,editor,Grant},Ns,Key,Number,{postgres,Conn,{_,Seal}=Storage}) ->
     {_,Field,Minimum,_} = gate_policy(),
     %% Open the author and the value from one authenticated version of the row.
     Draft = pg_current_command(Conn,Storage,Key),
-    {Current,Previous} = pg_value(Key,Draft),
-    gate_fresh(V =:= Current),
+    {V,Previous} = pg_value(Key,Draft),
+    Seen = gate_counts(Draft),
+    gate_fresh(Number =:= gate_number(editor,Seen)),
     gate_require(maps:get(Field,Previous) =:= <<"Draft">>),
     #{<<"actor">> := Author} = Draft,
     gate_require(Publisher =/= Author),
-    ok = gate_reviews(Seal,Grant,Ns,Key,V,Minimum,Author),
-    Previous;
+    ok = gate_reviews(Seal,Grant,Ns,Key,Number,Minimum,Author),
+    {V,Previous,Seen};
 gate_ready(_,_,_,_,_) -> throw(aiv_denied).
 
 %% Select both the directory grammar and every operation from the same
@@ -334,23 +401,22 @@ gate_web_action({may,{child,Key}}) ->
         _ = gate_known(Directory,Digest,Key),
         {#{},read}
     end;
-%% The same question from the address in JSON. There a token that nobody has is refused.
+%% The same question from the address in JSON.
 gate_web_action({view,Key}) ->
     Seen = gate_web_action({seen,Key}),
-    {Key,fun({_,Tokens,_}=Directory,Ns,Digest,Live) ->
-        gate_require(Digest =:= none orelse is_map_key(Digest,Tokens)),
-        gate_viewed(Seen(Directory,Ns,Digest,Live))
-    end};
+    {Key,fun(Directory,Ns,Digest,Live) -> gate_viewed(Seen(Directory,Ns,Digest,Live)) end};
+%% A token that nobody has is refused, so whoever kept one hears what a visitor hears.
 gate_web_action({seen,Key}) ->
     fun({_,Tokens,Records},_Ns,Digest,Live) ->
         ?CHECK_ROOT(Key),
+        gate_require(Digest =:= none orelse is_map_key(Digest,Tokens)),
         %% Only the file of the operator says which records there are.
         Grant = gate_lookup(Key,Records),
         Role = case Tokens of
             #{Digest := Actor} -> gate_role(Actor,Grant);
             _ -> denied
         end,
-        gate_seen(Key,Role,fun() -> row(doc_project_key(Key),Live) end)
+        gate_seen(Key,Role,fun() -> gate_row(doc_project_key(Key),Live) end)
     end;
 %% For a view, with the values that the person may read.
 gate_web_action({shown,After,Limit}) ->
@@ -380,36 +446,33 @@ gate_web_action(Bytes) ->
 %% Some fields of a record, over what is there now. The rights come first, then a repetition of
 %% the same request, then the version that the person saw, and at the end the rule. The rule
 %% gets the whole record, as from the route in JSON.
-gate_change(Role,#{<<"key">> := Key,<<"version">> := V}=Command,Fields,Mine,Live) ->
+gate_change(Role,#{<<"key">> := Key,<<"version">> := Number}=Command,Fields,Mine,Live) ->
     gate_require(Role =:= owner),
     case prior(maps:get(<<"id">>,Mine),Key,Live) of
         none ->
-            {Now,Previous} = row(Key,Live),
-            gate_fresh(V =:= Now),
+            {_,Previous,Seen} = Last = gate_row(Key,Live),
+            gate_fresh(Number =:= gate_number(Role,Seen)),
             Next = Command#{<<"value">> => maps:merge(Previous,Fields)},
             gate_writer(Role,Next),
             ok = gate_draft(Next,Previous),
-            gate_commit(Next,maps:merge(Next,Mine),Previous,Live);
+            gate_commit(Role,Next,maps:merge(Next,Mine),Last,Live);
         Saved ->
-            gate_again(gate_same(Saved,Command,Fields)),
-            {receipt(Command),replay}
+            gate_again(gate_same(Saved,Key,Fields) andalso gate_left(Saved,Number)),
+            {gate_receipt(Role,Command,Saved),replay}
     end.
 
 %% The stored command has the whole record as it was then, so only the fields of the act say
 %% whether this is the same one.
-gate_same(#{<<"key">> := Key,<<"version">> := V,<<"value">> := Value},
-          #{<<"key">> := Key,<<"version">> := V},Fields) ->
-    maps:with(maps:keys(Fields),Value) =:= Fields;
+gate_same(#{<<"key">> := Key,<<"value">> := Value},Key,Fields) -> maps:with(maps:keys(Fields),Value) =:= Fields;
 gate_same(_,_,_) -> false.
 
 %% One record for a view. Whoever has no role in it reads its public fields, and in a service
 %% with publications only those of a published record. The JSON routes never come here.
 gate_seen(Key,Role,Row) ->
     gate_require(Role =/= denied orelse gate_open()),
-    {Version,Value} = Row(),
-    {_,Field,_,_} = gate_policy(),
-    gate_require(Role =/= denied orelse Field =:= <<>> orelse maps:get(Field,Value,none) =:= <<"Published">>),
-    {gate_shown(Role,#{<<"key">> => Key,<<"version">> => Version,<<"value">> => Value}),read}.
+    {_,Value,Seen} = Row(),
+    gate_require(Role =/= denied orelse gate_shows(Value)),
+    {gate_shown(Role,#{<<"key">> => Key,<<"version">> => gate_number(Role,Seen),<<"value">> => Value}),read}.
 
 %% A record as this person may read it, and what a form for it depends on: the role, and whether
 %% it is no draft any more, which nobody changes. A view does not get these two.
@@ -426,11 +489,6 @@ gate_viewed({#{<<"role">> := Role,<<"version">> := Version}=Item,read}) ->
 
 gate_visits({view,_}) -> gate_open();
 gate_visits(_) -> false.
-
-%% Whether somebody who has not signed in reads a part of a record.
-gate_open() ->
-    {_,_,_,Fields} = gate_policy(),
-    lists:member(public,maps:values(Fields)).
 -else.
 gate_unasked(Stored) -> Stored.
 gate_integrity(_) -> ok.
@@ -455,8 +513,8 @@ gate_command(Key,Parsed) ->
         {Actor,Role,_} = Scope = gate_actor(Directory,Ns,Digest,Key,Live),
         case Parsed of
             {read,_} ->
-                {V,Stored} = row(Key,Live),
-                {#{<<"key">> => Key, <<"version">> => V,
+                {_,Stored,Seen} = gate_row(Key,Live),
+                {#{<<"key">> => Key, <<"version">> => gate_number(Role,Seen),
                    <<"value">> => gate_read(Role,Stored)},read};
             {publish,Key,Id,Revision} -> gate_publish(Scope,Ns,Key,Id,Revision,Live);
             {write,#{<<"id">> := Id} = Command} ->
@@ -484,26 +542,32 @@ gate_asks(_,_) -> ok.
 -endif.
 
 %% The caller sees its original request ID. Storage additionally binds
-%% authorship and an ID that belongs to the actor.
-gate_write(Role,Command,Bound,Live) ->
+%% authorship and an ID that belongs to the actor. A repeated request is
+%% found by that ID and says the same, whatever number the record has now.
+gate_write(Role,#{<<"key">> := Key,<<"version">> := Number}=Command,#{<<"id">> := Id}=Bound,Live) ->
     gate_writer(Role,Command),
-    case check(Bound,Live) of
-        replay -> {receipt(Command),replay};
-        {new,Previous} ->
+    Said = fun(Whole) -> maps:without([<<"version">>,<<"seen">>],Whole) end,
+    case prior(Id,Key,Live) of
+        none ->
+            {_,Previous,Seen} = Last = gate_row(Key,Live),
+            gate_fresh(Number =:= gate_number(Role,Seen)),
             ok = gate_draft(Command,Previous),
-            gate_commit(Command,Bound,Previous,Live);
-        stale -> throw(aiv_changed);
-        conflict -> throw(aiv_changed)
+            gate_commit(Role,Command,Bound,Last,Live);
+        Saved ->
+            gate_fresh(Said(Saved) =:= Said(Bound) andalso gate_left(Saved,Number)),
+            {gate_receipt(Role,Command,Saved),replay}
     end.
 
-gate_commit(Command,Bound,Previous,Live) ->
+%% `Command` has the number that the caller sent, and the ledger gets how many versions there are.
+gate_commit(Role,Command,Bound,{V,Previous,Seen},Live) ->
     ok = gate_asks(Command,Previous),
     ?CHECK_CAPACITY(Command,Live),
     ok = gate_integrity(Command),
     ok = gate_vote(Command,Previous),
-    _ = persist(Bound,Live),
+    Stored = gate_seen_by(Bound#{<<"version">> := V},Previous,Seen),
+    _ = persist(Stored,Live),
     ok = gate_emit(Command,Previous,Live),
-    {receipt(Command),commit}.
+    {gate_receipt(Role,Command,Stored),commit}.
 
 gate_authorized(Digest, Intent, {guarded,Source,Ns,Db}) ->
     Directory = gate_directory(Source,Ns),

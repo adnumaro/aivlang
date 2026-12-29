@@ -53,7 +53,7 @@ frame title parts =
 
 The grant `Read<task>` brings the store `task`, which holds the records of the form `access/task`. Its types always carry its name, as in `task.Found`. Two of its functions read:
 
-- `task.get(key)` takes a `task.Key` and gives a `task.Found` with the `key`, the `version` and the `value` of the record.
+- `task.get(key)` takes a `task.Key` and gives a `task.Found` with the `key`, the `version` and the `value` of the record. The version is [a number that counts what this person could see](access-and-roles.md#the-number-of-a-version).
 - `task.list(after)` gives a `task.Listed` with up to 20 records in `items`, and in `next` what to pass for the following ones, which is a string and no key. It exists only if the form of the service has `list=true`.
 
 A third one, `task.key("demo")`, makes a key from a string.

@@ -17,10 +17,9 @@ pg_auth_frame(Seal, [I,K,V,F,Visible]) ->
     Pair.
 %% A list compares each visible column with its source too, so it opens the whole version.
 pg_page_columns() -> <<"l.*">>.
-pg_page_revision(Seal, Physical, Row) ->
-    {Command, _} = pg_auth_frame(Seal, Row),
-    {Version, _} = pg_value(Physical, Command),
-    Version.
+pg_page_head(Seal, Physical, Row) ->
+    {#{<<"key">> := Physical} = Command, _} = pg_auth_frame(Seal, Row),
+    maps:remove(<<"value">>, Command).
 -else.
 -define(AIV_COLUMNS, "request_id, entity_key, revision, frame").
 -define(AIV_LATEST, "latest.request_id, latest.entity_key, latest.revision, latest.frame").
@@ -28,15 +27,16 @@ pg_page_revision(Seal, Physical, Row) ->
 -define(AIV_SIZE, "pg_catalog.octet_length(frame)").
 pg_parameters(Seal, Command, Texts) -> seal_frame(Seal, 0, Command, Texts).
 pg_auth_frame(Seal, Frame) -> open_frame(Seal, 0, Frame).
-%% A list needs the revision of each record and not its fields. The seal of the head proves it, so
-%% nothing but the head leaves the database. Three of the first four bytes are its size.
+%% A list needs the number of each version and not its fields. The head has it, so nothing but the
+%% head leaves the database. Three of the first four bytes are its size.
 pg_page_columns() ->
     <<"l.request_id, l.entity_key, l.revision, pg_catalog.octet_length(l.frame), "
       "pg_catalog.substr(l.frame, 1, 4 + (pg_catalog.substr(l.frame, 1, 4)::integer & 16777215))">>.
-pg_page_revision(Seal, Physical, [_, Entity, Revision | _] = Row) ->
-    Entity = seal_index(Seal, <<"entity">>, Physical),
-    {_, _} = open_head(Seal, 0, Row),
-    Revision.
+pg_page_head(Seal, Physical, [_, _, Revision | _] = Row) ->
+    {_, About} = open_head(Seal, 0, Row),
+    #{<<"key">> := Physical, <<"version">> := V} = Head = json:decode(About),
+    Revision = V + 1,
+    Head.
 -endif.
 
 %% A checked transaction uses one approved PostgreSQL namespace per pool.

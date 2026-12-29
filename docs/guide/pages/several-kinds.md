@@ -269,7 +269,7 @@ The rule says which names are right. `text.matches` looks for its pattern anywhe
 
 ## The same in JSON
 
-A person gets the same fields from the address of a record in JSON as from its page. For a public field nobody needs a token. A list in JSON has the keys and the versions. `within` names the record above, and `public=true` asks for the ones that everybody may see. With the shop from before:
+A person gets the same fields from the address of a record in JSON as from its page. For a public field nobody needs a token. A list in JSON has the keys and the [numbers of the versions](access-and-roles.md#the-number-of-a-version). `within` names the record above, and `public=true` asks for the ones that everybody may see. With the shop from before:
 
 ```live
 api=${url%/shops/main}
