@@ -1,0 +1,64 @@
+pages/render.mjs
+  s_4ac54d2fd87c27::t_c936232c8c119f 5,7,169-170,174
+docs/research/roadmap.md
+  s_4ac54d2fd87c27::t_c936232c8c119f 3,29,31-34
+pages/versions.json
+  s_4ac54d2fd87c27::t_c936232c8c119f 2
+CHANGELOG.md
+  s_4ac54d2fd87c27::t_c936232c8c119f 5-20
+Cargo.toml
+  s_4ac54d2fd87c27::t_c936232c8c119f 8
+docs/research/README.md
+  s_4ac54d2fd87c27::t_c936232c8c119f 29
+packages/postgres/README.md
+  s_4ac54d2fd87c27::t_c936232c8c119f 3
+pages/README.md
+  s_4ac54d2fd87c27::t_c936232c8c119f 73
+README.md
+  s_4ac54d2fd87c27::t_c936232c8c119f 5
+docs/research/handoff.md
+  s_4ac54d2fd87c27::t_c936232c8c119f 28
+docs/research/current.md
+  s_4ac54d2fd87c27::t_c936232c8c119f 3,5,33
+  s_4ac54d2fd87c27::t_7446ee911b0f5e 34
+docs/research/status.md
+  s_4ac54d2fd87c27::t_c936232c8c119f 3,63,65,67-71
+Cargo.lock
+  s_4ac54d2fd87c27::t_39dc24d05af987 108,112,116,174,182,186,194,198,202,206,220,224,228,232,245
+docs/guide/live.json
+  s_55ab8401dc7297::t_f514e712f81c47 2-19
+docs/research/Aiv-tour.sha256
+  s_55ab8401dc7297::t_41d178afca1bb6 1
+docs/research/Aiv.sha256
+  s_55ab8401dc7297::t_876ae0ec5ccde1 1
+docs/research/tour/adapter-evidence.json
+  s_55ab8401dc7297::t_fe17d931598f01 2
+docs/research/tour/evidence.json
+  s_55ab8401dc7297::t_06176d3424bdaf 2-3
+docs/research/tour/native-evidence.json
+  s_55ab8401dc7297::t_f92856862dbfc9 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e99ec15eb6d5bd65a3be5685aba1560bc08e9a11",
+  "prompts": {},
+  "sessions": {
+    "s_4ac54d2fd87c27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f268a98-4ec6-4c81-a5bf-4f3b0388b9a8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
