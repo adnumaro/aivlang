@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.0-dev.50.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.0-dev.51.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit. Test whether [generating information on demand](principles.md#5-generate-information-on-demand) reduces total work without hiding a changed obligation.
 
@@ -26,13 +26,12 @@ Each development build carries one checked piece and the small corrections that 
 
 ### Security by default
 
-These parts work: [images and stylesheets only from the own site](../guide/pages/serving-a-site.md#images-of-another-site) unless the contract lists another one for images, [two signatures](../guide/pages/contracts.md#signing) under an approval, a [key exchange](../guide/pages/deployment.md#the-connection-to-the-database) that the Kit names and can insist on, [who learns a field that they may not read](../guide/pages/walking-through-a-site.md#who-learns-a-field-that-they-may-not-read), [random keys of the service](../guide/pages/storage-keys-and-audit.md#the-key), a key for each person, [whom a record is about](../guide/pages/access-and-roles.md#whom-a-record-is-about) and the [length of a session](../guide/pages/pages-of-a-service.md#signing-in-with-a-browser). Five parts are missing:
+These parts work: [images and stylesheets only from the own site](../guide/pages/serving-a-site.md#images-of-another-site) unless the contract lists another one for images, [two signatures](../guide/pages/contracts.md#signing) under an approval, a [key exchange](../guide/pages/deployment.md#the-connection-to-the-database) that the Kit names and can insist on, [who learns a field that they may not read](../guide/pages/walking-through-a-site.md#who-learns-a-field-that-they-may-not-read), [random keys of the service](../guide/pages/storage-keys-and-audit.md#the-key), a key for each person, [whom a record is about](../guide/pages/access-and-roles.md#whom-a-record-is-about), the [length of a session](../guide/pages/pages-of-a-service.md#signing-in-with-a-browser) and a [number of a version that counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version). Four parts are missing:
 
-1. **A count of versions for each reader.** The number that a person gets with a record counts only the changes that they can see. So it does not tell them that a field changed which they may not read.
-2. **Erasing a person.** The form of access already says [whom each field is about](../guide/pages/access-and-roles.md#whom-a-record-is-about). A command erases what is about a person, and says what stays.
-3. **The root key in a file.** The key of the operator [arrives in an environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys), which other programs of the same account can read on some systems. A file takes its place.
-4. **A notice about copies.** The Kit says when a program stores in another place what somebody wrote about a person, because an erasure would not find it there.
-5. **The last change of the stored format.** A namespace gets a number for its format, so a later version can tell which one it opens.
+1. **Erasing a person.** The form of access already says [whom each field is about](../guide/pages/access-and-roles.md#whom-a-record-is-about). A command erases what is about a person, and says what stays.
+2. **The root key in a file.** The key of the operator [arrives in an environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys), which other programs of the same account can read on some systems. A file takes its place.
+3. **A notice about copies.** The Kit says when a program stores in another place what somebody wrote about a person, because an erasure would not find it there.
+4. **The last change of the stored format.** A namespace gets a number for its format, so a later version can tell which one it opens.
 
 A part belongs to this list if it changes what is stored or signed, or closes a known hole.
 
