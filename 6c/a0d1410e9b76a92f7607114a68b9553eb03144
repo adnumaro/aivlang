@@ -1,0 +1,41 @@
+tools/cli/src/teach.rs
+  s_55ab8401dc7297::t_417d1b7db71e2a 228,1457,1460,1463,1469
+  s_55ab8401dc7297::t_a409c94757ad47 1466
+docs/guide/pages/trust-and-known-limits.md
+  s_55ab8401dc7297::t_d9454aa912181e 145-148
+docs/guide/pages/erasing-a-person.md
+  s_55ab8401dc7297::t_0a6239ffeebdc6 101
+  s_55ab8401dc7297::t_417d1b7db71e2a 105-107,111-120,123-129,131-138,141,144,146
+tools/cli/src/database/live.rs
+  s_55ab8401dc7297::t_dc6516436a6ec9 654,697-698
+tools/cli/src/database/live/erase.rs
+  s_55ab8401dc7297::t_a409c94757ad47 402-403
+  s_55ab8401dc7297::t_417d1b7db71e2a 104-109,331-333,339-342,354-357,366-370,374-383,394,400-401,404-409,412,416-418,420,423-468,473-475,477,488,493-497,501-503,505-509,512,516,518-519,549-550,553
+  s_55ab8401dc7297::t_06ed6af593545b 6
+tools/cli/tests/people_postgres/erase.rs
+  s_55ab8401dc7297::t_06118191d299e9 957
+  s_55ab8401dc7297::t_417d1b7db71e2a 59-68,887-889,928-945,960-965,970,977-1036
+  s_55ab8401dc7297::t_e7364698c1c181 946-956,958-959,1037-1038
+packages/server/erase.hrl
+  s_55ab8401dc7297::t_f6231b698452b5 227-233,235,240-245,258-259,361-394,411
+tools/cli/src/main.rs
+  s_55ab8401dc7297::t_ff9eb47c08cbc5 277-279,285,287-289,291-293,1203,1205
+tools/cli/src/runtime.rs
+  s_55ab8401dc7297::t_c1f89586456eab 506-507
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6ca0d1410e9b76a92f7607114a68b9553eb03144",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
