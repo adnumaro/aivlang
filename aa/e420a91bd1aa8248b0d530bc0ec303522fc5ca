@@ -1,0 +1,21 @@
+docs/research/evidence.md
+  s_55ab8401dc7297::t_80aef14400b06d 2013
+tools/cli/tests/twice_sweep.rs
+  s_55ab8401dc7297::t_80aef14400b06d 43,55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "aae420a91bd1aa8248b0d530bc0ec303522fc5ca",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
