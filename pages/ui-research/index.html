@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="en" id="top">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>From a design to an application · Aiv Research</title>
+<meta name="description" content="How the UI of Aiv 0.3.0 was researched: the author's requirements, the models, the two design studies, the results, the decisions and what failed.">
+<style>
+:root{color-scheme:light;--ink:#132f35;--muted:#465e61;--sea:#006756;--line:#cbd9d5;--paper:#fcfbf7;--mint:#e2f1e9;--rust:#894016;--honey:#fcebd4;--serif:Georgia,"Times New Roman",serif}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:1rem/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main,nav,footer{width:min(70rem,100% - 3rem);margin-inline:auto}
+a{color:var(--sea);text-underline-offset:.2em;font-weight:600}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid #2557be;outline-offset:4px}
+.skip{position:absolute;inset:1rem auto auto 1rem;translate:0 -200%;background:white;padding:.75rem;z-index:5}
+.skip:focus{translate:none}
+nav,footer,.links,.brand,.bar-head,.total,.download,.section-head,.keyline{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+nav,footer,.bar-head,.section-head{justify-content:space-between}
+nav{padding:1.05rem 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.links{gap:.15rem 1.4rem}
+nav a,.download{text-decoration:none}
+nav a:hover,.download:hover{text-decoration:underline}
+.links a, .brand{min-height:2.5rem;display:inline-flex;align-items:center}
+.brand{font:italic bold 43px/1 var(--serif);color:#006554;letter-spacing:-.075em}
+.brand:hover{text-decoration:none}
+.site-links{display:flex;align-items:center;gap:1.35rem}
+.site-links a+a{color:#35534b;padding-left:1.35rem;border-left:1px solid var(--line);font-size:15px;font-weight:560}
+@media(max-width:760px){.brand{font-size:37px}}
+@media(max-width:386px){.brand{font-size:32px}}
+.hero{display:grid;grid-template-columns:1.25fr 1fr;gap:2.2rem;align-items:center;padding:clamp(2rem,4vw,4rem) 0 2.2rem}
+.hero svg{width:100%;height:auto;display:block}
+h1,h2,h3,p,figure,dl,dd{margin:0}
+h1,h2,.big{font-family:var(--serif);font-weight:400;letter-spacing:-.048em;line-height:1.08;text-wrap:balance}
+h1{font-size:clamp(2.8rem,6.1vw,4.85rem);margin:.75rem 0 1.2rem}
+h2{font-size:clamp(2rem,4vw,3.15rem);margin:.4rem 0 0}
+h3{font-size:1.05rem;line-height:1.4}
+p{max-width:76ch;text-wrap:pretty}
+p+p{margin-top:.85rem}
+.eyebrow{font-size:.76rem;letter-spacing:.13em;font-weight:750;text-transform:uppercase;color:var(--sea)}
+.lede{font-size:clamp(1.12rem,2vw,1.3rem);max-width:46ch;line-height:1.48}
+.meta,.note,.hint,footer{color:var(--muted);font-size:.92rem}
+.meta{margin-top:1.3rem}
+.warning{display:flex;align-items:flex-start;gap:.85rem;padding:1.15rem 1.4rem;background:var(--honey);border-left:4px solid #b75a23;border-radius:.2rem .8rem .8rem .2rem;color:#663614}
+.warning p{max-width:none}
+.warning svg{flex:none;margin-top:.13rem}
+section{padding:clamp(2.2rem,5vw,4.2rem) 0;border-bottom:1px solid var(--line)}
+.section-head{align-items:flex-end;margin-bottom:1.45rem}
+.overview,.method{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:1.6rem 3.2rem}
+.overview{margin-top:1.6rem}
+.method p{margin-top:.45rem;color:var(--muted)}
+.total{gap:.65rem 1.2rem;margin:1.8rem 0 1rem;padding:1.8rem;background:var(--ink);color:#fff;border-radius:1rem;justify-content:space-evenly}
+.total div{display:grid;gap:.25rem}
+.total .big{font-size:clamp(2rem,4vw,3.35rem)}
+.total div:last-child .big{color:#a7edd0}
+.total small{font-size:.92rem;color:#dfede6}
+.bar-head{gap:.4rem;font-size:.92rem;margin-bottom:.6rem;font-weight:650}
+.bar-head span:first-child{color:var(--sea)}
+.bar-head span:last-child{color:var(--rust)}
+.note,.hint{margin-top:1rem}
+.scroll{margin-top:1.15rem;overflow:auto;border:1px solid var(--line);border-radius:.7rem;max-height:min(72vh,43rem);background:white}
+table{width:100%;border-spacing:0;font-size:.93rem;white-space:nowrap;text-align:right}
+caption{text-align:left;padding:.95rem 1.1rem;font-weight:670;background:#fff;white-space:normal}
+th,td{padding:.68rem .88rem;border-top:1px solid #e0e8e4}
+thead th{position:sticky;top:0;background:#eaf0ee;color:#27474a;z-index:2;font-weight:670;font-size:.84rem}
+th:first-child,.left{text-align:left}
+tbody th:first-child,thead th:first-child{position:sticky;left:0;box-shadow:1px 0 #e0e8e4}
+thead th:first-child{z-index:3}
+tbody tr{background:white}
+tbody th{background:inherit}
+tbody tr:nth-child(even){background:#f8faf8}
+tbody+tbody tr:first-child>*{border-top:2px solid #b3c9c1}
+tbody tr:hover{background:#eef6f1}
+.download{background:var(--sea);color:white;display:inline-flex;gap:.6rem;border-radius:.5rem;padding:.7rem 1rem;line-height:1.5;font-size:.93rem}
+.download:hover{background:#064c43}
+.keyline{margin:1.4rem 0 0;font-size:.92rem;gap:.4rem 1rem}
+code{font: .85rem/1.55 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+details{border-block:1px solid var(--line);margin:1.4rem 0 0}
+summary{padding:1rem .2rem;cursor:pointer;color:var(--sea);font-weight:670}
+summary:hover{text-decoration:underline}
+pre{font:1.15rem/1.65 var(--serif);white-space:pre-wrap;overflow-wrap:anywhere;margin:1rem auto 1.7rem;max-width:70ch}
+footer{padding:1.7rem 0 3rem}
+@media(max-width:60rem){
+ caption{position:sticky;left:0;max-width:calc(100vw - 3.2rem)}
+}
+@media(max-width:54rem){
+ .hero,.overview,.method{grid-template-columns:1fr;gap:1.3rem}
+ .hero svg{max-width:25rem;margin:auto}
+ .hero{padding-bottom:1.6rem}
+ .total{padding:1.4rem;gap:.8rem;justify-content:space-between}
+}
+@media(max-width:40rem){
+ main,nav,footer{width:calc(100% - 2rem)}
+ nav{gap:.45rem}
+ .links{width:100%;justify-content:space-between;gap:.15rem .65rem}
+ .total{display:grid;grid-template-columns:1fr;gap:.1rem}
+ .total div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.25rem .7rem}
+ .total small{font-size:.85rem}
+ .warning{padding:1rem;font-size:.95rem}
+ .warning svg{display:none}
+ th,td{padding:.55rem .65rem}
+ .section-head{margin-bottom:1rem}
+ .hero svg{max-width:20rem}
+}
+@media print{
+ nav,.download,footer,.hint,.skip{display:none}
+ main{width:100%}
+ .hero{grid-template-columns:2fr 1fr}
+ section{padding-block:1rem}
+ .scroll{overflow:visible;max-height:none}
+ th,td,thead th{font-size:8pt;position:static!important;padding:4pt}
+ .total,.total div:last-child .big,.total small{color:var(--ink)}
+ tr,.warning,.total,h2{break-inside:avoid}
+}
+.prose{max-height:none}
+.prose td,.prose th{white-space:normal;text-align:left;vertical-align:top}
+.prose td:not(:last-child),.prose tbody th{min-width:9rem}
+.prose td:last-child{min-width:15rem}
+.scroll td.num,.scroll th.num{text-align:right;white-space:nowrap;min-width:0}
+.total{justify-content:space-between}
+.split{display:flex;gap:3px;height:1.1rem;margin:1.5rem 0 .8rem;border-radius:.3rem;overflow:hidden}
+.split i{background:var(--c)}
+.key{display:flex;flex-wrap:wrap;gap:.5rem 1.8rem;padding:0;margin:0;list-style:none;font-size:.93rem}
+.key i{display:inline-block;width:.8rem;height:.8rem;margin-right:.5rem;border-radius:.15rem;background:var(--c)}
+.sub{margin-top:2.2rem}
+.said{margin:1.5rem 0 0;padding:0;list-style:none;display:grid;gap:1.15rem}
+.said li{display:grid;grid-template-columns:5.5rem 1fr;gap:1rem}
+.said time{color:var(--muted);font-size:.92rem;padding-top:.15rem}
+.said q{font-family:var(--serif);font-size:1.13rem;line-height:1.5}
+.said small{display:block;color:var(--muted);font-size:.9rem}
+.points{padding-left:1.15rem;margin:1.2rem 0 0;max-width:78ch;display:grid;gap:.75rem}
+.refs{font-size:.88rem;overflow-wrap:anywhere;padding-left:1.15rem}
+.refs a{font-weight:450}
+@media(max-width:40rem){.said li{grid-template-columns:1fr;gap:.2rem}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the report</a>
+<nav aria-label="Site and report">
+<div class="site-links"><a class="brand" href="../index.html" aria-label="Aiv home">Aiv</a><a href="../index.html#research">Research archive</a></div>
+<div class="links"><a href="#author">Requirements</a><a href="#method">Method</a><a href="#results">Results</a><a href="#decisions">Decisions</a><a href="#references">References</a></div>
+</nav>
+<main id="main">
+<header class="hero">
+<div>
+<p class="eyebrow">Research report · <time datetime="2026-12-29">29 Dec 2026</time></p>
+<h1>From a design to an application</h1>
+<p class="lede">Somebody draws a design. How does it become an application exactly as it is, in a language that no AI has been trained on, without carrying over its script?</p>
+<p class="meta">Work of <time datetime="2026-12-26">26</time> to <time datetime="2026-12-29">29 Dec 2026</time> · Aiv 0.3.0</p>
+</div>
+<svg viewBox="0 0 472 245" role="img" aria-labelledby="illustration" xmlns="http://www.w3.org/2000/svg">
+<title id="illustration">A design on the left and the application on the right show the same screen. The same press on both is compared.</title>
+<defs><pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.15" fill="#acc9be"/></pattern>
+<g id="screen"><rect width="150" height="140" rx="9" fill="#fffdf6" stroke="#153d41" stroke-width="3"/><path d="M0 26h150" stroke="#153d41" stroke-width="3"/>
+<rect x="14" y="40" width="70" height="10" rx="3" fill="#153d41"/><rect x="14" y="62" width="122" height="7" rx="3" fill="#b9dcc3"/><rect x="14" y="76" width="98" height="7" rx="3" fill="#b9dcc3"/>
+<rect x="14" y="102" width="62" height="24" rx="6" fill="#006756"/><rect x="86" y="102" width="50" height="24" rx="6" fill="#ffce73"/></g></defs>
+<rect width="472" height="245" fill="#eaf2eb" rx="26"/><rect width="472" height="245" fill="url(#dots)" rx="26" opacity=".8"/>
+<use href="#screen" x="38" y="62"/><use href="#screen" x="284" y="62"/>
+<g font-family="system-ui,sans-serif" font-weight="650" font-size="15" text-anchor="middle" fill="#154a40"><text x="113" y="45">Design</text><text x="359" y="45">Application</text></g>
+<g fill="none" stroke="#a5521e" stroke-width="3"><circle cx="83" cy="176" r="21"/><circle cx="329" cy="176" r="21"/><path d="M104 176H308" stroke-dasharray="6 6"/></g>
+<circle cx="236" cy="132" r="21" fill="#153d41"/><path d="M227 127h18m-18 10h18" stroke="#ffd579" stroke-width="4" stroke-linecap="round"/>
+</svg>
+</header>
+<aside class="warning" aria-label="Scope of results">
+<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path stroke="#fff" stroke-width="3" d="M12 6v8m0 3v1"/></svg>
+<p><strong>What this does not show.</strong> Nothing was compared with another language, so no result says that Aiv is better or cheaper for a UI. Times and token counts come from one run each. No person used the pages, and nobody outside the project reviewed the work.</p>
+</aside>
+
+<section id="question" aria-labelledby="question-title">
+<p class="eyebrow">Summary</p><h2 id="question-title">The question came in two steps</h2>
+<div class="overview">
+<div>
+<p>Aiv is a programming language in which AI agents write the programs and no person reviews the code. Its first built-in UI could show little more than one kind of editor, and it was removed.</p>
+<p>On 26 December the question was what should take its place. On 28 December it became wider. A design made with a design tool or a design agent should come into Aiv exactly as it is.</p>
+</div>
+<div>
+<p>The answer has two parts. A page is an ordinary value of the program, and its look is an ordinary stylesheet. To bring in a design, an agent writes it in Aiv, and a tool then presses the same places in the design and in the application and counts the pixels that differ.</p>
+<p>The first part is in Aiv 0.3.0. There <code>aivk check</code> also judges the pages, so a page that a screen reader cannot use fails the check. The tool that compares is planned for 0.3.1.</p>
+</div>
+</div>
+<div class="total">
+<div><span class="big">54 of 54</span><small>screenshots matched their design</small></div>
+<div><span class="big">175 of 212</span><small>interactions need only a link, an act or the browser</small></div>
+<div><span class="big">1</span><small>complete proposal refused</small></div>
+</div>
+<p class="note">The screenshots show two designs that agents wrote in Aiv by hand. A pixel counts as different from 12 of 255 in a color channel. The 212 interactions are those of four designs. The other 37 are explained under <a href="#results">Results</a>.</p>
+</section>
+
+<section id="author" aria-labelledby="author-title">
+<p class="eyebrow">Requirements</p><h2 id="author-title">What the author asked for</h2>
+<p class="sub">The author of Aiv set the direction and refused or accepted the result. This list tells their messages in our words. The record of the messages is not complete, so the list is not either.</p>
+<ol class="said">
+<li><time datetime="2026-12-26">26 Dec</time><div>They asked whether a small script could update an open page, as the hot reload of Vue or React does. If not, the recommendation of the lead should hold.</div></li>
+<li><time datetime="2026-12-26">26 Dec</time><div>They asked for a plan of the base that takes up the ideas of the innovation report. The roadmap was not to limit it, but the ideals and the philosophy of the language were.</div></li>
+<li><time datetime="2026-12-26">26 Dec</time><div>Aiv should be designed for a model that has learned it, with tools for the models that have not.</div></li>
+<li><time datetime="2026-12-26">26 Dec</time><div>The first part should end with a complete audit against the plan, the innovation report and the recommendations, and with repairs of what it finds.</div></li>
+<li><time datetime="2026-12-27">27 Dec</time><div>Views should be written as chains, because many closing brackets invite mistakes.</div></li>
+<li><time datetime="2026-12-27">27 Dec</time><div>The compiler should rewrite nested calls and tell the agent, so that it writes the next one right.</div></li>
+<li><time datetime="2026-12-27">27 Dec</time><div>They asked how the UI was doing against the plan, and how far the work had strayed from it.</div></li>
+<li><time datetime="2026-12-28">28 Dec</time><div>They refused fixed designs. A design made with a design agent should come into the application as it is.</div></li>
+<li><time datetime="2026-12-28">28 Dec</time><div>They ordered the two studies. The questions were how to avoid scripts, how interactions become acts and effects, and whether a base without styles can carry a closed library and other designs too. A custom design should never need a language other than Aiv.</div></li>
+<li><time datetime="2026-12-28">28 Dec</time><div>They found the cost of the studies at the highest effort justified, because their conclusion differed from that of the work at a lower effort.</div></li>
+<li><time datetime="2026-12-28">28 Dec</time><div>They corrected what a Claude Design is: a design artifact that an agent builds, and not a file from a separate tool.</div></li>
+<li><time datetime="2026-12-29">29 Dec</time><div>They wanted Aiv to be good enough to build on, and not perfect at every moment. After that they chose to release 0.3.0 with what was finished.</div></li>
+</ol>
+</section>
+
+<section id="method" aria-labelledby="method-title">
+<p class="eyebrow">Method</p><h2 id="method-title">Pairs that did not see each other</h2>
+<div class="overview method">
+<div><h3>Two agents, one brief</h3><p>The first audit and the design research each went to two agents on different models. Both got the same brief, and neither saw the work of the other. The two auditors also wrote down their own position before they opened the study that they audited.</p></div>
+<div><h3>A prototype for the riskiest claim</h3><p>Each design study had to test the riskiest claim of its own recommendation with the published version of Aiv. Each report says what was run, what was only read and what is a conclusion.</p></div>
+<div><h3>The same presses, then pixels</h3><p>One browser drew the design and the application after the same presses. Study B counted a pixel from a difference of 12 of 255, and study A from 1.</p></div>
+<div><h3>An audit after building</h3><p>Agents who had not written the first pages checked them against the plan before the release. Two of them wrote programs with the new pages.</p></div>
+</div>
+<p class="note">Every product, person and company in the designs and examples is invented. The designs were drawn by agents with a stand-in for the design tool.</p>
+<div class="scroll prose" role="region" aria-label="Who worked on what. Efforts are the setting of the session, from low to max." tabindex="0"><table><caption>Who worked on what. Efforts are the setting of the session, from low to max.</caption>
+<thead><tr><th scope="col">Step</th><th scope="col">Date</th><th scope="col">Model</th><th scope="col">Effort</th></tr></thead>
+<tbody>
+<tr><th scope="row">Study of 132 systems for web pages</th><td>before 26 Dec</td><td>made with Codex, model not recorded</td><td>not recorded</td></tr>
+<tr><th scope="row">Two audits of that study, the same brief</th><td>26 Dec</td><td>Claude Fable 5.2 and Claude Opus 5.6</td><td>xhigh, both</td></tr>
+<tr><th scope="row">Innovation report, 59 ideas</th><td>26 Dec</td><td>Claude Opus 5.6</td><td>not recorded</td></tr>
+<tr><th scope="row">First pages, seven agents</th><td>26 and 27 Dec</td><td>Claude Opus 5.6</td><td>xhigh</td></tr>
+<tr><th scope="row">Audit of the first pages, six agents</th><td>27 Dec</td><td>Claude Opus 5.6</td><td>xhigh for four readers, the default for two authors</td></tr>
+<tr><th scope="row">Test cases, menus and dialogs, icons and states</th><td>27 to 29 Dec</td><td>Claude Opus 5.6</td><td>xhigh at its start</td></tr>
+<tr><th scope="row">Closed style</th><td>28 Dec</td><td>Claude Opus 5.6</td><td>xhigh</td></tr>
+<tr><th scope="row"><strong>Design study A</strong></th><td>28 Dec</td><td><strong>Claude Fable 5.2</strong>, with four helpers, three on the same model and one on Opus</td><td><strong>max</strong></td></tr>
+<tr><th scope="row"><strong>Design study B</strong></th><td>28 Dec</td><td><strong>Claude Opus 5.6</strong>. The model of its designers and authors is not recorded</td><td><strong>max</strong></td></tr>
+<tr><th scope="row">Coordination, tests and decisions (“the lead”)</th><td>all days</td><td>Claude Fable 5.2 on 29 December, earlier days not recorded</td><td>xhigh on 29 December</td></tr>
+<tr><th scope="row">This page</th><td>29 Dec</td><td>Claude Opus 5.6</td><td>not recorded</td></tr>
+</tbody></table></div>
+<p class="note">The lead noted about 870,000 tokens for the two audits and the innovation report together. No total was kept for the rest.</p>
+<div class="section-head sub"><h3>The brief of the two design studies</h3><a href="brief.txt" download class="download"><span aria-hidden="true">↓</span> Download brief</a></div>
+<p>This is the text that both researchers got, with the author’s own sentences summarized and private notes removed. The briefs of the audits, the innovation report and the building work are not in the records that this page was written from.</p>
+<details><summary>Read the full brief</summary><pre># Research brief: how design should work in Aiv
+
+&gt; Edited for publication. Both researchers got this text. What the author of Aiv wrote is summarized. Paths of a computer and a list of internal notes were taken out, and a few words about private work were made more general. The brief treats a "Claude Design" design as something that a person exports from a tool of its own, which is no longer so. "The owner" is the author of Aiv.
+
+Written by the lead on 28 December 2026 for two researchers who work apart (`fable` and `opus`). Each writes into its own folder beside this file and does not open the other's. The lead crosses both reports afterwards and takes the result to the owner.
+
+## What Aiv is, in five lines
+
+Aiv is an experimental language on Erlang/OTP for software that AI agents write and nobody reviews. The Kit is the command `aivk`. The repository is aivlang (https://github.com/adnumaro/aivlang), version 0.3.0-dev.41, with a built Kit in `bin/aivk`. A new frontend went out in dev.40 and dev.41: a page is a value built with `aiv/html`, pages are a type with addresses, acts and forms are values, a host serves the pages with a strict policy (no inline style, no inline script, one fixed script of the Kit: `packages/http/page.mjs`), `aivk judge` and `aivk walk` check pages, and a view is written as chains and named parts. Style today is a free stylesheet in `static/` that a page names with `html.stylesheet`, and classes with `html.class`. No AI has been trained on Aiv, and the owner counts on that changing.
+
+## What the owner asked for (a summary, without their own sentences)
+
+1. On 26 December, to four questions about the base: input of HTML is a tool of its own; style is free for now and closed later; one fixed script updates an open page; local interaction comes back when the UI is further along.
+2. Aiv is designed for models that will have learned it. The roadmap does not limit a design, and the principles do.
+3. On views: closers are where agents make mistakes, so views go through chains, and the build rewrites nesting and says so.
+4. On 28 December the lead brought a closed style (`closed-style.md` here: a closed type of looks, one function that dresses them, the Kit writes the CSS and proves contrast, free CSS only by a line of a signed contract). The owner refused it, because a design made with a design agent has to come into the application as it is.
+5. The task is the next paragraph.
+
+In short: a stakeholder makes a design with Claude Design, Figma or another design agent, and it has to become an Aiv application under the rules of the plan. How are scripts avoided? How do the interactions of a design become acts and effects? Evaluate a UI system without styles, a closed design library built on it, and the freedom to write other designs on the same base, in Aiv. A custom design must never need a workaround in Erlang, Rust or any language that is not Aiv.
+
+## What to read
+
+In the repository: `AGENTS.md`, `docs/research/principles.md`, and in `docs/guide/pages/` the pages `html-pages.md`, `a-site.md`, `pages-of-a-service.md`, `forms-and-acts.md`, `serving-a-site.md`, `judging-a-page.md`, `walking-through-a-site.md`, `trust-and-known-limits.md`. The examples `examples/pages` and `examples/desk`. The code where a claim needs it: `packages/core/html.gleam`, `packages/http/page.mjs`, `packages/http/`, `tools/cli/src/pages/`, `tools/cli/src/judge/`.
+
+In the notes of the project (not on this page): the innovation report and two audits of a first study of the UI (digest), the plan and the audits of the first pages, the design notes of pages, acts, forms, the page script and the judge, the refused closed style (closed-style.md, prototype) and a demo with a hand-written stylesheet (desk-by-hand).
+
+On the web: what the design tools hand over today and how others solve each part. Give a link for every claim that you take from the web, and mark what you read, what you ran and what you infer. Never put the name of the owner, of a private application or text of these notes into a search or any request to an outside service. Download and install nothing.
+
+## What I want answered
+
+1. **What a design is when it arrives.** What Claude Design, Figma (Dev Mode, its MCP server, variables, components and variants, prototype interactions) and two or three other tools or design agents hand over: formats, structure, tokens, components, interactions, scripts. Which part of that is structure, which is style and which is behaviour.
+2. **Scripts.** An inventory of what real designs and prototypes do with script (menus, tabs, dialogs, popovers, accordions, carousels, validation while typing, drag and drop, charts, motion, optimistic updates, and what you find). For each: can a browser of 2026 do it with HTML and CSS alone, does it become an act with an effect on the server, does it need local state that a value could declare and the one script of the Kit could run, or is it not possible without code of the author? Count how much of real designs falls into each group, and say on what you counted.
+3. **Interactions as acts and effects.** How an interaction of a design becomes Aiv: a table from what the tools describe (for example "on click, open overlay" or "change to variant") to acts, effects, pages and whatever is missing. What is lost, and what the language or the Kit would have to gain.
+4. **The layers the owner proposes.** A UI system without styles, written in Aiv. A closed design library on it, written in Aiv. Other design libraries on the same base, written in Aiv. Say concretely what each layer is in source (show Aiv, in today's syntax where it suffices and with the smallest addition where it does not), how a library ships its style, how a component with variants and slots is written, and how one application swaps one design for another. Then the list that matters most: everything in today's frontend that can be changed only outside Aiv (Rust, Erlang, Gleam, JavaScript), file by file, and for each whether a custom design would hit it.
+5. **The way in, and the way in again.** From a design to an application: which layer an import writes, what proves that the application looks like the design (the refused proposal measured pages in Chromium), and what happens when the design changes next week in an application of 500 screens that agents have meanwhile wired to data.
+6. **Security by default with nobody reviewing.** What the Kit can still tell about a custom design (computed for every design, or measured on the pages that `aivk judge` and `aivk walk` compute), what it cannot, and what follows from the policy of the host (no inline style, images and stylesheets of the own site only).
+7. **How others do it**, and what Aiv should take or leave: server-driven UIs (LiveView and its JS commands, Hotwire, htmx, Datastar, Unpoly), unstyled component systems (Radix, React Aria, Base UI, Ark and Zag, Headless UI), libraries on top of them (shadcn/ui and others), typed style systems (Elm-UI, StyleX, vanilla-extract, Panda), platform features (`dialog`, `popover`, invoker commands, anchor positioning, `:has()`, view transitions), design to code (Code Connect and the tools that generate code from a design), design tokens. Others as you find them.
+8. **Your recommendation.** One architecture, the first three small versions that would ship (each with what is done when), and what you would prototype first. For every limit say what goes wrong and what you would do; never "fine if you accept that". Judge at the scale of a large application.
+9. **Where you disagree** with the plan, with the principles, with the owner's assumption or with this brief. The owner wants to be challenged honestly. A recommendation that only confirms the question is worth little.
+
+Run at least one prototype that tests the riskiest claim of your recommendation, by hand, with `bin/aivk` of the repository on a copy outside the repository. `code/closed-style/measure.mjs` shows how the earlier session drove the Chromium of the tests.
+
+## What you deliver
+
+In your folder: `report.md`, at most 300 lines, in plain English, with these sections in this order so that two reports can be laid side by side: Answer in ten lines · What arrives · Scripts · Interactions as acts and effects · The layers · Only outside Aiv today · The way in and in again · What the Kit can tell · How others do it · Recommendation and first versions · Where I disagree · Questions for the lead (code) and for the owner (product), each with your recommendation · What I ran, what I only read, what I did not check. Prototypes and pictures beside it. Your last message is a summary of at most 30 lines.
+
+## Rules
+
+- Research and design only. Change nothing in the repository, commit nothing, write no Kit code.
+- No `cargo`, no `just`, no suite, no Docker: a release is running its suites on this machine. `bin/aivk` on a small copy is fine.
+- Create nothing in an account of the owner: no artifact, no Figma file, no page of any service.
+- Never put a question or a button to the owner. Questions go into the report, for the lead.
+- Do not read the other researcher's folder and do not message other sessions.
+- If the machine is slow, wait; do not start a second copy of anything.</pre></details>
+</section>
+
+<section id="results" aria-labelledby="results-title">
+<p class="eyebrow">Results</p><h2 id="results-title">What the work found</h2>
+<h3 class="sub">A new markup syntax was not needed</h3>
+<p>An earlier study of 132 systems had put a new markup syntax first. Both auditors came to the opposite order, each alone. Escaped text, typed links and errors that name a place were already possible with pages as values. In two small screens the new syntax was not shorter either: 41 tokens against 32 for a card, and 160 against 148 for a page with a list.</p>
+<h3 class="sub">The audit before the release found real gaps</h3>
+<p>The first pages met 20 of the 39 criteria of their plan as written, and 8 more in another way. Of the 11 others, four were repaired before the release, one of them in part. The rest became published limits or later work, and one was a decision of the author. Of 25 common forms, 11 could be written. For 11 of the 12 that could not, the service lacked an operation.</p>
+<h3 class="sub">Short rows end the piles of brackets</h3>
+<p>In the examples, 29 of 57 rows of views ended with four or more closing brackets. After the change none did, and the token count stayed about the same. Whether agents now make fewer mistakes with brackets was not measured.</p>
+<h3 class="sub">Most interaction needs no script of the author</h3>
+<p>Study B counted 212 places in four designs that react to a person.</p>
+<div class="split" aria-hidden="true"><i style="--c:#006756;flex:175"></i><i style="--c:#74ae99;flex:26"></i><i style="--c:#d99a3c;flex:9"></i><i style="--c:#bd632c;flex:2"></i></div>
+<ul class="key">
+<li><i style="--c:#006756"></i><strong>175</strong> a link, an act on the server, or the browser alone</li>
+<li><i style="--c:#74ae99"></i><strong>26</strong> need typing, dragging or a key to start them</li>
+<li><i style="--c:#d99a3c"></i><strong>9</strong> calculate something at once</li>
+<li><i style="--c:#bd632c"></i><strong>2</strong> are lost</li>
+</ul>
+<p class="note">Study A counted something else, the 66 components of the library shadcn/ui. 49 need only HTML and CSS, 5 need the server, 11 need the one script of Aiv, and 1 needs code of the author.</p>
+<p>For the nine calculations, a prototype compiled a function written in Aiv for the browser. It gave the same 22 of 22 results on the server, in the browser and in the design. Aiv does not have this yet.</p>
+<h3 class="sub">Two designs came in with the same picture</h3>
+<p>Agents who did not know Aiv wrote the smallest and the largest of the four designs by hand. All 54 screenshots matched. The largest took 34 minutes and 420,000 tokens. Study A tried an importer on a test page of 26 elements: 46 of 990,000 pixels differed, each by 1 of 255.</p>
+<div class="scroll prose" role="region" aria-label="One design with a hand-written version and an imported one. One run each, in study B." tabindex="0"><table><caption>One design with a hand-written version and an imported one. One run each, in study B.</caption>
+<thead><tr><th scope="col"></th><th scope="col">By hand</th><th scope="col">With an importer</th></tr></thead>
+<tbody>
+<tr><th scope="row">First version</th><td>31 min, 404,000 tokens</td><td>15 min, 300,000 tokens</td></tr>
+<tr><th scope="row">Source that stays in the project</th><td>12,000 tokens</td><td>19,700 tokens</td></tr>
+<tr><th scope="row">Same picture as the design</th><td>every screenshot</td><td>every screenshot, after the comparison had added three things that Aiv could not write</td></tr>
+<tr><th scope="row">Next version of the design</th><td>3.4 min, 42,500 tokens</td><td>5.8 min, 64,000 tokens</td></tr>
+</tbody></table></div>
+<p class="note">Part of the prototypes ran again on 28 December with 0.3.0-dev.44. The comparison gave the same result for two applications of study B and for the test page of study A. A third application differed by about 2,200 pixels in a search field. The result was not reproduced for the next version of the design: its drawing has a feature that the application leaves out.</p>
+<h3 class="sub">The look can change without the source</h3>
+<p>Both studies exchanged the whole look of an application by changing one contract, the file that says what a module may use. The source of the application stayed the same, byte for byte.</p>
+<div class="scroll prose" role="region" aria-label="Where the two design studies agree and differ" tabindex="0"><table><caption>Where the two design studies agree and differ</caption>
+<thead><tr><th scope="col">Question</th><th scope="col">Study A · Fable 5.2</th><th scope="col">Study B · Opus 5.6</th><th scope="col">What became of it</th></tr></thead>
+<tbody>
+<tr><th scope="row">What “exactly as it is” can mean</th><td>The same result on the screen</td><td>The same result on the screen</td><td>Accepted. The script of a design never enters the application</td></tr>
+<tr><th scope="row">How a design comes in</th><td>An importer writes the stylesheet and a first source</td><td>An agent writes it by hand, and a tool compares the two</td><td>The comparison, for 0.3.1. No importer</td></tr>
+<tr><th scope="row">A base without style, written in Aiv</th><td>No. <code>aiv/html</code> is that base</td><td>Yes, about ten small parts</td><td>As B proposes, for 0.3.1</td></tr>
+<tr><th scope="row">Which HTML elements exist</th><td>A list that grows</td><td>All but a list of dangerous ones</td><td>The list has grown. The general function is open</td></tr>
+<tr><th scope="row">Who may write a CSS class</th><td>Only a design library</td><td>Any page, unless a contract closes it</td><td>Open. Today any page may</td></tr>
+<tr><th scope="row">A calculation in front of a person’s eyes</th><td>A task for a separate client program</td><td>A pure Aiv function, compiled for the browser</td><td>Open</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="decisions" aria-labelledby="decisions-title">
+<p class="eyebrow">Decisions</p><h2 id="decisions-title">Who decided what</h2>
+<div class="scroll prose" role="region" aria-label="Decisions of the process. “Lead” is the agent that coordinated, on the author’s order to decide alone while they were away." tabindex="0"><table><caption>Decisions of the process. “Lead” is the agent that coordinated, on the author’s order to decide alone while they were away.</caption>
+<thead><tr><th scope="col">Decision</th><th scope="col">Who</th><th scope="col">Date</th><th scope="col">State</th></tr></thead>
+<tbody>
+<tr><th scope="row">A page is a value of the program, with no new markup syntax</th><td>lead, after both audits. The author told it to go on</td><td>26 Dec</td><td>in 0.3.0, since dev.40</td></tr>
+<tr><th scope="row">HTML as input is a separate tool and no second syntax</th><td>author</td><td>26 Dec</td><td>not built</td></tr>
+<tr><th scope="row">One fixed script of Aiv updates an open page</th><td>author</td><td>26 Dec</td><td>in 0.3.0, since dev.40</td></tr>
+<tr><th scope="row">The author’s first choice for style: free for now, closed later</th><td>author</td><td>26 Dec</td><td>the closing was withdrawn on 28 Dec</td></tr>
+<tr><th scope="row">The first pages go out in one version, after a complete audit</th><td>author</td><td>26 Dec</td><td>done, dev.40</td></tr>
+<tr><th scope="row">A contract ties each act to an operation of the service</th><td>an agent proposed, lead accepted</td><td>27 Dec</td><td>in 0.3.0, since dev.40</td></tr>
+<tr><th scope="row">Views are short rows. The build rewrites nesting and says so</th><td>author</td><td>27 Dec</td><td>in 0.3.0, since dev.41</td></tr>
+<tr><th scope="row">Images and stylesheets come from the same site. A contract can list other sites for images</th><td>security review</td><td>27 Dec</td><td>in 0.3.0, since dev.42</td></tr>
+<tr><th scope="row">A program can state what a page has to say, and <code>aivk judge</code> checks it</th><td>an agent proposed, lead accepted</td><td>27 Dec</td><td>in 0.3.0, since dev.43</td></tr>
+<tr><th scope="row">A closed style as the only style</th><td>the author chose to start its design, an agent designed it, the lead recommended it</td><td>28 Dec</td><td><strong>refused by the author</strong></td></tr>
+<tr><th scope="row">Two studies on design at the highest effort</th><td>author</td><td>28 Dec</td><td>done</td></tr>
+<tr><th scope="row">Menus and dialogs without a script of the application</th><td>lead, after both studies</td><td>28 Dec</td><td>in 0.3.0, since dev.45</td></tr>
+<tr><th scope="row">Icons, states of buttons, labels, amounts, and values for a stylesheet</th><td>lead, after both studies</td><td>28 Dec</td><td>in 0.3.0, since dev.50</td></tr>
+<tr><th scope="row"><code>aivk check</code> judges the pages, and a finding fails it. Before, an agent had to ask for that with <code>aivk judge</code></th><td>lead</td><td>28 Dec</td><td>in 0.3.0</td></tr>
+<tr><th scope="row">The order: a comparison, the parts of a form field, a style library</th><td>lead proposed, author confirmed</td><td>28 Dec</td><td>all three for 0.3.1</td></tr>
+<tr><th scope="row">The style library waits for 0.3.1</th><td>author</td><td>29 Dec</td><td>planned</td></tr>
+<tr><th scope="row">0.3.0 goes out with what is finished, and the rest moves to 0.3.1</th><td>author</td><td>29 Dec</td><td>in force</td></tr>
+<tr><th scope="row">Aiv gets the Apache License 2.0</th><td>author</td><td>29 Dec</td><td>with 0.3.0</td></tr>
+</tbody></table></div>
+<p class="note">Versions such as dev.40 are previews on the way to 0.3.0. The <a href="../docs/changelog.html">changelog</a> describes each one, and the documentation shows <a href="../docs/html-pages.html">pages</a>, <a href="../docs/menus-and-dialogs.html">menus and dialogs</a>, <a href="../docs/icons-and-states.html">icons and states</a> and the <a href="../docs/cases-of-a-page.html">cases of a page</a>.</p>
+</section>
+
+<section id="failures" aria-labelledby="failures-title">
+<p class="eyebrow">What failed</p><h2 id="failures-title">Wrong turns stay in the record</h2>
+<ul class="points">
+<li><strong>The closed style.</strong> It was a complete proposal in which a page can only have looks from a fixed list. Its prototype held for 540 random designs. The author refused it, because a design from outside had no way in. It may return as one library among others.</li>
+<li><strong>The importer.</strong> Study B built one as the main way in and dropped it after its own comparison. It was as exact as an agent by hand, left more source and was slower with the next version of the design.</li>
+<li><strong>A probe for deceptive stylesheets.</strong> Study A planted ten faults, such as a hidden price, in a stylesheet. Its probe found five.</li>
+<li><strong>A live page without a script.</strong> In the first version, sending a form cut the page off. The second works in Chromium only, and it did not enter Aiv.</li>
+<li><strong>The first walk through a site.</strong> The command that visits every page said “OK” for 21 projects with faults. It was repaired before dev.40, and what it still misses is <a href="../docs/trust-and-known-limits.html">a published limit</a>.</li>
+<li><strong>A forgotten idea.</strong> Tests for what a page says had been accepted for the first version, and the lead left them out. The audit noticed, and they came in dev.43.</li>
+<li><strong>A wrong picture of the design tool.</strong> The lead and both studies took a Claude Design for a file that a person exports. It is a canvas that an agent builds and reads. The author corrected this after the studies.</li>
+<li><strong>Work beside the point.</strong> After the first pages, most of the work went into the service under them. The author asked how far it had strayed, and the order was changed.</li>
+</ul>
+</section>
+
+<section id="open" aria-labelledby="open-title">
+<p class="eyebrow">Open</p><h2 id="open-title">What comes next</h2>
+<div class="overview method">
+<div><h3>Planned for 0.3.1</h3><p>A command that compares a design with the page. The parts of a form field, written in Aiv, so that a design can place the label, the control and the error. A style library on that base, for an application that has no design of its own.</p></div>
+<div><h3>Not decided</h3><p>Whether one function may write any HTML element that is not on a list of dangerous ones. Who may write a CSS class. How typing, dragging and keys start a link or an act. Whether a function of the program may run in the browser.</p></div>
+<div><h3>Not tested</h3><p>A design of a real client, a design from Figma, Firefox, a screen reader, and a person who uses a page. The repeated runs that a comparison of cost would need are missing too.</p></div>
+<div><h3>Material</h3><p>The reports, the prototypes and all ideas with their fate are not public yet. Aiv itself is on <a href="https://github.com/adnumaro/aivlang">GitHub</a> under the Apache License 2.0.</p></div>
+</div>
+</section>
+
+<section id="references" aria-labelledby="references-title">
+<p class="eyebrow">References</p><h2 id="references-title">366 addresses</h2>
+<p class="sub">These are the web addresses in the reports. A script collected them on 28 December 2026. Some pages were read and others only seen in a search result, so an address here is no proof that somebody read it. The references of the study of 132 systems and of the two auditors are missing.</p>
+<details><summary>Study by Claude Fable 5.2 and its counts · 42 addresses</summary>
+<ul class="refs">
+<li><a href="https://academy.claude.com/tutorials/using-claude-design-for-prototypes-and-ux">https://academy.claude.com/tutorials/using-claude-design-for-prototypes-and-ux</a></li>
+<li><a href="https://adrianroselli.com/2023/03/css-only-widgets-are-inaccessible.html">https://adrianroselli.com/2023/03/css-only-widgets-are-inaccessible.html</a></li>
+<li><a href="https://base-ui.com/react/utils/csp-provider">https://base-ui.com/react/utils/csp-provider</a></li>
+<li><a href="https://daisyui.com/components/dropdown/">https://daisyui.com/components/dropdown/</a></li>
+<li><a href="https://daisyui.com/components/radial-progress/">https://daisyui.com/components/radial-progress/</a></li>
+<li><a href="https://data-star.dev/reference/security">https://data-star.dev/reference/security</a></li>
+<li><a href="https://developer.chrome.com/docs/modern-web-guidance/guides/ui-components/tabs">https://developer.chrome.com/docs/modern-web-guidance/guides/ui-components/tabs</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@layer">https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@layer</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button">https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button</a></li>
+<li><a href="https://developers.figma.com/docs/code-connect/">https://developers.figma.com/docs/code-connect/</a></li>
+<li><a href="https://developers.figma.com/docs/code-connect/react/">https://developers.figma.com/docs/code-connect/react/</a></li>
+<li><a href="https://developers.figma.com/docs/figma-mcp-server/tools-and-prompts/">https://developers.figma.com/docs/figma-mcp-server/tools-and-prompts/</a></li>
+<li><a href="https://developers.webflow.com/devlink/docs/component-export/whats-exported">https://developers.webflow.com/devlink/docs/component-export/whats-exported</a></li>
+<li><a href="https://discourse.elm-lang.org/t/elm-ui-off-ramp/10581">https://discourse.elm-lang.org/t/elm-ui-off-ramp/10581</a></li>
+<li><a href="https://docs.qodo.ai/code-review/view-ux-deviations-in-findings">https://docs.qodo.ai/code-review/view-ux-deviations-in-findings</a></li>
+<li><a href="https://docs.subframe.com/concepts/code-generation">https://docs.subframe.com/concepts/code-generation</a></li>
+<li><a href="https://four.htmx.org/docs/">https://four.htmx.org/docs/</a></li>
+<li><a href="https://github.com/google-labs-code/stitch-sdk">https://github.com/google-labs-code/stitch-sdk</a></li>
+<li><a href="https://help.figma.com/hc/en-us/articles/15145852043927-Create-and-manage-variables-and-collections">https://help.figma.com/hc/en-us/articles/15145852043927-Create-and-manage-variables-and-collections</a></li>
+<li><a href="https://help.figma.com/hc/en-us/articles/15343816063383-Modes-for-variables">https://help.figma.com/hc/en-us/articles/15343816063383-Modes-for-variables</a></li>
+<li><a href="https://help.figma.com/hc/en-us/articles/360040035834">https://help.figma.com/hc/en-us/articles/360040035834</a></li>
+<li><a href="https://help.figma.com/hc/en-us/articles/360040035874">https://help.figma.com/hc/en-us/articles/360040035874</a></li>
+<li><a href="https://help.figma.com/hc/en-us/articles/39252411778583-Figma-MCP-server-FAQs">https://help.figma.com/hc/en-us/articles/39252411778583-Figma-MCP-server-FAQs</a></li>
+<li><a href="https://hummingdeck.com/blog/export-claude-artifacts">https://hummingdeck.com/blog/export-claude-artifacts</a></li>
+<li><a href="https://panda-css.com/docs/concepts/slot-recipes">https://panda-css.com/docs/concepts/slot-recipes</a></li>
+<li><a href="https://phoenix-live-view.hexdocs.pm/Phoenix.LiveView.JS.html">https://phoenix-live-view.hexdocs.pm/Phoenix.LiveView.JS.html</a></li>
+<li><a href="https://playwright.dev/docs/test-snapshots">https://playwright.dev/docs/test-snapshots</a></li>
+<li><a href="https://raw.githubusercontent.com/mdn/browser-compat-data/main/css/types/attr.json">https://raw.githubusercontent.com/mdn/browser-compat-data/main/css/types/attr.json</a></li>
+<li><a href="https://raw.githubusercontent.com/mdn/browser-compat-data/main/html/elements/button.json">https://raw.githubusercontent.com/mdn/browser-compat-data/main/html/elements/button.json</a></li>
+<li><a href="https://raw.githubusercontent.com/mdn/browser-compat-data/main/html/elements/dialog.json">https://raw.githubusercontent.com/mdn/browser-compat-data/main/html/elements/dialog.json</a></li>
+<li><a href="https://support.claude.com/en/articles/17440474">https://support.claude.com/en/articles/17440474</a></li>
+<li><a href="https://ui.shadcn.com/docs/changelog">https://ui.shadcn.com/docs/changelog</a></li>
+<li><a href="https://ui.shadcn.com/docs/components">https://ui.shadcn.com/docs/components</a></li>
+<li><a href="https://ui.shadcn.com/docs/registry">https://ui.shadcn.com/docs/registry</a></li>
+<li><a href="https://unpoly.com/learn/script-security">https://unpoly.com/learn/script-security</a></li>
+<li><a href="https://unpoly.com/up-validate">https://unpoly.com/up-validate</a></li>
+<li><a href="https://v0.app/docs/faqs">https://v0.app/docs/faqs</a></li>
+<li><a href="https://vanilla-extract.style/documentation/api/create-theme-contract/">https://vanilla-extract.style/documentation/api/create-theme-contract/</a></li>
+<li><a href="https://www.chromatic.com/docs/threshold/">https://www.chromatic.com/docs/threshold/</a></li>
+<li><a href="https://www.designtokens.org/tr/2025.10/">https://www.designtokens.org/tr/2025.10/</a></li>
+<li><a href="https://www.w3.org/WAI/ARIA/apg/patterns/">https://www.w3.org/WAI/ARIA/apg/patterns/</a></li>
+<li><a href="https://www.w3.org/community/design-tokens/2025/10/28/design-tokens-specification-reaches-first-stable-version/">https://www.w3.org/community/design-tokens/2025/10/28/design-tokens-specification-reaches-first-stable-version/</a></li>
+</ul></details>
+<details><summary>Pages that its four helpers collected · 217 addresses</summary>
+<ul class="refs">
+<li><a href="https://2025.stateofhtml.com/en-US/features/">https://2025.stateofhtml.com/en-US/features/</a></li>
+<li><a href="https://academy.claude.com/tutorials/create-a-design-system-with-claude">https://academy.claude.com/tutorials/create-a-design-system-with-claude</a></li>
+<li><a href="https://adrianroselli.com/2019/02/avoid-default-field-validation.html">https://adrianroselli.com/2019/02/avoid-default-field-validation.html</a></li>
+<li><a href="https://almanac.httparchive.org/en/2024/javascript">https://almanac.httparchive.org/en/2024/javascript</a></li>
+<li><a href="https://almanac.httparchive.org/en/2024/markup">https://almanac.httparchive.org/en/2024/markup</a></li>
+<li><a href="https://almanac.httparchive.org/en/2025/accessibility">https://almanac.httparchive.org/en/2025/accessibility</a></li>
+<li><a href="https://almanac.httparchive.org/en/2025/page-weight">https://almanac.httparchive.org/en/2025/page-weight</a></li>
+<li><a href="https://almanac.httparchive.org/en/2025/table-of-contents">https://almanac.httparchive.org/en/2025/table-of-contents</a></li>
+<li><a href="https://alpinejs.dev/advanced/csp">https://alpinejs.dev/advanced/csp</a></li>
+<li><a href="https://animaapp.com/llms.txt">https://animaapp.com/llms.txt</a></li>
+<li><a href="https://api.webstatus.dev/v1/features?q=id">https://api.webstatus.dev/v1/features?q=id</a></li>
+<li><a href="https://app-companion-430619.appspot.com/docs/mcp/reference/index.html">https://app-companion-430619.appspot.com/docs/mcp/reference/index.html</a></li>
+<li><a href="https://ark-ui.com/docs/guides/composition">https://ark-ui.com/docs/guides/composition</a></li>
+<li><a href="https://ark-ui.com/docs/guides/styling">https://ark-ui.com/docs/guides/styling</a></li>
+<li><a href="https://base-ui.com/llms.txt">https://base-ui.com/llms.txt</a></li>
+<li><a href="https://base-ui.com/react/handbook/composition">https://base-ui.com/react/handbook/composition</a></li>
+<li><a href="https://base-ui.com/react/handbook/styling">https://base-ui.com/react/handbook/styling</a></li>
+<li><a href="https://base-ui.com/react/overview/releases">https://base-ui.com/react/overview/releases</a></li>
+<li><a href="https://blog.google/innovation-and-ai/models-and-research/google-labs/stitch-design-md/">https://blog.google/innovation-and-ai/models-and-research/google-labs/stitch-design-md/</a></li>
+<li><a href="https://braindetox.kr/en/posts/pico_css_maintenance_ended.html">https://braindetox.kr/en/posts/pico_css_maintenance_ended.html</a></li>
+<li><a href="https://bugzilla.mozilla.org/show_bug.cgi?id=1233875">https://bugzilla.mozilla.org/show_bug.cgi?id=1233875</a></li>
+<li><a href="https://caniuse.com/mdn-css_types_attr_type_function">https://caniuse.com/mdn-css_types_attr_type_function</a></li>
+<li><a href="https://chromiumdash.appspot.com/fetch_milestone_schedule?mstone=160">https://chromiumdash.appspot.com/fetch_milestone_schedule?mstone=160</a></li>
+<li><a href="https://claude.com/blog/claude-design-stays-on-brand-for-daily-work">https://claude.com/blog/claude-design-stays-on-brand-for-daily-work</a></li>
+<li><a href="https://claude.com/product/design">https://claude.com/product/design</a></li>
+<li><a href="https://code.claude.com/docs/en/artifacts">https://code.claude.com/docs/en/artifacts</a></li>
+<li><a href="https://code.claude.com/docs/en/commands">https://code.claude.com/docs/en/commands</a></li>
+<li><a href="https://code.claude.com/docs/en/network-config">https://code.claude.com/docs/en/network-config</a></li>
+<li><a href="https://css.oddbird.net/layers/explainer/">https://css.oddbird.net/layers/explainer/</a></li>
+<li><a href="https://cva.style/docs">https://cva.style/docs</a></li>
+<li><a href="https://daisyui.com/components/modal/">https://daisyui.com/components/modal/</a></li>
+<li><a href="https://daisyui.com/docs/intro/">https://daisyui.com/docs/intro/</a></li>
+<li><a href="https://daisyui.com/docs/themes/">https://daisyui.com/docs/themes/</a></li>
+<li><a href="https://data-star.dev/guide/getting_started">https://data-star.dev/guide/getting_started</a></li>
+<li><a href="https://data-star.dev/reference/attributes">https://data-star.dev/reference/attributes</a></li>
+<li><a href="https://deck-bwu.pages.dev/HANDOFF-README.md">https://deck-bwu.pages.dev/HANDOFF-README.md</a></li>
+<li><a href="https://developer.apple.com/documentation/safari-release-notes/safari-27-release-notes.md">https://developer.apple.com/documentation/safari-release-notes/safari-27-release-notes.md</a></li>
+<li><a href="https://developer.chrome.com/blog/cascade-layers">https://developer.chrome.com/blog/cascade-layers</a></li>
+<li><a href="https://developer.chrome.com/blog/chrome-two-week-release">https://developer.chrome.com/blog/chrome-two-week-release</a></li>
+<li><a href="https://developer.chrome.com/blog/geolocation-html-element">https://developer.chrome.com/blog/geolocation-html-element</a></li>
+<li><a href="https://developer.chrome.com/docs/modern-web-guidance/guides/ui-components/accordion">https://developer.chrome.com/docs/modern-web-guidance/guides/ui-components/accordion</a></li>
+<li><a href="https://developer.chrome.com/docs/web-platform/declarative-partial-updates">https://developer.chrome.com/docs/web-platform/declarative-partial-updates</a></li>
+<li><a href="https://developer.chrome.com/release-notes/150">https://developer.chrome.com/release-notes/150</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Forms/Customizable_select">https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Forms/Customizable_select</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Mozilla/Firefox/Releases/162">https://developer.mozilla.org/en-US/docs/Mozilla/Firefox/Releases/162</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Clipboard_API">https://developer.mozilla.org/en-US/docs/Web/API/Clipboard_API</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Document/adoptedStyleSheets">https://developer.mozilla.org/en-US/docs/Web/API/Document/adoptedStyleSheets</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/API/HTML_Drag_and_Drop_API">https://developer.mozilla.org/en-US/docs/Web/API/HTML_Drag_and_Drop_API</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API">https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Popover_API/Using">https://developer.mozilla.org/en-US/docs/Web/API/Popover_API/Using</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Popover_API/Using_interest_invokers">https://developer.mozilla.org/en-US/docs/Web/API/Popover_API/Using_interest_invokers</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Speculation_Rules_API">https://developer.mozilla.org/en-US/docs/Web/API/Speculation_Rules_API</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/API/View_Transition_API/Using">https://developer.mozilla.org/en-US/docs/Web/API/View_Transition_API/Using</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Anchor_positioning/Using">https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Anchor_positioning/Using</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Containment/Container_queries">https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Containment/Container_queries</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Overflow/Carousels">https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Overflow/Carousels</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@property">https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@property</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@scope">https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@scope</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/anchor-name">https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/anchor-name</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/content-visibility">https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/content-visibility</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/attr">https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/attr</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/if">https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/if</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/datalist">https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/datalist</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog">https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/img">https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/img</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/accesskey">https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/accesskey</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/hidden">https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/hidden</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src">https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/style-src">https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/style-src</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/style-src-attr">https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/style-src-attr</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/style-src-elem">https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/style-src-elem</a></li>
+<li><a href="https://developers.figma.com/docs/code-connect/html/">https://developers.figma.com/docs/code-connect/html/</a></li>
+<li><a href="https://developers.figma.com/docs/figma-mcp-server/">https://developers.figma.com/docs/figma-mcp-server/</a></li>
+<li><a href="https://developers.figma.com/docs/plugins/api/Action">https://developers.figma.com/docs/plugins/api/Action</a></li>
+<li><a href="https://developers.figma.com/docs/plugins/api/Transition">https://developers.figma.com/docs/plugins/api/Transition</a></li>
+<li><a href="https://developers.figma.com/docs/plugins/api/Trigger">https://developers.figma.com/docs/plugins/api/Trigger</a></li>
+<li><a href="https://developers.figma.com/docs/plugins/updates/2026/06/10/update/">https://developers.figma.com/docs/plugins/updates/2026/06/10/update/</a></li>
+<li><a href="https://discourse.elm-lang.org/t/an-argument-for-elm-html/9656">https://discourse.elm-lang.org/t/an-argument-for-elm-html/9656</a></li>
+<li><a href="https://discourse.elm-lang.org/t/responsive-text-size-in-elm-ui/2784">https://discourse.elm-lang.org/t/responsive-text-size-in-elm-ui/2784</a></li>
+<li><a href="https://docs.hypermatic.com/pixelay/compare-designs">https://docs.hypermatic.com/pixelay/compare-designs</a></li>
+<li><a href="https://docs.lovable.dev/introduction/faq">https://docs.lovable.dev/introduction/faq</a></li>
+<li><a href="https://docs.tokens.studio/figma/export/">https://docs.tokens.studio/figma/export/</a></li>
+<li><a href="https://drafts.csswg.org/css-anchor-position-1/">https://drafts.csswg.org/css-anchor-position-1/</a></li>
+<li><a href="https://drafts.csswg.org/cssom/#update-style-attribute-for">https://drafts.csswg.org/cssom/#update-style-attribute-for</a></li>
+<li><a href="https://engineeringblog.yelp.com/2021/11/building-a-server-driven-foundation-for-mobile-app-development.html">https://engineeringblog.yelp.com/2021/11/building-a-server-driven-foundation-for-mobile-app-development.html</a></li>
+<li><a href="https://feedback.tokens.studio/changelog">https://feedback.tokens.studio/changelog</a></li>
+<li><a href="https://floating-ui.com/docs/computePosition">https://floating-ui.com/docs/computePosition</a></li>
+<li><a href="https://forum.elixirforum.com/t/proposal-mix-phx-gen-csp-csp-level-3-support-for-phoenix/74742/6">https://forum.elixirforum.com/t/proposal-mix-phx-gen-csp-csp-level-3-support-for-phoenix/74742/6</a></li>
+<li><a href="https://forum.figma.com/report-a-problem-6/plugin-api-in-the-figma-mcp-use-figma-reactions-and-setreactionsasync-missing-60816">https://forum.figma.com/report-a-problem-6/plugin-api-in-the-figma-mcp-use-figma-reactions-and-setreactionsasync-missing-60816</a></li>
+<li><a href="https://four.htmx.org/announcements/2026-08-28-htmx-4.0.0-is-released">https://four.htmx.org/announcements/2026-08-28-htmx-4.0.0-is-released</a></li>
+<li><a href="https://github.com/bluzir/claude-code-design">https://github.com/bluzir/claude-code-design</a></li>
+<li><a href="https://github.com/figma/mcp-server-guide">https://github.com/figma/mcp-server-guide</a></li>
+<li><a href="https://github.com/garris/BackstopJS">https://github.com/garris/BackstopJS</a></li>
+<li><a href="https://github.com/hotwired/turbo/releases">https://github.com/hotwired/turbo/releases</a></li>
+<li><a href="https://github.com/magicnight/design-to-frontend-skill">https://github.com/magicnight/design-to-frontend-skill</a></li>
+<li><a href="https://github.com/mapbox/pixelmatch">https://github.com/mapbox/pixelmatch</a></li>
+<li><a href="https://github.com/mdgriffith/elm-ui">https://github.com/mdgriffith/elm-ui</a></li>
+<li><a href="https://github.com/oddbird/css-toggles">https://github.com/oddbird/css-toggles</a></li>
+<li><a href="https://github.com/plotly/plotly.js/pull/7109">https://github.com/plotly/plotly.js/pull/7109</a></li>
+<li><a href="https://github.com/radix-ui/website/tree/main/data/primitives/docs/components">https://github.com/radix-ui/website/tree/main/data/primitives/docs/components</a></li>
+<li><a href="https://github.com/radix-ui/website/tree/main/data/primitives/docs/utilities">https://github.com/radix-ui/website/tree/main/data/primitives/docs/utilities</a></li>
+<li><a href="https://groups.google.com/a/mozilla.org/g/dev-platform/c/9tQ-XV82EqU">https://groups.google.com/a/mozilla.org/g/dev-platform/c/9tQ-XV82EqU</a></li>
+<li><a href="https://headlessui.com/react/menu">https://headlessui.com/react/menu</a></li>
+<li><a href="https://help.figma.com/hc/en-us/articles/15253220891799">https://help.figma.com/hc/en-us/articles/15253220891799</a></li>
+<li><a href="https://help.figma.com/hc/en-us/articles/31242787286935">https://help.figma.com/hc/en-us/articles/31242787286935</a></li>
+<li><a href="https://help.figma.com/hc/en-us/articles/31242845959703-Publish-update-or-unpublish-a-site">https://help.figma.com/hc/en-us/articles/31242845959703-Publish-update-or-unpublish-a-site</a></li>
+<li><a href="https://help.figma.com/hc/en-us/articles/31722591905559-Figma-Make-FAQs">https://help.figma.com/hc/en-us/articles/31722591905559-Figma-Make-FAQs</a></li>
+<li><a href="https://help.figma.com/hc/en-us/articles/35463818346647-Push-from-Figma-Make-to-GitHub">https://help.figma.com/hc/en-us/articles/35463818346647-Push-from-Figma-Make-to-GitHub</a></li>
+<li><a href="https://help.figma.com/hc/en-us/articles/35710574222487-Beyond-the-basics-Using-Figma-Make">https://help.figma.com/hc/en-us/articles/35710574222487-Beyond-the-basics-Using-Figma-Make</a></li>
+<li><a href="https://help.figma.com/hc/en-us/articles/360040315773">https://help.figma.com/hc/en-us/articles/360040315773</a></li>
+<li><a href="https://help.figma.com/hc/en-us/articles/36346281624471-Extend-a-variable-collection">https://help.figma.com/hc/en-us/articles/36346281624471-Extend-a-variable-collection</a></li>
+<li><a href="https://help.figma.com/hc/en-us/articles/38231200344599-Use-slots-to-build-flexible-components-in-Figma">https://help.figma.com/hc/en-us/articles/38231200344599-Use-slots-to-build-flexible-components-in-Figma</a></li>
+<li><a href="https://help.figma.com/hc/en-us/articles/5579474826519-Explore-component-properties">https://help.figma.com/hc/en-us/articles/5579474826519-Explore-component-properties</a></li>
+<li><a href="https://help.penpot.app/mcp/">https://help.penpot.app/mcp/</a></li>
+<li><a href="https://help.penpot.app/user-guide/design-tokens/">https://help.penpot.app/user-guide/design-tokens/</a></li>
+<li><a href="https://help.webflow.com/hc/en-us/articles/33961386739347">https://help.webflow.com/hc/en-us/articles/33961386739347</a></li>
+<li><a href="https://hn.jakechampion.name/reader/https://medium.com/airbnb-engineering/a-deep-dive-into-airbnbs-server-driven-ui-system-842244c5f5">https://hn.jakechampion.name/reader/https://medium.com/airbnb-engineering/a-deep-dive-into-airbnbs-server-driven-ui-system-842244c5f5</a></li>
+<li><a href="https://html.to.design/blog/export-claude-design-projects-to-figma">https://html.to.design/blog/export-claude-design-projects-to-figma</a></li>
+<li><a href="https://htmx.org/docs/">https://htmx.org/docs/</a></li>
+<li><a href="https://hyperview.org/docs/reference_behavior_attributes">https://hyperview.org/docs/reference_behavior_attributes</a></li>
+<li><a href="https://hyperview.org/docs/reference_custom_behaviors">https://hyperview.org/docs/reference_custom_behaviors</a></li>
+<li><a href="https://mcp.figma.com/mcp">https://mcp.figma.com/mcp</a></li>
+<li><a href="https://mintlify.com/lit/lit/concepts/styles">https://mintlify.com/lit/lit/concepts/styles</a></li>
+<li><a href="https://newreleases.io/project/github/chakra-ui/zag/release/@zag-js%2Fvanilla@1.32.0">https://newreleases.io/project/github/chakra-ui/zag/release/@zag-js%2Fvanilla@1.32.0</a></li>
+<li><a href="https://open-props.style/">https://open-props.style/</a></li>
+<li><a href="https://panda-css.com/docs/concepts/writing-styles">https://panda-css.com/docs/concepts/writing-styles</a></li>
+<li><a href="https://paper.design/docs/mcp">https://paper.design/docs/mcp</a></li>
+<li><a href="https://penpot.app/design">https://penpot.app/design</a></li>
+<li><a href="https://penpot.app/penpot-mcp-server">https://penpot.app/penpot-mcp-server</a></li>
+<li><a href="https://phoenix-live-view.hexdocs.pm/Phoenix.LiveView.ColocatedHook.html">https://phoenix-live-view.hexdocs.pm/Phoenix.LiveView.ColocatedHook.html</a></li>
+<li><a href="https://phoenix-live-view.hexdocs.pm/bindings.html">https://phoenix-live-view.hexdocs.pm/bindings.html</a></li>
+<li><a href="https://phoenix-live-view.hexdocs.pm/js-interop.html">https://phoenix-live-view.hexdocs.pm/js-interop.html</a></li>
+<li><a href="https://picocss.com/docs">https://picocss.com/docs</a></li>
+<li><a href="https://playwright.dev/docs/api/class-pageassertions">https://playwright.dev/docs/api/class-pageassertions</a></li>
+<li><a href="https://raw.githubusercontent.com/chakra-ui/zag/main/README.md">https://raw.githubusercontent.com/chakra-ui/zag/main/README.md</a></li>
+<li><a href="https://raw.githubusercontent.com/figma/mcp-server-guide/main/skills/figma-add-prototyping/SKILL.md">https://raw.githubusercontent.com/figma/mcp-server-guide/main/skills/figma-add-prototyping/SKILL.md</a></li>
+<li><a href="https://raw.githubusercontent.com/figma/mcp-server-guide/main/skills/figma-add-prototyping/references/interactivity-api.md">https://raw.githubusercontent.com/figma/mcp-server-guide/main/skills/figma-add-prototyping/references/interactivity-api.md</a></li>
+<li><a href="https://raw.githubusercontent.com/figma/mcp-server-guide/main/skills/figma-design-to-code/SKILL.md">https://raw.githubusercontent.com/figma/mcp-server-guide/main/skills/figma-design-to-code/SKILL.md</a></li>
+<li><a href="https://raw.githubusercontent.com/figma/mcp-server-guide/main/skills/figma-implement-motion/SKILL.md">https://raw.githubusercontent.com/figma/mcp-server-guide/main/skills/figma-implement-motion/SKILL.md</a></li>
+<li><a href="https://raw.githubusercontent.com/hello-pangea/dnd/HEAD//docs/guides/content-security-policy.md">https://raw.githubusercontent.com/hello-pangea/dnd/HEAD//docs/guides/content-security-policy.md</a></li>
+<li><a href="https://raw.githubusercontent.com/hotwired/turbo/main/src/core/drive/progress_bar.js">https://raw.githubusercontent.com/hotwired/turbo/main/src/core/drive/progress_bar.js</a></li>
+<li><a href="https://raw.githubusercontent.com/mdn/browser-compat-data/main/">https://raw.githubusercontent.com/mdn/browser-compat-data/main/</a></li>
+<li><a href="https://raw.githubusercontent.com/web-platform-dx/web-features/main/features/">https://raw.githubusercontent.com/web-platform-dx/web-features/main/features/</a></li>
+<li><a href="https://react-aria.adobe.com/styling">https://react-aria.adobe.com/styling</a></li>
+<li><a href="https://rogerwong.me/2026/04/sunday-afternoon-claude-design">https://rogerwong.me/2026/04/sunday-afternoon-claude-design</a></li>
+<li><a href="https://shoelace.style/">https://shoelace.style/</a></li>
+<li><a href="https://simonwillison.net/2025/Apr/3/first-look-at-the-modern-attr">https://simonwillison.net/2025/Apr/3/first-look-at-the-modern-attr</a></li>
+<li><a href="https://smashingmagazine.com/2022/01/introduction-css-cascade-layers">https://smashingmagazine.com/2022/01/introduction-css-cascade-layers</a></li>
+<li><a href="https://stimulus.hotwired.dev/handbook/origin">https://stimulus.hotwired.dev/handbook/origin</a></li>
+<li><a href="https://styledictionary.com/info/dtcg/">https://styledictionary.com/info/dtcg/</a></li>
+<li><a href="https://stylexjs.com/docs/learn/styling-ui/defining-styles/">https://stylexjs.com/docs/learn/styling-ui/defining-styles/</a></li>
+<li><a href="https://stylexjs.com/docs/learn/thinking-in-stylex/">https://stylexjs.com/docs/learn/thinking-in-stylex/</a></li>
+<li><a href="https://support.bolt.new/building/supported-technologies">https://support.bolt.new/building/supported-technologies</a></li>
+<li><a href="https://support.bolt.new/integrations/google-stitch">https://support.bolt.new/integrations/google-stitch</a></li>
+<li><a href="https://support.claude.com/en/articles/14604397-set-up-your-design-system-in-claude-design">https://support.claude.com/en/articles/14604397-set-up-your-design-system-in-claude-design</a></li>
+<li><a href="https://support.claude.com/en/articles/14604406-claude-design-admin-guide-for-team-and-enterprise-plans">https://support.claude.com/en/articles/14604406-claude-design-admin-guide-for-team-and-enterprise-plans</a></li>
+<li><a href="https://support.claude.com/en/articles/14604416-get-started-with-claude-design">https://support.claude.com/en/articles/14604416-get-started-with-claude-design</a></li>
+<li><a href="https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them">https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them</a></li>
+<li><a href="https://tailwindcss.com/docs/theme">https://tailwindcss.com/docs/theme</a></li>
+<li><a href="https://toggles.oddbird.net/">https://toggles.oddbird.net/</a></li>
+<li><a href="https://turbo.hotwired.dev/handbook/page_refreshes">https://turbo.hotwired.dev/handbook/page_refreshes</a></li>
+<li><a href="https://turbo.hotwired.dev/reference/streams">https://turbo.hotwired.dev/reference/streams</a></li>
+<li><a href="https://ui.shadcn.com/docs/changelog/2026-04-shadcn-apply">https://ui.shadcn.com/docs/changelog/2026-04-shadcn-apply</a></li>
+<li><a href="https://ui.shadcn.com/docs/components-json">https://ui.shadcn.com/docs/components-json</a></li>
+<li><a href="https://ui.shadcn.com/docs/mcp">https://ui.shadcn.com/docs/mcp</a></li>
+<li><a href="https://ui.shadcn.com/docs/registry/registry-item-json">https://ui.shadcn.com/docs/registry/registry-item-json</a></li>
+<li><a href="https://ui.shadcn.com/docs/theming">https://ui.shadcn.com/docs/theming</a></li>
+<li><a href="https://unpoly.com/changes">https://unpoly.com/changes</a></li>
+<li><a href="https://unpoly.com/optimistic-rendering">https://unpoly.com/optimistic-rendering</a></li>
+<li><a href="https://unpoly.com/up.layer">https://unpoly.com/up.layer</a></li>
+<li><a href="https://vanilla-extract.style/documentation/packages/recipes/">https://vanilla-extract.style/documentation/packages/recipes/</a></li>
+<li><a href="https://vanilla-extract.style/documentation/packages/sprinkles/">https://vanilla-extract.style/documentation/packages/sprinkles/</a></li>
+<li><a href="https://vercel.com/kb/guide/claude-design">https://vercel.com/kb/guide/claude-design</a></li>
+<li><a href="https://w3c.github.io/webappsec-csp/#directive-style-src">https://w3c.github.io/webappsec-csp/#directive-style-src</a></li>
+<li><a href="https://web.dev/articles/strict-csp">https://web.dev/articles/strict-csp</a></li>
+<li><a href="https://web.dev/baseline">https://web.dev/baseline</a></li>
+<li><a href="https://webaim.org/projects/million/">https://webaim.org/projects/million/</a></li>
+<li><a href="https://webawesome.com/docs/customizing/">https://webawesome.com/docs/customizing/</a></li>
+<li><a href="https://webstatus.dev/features/">https://webstatus.dev/features/</a></li>
+<li><a href="https://www.ag-grid.com/charts/vue/security/">https://www.ag-grid.com/charts/vue/security/</a></li>
+<li><a href="https://www.animaapp.com/figma">https://www.animaapp.com/figma</a></li>
+<li><a href="https://www.anthropic.com/news/claude-design-anthropic-labs">https://www.anthropic.com/news/claude-design-anthropic-labs</a></li>
+<li><a href="https://www.browserstack.com/docs/percy/project-settings/diff-sensitivity">https://www.browserstack.com/docs/percy/project-settings/diff-sensitivity</a></li>
+<li><a href="https://www.browserstack.com/docs/percy/visual-testing-workflows/figma/overview">https://www.browserstack.com/docs/percy/visual-testing-workflows/figma/overview</a></li>
+<li><a href="https://www.builder.io/blog/best-figma-to-code-plugin">https://www.builder.io/blog/best-figma-to-code-plugin</a></li>
+<li><a href="https://www.builder.io/c/docs/cli-mapping">https://www.builder.io/c/docs/cli-mapping</a></li>
+<li><a href="https://www.figma.com/blog/design-context-everywhere-you-build/">https://www.figma.com/blog/design-context-everywhere-you-build/</a></li>
+<li><a href="https://www.figma.com/blog/the-figma-agent-is-here/">https://www.figma.com/blog/the-figma-agent-is-here/</a></li>
+<li><a href="https://www.figma.com/dev-mode/">https://www.figma.com/dev-mode/</a></li>
+<li><a href="https://www.figma.com/release-notes/">https://www.figma.com/release-notes/</a></li>
+<li><a href="https://www.figma.com/solutions/ai-react-generator/">https://www.figma.com/solutions/ai-react-generator/</a></li>
+<li><a href="https://www.framer.com/compare/framer-vs-astro">https://www.framer.com/compare/framer-vs-astro</a></li>
+<li><a href="https://www.framer.com/help/articles/how-to-set-up-framer-for-claude-code-codex-and-cursor/">https://www.framer.com/help/articles/how-to-set-up-framer-for-claude-code-codex-and-cursor/</a></li>
+<li><a href="https://www.framer.com/marketplace/plugins/react-export/">https://www.framer.com/marketplace/plugins/react-export/</a></li>
+<li><a href="https://www.github.com/mdx-editor/editor/issues/332">https://www.github.com/mdx-editor/editor/issues/332</a></li>
+<li><a href="https://www.infoq.com/news/2021/07/airbnb-server-driven-ui/">https://www.infoq.com/news/2021/07/airbnb-server-driven-ui/</a></li>
+<li><a href="https://www.locofy.ai/docs/custom-components/manual-prop-mapping">https://www.locofy.ai/docs/custom-components/manual-prop-mapping</a></li>
+<li><a href="https://www.locofy.ai/docs/design-system/overview/">https://www.locofy.ai/docs/design-system/overview/</a></li>
+<li><a href="https://www.locofy.ai/docs/plugin/quickstart/">https://www.locofy.ai/docs/plugin/quickstart/</a></li>
+<li><a href="https://www.netlify.com/knowledge-base/deploy-your-claude-artifacts-to-netlify.md">https://www.netlify.com/knowledge-base/deploy-your-claude-artifacts-to-netlify.md</a></li>
+<li><a href="https://www.radix-ui.com/primitives/docs/components/scroll-area">https://www.radix-ui.com/primitives/docs/components/scroll-area</a></li>
+<li><a href="https://www.radix-ui.com/primitives/docs/guides/composition">https://www.radix-ui.com/primitives/docs/guides/composition</a></li>
+<li><a href="https://www.radix-ui.com/primitives/docs/guides/styling">https://www.radix-ui.com/primitives/docs/guides/styling</a></li>
+<li><a href="https://www.radix-ui.com/primitives/docs/overview/releases">https://www.radix-ui.com/primitives/docs/overview/releases</a></li>
+<li><a href="https://www.sarasoueidan.com">https://www.sarasoueidan.com</a></li>
+<li><a href="https://www.testmuai.com/blog/ai-testing-tool-figma-code-comparison/">https://www.testmuai.com/blog/ai-testing-tool-figma-code-comparison/</a></li>
+<li><a href="https://www.w3.org/TR/CSP3/">https://www.w3.org/TR/CSP3/</a></li>
+<li><a href="https://www.w3.org/WAI/ARIA/apg/patterns/combobox/">https://www.w3.org/WAI/ARIA/apg/patterns/combobox/</a></li>
+<li><a href="https://www.w3.org/WAI/ARIA/apg/patterns/menubar/">https://www.w3.org/WAI/ARIA/apg/patterns/menubar/</a></li>
+<li><a href="https://www.w3.org/WAI/ARIA/apg/patterns/slider-multithumb/">https://www.w3.org/WAI/ARIA/apg/patterns/slider-multithumb/</a></li>
+<li><a href="https://www.w3.org/WAI/ARIA/apg/patterns/tabs/">https://www.w3.org/WAI/ARIA/apg/patterns/tabs/</a></li>
+<li><a href="https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/">https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/</a></li>
+<li><a href="https://www.w3.org/community/reports/design-tokens/CG-FINAL-format-20251028/">https://www.w3.org/community/reports/design-tokens/CG-FINAL-format-20251028/</a></li>
+<li><a href="https://www.w3.org/community/reports/design-tokens/CG-FINAL-resolver-20251028/">https://www.w3.org/community/reports/design-tokens/CG-FINAL-resolver-20251028/</a></li>
+<li><a href="https://zagjs.com/llms.txt">https://zagjs.com/llms.txt</a></li>
+<li><a href="https://zagjs.com/overview/installation">https://zagjs.com/overview/installation</a></li>
+<li><a href="https://zagjs.com/overview/introduction">https://zagjs.com/overview/introduction</a></li>
+</ul></details>
+<details><summary>Study by Claude Opus 5.6 and its notes · 35 addresses</summary>
+<ul class="refs">
+<li><a href="https://a2ui.org/specification/v1.0-a2ui/">https://a2ui.org/specification/v1.0-a2ui/</a></li>
+<li><a href="https://academy.claude.com/tutorials/using-claude-design-for-prototypes-and-ux">https://academy.claude.com/tutorials/using-claude-design-for-prototypes-and-ux</a></li>
+<li><a href="https://api.webstatus.dev/v1/features/scroll-markers">https://api.webstatus.dev/v1/features/scroll-markers</a></li>
+<li><a href="https://ark-ui.com/">https://ark-ui.com/</a></li>
+<li><a href="https://base-ui.com/react/overview/about">https://base-ui.com/react/overview/about</a></li>
+<li><a href="https://blog.google/innovation-and-ai/models-and-research/google-labs/stitch-design-md/">https://blog.google/innovation-and-ai/models-and-research/google-labs/stitch-design-md/</a></li>
+<li><a href="https://claude.com/design">https://claude.com/design</a></li>
+<li><a href="https://data-star.dev/reference/security">https://data-star.dev/reference/security</a></li>
+<li><a href="https://developers.figma.com/docs/figma-mcp-server/code-connect-integration">https://developers.figma.com/docs/figma-mcp-server/code-connect-integration</a></li>
+<li><a href="https://developers.figma.com/docs/figma-mcp-server/tools-and-prompts">https://developers.figma.com/docs/figma-mcp-server/tools-and-prompts</a></li>
+<li><a href="https://developers.figma.com/docs/plugins/api/Action/">https://developers.figma.com/docs/plugins/api/Action/</a></li>
+<li><a href="https://developers.figma.com/docs/plugins/api/Trigger/">https://developers.figma.com/docs/plugins/api/Trigger/</a></li>
+<li><a href="https://discourse.elm-lang.org/t/elm-ui-off-ramp/10581">https://discourse.elm-lang.org/t/elm-ui-off-ramp/10581</a></li>
+<li><a href="https://docs.plasmic.app/learn/codegen-components/">https://docs.plasmic.app/learn/codegen-components/</a></li>
+<li><a href="https://docs.subframe.com/concepts/syncing-components">https://docs.subframe.com/concepts/syncing-components</a></li>
+<li><a href="https://headlessui.com/">https://headlessui.com/</a></li>
+<li><a href="https://htmx.org/attributes/hx-trigger/">https://htmx.org/attributes/hx-trigger/</a></li>
+<li><a href="https://linear.app/now/styling-linear-for-the-future-stylex">https://linear.app/now/styling-linear-for-the-future-stylex</a></li>
+<li><a href="https://mintlify.wiki/shadcn-ui/ui/cli/diff">https://mintlify.wiki/shadcn-ui/ui/cli/diff</a></li>
+<li><a href="https://panda-css.com/docs/concepts/recipes">https://panda-css.com/docs/concepts/recipes</a></li>
+<li><a href="https://paper.design/docs/mcp">https://paper.design/docs/mcp</a></li>
+<li><a href="https://penpot.app/code">https://penpot.app/code</a></li>
+<li><a href="https://phoenix-live-view.hexdocs.pm/Phoenix.LiveView.JS.html">https://phoenix-live-view.hexdocs.pm/Phoenix.LiveView.JS.html</a></li>
+<li><a href="https://phoenixframework.org/blog/phoenix-liveview-1-2-released">https://phoenixframework.org/blog/phoenix-liveview-1-2-released</a></li>
+<li><a href="https://react-aria.adobe.com/">https://react-aria.adobe.com/</a></li>
+<li><a href="https://turbo.hotwired.dev/handbook/page_refreshes">https://turbo.hotwired.dev/handbook/page_refreshes</a></li>
+<li><a href="https://ui.shadcn.com/docs/changelog/2026-07-base-ui-default">https://ui.shadcn.com/docs/changelog/2026-07-base-ui-default</a></li>
+<li><a href="https://unpoly.com/up-validate">https://unpoly.com/up-validate</a></li>
+<li><a href="https://unpoly.com/up.layer">https://unpoly.com/up.layer</a></li>
+<li><a href="https://vanilla-extract.style/">https://vanilla-extract.style/</a></li>
+<li><a href="https://vercel.com/i/v0-vs-lovable">https://vercel.com/i/v0-vs-lovable</a></li>
+<li><a href="https://www.designtokens.org/tr/2025.10/">https://www.designtokens.org/tr/2025.10/</a></li>
+<li><a href="https://www.radix-ui.com/primitives/docs/overview/introduction">https://www.radix-ui.com/primitives/docs/overview/introduction</a></li>
+<li><a href="https://zagjs.com/overview/introduction">https://zagjs.com/overview/introduction</a></li>
+<li><a href="https://zapier.com/blog/google-stitch/">https://zapier.com/blog/google-stitch/</a></li>
+</ul></details>
+<details><summary>The closed style · 11 addresses</summary>
+<ul class="refs">
+<li><a href="https://adrianroselli.com/2026/04/wcag3-contrast-as-of-april-2026.html">https://adrianroselli.com/2026/04/wcag3-contrast-as-of-april-2026.html</a></li>
+<li><a href="https://developer.android.com/develop/ui/compose/accessibility/api-defaults">https://developer.android.com/develop/ui/compose/accessibility/api-defaults</a></li>
+<li><a href="https://developer.android.com/develop/ui/compose/modifiers">https://developer.android.com/develop/ui/compose/modifiers</a></li>
+<li><a href="https://every-layout.dev/layouts">https://every-layout.dev/layouts</a></li>
+<li><a href="https://github.com/mdgriffith/elm-ui">https://github.com/mdgriffith/elm-ui</a></li>
+<li><a href="https://github.com/railsblueprint/stack-comparison">https://github.com/railsblueprint/stack-comparison</a></li>
+<li><a href="https://homes.cs.washington.edu/~mernst/pubs/verify-layout-pldi2018-abstract.html">https://homes.cs.washington.edu/~mernst/pubs/verify-layout-pldi2018-abstract.html</a></li>
+<li><a href="https://smashingmagazine.com/2026/05/building-self-correcting-color-systems-contrast-color">https://smashingmagazine.com/2026/05/building-self-correcting-color-systems-contrast-color</a></li>
+<li><a href="https://stylexjs.com/docs/learn/thinking-in-stylex/">https://stylexjs.com/docs/learn/thinking-in-stylex/</a></li>
+<li><a href="https://vanilla-extract.style/documentation/packages/sprinkles/">https://vanilla-extract.style/documentation/packages/sprinkles/</a></li>
+<li><a href="https://www.designtokens.org/tr/2025.10/">https://www.designtokens.org/tr/2025.10/</a></li>
+</ul></details>
+<details><summary>The innovation report · 61 addresses</summary>
+<ul class="refs">
+<li><a href="https://alternativeto.net/news/2026/11/solid-2-0-reaches-stable-after-five-years-rebuilding-async-into-its-reactive-core/">https://alternativeto.net/news/2026/11/solid-2-0-reaches-stable-after-five-years-rebuilding-async-into-its-reactive-core/</a></li>
+<li><a href="https://arxiv.org/abs/2604.09577">https://arxiv.org/abs/2604.09577</a></li>
+<li><a href="https://arxiv.org/abs/2607.05277">https://arxiv.org/abs/2607.05277</a></li>
+<li><a href="https://arxiv.org/html/2509.23261v2">https://arxiv.org/html/2509.23261v2</a></li>
+<li><a href="https://astro.build/blog/astro-7/">https://astro.build/blog/astro-7/</a></li>
+<li><a href="https://blog.cloudflare.com/markdown-for-agents/">https://blog.cloudflare.com/markdown-for-agents/</a></li>
+<li><a href="https://blog.modelcontextprotocol.io/posts/2026-01-26-mcp-apps/">https://blog.modelcontextprotocol.io/posts/2026-01-26-mcp-apps/</a></li>
+<li><a href="https://blog.openreplay.com/vue-vapor-mode/">https://blog.openreplay.com/vue-vapor-mode/</a></li>
+<li><a href="https://buttondown.com/hotwireweekly/archive/hotwire-weekly-happy-2026/">https://buttondown.com/hotwireweekly/archive/hotwire-weekly-happy-2026/</a></li>
+<li><a href="https://byteiota.com/sveltekit-3-rc-remote-functions-replace-load-functions/">https://byteiota.com/sveltekit-3-rc-remote-functions-replace-load-functions/</a></li>
+<li><a href="https://caniuse.com/cross-document-view-transitions">https://caniuse.com/cross-document-view-transitions</a></li>
+<li><a href="https://caniuse.com/css-if">https://caniuse.com/css-if</a></li>
+<li><a href="https://data-star.dev/essays/v1_and_beyond">https://data-star.dev/essays/v1_and_beyond</a></li>
+<li><a href="https://deno.com/blog/fresh-2.3">https://deno.com/blog/fresh-2.3</a></li>
+<li><a href="https://developer.android.com/develop/ui/compose/system/remote-compose">https://developer.android.com/develop/ui/compose/system/remote-compose</a></li>
+<li><a href="https://developer.apple.com/videos/play/wwdc2026/315/?time=7">https://developer.apple.com/videos/play/wwdc2026/315/?time=7</a></li>
+<li><a href="https://developer.chrome.com/blog/html-in-canvas-origin-trial">https://developer.chrome.com/blog/html-in-canvas-origin-trial</a></li>
+<li><a href="https://developer.chrome.com/docs/ai/webmcp/declarative-api.md">https://developer.chrome.com/docs/ai/webmcp/declarative-api.md</a></li>
+<li><a href="https://developer.chrome.com/docs/lighthouse/agentic-browsing/scoring">https://developer.chrome.com/docs/lighthouse/agentic-browsing/scoring</a></li>
+<li><a href="https://developer.chrome.com/docs/web-platform/declarative-partial-updates.md">https://developer.chrome.com/docs/web-platform/declarative-partial-updates.md</a></li>
+<li><a href="https://developers.googleblog.com/en/a2ui-1-0-generative-ui">https://developers.googleblog.com/en/a2ui-1-0-generative-ui</a></li>
+<li><a href="https://four.htmx.org/announcements/2026-08-28-htmx-4.0.0-is-released">https://four.htmx.org/announcements/2026-08-28-htmx-4.0.0-is-released</a></li>
+<li><a href="https://github.com/DioxusLabs/dioxus/releases">https://github.com/DioxusLabs/dioxus/releases</a></li>
+<li><a href="https://github.com/leptos-rs/leptos/releases">https://github.com/leptos-rs/leptos/releases</a></li>
+<li><a href="https://github.com/liveview-native/live_view_native">https://github.com/liveview-native/live_view_native</a></li>
+<li><a href="https://groups.google.com/a/mozilla.org/g/dev-platform/c/gBZYcVxrJN4">https://groups.google.com/a/mozilla.org/g/dev-platform/c/gBZYcVxrJN4</a></li>
+<li><a href="https://hackernoon.com/we-measured-the-llm-token-cost-of-4-markup-formats-tsx-costs-94percent-more-than-pug">https://hackernoon.com/we-measured-the-llm-token-cost-of-4-markup-formats-tsx-costs-94percent-more-than-pug</a></li>
+<li><a href="https://hacks.mozilla.org/2026/02/making-webassembly-a-first-class-language-on-the-web/">https://hacks.mozilla.org/2026/02/making-webassembly-a-first-class-language-on-the-web/</a></li>
+<li><a href="https://infoq.com/news/2026/06/zero-version-1">https://infoq.com/news/2026/06/zero-version-1</a></li>
+<li><a href="https://infoq.com/news/2026/11/asp-net-11-release">https://infoq.com/news/2026/11/asp-net-11-release</a></li>
+<li><a href="https://infoq.com/news/2026/11/quik-2-streaming">https://infoq.com/news/2026/11/quik-2-streaming</a></li>
+<li><a href="https://infoq.com/news/2026/12/tanstack-start-v1-stable">https://infoq.com/news/2026/12/tanstack-start-v1-stable</a></li>
+<li><a href="https://laravel-news.com/everything-new-in-livewire-4">https://laravel-news.com/everything-new-in-livewire-4</a></li>
+<li><a href="https://lustre.hexdocs.pm/announcements.html">https://lustre.hexdocs.pm/announcements.html</a></li>
+<li><a href="https://mail.elixirforum.com/hologram/news">https://mail.elixirforum.com/hologram/news</a></li>
+<li><a href="https://markojs.com/docs/newsletter/june-2026">https://markojs.com/docs/newsletter/june-2026</a></li>
+<li><a href="https://nextjs.org/docs/app/getting-started/cache-components">https://nextjs.org/docs/app/getting-started/cache-components</a></li>
+<li><a href="https://nolanlawson.com/2026/10/28/the-ai-cost-of-javascript-frameworks/">https://nolanlawson.com/2026/10/28/the-ai-cost-of-javascript-frameworks/</a></li>
+<li><a href="https://phoenixframework.org/blog/phoenix-liveview-1-2-released">https://phoenixframework.org/blog/phoenix-liveview-1-2-released</a></li>
+<li><a href="https://pinggy.io/blog/html_over_websockets_web_moves_back_to_server/">https://pinggy.io/blog/html_over_websockets_web_moves_back_to_server/</a></li>
+<li><a href="https://raw.githubusercontent.com/tc39/proposal-signals/main/README.md">https://raw.githubusercontent.com/tc39/proposal-signals/main/README.md</a></li>
+<li><a href="https://react.dev/blog">https://react.dev/blog</a></li>
+<li><a href="https://react.dev/blog/2026/09/09/react-19-3">https://react.dev/blog/2026/09/09/react-19-3</a></li>
+<li><a href="https://remix.run/blog/remix-3-release-candidate">https://remix.run/blog/remix-3-release-candidate</a></li>
+<li><a href="https://research.google/blog/generative-ui-a-rich-custom-visual-interactive-user-experience-for-any-prompt/">https://research.google/blog/generative-ui-a-rich-custom-visual-interactive-user-experience-for-any-prompt/</a></li>
+<li><a href="https://rxdb.info/articles/alternatives/electricsql-alternative.html">https://rxdb.info/articles/alternatives/electricsql-alternative.html</a></li>
+<li><a href="https://ship.convex.dev/changelog/item-356-fine-grained-query-invalidation">https://ship.convex.dev/changelog/item-356-fine-grained-query-invalidation</a></li>
+<li><a href="https://specification.website/spec/foundations/invoker-commands/">https://specification.website/spec/foundations/invoker-commands/</a></li>
+<li><a href="https://thenextweb.com/news/eu-digital-fairness-act-loot-boxes-dark-patterns">https://thenextweb.com/news/eu-digital-fairness-act-loot-boxes-dark-patterns</a></li>
+<li><a href="https://vercel.com/blog/making-agent-friendly-pages-with-content-negotiation">https://vercel.com/blog/making-agent-friendly-pages-with-content-negotiation</a></li>
+<li><a href="https://web.dev/baseline/2026.md">https://web.dev/baseline/2026.md</a></li>
+<li><a href="https://web.dev/blog/interop-2026">https://web.dev/blog/interop-2026</a></li>
+<li><a href="https://wickstrom.tech/2026-01-28-there-and-back-again-from-quickstrom-to-bombadil.html">https://wickstrom.tech/2026-01-28-there-and-back-again-from-quickstrom-to-bombadil.html</a></li>
+<li><a href="https://www.elixirforum.com/popcorn/news">https://www.elixirforum.com/popcorn/news</a></li>
+<li><a href="https://www.infoq.com/news/2026/05/solidjs-2-async/">https://www.infoq.com/news/2026/05/solidjs-2-async/</a></li>
+<li><a href="https://www.ithome.com.tw/news/174034">https://www.ithome.com.tw/news/174034</a></li>
+<li><a href="https://www.levelaccess.com/blog/eaa-compliance-in-2026-how-enforcement-has-evolved-and-what-to-expect-next/">https://www.levelaccess.com/blog/eaa-compliance-in-2026-how-enforcement-has-evolved-and-what-to-expect-next/</a></li>
+<li><a href="https://www.rapid7.com/db/vulnerabilities/cve-2026-119790/">https://www.rapid7.com/db/vulnerabilities/cve-2026-119790/</a></li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9842">https://www.rfc-editor.org/rfc/rfc9842</a></li>
+<li><a href="https://www.searchenginejournal.com/the-accessibility-tree-is-how-ai-agents-read-your-site-its-breaking/578171/">https://www.searchenginejournal.com/the-accessibility-tree-is-how-ai-agents-read-your-site-its-breaking/578171/</a></li>
+<li><a href="https://www.thoughtworks.com/en-th/radar/platforms/ag-ui-protocol">https://www.thoughtworks.com/en-th/radar/platforms/ag-ui-protocol</a></li>
+</ul></details>
+</section>
+</main>
+<footer><a href="../index.html">← Aiv home</a><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>
