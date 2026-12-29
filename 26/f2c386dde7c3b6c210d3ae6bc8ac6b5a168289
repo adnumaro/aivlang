@@ -1,0 +1,29 @@
+tools/cli/src/equations/html.rs
+  s_1efe148ed4d180::t_5e6793019b09d8 866-868,975-979
+tools/cli/src/judge/tests.rs
+  s_1efe148ed4d180::t_5e6793019b09d8 365-368
+tools/cli/src/equations/html/refused.rs
+  s_1efe148ed4d180::t_5e6793019b09d8 973-975
+tools/cli/tests/html.rs
+  s_1efe148ed4d180::t_5e6793019b09d8 137
+tools/cli/tests/acts.rs
+  s_1efe148ed4d180::t_5e6793019b09d8 849-852
+packages/core/html.gleam
+  s_1efe148ed4d180::t_5e6793019b09d8 3174,3287,3606-3607
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "26f2c386dde7c3b6c210d3ae6bc8ac6b5a168289",
+  "prompts": {},
+  "sessions": {
+    "s_1efe148ed4d180": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c733ff32-02cd-4ec7-ad12-05370bd3f0fe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
