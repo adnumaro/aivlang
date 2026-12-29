@@ -117,7 +117,7 @@ fn a_deployment_says_what_is_wrong_and_stops_for_a_field_of_others() {
     let app = App::empty("desk");
     leaks::unloaded(app.project());
     let path = format!("{}:{}", leaks::giving(app.project()).display(), std::env::var("PATH").unwrap());
-    let given = "learn notes of a task, which only its owner may read: the service gives it to the page One.";
+    let given = "learn notes, which only its owner may read: the service gives it to the page One.";
     let (ok, out, err) = app.told(app.kit("deploy").env("PATH", path), None);
     assert!(!ok && out.is_empty() && err.contains("Y042 · ") && err.contains(given), "{out}{err}");
     app.refused(&mut app.kit("audit"), "P404", "");

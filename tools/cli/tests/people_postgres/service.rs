@@ -61,9 +61,11 @@ impl App {
     pub(super) fn empty(example: &str) -> Self {
         let (space, root) = (Space::empty(), tempdir().unwrap());
         projects::place(example, root.path());
-        let (role, key) = (format!("aiv_{example}"), format!("AIV_{}_KEY", example.to_uppercase()));
+        // The desk has the login and the key of the tasks.
+        let name = if example == "desk" { "tasks" } else { example };
+        let (role, key) = (format!("aiv_{name}"), format!("AIV_{}_KEY", name.to_uppercase()));
         projects::edit(root.path(), "aiv.toml", &role, &space.role());
-        if example != "tasks" {
+        if name != "tasks" {
             projects::edit(root.path(), "aiv.toml", &key, "AIV_TASKS_KEY");
         }
         Self {
