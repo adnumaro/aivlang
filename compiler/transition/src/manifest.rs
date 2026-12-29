@@ -51,7 +51,7 @@ pub struct Postgres {
     pub rebalance: bool,
     /// How many days the last backup lives, as the operator says. Without it nobody knows when the last
     /// copy of somebody who is erased is gone.
-    pub backup_days: Option<u32>,
+    pub backup_days: Option<u16>,
 }
 
 /// What the form of the people says.

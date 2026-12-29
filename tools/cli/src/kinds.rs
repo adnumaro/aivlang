@@ -108,7 +108,7 @@ pub(crate) struct Rows {
     /// What an erasure takes and leaves, in words that an operator signs.
     pub(crate) leaves: Vec<String>,
     /// For how many days it can be undone, and how many the last backup lives, if somebody has said it.
-    pub(crate) days: (u32, Option<u32>),
+    pub(crate) days: (u32, Option<u16>),
     pub(crate) report: Value,
     pub(crate) spec: Value,
     #[cfg(feature = "server")]
@@ -217,7 +217,7 @@ pub(crate) fn check(
     app: &Checked,
     forms: &BTreeMap<String, KindForms>,
     paged: bool,
-    days: (u32, Option<u32>),
+    days: (u32, Option<u16>),
 ) -> Result<(Vec<Kind>, Rows), Diagnostic> {
     if app.mode != Entry::Transaction || !paged && app.effects.values().any(|row| !row.is_empty()) {
         return Err(Diagnostic::project(
@@ -894,7 +894,7 @@ fn spelled(app: &Checked, path: &str, ty: &Ty, lines: &mut BTreeSet<String>) {
 }
 
 /// What the kinds have together, for the operator, a client and the host.
-fn rows(app: &Checked, kinds: &[Kind], leaves: Vec<String>, days: (u32, Option<u32>)) -> Result<Rows, Diagnostic> {
+fn rows(app: &Checked, kinds: &[Kind], leaves: Vec<String>, days: (u32, Option<u16>)) -> Result<Rows, Diagnostic> {
     let mut bases = BTreeSet::new();
     for web in kinds.iter().filter_map(|kind| kind.served.as_ref()) {
         bases.insert(web.base.clone());
