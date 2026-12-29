@@ -591,7 +591,7 @@ pub(super) fn compared(app: &Checked, program: &Path, db: &mut Client, plan: &Pl
 #[cfg(test)]
 mod tests {
     use super::List;
-    use std::fs;
+    use std::{fs, path::Path};
 
     const ANA: &str = "02000102030405060708090a0b0c0d0e0f";
     const BOB: &str = "03000102030405060708090a0b0c0d0e0f";
@@ -600,6 +600,17 @@ mod tests {
         let why = list.err().expect("a refusal");
         assert_eq!(why.code, "P467");
         why.message.to_string()
+    }
+
+    /// Another test can start a program at this moment, and that one has the lock too until it runs.
+    fn free(path: &Path, writes: bool) -> super::Result<List<'_>> {
+        for _ in 0..500 {
+            match List::hold(path, writes) {
+                Err(why) if why.message.to_string().contains(" is in use.") => std::thread::sleep(std::time::Duration::from_millis(2)),
+                list => return list,
+            }
+        }
+        List::hold(path, writes)
     }
 
     /// A command can stop at any byte of the list. The next one that writes finds whole lines only, and adds
@@ -618,7 +629,7 @@ mod tests {
                 0 | 45 => assert_eq!(List::read(&path).ok().unwrap().lines.len(), had, "{cut}"),
                 _ => assert!(why(List::read(&path)).contains(&format!("ends in the middle of line {}", had + 1)), "{cut}"),
             }
-            let mut list = List::hold(&path, true).ok().unwrap();
+            let mut list = free(&path, true).ok().unwrap();
             assert_eq!(list.lines.len(), had, "{cut}");
             let all = [(ANA.to_owned(), "2027-01-04".to_owned()), (BOB.to_owned(), "2027-01-05".to_owned())];
             list.add(&all).ok().unwrap();
@@ -635,7 +646,7 @@ mod tests {
         // Another file keeps every byte, above all one with a root key, with its line feed or without.
         for other in [format!("shop {}", "5a".repeat(32)), format!("shop {}\n", "5a".repeat(32)), "0".into(), line(ANA, "2027-01-04") + "shop"] {
             fs::write(&path, &other).unwrap();
-            let held = List::hold(&path, true).map(|mut list| list.add(&[]));
+            let held = free(&path, true).map(|mut list| list.add(&[]));
             assert_eq!((held.is_ok(), fs::read_to_string(&path).unwrap()), (other == "0", if other == "0" { String::new() } else { other }));
         }
         // A day that has not come yet is one on which nobody was erased.
@@ -657,7 +668,7 @@ mod tests {
         }
         assert_eq!(List::read(&path).ok().unwrap().lines.len(), 0);
         drop(list);
-        assert!(List::hold(&path, false).is_ok());
+        assert!(free(&path, false).is_ok());
         // A folder of the network can have no lock, and neither has a pipe on macOS.
         #[cfg(target_os = "macos")]
         {
