@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en" id="top">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pages as values · Aiv Research</title>
+<meta name="description" content="Research report of 26 December 2026 on how the user interface of a language written by AI models should work: a proposal, two audits, four prototypes and the design that follows.">
+<style>
+:root{color-scheme:light;--ink:#132f35;--muted:#465e61;--sea:#006756;--line:#cbd9d5;--paper:#fcfbf7;--mint:#e2f1e9;--rust:#894016;--honey:#fcebd4;--serif:Georgia,"Times New Roman",serif;--mono:ui-monospace,Menlo,monospace}
+@counter-style brackets{system:extends decimal;prefix:"[";suffix:"] "}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:1rem/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,h4,p,figure{margin:0}
+a{color:var(--sea);text-underline-offset:.2em;font-weight:600}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid #2557be;outline-offset:4px}
+/* top bar and footer */
+.skip{position:absolute;inset:1rem auto auto 1rem;translate:0 -200%;background:white;padding:.75rem;z-index:5}
+.skip:focus{translate:none}
+.bar,footer{width:min(70rem,100% - 3rem);margin-inline:auto;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.bar{padding:1.05rem 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.bar a{text-decoration:none;min-height:2.5rem;display:inline-flex;align-items:center}
+.bar a:hover{text-decoration:underline}
+.bar div{display:flex;align-items:center;flex-wrap:wrap;gap:.15rem 1.4rem}
+.bar .brand{font:italic bold 43px/1 var(--serif);color:#006554;letter-spacing:-.075em}
+.bar .brand:hover{text-decoration:none}
+.bar .brand+a{color:#35534b;padding-left:1.35rem;border-left:1px solid var(--line);font-size:15px;font-weight:560}
+footer{padding:1.7rem 0 3rem;color:var(--muted);font-size:.92rem}
+/* title block */
+main{width:min(62rem,100% - 3rem);margin-inline:auto}
+.title{padding:clamp(2rem,4vw,3.6rem) 0 1.8rem;border-bottom:1px solid var(--line)}
+.kind{font-size:.76rem;letter-spacing:.13em;font-weight:750;text-transform:uppercase;color:var(--sea)}
+h1,h2{font-family:var(--serif);font-weight:400;letter-spacing:-.048em;line-height:1.08;text-wrap:balance}
+h1{font-size:clamp(2.8rem,6.1vw,4.85rem);margin:.75rem 0 1.2rem}
+.summary{font-size:clamp(1.12rem,2vw,1.3rem);line-height:1.48;max-width:52ch}
+/* contents */
+.contents{padding:1.5rem 0;border-bottom:1px solid var(--line)}
+.contents ol{list-style:none;margin:0;padding:0;columns:2;column-gap:3rem;font-size:.95rem}
+.contents li{margin:0;padding:.2rem 0}
+.contents a{text-decoration:none}
+.contents a:hover{text-decoration:underline}
+/* sections and text */
+section{padding:clamp(2.2rem,5vw,4.2rem) 0;border-bottom:1px solid var(--line)}
+h2{font-size:clamp(1.8rem,3.4vw,2.6rem);margin-bottom:1.1rem}
+h3{font-size:1.2rem;line-height:1.4;margin:2rem 0 .55rem}
+h4{font-size:1.06rem;line-height:1.4;margin:1.9rem 0 .5rem;max-width:70ch}
+.group{font-family:var(--serif);font-weight:400;font-size:1.55rem;letter-spacing:-.02em;border-top:1px solid var(--line);padding-top:1.5rem;margin-top:2.6rem}
+:is(h2,h3)+:is(h3,h4,.group){margin-top:1rem}
+:is(h2,h3,h4,.scroll,figure,section){scroll-margin-top:1rem}
+p{max-width:76ch;text-wrap:pretty}
+p+p,:is(ul,ol,pre,.scroll,figure,.note)+p{margin-top:.95rem}
+ul,ol{max-width:76ch;padding-left:1.4rem;margin:.9rem 0}
+li+li{margin-top:.45rem}
+.questions{list-style:none;padding-left:0}
+.found{color:var(--muted);font-size:.92rem;border-left:3px solid #74ae99;padding-left:.9rem}
+.found strong{color:var(--ink)}
+.note{background:var(--honey);color:#663614;border-radius:.7rem;padding:1rem 1.2rem;margin:1.3rem 0;max-width:76ch}
+/* code */
+code{font:.88em/1.55 var(--mono);overflow-wrap:anywhere}
+pre{font:.85rem/1.55 var(--mono);background:white;border:1px solid var(--line);border-radius:.7rem;padding:.95rem 1.1rem;margin:1.15rem 0;overflow-x:auto}
+pre code{font:inherit;overflow-wrap:normal}
+/* tables */
+.scroll{margin:1.15rem 0;overflow-x:auto;border:1px solid var(--line);border-radius:.7rem;background:white}
+table{width:100%;border-spacing:0;font-size:.93rem;text-align:left}
+caption{text-align:left;padding:.95rem 1.1rem;font-weight:670;position:sticky;left:0;max-width:calc(100vw - 3.2rem)}
+th,td{padding:.68rem .88rem;border-top:1px solid #e0e8e4;vertical-align:top}
+thead th{background:#eaf0ee;color:#27474a;font-weight:670;font-size:.84rem;vertical-align:bottom}
+tbody th{font-weight:620;min-width:9.5rem}
+.scroll tbody tr:nth-child(even){background:#f8faf8}
+.scroll tbody tr.pick{background:var(--mint)}
+.wide{min-width:52rem}
+.numbers :is(td,thead th:not(:first-child)){text-align:right;white-space:nowrap}
+.terms{max-width:62rem;margin:1.15rem 0;font-size:1rem}
+.terms :is(th,td){padding:.7rem 0;border-top:0;border-bottom:1px solid var(--line)}
+.terms tr:first-child>*{border-top:1px solid var(--line)}
+.terms th{width:13rem;min-width:0;padding-right:1.5rem;font-weight:700}
+/* figures */
+figure{margin:1.6rem 0;overflow-x:auto}
+figure svg{display:block;width:100%;min-width:44rem;height:auto}
+figcaption{color:var(--muted);font-size:.92rem;margin-top:.6rem}
+/* references */
+.cite{font-size:.82em;font-weight:500;text-decoration:none;white-space:nowrap}
+.cite:hover{text-decoration:underline}
+.references{font-size:.92rem;overflow-wrap:anywhere}
+.references ol{list-style:brackets;padding-left:2.4rem}
+.references a{font-weight:450}
+.references h3{font-size:1.02rem}
+:is(.references li,h4,.scroll,figure):target{background:var(--honey)}
+@media(max-width:40rem){
+ .bar,footer,main{width:calc(100% - 2rem)}
+ .bar .brand{font-size:37px}
+ .contents ol{columns:1}
+ th,td{padding:.55rem .65rem}
+ .terms th{width:7.5rem;padding-right:.9rem}
+}
+@media print{
+ .bar,footer,.skip,.contents{display:none}
+ main{width:100%}
+ .scroll,figure{overflow:visible}
+ .wide,figure svg{min-width:0}
+ .scroll :is(th,td){font-size:8pt;padding:4pt}
+ tr,h2,h3,h4,.note{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the report</a>
+<nav class="bar" aria-label="Site and report">
+<div><a class="brand" href="../index.html" aria-label="Aiv home">Aiv</a><a href="../index.html#research">Research archive</a></div>
+<div><a href="#abstract">Abstract</a><a href="#findings">Findings</a><a href="#design">Design</a><a href="#validity">Validity</a><a href="#references">References</a></div>
+</nav>
+<main id="main">
+<header class="title">
+<p class="kind">Research report · Research done on <time datetime="2026-12-26">26 December 2026</time></p>
+<h1>Pages as values</h1>
+<p class="summary">How the user interface of a language should work when AI models write all the code. The investigators were AI models, the measurements come from small prototypes, and no outside expert has reviewed the work.</p>
+</header>
+<section id="abstract" aria-labelledby="abstract-t">
+<h2 id="abstract-t">Abstract</h2>
+<p>In most projects a person finds the faults of a user interface, by reading its code or by looking at the screen: a state that nobody drew, a button that does nothing, a field shown to the wrong reader. A language whose code nobody reviews has to find them in another way, and it has to do so at a low cost for the model that writes the page. One AI agent proposed a design from a catalogue of 132 existing systems, two other models audited that proposal separately, and a fourth investigator studied where web interfaces are going and built four prototypes. The audits reversed the order of the proposal: views written as ordinary typed values compiled without any change to the compiler, gave the guarantees that the proposal expected from a new markup syntax, and used no more tokens than that markup in the two samples counted. The prototypes visited all 226 states of a small booking page in 1.27 seconds, and sent a change to a 92,745-byte page in 36 bytes. The research recommends pages as pure functions that return a typed tree, a separate contract for what each page may read and do, and forms, links and rendering that the tools derive.</p>
+</section>
+<nav class="contents" aria-label="Contents"><ol>
+<li><a href="#introduction">1. Introduction</a></li>
+<li><a href="#background">2. Background and prior art</a></li>
+<li><a href="#questions">3. Research questions</a></li>
+<li><a href="#method">4. Method</a></li>
+<li><a href="#findings">5. Findings</a></li>
+<li><a href="#design">6. The design that follows</a></li>
+<li><a href="#validity">7. Threats to validity</a></li>
+<li><a href="#open">8. Open questions</a></li>
+<li><a href="#references">References</a></li>
+<li><a href="#appendix">Appendix</a></li>
+</ol></nav>
+
+<section id="introduction" aria-labelledby="introduction-t">
+<h2 id="introduction-t">1. Introduction</h2>
+<p>Aiv is an experimental programming language on Erlang/OTP in which AI agents write all the code and nobody reviews it. A person says what the software should do and approves what it may do, and the compiler and the tools of Aiv check what they can before it runs.</p>
+<p>A web page looks simple to a compiler. It is a function from data to a document. The difficulty is in everything that the type of that function does not say. A page also decides who sees which field, which operations it offers, what happens while an answer is on its way, and what the reader sees when the answer never comes. In most stacks these decisions are spread over templates, route files, handlers, cache directives and browser code, and a person keeps them consistent.</p>
+<p>In Aiv no person does that. This changes what a good interface system is, in three ways.</p>
+<ul>
+<li><strong>The compiler has to see more.</strong> A mistake that compiles is likely to reach the reader.</li>
+<li><strong>Every notation has a cost.</strong> Models have seen a great deal of HTML and JSX and no Aiv. In an earlier trial of the project, an accepted Aiv delivery used about five times the input tokens of a TypeScript one, and between a quarter and a third of the input of an Aiv writer went into learning the language.</li>
+<li><strong>Freedom and permission have to be separate.</strong> A model may rewrite a page at any time. It must not gain access to data by doing so.</li>
+</ul>
+<p>An earlier interface system for Aiv, since removed, showed one way to fail. Its page was one record and one form with 1 to 16 text fields and a single action. Its vocabulary was a closed set of 12 kinds of node, and an unsupported node failed when the page was rendered and not when it was compiled. The Kit fixed five browser decisions by name and signature, so a different kind of application needed a change to the Kit. One example application needed 538 tokens of its own source and 7,040 tokens of browser adapters inside the Kit. The project now requires that an application owns its content, routes, forms and actions, and that a new application needs no change to the Kit.</p>
+<h3>What this report claims</h3>
+<ol>
+<li>A page can be an ordinary pure function that returns a typed tree. Aiv could already express this, with the guarantees that a new markup syntax was meant to bring. (<a href="#f1">Finding 1</a>, <a href="#f4">Finding 4</a>)</li>
+<li>In the token counts made, a new markup syntax was shorter than ordinary values only when it had its own loops and conditions. (<a href="#f2">Finding 2</a>)</li>
+<li>Deriving form controls from a type can save more source than any choice of notation. (<a href="#f7">Finding 7</a>)</li>
+<li>Rendering and escaping belong to the host and not to each application. (<a href="#f5">Finding 5</a>)</li>
+<li>When the actions of a page form a closed type, a tool can visit every state of a small page and find states without an exit. (<a href="#f14">Finding 14</a>)</li>
+<li>Sending the whole page again can cost very few bytes, at a price in server memory. (<a href="#f10">Finding 10</a>)</li>
+<li>The Aiv compiler already records the facts that are needed to derive how a page is rendered and cached. Whether the derived result is useful is not yet known. (<a href="#f13">Finding 13</a>)</li>
+</ol>
+<h3>Rules of the language that matter here</h3>
+<p>Three rules of Aiv limit the design. First, a function is not a value: it cannot be passed, stored or returned, apart from two exceptions inside the Kit. A list is therefore processed by a recursive function and not with a general <code>map</code>, and a slot, which is a place in a component that the caller fills, can only receive content that is already built. Second, each operation should have one short spelling, so a second way to write the same thing needs a strong reason. Third, the experimental JavaScript target accepted only pure modules of the project, without permissions and without the modules of the Kit.</p>
+<h3 id="terms">Terms</h3>
+<table class="terms" aria-label="Terms"><tbody>
+<tr><th scope="row">Kit</th><td>The command-line tool of Aiv. It compiles, checks, serves and tests a program, and answers the questions of the model that writes it.</td></tr>
+<tr><th scope="row">Contract</th><td>What a program declares about itself, apart from its source: what each module may use and do, who may read each field, and which outside services it calls. It can be approved without reading code.</td></tr>
+<tr><th scope="row">Form</th><td>In a contract, the fixed set of fields that the Kit writes and somebody fills in. On a page, the fields that a person fills in and sends. The text says which one it means where that is not clear.</td></tr>
+<tr><th scope="row">Act</th><td>A value that names something a person asks a service to do from a page, such as “assign this order”. It carries data and no code.</td></tr>
+<tr><th scope="row">Effect</th><td>Anything that a function does besides computing its result, such as printing, reading the clock or storing data. The compiler follows effects through every call.</td></tr>
+<tr><th scope="row">Page</th><td>What a person sees at one address. In Aiv it is a value of a type that lists every page of the program, and a function computes its content.</td></tr>
+<tr><th scope="row">Host</th><td>The server program that runs the pages of an application, turns them into HTML and sends them.</td></tr>
+<tr><th scope="row">Slot</th><td>A place in a component that the caller fills with content.</td></tr>
+<tr><th scope="row">Island</th><td>A region of a server-rendered page that runs its own code in the browser.</td></tr>
+</tbody></table>
+</section>
+
+<section id="background" aria-labelledby="background-t">
+<h2 id="background-t">2. Background and prior art</h2>
+<p>Four investigators, called A to D, worked on this research. A wrote the proposal, B and C audited it, and D studied where web interfaces are going. Section 4 describes them. The proposal of A catalogued 132 systems in 12 families, and the others added more. This section keeps the ones that shaped the result. The reference list says how each source was consulted.</p>
+<h3>Writing a view</h3>
+<div class="scroll" id="t1" tabindex="0" role="region" aria-label="Table 1"><table class="wide">
+<caption>Table 1. Four ways to write a view, and what the reports took from each</caption>
+<thead><tr><th scope="col">Approach</th><th scope="col">Systems</th><th scope="col">What they show</th><th scope="col">Limit for Aiv</th></tr></thead>
+<tbody>
+<tr><th scope="row">Markup compiled to functions</th><td>HEEx <a class="cite" href="#ref-1">[1]</a>, templ <a class="cite" href="#ref-2">[2]</a>, Qute <a class="cite" href="#ref-3">[3]</a>, HSX <a class="cite" href="#ref-4">[4]</a>, XHP <a class="cite" href="#ref-5">[5]</a>, Blade <a class="cite" href="#ref-6">[6]</a></td><td>A component can be a function with declared inputs. In templ it is an ordinary Go value. Qute fails the build on an invalid typed expression.</td><td>Checks are often partial. HEEx gives warnings about literals and missing attributes, and nothing at run time. Qute leaves undeclared expressions unchecked.</td></tr>
+<tr><th scope="row">Views as values</th><td>Elm <a class="cite" href="#ref-7">[7]</a>, Lustre <a class="cite" href="#ref-8">[8]</a>, Nakai <a class="cite" href="#ref-9">[9]</a>, Giraffe.ViewEngine <a class="cite" href="#ref-10">[10]</a>, TyXML <a class="cite" href="#ref-11">[11]</a></td><td>Elements are function calls that build a tree. TyXML puts the content rules of HTML into types, and offers a markup syntax that produces the same values.</td><td>Some operations in Lustre take functions as values, which Aiv does not have.</td></tr>
+<tr><th scope="row">HTML files with bindings</th><td>Thymeleaf <a class="cite" href="#ref-12">[12]</a>, Chameleon <a class="cite" href="#ref-13">[13]</a>, Enlive <a class="cite" href="#ref-14">[14]</a></td><td>The file opens in a browser with sample data, so a designer can edit it.</td><td>The sample can hide a broken binding. The main benefit is for people who edit HTML.</td></tr>
+<tr><th scope="row">Escaping by position</th><td>Go html/template <a class="cite" href="#ref-15">[15]</a>, Closure Templates <a class="cite" href="#ref-16">[16]</a>, Latte <a class="cite" href="#ref-17">[17]</a>, jte <a class="cite" href="#ref-18">[18]</a></td><td>The same text needs different treatment in a paragraph, an attribute and a URL. Closure Templates gives safe content its own type.</td><td>A text template has to work out the position by analysis. In a typed tree every value already has a position.</td></tr>
+</tbody></table></div>
+<h3>Forms</h3>
+<p>Two research languages connect a form to its receiver at compile time. In Links, a <em>formlet</em> combines several controls into one typed value, so three fields can produce one date <a class="cite" href="#ref-21">[21]</a>. In Ur/Web, the inputs of a form name the fields of the record that the receiving function expects <a class="cite" href="#ref-22">[22]</a>. PowerForms generates the check in the browser and the check on the server from one description <a class="cite" href="#ref-23">[23]</a>. A recent release of Blazor derives browser validation from annotations <a class="cite" href="#ref-24">[24]</a>. A typed form does not identify the sender, so the server still has to check permission for each request <a class="cite" href="#ref-25">[25]</a>.</p>
+<h3>Changing a page after it has loaded</h3>
+<p>Turbo Frames <a class="cite" href="#ref-26">[26]</a> and htmx <a class="cite" href="#ref-27">[27]</a> replace one region of a page with HTML from the server. Phoenix LiveView keeps a process per open page and sends the parts that changed <a class="cite" href="#ref-29">[29]</a>. Livewire rebuilds the state of a component from a snapshot in each request <a class="cite" href="#ref-30">[30]</a>. Several of these projects now compare a complete new page with the one on screen and change only the differences, a technique called <em>morphing</em>. B and C read this in the documentation of Turbo 8 and Datastar <a class="cite" href="#ref-31">[31]</a>, and htmx 4 has it in its core <a class="cite" href="#ref-28">[28]</a>.</p>
+<p>For interaction inside the browser, Astro renders static HTML and activates only marked regions <a class="cite" href="#ref-32">[32]</a>. Qwik stores enough state in the page to continue without running it again <a class="cite" href="#ref-33">[33]</a>. The platform itself covers part of the need: <code>dialog</code>, <code>popover</code> and <code>details</code>, and buttons that name a command and its target <a class="cite" href="#ref-34">[34]</a>. Chrome can also fill named holes in a document that is still loading <a class="cite" href="#ref-35">[35]</a>.</p>
+<h3>Where web interfaces are going</h3>
+<p>D surveyed changes of the last year. Four of its observations matter here.</p>
+<ul>
+<li><strong>Event handlers are becoming named data.</strong> A2UI <a class="cite" href="#ref-36">[36]</a>, Remote Compose <a class="cite" href="#ref-37">[37]</a>, WebMCP <a class="cite" href="#ref-38">[38]</a> and the command buttons of HTML describe an action by name and do not pass a function.</li>
+<li><strong>Manual cache rules cause faults.</strong> Next.js asks the programmer to mark what may be cached <a class="cite" href="#ref-39">[39]</a>, and a vulnerability in it let cached data cross between parameters <a class="cite" href="#ref-40">[40]</a>. Convex records what each query read and repeats it when a write touches the same data <a class="cite" href="#ref-41">[41]</a>.</li>
+<li><strong>Many readers are programs.</strong> In one week of mid-2026, 57.2% of the HTML requests seen by Cloudflare were automatic. In the same article, 95.9% of home pages had detectable accessibility faults <a class="cite" href="#ref-42">[42]</a>.</li>
+<li><strong>Testing can explore.</strong> Bombadil walks through a web application and checks properties over time <a class="cite" href="#ref-43">[43]</a>.</li>
+</ul>
+<p>D turned these into 15 predictions for the end of 2031, with a confidence for each. It gave 80% to server-rendered HTML as the starting point of a page, 75% to handlers as named data, 75% to the accessibility tree as the public interface of a page, and 55% to render modes that the programmer no longer chooses. These percentages are the judgment of one model.</p>
+</section>
+
+<section id="questions" aria-labelledby="questions-t">
+<h2 id="questions-t">3. Research questions</h2>
+<ol class="questions">
+<li id="rq1"><strong>RQ1.</strong> Should a view be written in a new markup syntax, as ordinary values of the language, or as an HTML file with bindings?</li>
+<li id="rq2"><strong>RQ2.</strong> What can the compiler guarantee about a page, and which of those guarantees need new syntax?</li>
+<li id="rq3"><strong>RQ3.</strong> Where should forms, links and the permissions of a page come from?</li>
+<li id="rq4"><strong>RQ4.</strong> How should a page change after it has loaded, on the server side and inside the browser?</li>
+<li id="rq5"><strong>RQ5.</strong> What can the rules of Aiv decide that other systems leave to the programmer?</li>
+<li id="rq6"><strong>RQ6.</strong> How can a page be tested when nobody reads its code?</li>
+<li id="rq7"><strong>RQ7.</strong> What test would show that the chosen design is wrong?</li>
+</ol>
+</section>
+
+<section id="method" aria-labelledby="method-t">
+<h2 id="method-t">4. Method</h2>
+<p>The research took place on one day, in four steps: a proposal, two audits, an innovation study and a comparison. All the investigators were AI models that worked as coding agents on the repository of Aiv, with access to the web. B, C and D also ran its compiled tools.</p>
+<div class="scroll" id="t2" tabindex="0" role="region" aria-label="Table 2"><table class="wide">
+<caption>Table 2. The investigators. The tasks are restated as questions from the reports, because the original instructions are not part of the material.</caption>
+<thead><tr><th scope="col">Investigator</th><th scope="col">Model and settings</th><th scope="col">Task</th><th scope="col">What it built or measured</th></tr></thead>
+<tbody>
+<tr><th scope="row">A, the proposal</th><td>Codex, a coding agent. Model and settings not recorded.</td><td>Which existing approaches to views, forms and interaction suit Aiv, and in which order should they be tried?</td><td>A catalogue of 132 systems with 160 links, each rated for its fit. Five directions, one card sketched in three notations, and a test plan. It states that its ratings are design judgments and that it measured nothing.</td></tr>
+<tr><th scope="row">B, the first audit</th><td>Fable 5.2. Effort setting not recorded.</td><td>What design follows from the rules of the language, before reading the proposal? Are the statements of the proposal about Aiv and about other systems correct? Does its order follow from its evidence?</td><td>A view library in Aiv, the same view compiled to JavaScript, a run of the proposal’s second sketch, and timings of a renderer written in Aiv.</td></tr>
+<tr><th scope="row">C, the second audit</th><td>Opus 5.6. Effort setting not recorded.</td><td>The same questions as B.</td><td>A view library with typed list items and typed messages, token counts of six notations and three forms, render and check timings, and a status check of 164 external links.</td></tr>
+<tr><th scope="row">D, the innovation study</th><td>Model and settings not recorded.</td><td>Where is web interface development going by the end of 2031, and which ideas suit a language with the properties of Aiv?</td><td>A survey, 15 predictions, 59 ideas with a cheapest test and a rejection rule for almost all of them, and four prototypes.</td></tr>
+</tbody></table></div>
+<h3>Independence</h3>
+<p>Each audit had two phases. In the first, B and C each wrote their own position, with experiments, before they opened the proposal. In the second they checked the proposal and recorded what had changed their mind. B and C worked separately and did not see each other’s reports. D is less independent of the proposal. It does not cite it, but it refers to the same three notations and to similar test products. It cites neither audit.</p>
+<h3>Evidence</h3>
+<p>The investigators marked their statements as verified by a file, a command or an experiment, as read online that day, or as inference. D also separated pages that it had opened from search results and from memory. It read the pages that it opened through a model that summarises them. This report keeps these differences where they matter.</p>
+<h3>Comparison and evaluation</h3>
+<p>A coordinating AI model compared the reports, topic by topic, and wrote a combined design. Its model and settings are not recorded. It repeated two checks: that the proposal’s second sketch compiles, and that the Kit prints the effects and readable fields of each function. It could not repeat the token counts. The two audits and the innovation study used about 870,000 tokens in total.</p>
+<p>A person read the comparison and accepted its direction; no person checked a measurement.</p>
+<h3>Accuracy of the proposal</h3>
+<p>The proposal was reliable on facts. The audits disagreed with its conclusions and not with most of its statements.</p>
+<div class="scroll" id="t3" tabindex="0" role="region" aria-label="Table 3"><table class="numbers">
+<caption>Table 3. Statements of the proposal about Aiv, as checked by each audit. Each audit chose its own list of statements.</caption>
+<thead><tr><th scope="col">Investigator</th><th scope="col">Checked</th><th scope="col">Confirmed</th><th scope="col">Imprecise</th><th scope="col">False</th><th scope="col">Not verifiable</th></tr></thead>
+<tbody>
+<tr><th scope="row">B</th><td>25</td><td>21</td><td>3</td><td>0</td><td>1</td></tr>
+<tr><th scope="row">C</th><td>20</td><td>15</td><td>4</td><td>1</td><td>0</td></tr>
+</tbody></table></div>
+<p>The statement that C found false is one that B called imprecise: that none of the three sketches was valid Aiv. <a href="#f1">Finding 1</a> shows why it matters. Of 164 external links, 159 answered on the day of the audit.</p>
+</section>
+
+<section id="findings" aria-labelledby="findings-t">
+<h2 id="findings-t">5. Findings</h2>
+
+<h3 class="group">RQ1. Notation</h3>
+<h4 id="f1">Finding 1. Views as values worked in the language as it was</h4>
+<p>The proposal sketched one card in three notations and preferred the first, compiled markup. It said that none of them was available in Aiv.</p>
+<p>The first sketch is compiled markup, which needs new syntax:</p>
+<pre><code>card item Item foot Fragment =
+  &lt;article&gt;
+    &lt;h2&gt;&lt;a href={item.link}&gt;{item.title}&lt;/a&gt;&lt;/h2&gt;
+    &lt;footer&gt;{foot}&lt;/footer&gt;
+  &lt;/article&gt;</code></pre>
+<p>The second sketch builds values and is ordinary Aiv:</p>
+<pre><code>card item Item foot Fragment =
+  heading = h2([link(item.link, [text(item.title)])])
+  article([heading, footer([foot])])</code></pre>
+<p>B and C ran the second sketch. C compiled its three lines unchanged, with eight more lines of library. B, before reading the proposal, had written a library of 19 lines that builds and escapes a page with a list. Both compiled a view to JavaScript from the same source. C also measured that a check of 2,016 view functions took 0.28 seconds.</p>
+<p class="found"><strong>Found by</strong> B and C. <strong>Disagreement:</strong> A stated that none of its three sketches was valid Aiv. <strong>Evaluation:</strong> the comparison compiled the second sketch again.</p>
+
+<h4 id="f2">Finding 2. Markup was shorter only with its own loops and conditions</h4>
+<div class="scroll" id="t4" tabindex="0" role="region" aria-label="Table 4"><table class="numbers">
+<caption>Table 4. Source tokens of the same view in different notations (o200k_base tokenizer). The screen has a title, an empty notice and a list with a link and a status.</caption>
+<thead><tr><th scope="col">Notation</th><th scope="col">Card</th><th scope="col">Screen with a list</th></tr></thead>
+<tbody>
+<tr><th scope="row">Values with a library</th><td>32</td><td>148</td></tr>
+<tr><th scope="row">Values, if plain text needed no wrapper</th><td>–</td><td>135</td></tr>
+<tr><th scope="row">Markup in the style of the proposal</th><td>41</td><td>160</td></tr>
+<tr><th scope="row">Markup with the placeholder rule that Aiv strings already have</th><td>–</td><td>180</td></tr>
+<tr><th scope="row">Markup with loops and conditions inside</th><td>–</td><td>122</td></tr>
+<tr><th scope="row">HTML file with a derived type, plus the Aiv that fills it</th><td>–</td><td>160</td></tr>
+</tbody></table></div>
+<p>Only markup with its own control flow was shorter than values. The proposal itself rejects that form, because the language would then have two ways to repeat and two ways to choose.</p>
+<p>The card needs a caution. Its 32 tokens use short names such as <code>h2</code>, which work only when the library and the card are in one module. B counted characters for the same card: 122 in markup, 118 in values, and about 143 in values with the module names that a separate library needs. The figure of 148 for the screen does include module names. The evidence therefore says that markup without control flow brings no clear saving. It does not say that values are always shorter.</p>
+<p class="found"><strong>Found by</strong> C. <strong>Evaluation:</strong> the comparison could not repeat the token counts.</p>
+
+<h4 id="f3">Finding 3. The best argument for markup has not been measured</h4>
+<p>Models know HTML, and a closing tag names what it closes. Nested calls end in a row of brackets. A model might therefore make fewer mistakes with markup, even if the text is longer. C looked for a published comparison of the two in a little-known language and found none. D found a measurement of size only: over five samples, HTML used 1.61 times the tokens of Pug, and TSX 1.94 times <a class="cite" href="#ref-45">[45]</a>. It also found work which suggests that models write what they have seen most <a class="cite" href="#ref-46">[46]</a>.</p>
+<p>The investigators drew different conclusions from this gap.</p>
+<div class="scroll" id="t5" tabindex="0" role="region" aria-label="Table 5"><table class="wide">
+<caption>Table 5. The place of each direction in the four reports</caption>
+<thead><tr><th scope="col">Topic</th><th scope="col">A</th><th scope="col">B</th><th scope="col">C</th><th scope="col">D</th></tr></thead>
+<tbody>
+<tr><th scope="row">First direction</th><td>Compiled markup</td><td>Values</td><td>Values</td><td>A signed contract for each page</td></tr>
+<tr><th scope="row">New markup syntax</th><td>First</td><td>Second, after a paired measurement by hand</td><td>Fifth, after a trial with new writers</td><td>Accept HTML as input and store values</td></tr>
+<tr><th scope="row">HTML files with bindings</th><td>Third</td><td>Rejected</td><td>Only if a person who is not an engineer has to edit HTML</td><td>One of several routes to the same tree</td></tr>
+<tr><th scope="row">Forms</th><td>Fourth, typed</td><td>Third, plain HTML forms and a redirect</td><td>Second, derived from the type</td><td>Derived from the rule that accepts the data</td></tr>
+<tr><th scope="row">Updates</th><td>Named fragments</td><td>Whole page</td><td>Whole page</td><td>Whole page</td></tr>
+<tr><th scope="row">Local interaction</th><td>Islands</td><td>Platform first, then islands</td><td>Platform first, then islands</td><td>Lower local acts to the platform where they are equivalent</td></tr>
+</tbody></table></div>
+<p class="found"><strong>Found by</strong> A, B, C and D. <strong>Disagreement:</strong> on the order, as in <a href="#t5">Table 5</a>. <strong>Evaluation:</strong> values come first, and HTML as an accepted input is left for a later measurement.</p>
+
+<h3 class="group">RQ2. Guarantees</h3>
+<h4 id="f4">Finding 4. A typed tree already gives the guarantees expected from markup</h4>
+<div class="scroll" id="t6" tabindex="0" role="region" aria-label="Table 6"><table>
+<caption>Table 6. Guarantees, and how the compiler gave them for views written as values</caption>
+<thead><tr><th scope="col">Guarantee</th><th scope="col">What was observed</th><th scope="col">Found by</th></tr></thead>
+<tbody>
+<tr><th scope="row">Text cannot become markup</th><td>A <code>String</code> is not an <code>Html</code>. Another module that tried to build raw markup was rejected with “Only html builds Html”, followed by the calls to use.</td><td>B and C</td></tr>
+<tr><th scope="row">A link needs a checked destination</th><td>“Expected Url and found String”, at the argument.</td><td>B and C</td></tr>
+<tr><th scope="row">A list contains only list items</th><td>“Expected List(Item) and found List(Html)”.</td><td>C</td></tr>
+<tr><th scope="row">A view has no effects, also through helpers</th><td>The error names the whole chain of calls, from the page to the function that read the clock.</td><td>C</td></tr>
+<tr><th scope="row">An unknown element is an error</th><td>“Did you mean span?”</td><td>C</td></tr>
+<tr><th scope="row">A component has a signature</th><td>It is a function, so the Kit can already find and describe it.</td><td>B and C</td></tr>
+<tr><th scope="row">One source for server and browser</th><td>True only when the view library is part of the project. The JavaScript target refused modules of the Kit.</td><td>B and C</td></tr>
+</tbody></table></div>
+<p>The proposal expected long chains of errors in deep trees. C broke a view in five ways, one at a time, and got one diagnostic with a position each time. With three faults at once, the compiler showed one, grouped the second with it and did not show the third. The cost there is another round of repair and not a cascade. The trees were at most four levels deep.</p>
+<p>A typed tree does not guarantee everything. Two valid texts can still be swapped, a misspelled CSS class is still a valid string, and no type computes contrast or the order of headings.</p>
+<p class="found"><strong>Found by</strong> B and C, with programs that the compiler rejected. <strong>Disagreement:</strong> A expected these guarantees from markup.</p>
+
+<h4 id="f5">Finding 5. The host has to render and escape</h4>
+<p>B wrote a renderer in Aiv in the way that seemed natural, by joining strings. It was quadratic: about 3.8 seconds for 20,000 rows (1.15 MB), and 80,000 rows did not finish in 98 seconds. A version with an accumulator took 0.05 seconds for 20,000 rows and 1.8 seconds for 320,000 (18 MB). The type checker accepts both versions and cannot tell them apart. The machine was under load, so only the trend is reliable.</p>
+<p>C wrote an escaping function that compiled, passed the checks and let through a tag, because one branch returned the rest of the text without escaping it. In a language whose code nobody reviews, that is a security hole which nobody would see.</p>
+<p>A tree avoids both, because the host does the work once for all applications. C measured the price of the tree against a template compiled by hand, both in Erlang.</p>
+<div class="scroll" id="t7" tabindex="0" role="region" aria-label="Table 7"><table class="numbers">
+<caption>Table 7. Time to produce a page (one run on one computer, while other agents were working)</caption>
+<thead><tr><th scope="col">Rows</th><th scope="col">Build and render a tree</th><th scope="col">Compiled template</th></tr></thead>
+<tbody>
+<tr><th scope="row">20</th><td>34 µs</td><td>14 µs</td></tr>
+<tr><th scope="row">200</th><td>282 µs</td><td>98 µs</td></tr>
+<tr><th scope="row">2,000 (238 kB)</th><td>2.4 ms</td><td>1.1 ms</td></tr>
+</tbody></table></div>
+<p>The tree costs two to three times as much, and the absolute cost is small. It has another use: the host can fill in values that depend on the request, such as a token against forged requests, at the end. Aiv has no implicit context, so a template would need them passed through every function.</p>
+<p class="found"><strong>Found by</strong> B and C, through two different failures. <strong>Evaluation:</strong> the design gives both tasks to the host.</p>
+
+<h3 class="group">RQ3. Forms and permissions</h3>
+<h4 id="f6">Finding 6. What a page may read and do belongs in a contract</h4>
+<p>The route of a page, who may open it, which fields it reads and which operations it offers are questions of permission. They are also the only part that a person who does not read code can approve. B and D put them in a contract of their own, outside the source. The compiler then checks that the view stays inside it. D ranked this first of its 59 ideas, because the others need to know what is allowed. It rejects the idea if the contract ends up repeating the view field by field.</p>
+<p class="found"><strong>Found by</strong> B and D. <strong>Disagreement:</strong> none, but the proposal of A does not mention contracts. <strong>Evaluation:</strong> adopted.</p>
+
+<h4 id="f7">Finding 7. Deriving controls can save more than any notation</h4>
+<p>A form with three fields took 131 tokens in HTML, 122 as values, and 36 when each control came from the type of the data. The choice of notation moved the size of a view by 10 to 25%. Derivation divided the size of the form by 3.6. The derived notation did not exist, so its 36 tokens are a sketch and not a program. Derivation also prevents a kind of error: when a field is renamed, every use of the old name should fail to compile. Aiv already generates typed modules for its stores in this way.</p>
+<p>The proposal placed forms fourth and did not say where the controls come from. The comparison kept the ideas of both audits, because they concern different layers: a plain HTML form and a redirect carry the data, and the type supplies the controls.</p>
+<p class="found"><strong>Found by</strong> C, on one form. <strong>Disagreement:</strong> on the order, as in <a href="#t5">Table 5</a>. <strong>Evaluation:</strong> the transport of B and the derived controls of C were both kept.</p>
+
+<h4 id="f8">Finding 8. The decoder must separate three cases</h4>
+<p>A checkbox without a mark may send nothing at all <a class="cite" href="#ref-19">[19]</a>, and <code>disabled="false"</code> still disables a control <a class="cite" href="#ref-20">[20]</a>. Code that reads a form must therefore distinguish an absent value, an invalid value and a request that breaks the contract. Boolean attributes need a type of their own. A hidden button is also only a presentation, so the server checks permission again for each operation. Neither B nor C had the three cases in its first position. Both said that the proposal changed their mind.</p>
+<p class="found"><strong>Found by</strong> A. B and C adopted it. <strong>Evaluation:</strong> adopted.</p>
+
+<h3 class="group">RQ4. Change after loading</h3>
+<h4 id="f9">Finding 9. The whole page is a better unit than a fragment</h4>
+<p>The proposal updates named regions. The other three send the whole page and let a small fixed script change only what differs. A view is a pure function of its data, so asking for the page again gives a correct result. The writer names no regions, and a fragment cannot drift away from the page that contains it. The known weak points come from the systems that already do this: focus, text in progress and the state of controls that the server does not know. One idea of the proposal survives here. An answer that arrives late must be discarded.</p>
+<p class="found"><strong>Found by</strong> B, C and D, by reasoning and from documentation, with no test in a browser. <strong>Disagreement:</strong> A prefers named fragments. <strong>Evaluation:</strong> the whole page was adopted.</p>
+
+<h4 id="f10">Finding 10. The compressor can find the difference</h4>
+<p>D generated a restaurant menu of 300 dishes, 92,745 bytes of HTML. It sent the page and then a changed version through one open compressed response. The compressor uses the earlier page as its dictionary.</p>
+<div class="scroll" id="t8" tabindex="0" role="region" aria-label="Table 8"><table class="numbers">
+<caption>Table 8. Bytes sent for a second version of the page</caption>
+<thead><tr><th scope="col">Change</th><th scope="col">New page alone, Brotli 5</th><th scope="col">Open response, Brotli 5</th><th scope="col">Open response, Zstandard of OTP 29</th></tr></thead>
+<tbody>
+<tr><th scope="row">One dish sold out</th><td>10,273</td><td>32</td><td>36</td></tr>
+<tr><th scope="row">Twenty dishes changed</th><td>10,283</td><td>240</td><td>367</td></tr>
+<tr><th scope="row">One dish added</th><td>10,307</td><td>74</td><td>106</td></tr>
+<tr><th scope="row">All 300 in a new order</th><td>9,802</td><td>1,004</td><td>7,528</td></tr>
+</tbody></table></div>
+<p>A fragment written by hand for the first change took 347 bytes, or 186 compressed. Gzip did not help (9,611 bytes), because its window is smaller than the page. The price is memory. Each open Zstandard context took about 400 kB, measured with 300 at once, so 10,000 open pages would need about 4 GB. The design takes the rule from this result, which is that the writer always produces the whole page. It does not take the open connection.</p>
+<p class="found"><strong>Found by</strong> D, in a prototype with synthetic data. <strong>Evaluation:</strong> the rule was adopted and the open connection was not.</p>
+
+<h4 id="f11">Finding 11. The platform should come before browser code</h4>
+<p>Menus, dialogs and folding sections exist in HTML, and a button can now open them without a script. The target of such a button can be a checked value in the same tree. Islands stay as the second step. They need a change in the JavaScript target, which refused modules of the Kit, and they have a limit that B met: a recursive function over 200,000 elements exhausted the stack in Node.js. C measured the size of a compiled example: 1.4 kB for the view, 2.1 kB for its library and 40.8 kB for the runtime, not minified.</p>
+<p>D went further and built a page that several people share, with scripts forbidden. The server keeps the HTML response open and fills named holes in it. Two tabs booked places at the same table. The second saw the change of the first and kept a half-written draft. The first attempt failed, because sending a form stopped the page from loading further, and a hidden frame solved that. It ran in one Chromium browser on one computer. It has a serious fault: if the connection dies, the page cannot know it. The comparison left it out of the base.</p>
+<p class="found"><strong>Found by</strong> B and C. D built the page without scripts. <strong>Disagreement:</strong> A starts with islands. <strong>Evaluation:</strong> the platform comes first, and the page without scripts stays out of the base.</p>
+
+<h3 class="group">RQ5. Derivation</h3>
+<h4 id="f12">Finding 12. A limit of the language matches the direction of the web</h4>
+<p>In most frameworks a button receives a function. In Aiv it cannot, so it has to name an act. D found the same shape in recent protocols for generated interfaces, remote surfaces and tools for agents (section 2), where an action has to cross a boundary that a function cannot cross. A page then contains only data. It can be stored, compared, sent and listed. A page that sends an act with an effect must also show each possible result: pending, rejected, and not known. The compiler can require a branch for each, as it already does for calls to external services.</p>
+<p class="found"><strong>Found by</strong> D, as an argument from its survey. <strong>Evaluation:</strong> the required branches were adopted.</p>
+
+<h4 id="f13">Finding 13. The facts for choosing a render mode already exist</h4>
+<p>The Kit could already print, for each function, its effects, which role may read each field and which fields each query reads. From these a tool could decide that a page without parameters and effects is a file, that a page which reads public data is a file that expires when the data changes, and that a page which depends on its reader is computed for each request and never stored as public. The programmer would write no cache directive. The same facts show which pages only read, so that a browser may safely load them in advance.</p>
+<p>D names the risk. One small personal item, such as a name in the header, could make almost every page private. Nobody classified real pages to test this.</p>
+<p class="found"><strong>Found by</strong> D. <strong>Evaluation:</strong> the comparison confirmed that the Kit prints these facts. Nobody built the derivation.</p>
+
+<h3 class="group">RQ6. Testing</h3>
+<h4 id="f14">Finding 14. A small page can be explored completely</h4>
+<p>D wrote a booking page in pure Aiv with two roles, six steps and 0 to 8 free places. A page is described by three functions: what it shows, which acts it offers, and which state follows each act. A search starts at the first states, performs every act that is offered, and repeats. In one version the page offered nothing after a lost answer.</p>
+<div class="scroll" id="t9" tabindex="0" role="region" aria-label="Table 9"><table class="numbers">
+<caption>Table 9. Complete exploration of two versions of a booking page</caption>
+<thead><tr><th scope="col">Version</th><th scope="col">States</th><th scope="col">Moves</th><th scope="col">Acts never offered</th><th scope="col">States without an exit</th></tr></thead>
+<tbody>
+<tr><th scope="row">With the planted fault</th><td>226</td><td>344</td><td>1 (<code>Again</code>)</td><td>36</td></tr>
+<tr><th scope="row">Corrected</th><td>226</td><td>416</td><td>0</td><td>0</td></tr>
+</tbody></table></div>
+<p>The run took 1.27 seconds, compilation included. The type checker accepted both versions, so the search found something that types did not. The search is exact because the acts are a closed type and the view has no effects. It is also quadratic as written, and real pages may have too many states. D therefore proposes a limit. Beyond it the answer is “not proven”, and never “correct”.</p>
+<p class="found"><strong>Found by</strong> D, which planted the fault and also wrote the search. <strong>Evaluation:</strong> first left for later, then added to the final design.</p>
+
+<h4 id="f15">Finding 15. The accessibility tree can be the test oracle</h4>
+<p>A test of a page needs a way to name what it checks. CSS classes and identifiers change with the design. Roles and accessible names are what a screen reader announces and what many software agents read. Because a view is a value, a tool can compute them without a browser. If a test cannot find a button by its name, a blind person cannot either. One published comparison of 12 web stacks judged its results against the accessibility tree <a class="cite" href="#ref-44">[44]</a>. No investigator compared a computed tree with the tree of a real browser, and that comparison decides whether the idea works.</p>
+<p class="found"><strong>Found by</strong> D. B and C propose tests on the tree of values. <strong>Evaluation:</strong> adopted, without a comparison with a browser.</p>
+
+<h3 class="group">RQ7. Refutation</h3>
+<h4 id="f16">Finding 16. The first test plan could not separate the options</h4>
+<p>The proposal planned three small products: a public programme, a booking form and a local colour mixer. An option fails if a new application needs a change to the Kit, wider permissions or a second spelling. B and C kept the first condition, which is the failure of the earlier interface system. Both also found that the plan would pass all three notations, because the products test the server and the permissions and not the writing. The plan had no threshold for cost, so a notation that cost twice as much would survive.</p>
+<p>The recommended test uses six kinds of page: a landing page, forms, a dashboard, a blog, a wiki and a static site. It counts source, reading, repairs and errors separately. B and C proposed thresholds, such as a saving of 25% in total cost before a markup syntax is accepted. These numbers are proposals and not results.</p>
+<p class="found"><strong>Found by</strong> B and C. <strong>Disagreement:</strong> with the plan of A. <strong>Evaluation:</strong> six kinds of page replace the three products, and the first condition of A stays.</p>
+</section>
+
+<section id="design" aria-labelledby="design-t">
+<h2 id="design-t">6. The design that follows</h2>
+<p>A page is a pure function that returns a typed tree of HTML. The tree contains the acts and the pages of the application itself. The example is a reduced form of a program that the comparison compiled.</p>
+<pre><code>Html(act) = Text(String) | Link(to Page, body List(Html(act))) | Button(on act, body List(Html(act)))
+Page = Menu | Booking(seats Int)
+Act = Book(Int) | Cancel
+
+view page Page = case page
+  Menu -&gt; Link(to: Booking(seats: 1), body: [Text("Book a table")])
+  Booking(seats) -&gt; Button(on: Book(seats), body: [Text("Confirm")])</code></pre>
+<p>A button can only name an act. A page in that position is a type error, which the comparison tested. A link is a value of the page type, so removing a page breaks every link to it at compile time. State that matters, such as the number of seats, travels in the address, because it is part of the page value.</p>
+<figure id="fig1">
+<svg viewBox="0 0 760 250" role="img" aria-labelledby="fig1-t fig1-d" xmlns="http://www.w3.org/2000/svg">
+<title id="fig1-t">One tree with three readers</title>
+<desc id="fig1-d">The page contract limits the view function. The view function returns a typed tree. The host turns the tree into HTML, the accessibility check computes what a screen reader announces, and the state search follows every act.</desc>
+<defs><marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#006756"/></marker></defs>
+<g fill="none" stroke="#006756" stroke-width="2" marker-end="url(#arr)"><path d="M100 82V143"/><path d="M190 175H266"/><path d="M446 165 535 50"/><path d="M446 175 535 130"/><path d="M446 185 535 210"/></g>
+<g stroke="#132f35" stroke-width="1.5"><rect x="10" y="20" width="180" height="60" rx="8" fill="#fcebd4"/><rect x="10" y="145" width="180" height="60" rx="8" fill="#fff"/><rect x="268" y="145" width="178" height="60" rx="8" fill="#e2f1e9"/><rect x="537" y="15" width="213" height="60" rx="8" fill="#fff"/><rect x="537" y="95" width="213" height="60" rx="8" fill="#fff"/><rect x="537" y="175" width="213" height="60" rx="8" fill="#fff"/></g>
+<g font-family="system-ui,sans-serif" font-size="15" text-anchor="middle" fill="#132f35">
+<g font-weight="650"><text x="100" y="46">Page contract</text><text x="100" y="171">View function</text><text x="357" y="171">Typed tree</text><text x="643" y="41">Host</text><text x="643" y="121">Accessibility check</text><text x="643" y="201">State search</text></g>
+<g font-size="13" fill="#465e61"><text x="100" y="66">approved by a person</text><text x="100" y="191">written by a model</text><text x="357" y="191">text, links, acts</text><text x="643" y="61">escapes and sends HTML</text><text x="643" y="141">roles and names</text><text x="643" y="221">every act in every state</text></g></g>
+</svg>
+<figcaption>Figure 1. One tree with three readers. The contract limits what the view may read and offer.</figcaption>
+</figure>
+<h3>Parts, and what would withdraw each one</h3>
+<div class="scroll" id="t10" tabindex="0" role="region" aria-label="Table 10"><table class="wide">
+<caption>Table 10. The seven parts of the recommended design. Only the shape of the tree had been compiled when the design was written.</caption>
+<thead><tr><th scope="col">Part</th><th scope="col">What it does</th><th scope="col">From</th><th scope="col">Withdraw it if</th></tr></thead>
+<tbody>
+<tr><th scope="row">1. Lists with a named function</th><td>A form such as <code>each(tasks, row)</code> for the whole language, which the compiler turns into direct recursion.</td><td><a href="#f1">Finding 1</a> and C</td><td>It needs function values at run time.</td></tr>
+<tr><th scope="row">2. Tree and renderer</th><td>A library with the names of HTML, a type for URLs and boolean attributes, and no raw HTML. The host renders and escapes.</td><td><a href="#f1">Finding 1</a>, <a href="#f4">Finding 4</a>, <a href="#f5">Finding 5</a></td><td>A real page needs raw HTML.</td></tr>
+<tr><th scope="row">3. Page map and contract</th><td>Pages are a type, and links come from it. A contract holds the route, the readers, the fields and the operations. A page without effects becomes a file.</td><td><a href="#f6">Finding 6</a>, <a href="#f13">Finding 13</a></td><td>The contract repeats the view field by field.</td></tr>
+<tr><th scope="row">4. Served pages</th><td>The host decides between public, private and cached from the effects. Pages have no scripts by default.</td><td><a href="#f13">Finding 13</a></td><td>One small item makes almost every page private.</td></tr>
+<tr><th scope="row">5. Acts and forms</th><td>An act without effects is a link to the next page. An act with effects is a form, decoded to a closed type or to errors for each field. A view must show every result.</td><td><a href="#f7">Finding 7</a>, <a href="#f8">Finding 8</a>, <a href="#f12">Finding 12</a></td><td>Half of the real forms do not fit the derived controls.</td></tr>
+<tr><th scope="row">6. Tests</th><td>The accessibility tree, computed from the value. A search through all states, which also sends each act where the page did not offer it and expects a refusal.</td><td><a href="#f14">Finding 14</a>, <a href="#f15">Finding 15</a></td><td>The computed tree differs from the browser’s.</td></tr>
+<tr><th scope="row">7. Update without reload</th><td>One fixed script asks for the same page, changes what differs and discards late answers. Without the script, the form and a redirect still work.</td><td><a href="#f9">Finding 9</a>, <a href="#f10">Finding 10</a></td><td>The reader loses focus or half-written text.</td></tr>
+</tbody></table></div>
+<p>Six ideas of D entered the design first: the contract, the derived render mode, required branches, links as values, tests on the accessibility tree and the whole page as the unit. The state search was added in the final version. Some ideas are left for later because they do not change the base: the same operation as HTML, as Markdown and as a tool for agents, a typed vocabulary of styles, texts in several languages, and cache invalidation derived from reads and writes.</p>
+<h3>Alternatives considered</h3>
+<div class="scroll" id="t11" tabindex="0" role="region" aria-label="Table 11"><table>
+<caption>Table 11. Alternatives, and why the design does not use them</caption>
+<thead><tr><th scope="col">Alternative</th><th scope="col">Why it was rejected</th><th scope="col">What would reopen it</th></tr></thead>
+<tbody>
+<tr><th scope="row">Compiled markup as the notation</th><td>It gives no guarantee that values lack. It is not clearly shorter without its own control flow. If the library stays public, one tree has two spellings.</td><td>A trial in which it lowers the total cost. A separate converter could accept HTML and store values, so nothing of the base would be lost.</td></tr>
+<tr><th scope="row">HTML files with bindings</th><td>Their benefit is for people who edit HTML. Here models write the pages. Each view would need two files.</td><td>A person who is not an engineer has to edit the HTML.</td></tr>
+<tr><th scope="row">Named server fragments</th><td>The writer has to name regions, and a fragment can differ from its page.</td><td>The whole page loses focus or text, or is too large for a table of 1,000 rows.</td></tr>
+<tr><th scope="row">A live process for each open page</th><td>Memory and state for each session, before there is evidence of the need.</td><td>Pages that people share in real time.</td></tr>
+<tr><th scope="row">Template inheritance and loops only for views</th><td>A second way to do what functions and lists already do. All the reports that discuss it agree.</td><td>Not recorded.</td></tr>
+<tr><th scope="row">A complete interface generated from the types</th><td>It would put product knowledge back into the Kit, which was the fault of the earlier system.</td><td>Not recorded.</td></tr>
+<tr><th scope="row">A live page without scripts</th><td>One browser engine, and a dead connection that the page cannot detect.</td><td>Successful tests in other engines, and a visible connection state.</td></tr>
+<tr><th scope="row">Repeated code instead of components, shared by the compiler</th><td>Two copies can drift apart.</td><td>Not recorded.</td></tr>
+<tr><th scope="row">Offline-first data, reactive signals, WebAssembly with direct access to the page, own drawing, Erlang in the browser, a page drawn by a model for each request</th><td>D rejected them itself. Most of them add a second model of data or of execution, and none uses anything that is particular to Aiv. A page drawn for each request has no contract that a tool could test.</td><td>For example, a product that has to work for days without a network.</td></tr>
+</tbody></table></div>
+<p>One verdict changed during the comparison. A closed vocabulary of styles was first rejected, because an earlier Aiv system with its own layout engine had failed. It was then accepted as later work, because typed values over CSS are not a layout engine.</p>
+<h3>Drawbacks of the recommendation</h3>
+<ul>
+<li><strong>Brackets.</strong> A model may fail more often with nested calls than with tags. If it does, the base is less natural for models than it could be. The tree stays the same in either case, so the cost would be a converter and not a new design.</li>
+<li><strong>Something to learn.</strong> The library has to use the names of HTML, or each writer pays to learn others.</li>
+<li><strong>Derived forms can bring product knowledge back.</strong> Controls may come only from types. The first form that needs a product verb in the Kit is a reason to stop.</li>
+<li><strong>Addresses have a limit.</strong> State in the address does not fit when it is large. A long draft needs a store on the server.</li>
+<li><strong>The search covers small pages.</strong> For others it is a partial test, and it has to say so.</li>
+<li><strong>Whole pages cost bandwidth.</strong> Without an open compressed response, each update sends a compressed page, about 10 kB in the prototype.</li>
+</ul>
+</section>
+
+<section id="validity" aria-labelledby="validity-t">
+<h2 id="validity-t">7. Threats to validity</h2>
+<ul>
+<li><strong>Models judged a design for models.</strong> Each investigator is an instance of the kind of writer that the language serves, and may prefer what is easy to describe over what works. B and C read the same project documents and had the same task, so their agreement is weaker evidence than that of two unrelated experts.</li>
+<li><strong>No new writer took part.</strong> The investigators wrote every sample themselves, except the sketches of the proposal. Nothing here measures the cost of an accepted page, the number of repairs or the errors of a model that sees Aiv for the first time.</li>
+<li><strong>The samples are few.</strong> The token counts come from two views and one form. One of the notations with the largest effect, the derived form, did not exist.</li>
+<li><strong>Counts were not repeated.</strong> The comparison could not repeat the token counts. B had no tokenizer and counted characters.</li>
+<li><strong>The timings are single runs.</strong> The computer was running other agents. Trends and large ratios are usable, and absolute values are not.</li>
+<li><strong>The browser was used once.</strong> B and C opened no browser. Statements about focus, morphing, accessibility and islands are reasoning from documentation. The one browser test covered a single engine without network faults or a screen reader.</li>
+<li><strong>The faults were planted by the searcher.</strong> The state search found a fault that its own writer had placed.</li>
+<li><strong>The memory figure is approximate.</strong> It comes from one computer, by dividing the memory of a process by 300 contexts. The script that measured memory used a lower compression level than the script that measured bytes.</li>
+<li><strong>Sources were read in part.</strong> B and C checked about 15 and 13 catalogue entries closely, out of 132. D read pages through a summarising model, and knew others only from search results. It lists contradictions about browser support that it could not resolve.</li>
+<li><strong>No outside review.</strong> No expert in programming languages, accessibility or web security has examined the reports or this document.</li>
+</ul>
+</section>
+
+<section id="open" aria-labelledby="open-t">
+<h2 id="open-t">8. Open questions</h2>
+<ol>
+<li>Do models make more mistakes with nested calls or with closing tags in a language that they do not know?</li>
+<li>How many real forms fit controls that come only from types?</li>
+<li>How many states does a real page have, and what is a useful limit for the search?</li>
+<li>Does an accessibility tree computed from the value match the tree of a browser for ordinary elements?</li>
+<li>When the render mode comes from effects, how many pages of a real site become private, and does splitting the page solve it?</li>
+<li>Does replacing the whole page keep focus and half-written text without marks from the writer, and how fast is it on a modest phone?</li>
+<li>How should texts in several languages be stored? A separate table gives the text an owner, but the model has to read more to change a view.</li>
+<li>How should styles be checked? The minimum is that each class used in a view exists in a style sheet.</li>
+<li>Can the tools derive which region of a page depends on which fields?</li>
+<li>What changes when a page is written for a person and for a software agent at the same time?</li>
+</ol>
+</section>
+
+<section id="references" class="references" aria-labelledby="references-t">
+<h2 id="references-t">References</h2>
+<p>Each entry gives the address that the research recorded. A note shows how it was consulted. “Read” means that at least one investigator opened it, in some cases through a summarising model. “Search result” means that only a search result was seen. “Listed” means that the proposal cites it and no later report says that it was read again. B and C also read documentation of Turbo 8, LiveView and the command buttons of HTML without recording the exact address.</p>
+<h3>Writing views</h3>
+<ol start="1">
+<li id="ref-1">Phoenix.Component (HEEx). <a href="https://hexdocs.pm/phoenix_live_view/Phoenix.Component.html">hexdocs.pm/phoenix_live_view/Phoenix.Component.html</a>. Read.</li>
+<li id="ref-2">templ, components. <a href="https://templ.guide/core-concepts/components/">templ.guide/core-concepts/components</a>. Read.</li>
+<li id="ref-3">Qute reference guide, Quarkus. <a href="https://quarkus.io/guides/qute-reference/">quarkus.io/guides/qute-reference</a>. Read.</li>
+<li id="ref-4">HSX, IHP guide. <a href="https://ihp.digitallyinduced.com/Guide/hsx.html">ihp.digitallyinduced.com/Guide/hsx.html</a>. Read.</li>
+<li id="ref-5">XHP, Hack documentation. <a href="https://docs.hhvm.com/hack/XHP/introduction">docs.hhvm.com/hack/XHP/introduction</a>. Read.</li>
+<li id="ref-6">Blade templates, Laravel. <a href="https://laravel.com/docs/12.x/blade">laravel.com/docs/12.x/blade</a>. Listed. Both audits tried to read the page and could not.</li>
+<li id="ref-7">Elm, buttons example. <a href="https://elm-lang.org/examples/buttons">elm-lang.org/examples/buttons</a>. Listed.</li>
+<li id="ref-8">Lustre, elements. <a href="https://lustre.hexdocs.pm/lustre/element.html">lustre.hexdocs.pm/lustre/element.html</a>. Read.</li>
+<li id="ref-9">Nakai. <a href="https://nakai.hexdocs.pm/nakai.html">nakai.hexdocs.pm/nakai.html</a>. Listed.</li>
+<li id="ref-10">Giraffe.ViewEngine. <a href="https://github.com/giraffe-fsharp/Giraffe.ViewEngine">github.com/giraffe-fsharp/Giraffe.ViewEngine</a>. Listed.</li>
+<li id="ref-11">TyXML manual. <a href="https://ocsigen.org/tyxml/latest/manual/intro">ocsigen.org/tyxml/latest/manual/intro</a>. Read. This address did not exist on the day of the audits. C confirmed the content in the documentation of the package.</li>
+<li id="ref-12">Using Thymeleaf. <a href="https://www.thymeleaf.org/doc/tutorials/3.1/usingthymeleaf.html">thymeleaf.org/doc/tutorials/3.1/usingthymeleaf.html</a>. Listed.</li>
+<li id="ref-13">Chameleon language reference. <a href="https://chameleon.readthedocs.io/en/latest/reference.html">chameleon.readthedocs.io/en/latest/reference.html</a>. Listed.</li>
+<li id="ref-14">Enlive. <a href="https://github.com/cgrand/enlive">github.com/cgrand/enlive</a>. Listed.</li>
+</ol>
+<h3>Escaping and controls</h3>
+<ol start="15">
+<li id="ref-15">Go, package html/template. <a href="https://pkg.go.dev/html/template">pkg.go.dev/html/template</a>. Read.</li>
+<li id="ref-16">Closure Templates. <a href="https://github.com/google/closure-templates">github.com/google/closure-templates</a>. Read.</li>
+<li id="ref-17">Latte, safety first. <a href="https://latte.nette.org/en/safety-first">latte.nette.org/en/safety-first</a>. Listed.</li>
+<li id="ref-18">jte, HTML rendering. <a href="https://jte.gg/html-rendering/">jte.gg/html-rendering</a>. Read.</li>
+<li id="ref-19">MDN, checkbox input. <a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/checkbox">developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/checkbox</a>. Listed.</li>
+<li id="ref-20">MDN, disabled attribute. <a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/disabled">developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/disabled</a>. Listed.</li>
+</ol>
+<h3>Forms and permissions</h3>
+<ol start="21">
+<li id="ref-21">Links, quick help (formlets). <a href="https://links-lang.org/quick-help.html">links-lang.org/quick-help.html</a>. Read.</li>
+<li id="ref-22">Ur/Web, paper at POPL 2015. <a href="https://adam.chlipala.net/papers/UrWebPOPL15/UrWebPOPL15.pdf#page=3">adam.chlipala.net/papers/UrWebPOPL15/UrWebPOPL15.pdf#page=3</a>. Read.</li>
+<li id="ref-23">PowerForms, JWIG manual. <a href="https://www.brics.dk/JWIG/manual/powerforms.html">brics.dk/JWIG/manual/powerforms.html</a>. Listed.</li>
+<li id="ref-24">ASP.NET 11 release, InfoQ. <a href="https://infoq.com/news/2026/11/asp-net-11-release">infoq.com/news/2026/11/asp-net-11-release</a>. Search result.</li>
+<li id="ref-25">OWASP authorization cheat sheet. <a href="https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html">cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html</a>. Listed.</li>
+</ol>
+<h3>Updates and interaction</h3>
+<ol start="26">
+<li id="ref-26">Turbo handbook, frames. <a href="https://turbo.hotwired.dev/handbook/frames">turbo.hotwired.dev/handbook/frames</a>. Listed.</li>
+<li id="ref-27">htmx documentation. <a href="https://htmx.org/docs/">htmx.org/docs</a>. Listed.</li>
+<li id="ref-28">htmx 4.0.0 announcement. <a href="https://four.htmx.org/announcements/2026-08-28-htmx-4.0.0-is-released">four.htmx.org/announcements/2026-08-28-htmx-4.0.0-is-released</a>. Search result.</li>
+<li id="ref-29">Phoenix LiveView. <a href="https://hexdocs.pm/phoenix_live_view/Phoenix.LiveView.html">hexdocs.pm/phoenix_live_view/Phoenix.LiveView.html</a>. Listed.</li>
+<li id="ref-30">Livewire, hydration. <a href="https://livewire.laravel.com/docs/4.x/hydration">livewire.laravel.com/docs/4.x/hydration</a>. Listed.</li>
+<li id="ref-31">Datastar, getting started. <a href="https://data-star.dev/guide/getting_started">data-star.dev/guide/getting_started</a>. Read.</li>
+<li id="ref-32">Astro, islands. <a href="https://docs.astro.build/en/concepts/islands/">docs.astro.build/en/concepts/islands</a>. Read.</li>
+<li id="ref-33">Qwik, resumable. <a href="https://qwik.dev/docs/concepts/resumable/">qwik.dev/docs/concepts/resumable</a>. Read.</li>
+<li id="ref-34">Invoker commands. <a href="https://specification.website/spec/foundations/invoker-commands/">specification.website/spec/foundations/invoker-commands</a>. Search result.</li>
+<li id="ref-35">Chrome, declarative partial updates. <a href="https://developer.chrome.com/docs/web-platform/declarative-partial-updates.md">developer.chrome.com/docs/web-platform/declarative-partial-updates.md</a>. Read.</li>
+</ol>
+<h3>Direction of web interfaces</h3>
+<ol start="36">
+<li id="ref-36">A2UI 1.0. <a href="https://developers.googleblog.com/en/a2ui-1-0-generative-ui">developers.googleblog.com/en/a2ui-1-0-generative-ui</a>. Read.</li>
+<li id="ref-37">Remote Compose, Android. <a href="https://developer.android.com/develop/ui/compose/system/remote-compose">developer.android.com/develop/ui/compose/system/remote-compose</a>. Read.</li>
+<li id="ref-38">WebMCP, declarative API. <a href="https://developer.chrome.com/docs/ai/webmcp/declarative-api.md">developer.chrome.com/docs/ai/webmcp/declarative-api.md</a>. Read.</li>
+<li id="ref-39">Next.js, Cache Components. <a href="https://nextjs.org/docs/app/getting-started/cache-components">nextjs.org/docs/app/getting-started/cache-components</a>. Read.</li>
+<li id="ref-40">CVE-2026-119790, Rapid7 database. <a href="https://www.rapid7.com/db/vulnerabilities/cve-2026-119790/">rapid7.com/db/vulnerabilities/cve-2026-119790</a>. Read.</li>
+<li id="ref-41">Convex, fine-grained query invalidation. <a href="https://ship.convex.dev/changelog/item-356-fine-grained-query-invalidation">ship.convex.dev/changelog/item-356-fine-grained-query-invalidation</a>. Search result.</li>
+<li id="ref-42">The accessibility tree and AI agents, Search Engine Journal. <a href="https://www.searchenginejournal.com/the-accessibility-tree-is-how-ai-agents-read-your-site-its-breaking/578171/">searchenginejournal.com/the-accessibility-tree-is-how-ai-agents-read-your-site-its-breaking/578171</a>. Read.</li>
+</ol>
+<h3>Testing and cost for models</h3>
+<ol start="43">
+<li id="ref-43">From Quickstrom to Bombadil. <a href="https://wickstrom.tech/2026-01-28-there-and-back-again-from-quickstrom-to-bombadil.html">wickstrom.tech/2026-01-28-there-and-back-again-from-quickstrom-to-bombadil.html</a>. Read.</li>
+<li id="ref-44">The AI cost of JavaScript frameworks. <a href="https://nolanlawson.com/2026/10/28/the-ai-cost-of-javascript-frameworks/">nolanlawson.com/2026/10/28/the-ai-cost-of-javascript-frameworks</a>. Read.</li>
+<li id="ref-45">The token cost of four markup formats, HackerNoon. <a href="https://hackernoon.com/we-measured-the-llm-token-cost-of-4-markup-formats-tsx-costs-94percent-more-than-pug">hackernoon.com/we-measured-the-llm-token-cost-of-4-markup-formats-tsx-costs-94percent-more-than-pug</a>. Read.</li>
+<li id="ref-46">arXiv 2509.23261, on what models tend to write. <a href="https://arxiv.org/html/2509.23261v2">arxiv.org/html/2509.23261v2</a>. Search result.</li>
+</ol>
+</section>
+
+<section id="appendix" aria-labelledby="appendix-t">
+<h2 id="appendix-t">Appendix. The research material</h2>
+<p>This report is based on the following material. It is not public yet.</p>
+<ul>
+<li><strong>The proposal</strong>, with its five directions, three sketches, test plan and catalogue of 132 systems.</li>
+<li><strong>B</strong>: a position written before reading the proposal, a report, and small Aiv projects for the view library, the JavaScript build, the renderer and the proposal’s second sketch.</li>
+<li><strong>C</strong>: a position written before reading the proposal, a report, view libraries, the samples of the token count, the timing program and the link check.</li>
+<li><strong>D</strong>: a report with a survey, 15 predictions and 59 ideas, of which it judged that 21 fit Aiv, 31 fit with changes and 7 do not fit. Three of its four prototypes have files: the state search, the page without scripts and the compression test. The fourth was an inspection of what the Kit prints.</li>
+<li><strong>The comparison</strong> of the reports and the design that followed.</li>
+</ul>
+<p>The reports are working documents, several of them not in English. This document restates their content.</p>
+</section>
+</main>
+<footer><a href="../index.html">← Aiv home</a><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>

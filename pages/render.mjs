@@ -81,6 +81,50 @@ function feature(id) {
 </article>`
 }
 
+const papers = `<article id="design-research" class="feature">
+  <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="#146858" stroke-width="2" aria-hidden="true">
+    <g fill="#f3faf5"><rect x="5" y="20" width="42" height="58" rx="4"/><rect x="65" y="20" width="42" height="58" rx="4"/></g>
+    <path d="M5 32H47M65 32H107M12 41H34M72 41H94M12 49H40M72 49H100"/>
+    <path d="M27 65H85" stroke="#b44922" stroke-dasharray="4 4"/>
+    <circle cx="22" cy="65" r="5" fill="#b44922" stroke="none"/><circle cx="90" cy="65" r="5" fill="#b44922" stroke="none"/>
+  </svg>
+  <div>
+    <div class="meta"><strong>Research report</strong><time datetime="2026-12-28">28 Dec 2026</time></div>
+    <h3><a href="./design-research/index.html">From a design to an application · Design ${arrow}</a></h3>
+    <p>How can a design that a design tool or a design agent makes become an Aiv application without the scripts of the design? Two models studied it separately, with counts and prototypes. Of 212 interactive places in four designs, 83% need only a link, a request to the server or the browser, and 54 of 54 screenshots showed no difference after the same presses.</p>
+    <p class="interim"><strong>Limits</strong> The investigators were AI models, no design from a real tool was used, and no outside expert has reviewed the work.</p>
+  </div>
+</article>
+<article id="security-research" class="feature">
+  <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="#146858" stroke-width="2" aria-hidden="true">
+    <rect x="6" y="14" width="46" height="70" rx="6" fill="#f3faf5"/>
+    <path d="M14 30H34M14 49H34M14 68H34"/>
+    <path d="M52 26H100M52 34H66Q74 34 78 40L82 45Q85 49 91 49H100"/>
+    <path d="M52 68H76M82 60V76" stroke="#b44922"/>
+    <g fill="#f3faf5"><circle cx="100" cy="26" r="5"/><circle cx="100" cy="49" r="5"/></g>
+    <circle cx="100" cy="68" r="6" fill="#b44922" stroke="none"/>
+  </svg>
+  <div>
+    <div class="meta"><strong>Research report</strong><time datetime="2026-12-27">27 Dec 2026</time></div>
+    <h3><a href="./security-research/index.html">Keeping stored personal data from its readers · Data security ${arrow}</a></h3>
+    <p>How can a service search, order and page through personal data while a stolen copy, an administrator, an intruder, a quantum computer and a deceived agent each learn as little as possible? Five independent investigations, 140 ideas and an evaluation with simulations and measurements. Every technique in which the database compares encrypted values gave something away.</p>
+    <p class="interim"><strong>Limits</strong> The investigators and the evaluators were AI models, and no cryptographer or other outside expert has reviewed the work.</p>
+  </div>
+</article>
+<article id="ui-research" class="feature">
+  <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="#146858" stroke-width="2" aria-hidden="true">
+    <path d="M56 24V41M20 58V41H92V58M56 41V58"/>
+    <g fill="#f3faf5"><rect x="42" y="8" width="28" height="16" rx="4"/><rect x="6" y="58" width="28" height="16" rx="4"/><rect x="42" y="58" width="28" height="16" rx="4"/></g>
+    <rect x="78" y="58" width="28" height="16" rx="4" fill="#b44922" stroke="none"/>
+  </svg>
+  <div>
+    <div class="meta"><strong>Research report</strong><time datetime="2026-12-26">26 Dec 2026</time></div>
+    <h3><a href="./ui-research/index.html">Pages as values · The user interface ${arrow}</a></h3>
+    <p>How should the user interface of a language work when AI models write all the code? One proposal from a catalogue of 132 systems, two independent audits of it and a study with four prototypes. Views written as ordinary typed values gave the guarantees that were expected from a new markup syntax, and a search visited all 226 states of a small page in 1.27 seconds.</p>
+    <p class="interim"><strong>Limits</strong> The investigators were AI models, the measurements come from small prototypes, and no outside expert has reviewed the work.</p>
+  </div>
+</article>`
+
 const options = (values, format = s => s) => values.map(value => `<option value="${value}">${format(value)}</option>`).join('')
 function section(version, date, entries) {
   return `<section class="version" aria-labelledby="${edition(version)}" data-version="${version}" data-date="${date}">
@@ -201,10 +245,11 @@ function research({ pilot }) {
 <div class="wrap">
   <div class="intro"><h1 id="research-title">Research</h1></div>
   <div class="about">
-    <p>A research page tells one process of research, development and innovation in the manner of a paper. It states the models, the prompts or requirements and the decisions of the author, the references, the method, the results and what failed. A process gets its page once its decisions are finished, accepted and part of a version of Aiv.</p>
-    ${pilot ? '<p>Branching Stories is older than this rule. It is an interim report, and it does not name its models.</p>' : ''}
+    <p>A research report tells one piece of research that was done before a part of Aiv was built. It states the problem, what other languages and systems do about it, the research questions, the method and the models that investigated, the findings with their evidence, the design that follows with the alternatives that were rejected, the threats to validity, the open questions and the references.</p>
+    ${pilot ? '<p>Branching Stories is a study of another kind. It measures what authoring cost in six stacks. It is an interim report, and it does not name its models.</p>' : ''}
     <p>The questions that each version answered are in the <a href="version-notes.html">version notes</a>.</p>
   </div>
+  ${papers}
   ${pilot ? feature('branching-stories') : ''}
 </div>
 </section>`

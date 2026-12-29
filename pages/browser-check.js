@@ -139,7 +139,8 @@ async page => {
 
   await visit(RESEARCH)
   await checkHeader(RESEARCH)
-  verify(await page.locator('#branching-stories').isVisible() && !await page.locator('.study, .version').count(), 'The research page lists something else')
+  for (const id of ['design-research', 'security-research', 'ui-research', 'branching-stories']) verify(await page.locator('#' + id).isVisible(), 'The research page lacks ' + id)
+  verify(!await page.locator('.study, .version').count(), 'The research page lists something else')
   await visit(HOME)
   await page.locator('.latest a[href="version-notes.html"]').click()
   await page.waitForURL(home + 'version-notes.html')

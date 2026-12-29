@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="en" id="top">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Keeping stored personal data from its readers · Aiv Research</title>
+<meta name="description" content="A research report on searching, ordering and erasing encrypted personal data in a language whose programs are written by AI, with a threat model, simulations, measurements and a proposed design.">
+<style>
+:root{color-scheme:light;--ink:#132f35;--muted:#465e61;--sea:#006756;--line:#cbd9d5;--paper:#fcfbf7;--mint:#e2f1e9;--rust:#894016;--honey:#fcebd4;--serif:Georgia,"Times New Roman",serif;--mono:ui-monospace,Menlo,monospace}
+@counter-style brackets{system:extends decimal;prefix:"[";suffix:"] "}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:1rem/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,h4,p,figure{margin:0}
+a{color:var(--sea);text-underline-offset:.2em;font-weight:600}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid #2557be;outline-offset:4px}
+/* top bar and footer */
+.skip{position:absolute;inset:1rem auto auto 1rem;translate:0 -200%;background:white;padding:.75rem;z-index:5}
+.skip:focus{translate:none}
+.bar,footer{width:min(70rem,100% - 3rem);margin-inline:auto;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.bar{padding:1.05rem 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.bar a{text-decoration:none;min-height:2.5rem;display:inline-flex;align-items:center}
+.bar a:hover{text-decoration:underline}
+.bar div{display:flex;align-items:center;flex-wrap:wrap;gap:.15rem 1.4rem}
+.bar .brand{font:italic bold 43px/1 var(--serif);color:#006554;letter-spacing:-.075em}
+.bar .brand:hover{text-decoration:none}
+.bar .brand+a{color:#35534b;padding-left:1.35rem;border-left:1px solid var(--line);font-size:15px;font-weight:560}
+footer{padding:1.7rem 0 3rem;color:var(--muted);font-size:.92rem}
+/* title block */
+main{width:min(62rem,100% - 3rem);margin-inline:auto}
+.title{padding:clamp(2rem,4vw,3.6rem) 0 1.8rem;border-bottom:1px solid var(--line)}
+.kind{font-size:.76rem;letter-spacing:.13em;font-weight:750;text-transform:uppercase;color:var(--sea)}
+h1,h2{font-family:var(--serif);font-weight:400;letter-spacing:-.048em;line-height:1.08;text-wrap:balance}
+h1{font-size:clamp(2.8rem,6.1vw,4.85rem);margin:.75rem 0 1.2rem}
+.summary{font-size:clamp(1.12rem,2vw,1.3rem);line-height:1.48;max-width:52ch}
+/* contents */
+.contents{padding:1.5rem 0;border-bottom:1px solid var(--line)}
+.contents ol{list-style:none;margin:0;padding:0;columns:2;column-gap:3rem;font-size:.95rem}
+.contents li{margin:0;padding:.2rem 0}
+.contents a{text-decoration:none}
+.contents a:hover{text-decoration:underline}
+/* sections and text */
+section{padding:clamp(2.2rem,5vw,4.2rem) 0;border-bottom:1px solid var(--line)}
+h2{font-size:clamp(1.8rem,3.4vw,2.6rem);margin-bottom:1.1rem}
+h3{font-size:1.2rem;line-height:1.4;margin:2rem 0 .55rem}
+h4{font-size:1.06rem;line-height:1.4;margin:1.9rem 0 .5rem;max-width:70ch}
+.group{font-family:var(--serif);font-weight:400;font-size:1.55rem;letter-spacing:-.02em;border-top:1px solid var(--line);padding-top:1.5rem;margin-top:2.6rem}
+:is(h2,h3)+:is(h3,h4,.group){margin-top:1rem}
+:is(h2,h3,h4,.scroll,figure,section){scroll-margin-top:1rem}
+p{max-width:76ch;text-wrap:pretty}
+p+p,:is(ul,ol,pre,.scroll,figure,.note)+p{margin-top:.95rem}
+ul,ol{max-width:76ch;padding-left:1.4rem;margin:.9rem 0}
+li+li{margin-top:.45rem}
+.questions{list-style:none;padding-left:0}
+.found{color:var(--muted);font-size:.92rem;border-left:3px solid #74ae99;padding-left:.9rem}
+.found strong{color:var(--ink)}
+.note{background:var(--honey);color:#663614;border-radius:.7rem;padding:1rem 1.2rem;margin:1.3rem 0;max-width:76ch}
+/* code */
+code{font:.88em/1.55 var(--mono);overflow-wrap:anywhere}
+pre{font:.85rem/1.55 var(--mono);background:white;border:1px solid var(--line);border-radius:.7rem;padding:.95rem 1.1rem;margin:1.15rem 0;overflow-x:auto}
+pre code{font:inherit;overflow-wrap:normal}
+/* tables */
+.scroll{margin:1.15rem 0;overflow-x:auto;border:1px solid var(--line);border-radius:.7rem;background:white}
+table{width:100%;border-spacing:0;font-size:.93rem;text-align:left}
+caption{text-align:left;padding:.95rem 1.1rem;font-weight:670;position:sticky;left:0;max-width:calc(100vw - 3.2rem)}
+th,td{padding:.68rem .88rem;border-top:1px solid #e0e8e4;vertical-align:top}
+thead th{background:#eaf0ee;color:#27474a;font-weight:670;font-size:.84rem;vertical-align:bottom}
+tbody th{font-weight:620;min-width:9.5rem}
+.scroll tbody tr:nth-child(even){background:#f8faf8}
+.scroll tbody tr.pick{background:var(--mint)}
+.wide{min-width:52rem}
+.numbers :is(td,thead th:not(:first-child)){text-align:right;white-space:nowrap}
+.terms{max-width:62rem;margin:1.15rem 0;font-size:1rem}
+.terms :is(th,td){padding:.7rem 0;border-top:0;border-bottom:1px solid var(--line)}
+.terms tr:first-child>*{border-top:1px solid var(--line)}
+.terms th{width:13rem;min-width:0;padding-right:1.5rem;font-weight:700}
+/* figures */
+figure{margin:1.6rem 0;overflow-x:auto}
+figure svg{display:block;width:100%;min-width:44rem;height:auto}
+figcaption{color:var(--muted);font-size:.92rem;margin-top:.6rem}
+/* references */
+.cite{font-size:.82em;font-weight:500;text-decoration:none;white-space:nowrap}
+.cite:hover{text-decoration:underline}
+.references{font-size:.92rem;overflow-wrap:anywhere}
+.references ol{list-style:brackets;padding-left:2.4rem}
+.references a{font-weight:450}
+.references h3{font-size:1.02rem}
+:is(.references li,h4,.scroll,figure):target{background:var(--honey)}
+@media(max-width:40rem){
+ .bar,footer,main{width:calc(100% - 2rem)}
+ .bar .brand{font-size:37px}
+ .contents ol{columns:1}
+ th,td{padding:.55rem .65rem}
+ .terms th{width:7.5rem;padding-right:.9rem}
+}
+@media print{
+ .bar,footer,.skip,.contents{display:none}
+ main{width:100%}
+ .scroll,figure{overflow:visible}
+ .wide,figure svg{min-width:0}
+ .scroll :is(th,td){font-size:8pt;padding:4pt}
+ tr,h2,h3,h4,.note{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the report</a>
+<nav class="bar" aria-label="Site and report">
+<div><a class="brand" href="../index.html" aria-label="Aiv home">Aiv</a><a href="../index.html#research">Research archive</a></div>
+<div><a href="#abstract">Abstract</a><a href="#findings">Findings</a><a href="#design">Design</a><a href="#validity">Validity</a><a href="#references">References</a></div>
+</nav>
+<main id="main">
+<header class="title">
+<p class="kind">Research report · Research done on <time datetime="2026-12-27">27 December 2026</time></p>
+<h1>Keeping stored personal data from its readers</h1>
+<p class="summary">Search, large lists, keys and post-quantum protection for a language whose programs are written by AI and reviewed by nobody. The research came before any of its proposals was built. The investigators and evaluators were AI models, and no outside expert has reviewed the work.</p>
+</header>
+
+<section id="abstract" aria-labelledby="abstract-t">
+<h2 id="abstract-t">Abstract</h2>
+<p>A service that stores personal data has to search it, order it and page through it, while a stolen copy of the database, its administrator, an intruder in the service, a future quantum computer and a deceived software agent should each learn as little as possible. The question is sharper in Aiv, a language in which AI agents write the programs and nobody reviews them. Five AI models investigated it independently. Their 140 distinct proposals were merged, the claims that carried most weight were checked at their sources where these could be opened, and a further model at maximum effort evaluated the result with simulations and measurements. Every technique that lets the database compare encrypted values was found to give away equality, order or fragments of words, and a store that never deletes makes this worse, because one copy also holds the order in which the values arrived. The research recommends that the service search in its own memory, that keys later move to a separate process that limits and records what leaves it, that each person and period have a key, and that the compiler report every flow of a field to somebody who could not read it.</p>
+</section>
+
+<nav class="contents" aria-label="Contents"><ol>
+<li><a href="#introduction">1. Introduction</a></li>
+<li><a href="#threat">2. Threat model</a></li>
+<li><a href="#background">3. Background and prior art</a></li>
+<li><a href="#questions">4. Research questions</a></li>
+<li><a href="#method">5. Method</a></li>
+<li><a href="#findings">6. Findings</a></li>
+<li><a href="#design">7. The design that follows</a></li>
+<li><a href="#validity">8. Threats to validity</a></li>
+<li><a href="#open">9. Open questions</a></li>
+<li><a href="#references">References</a></li>
+<li><a href="#appendix">Appendix</a></li>
+</ol></nav>
+<section id="introduction" aria-labelledby="intro-t">
+<h2 id="intro-t">1. Introduction</h2>
+<p>Aiv is an experimental programming language on Erlang/OTP in which AI agents write all the code and nobody reviews it. A person says what the software should do and approves what it may do, and the compiler and the tools of Aiv check what they can before it runs. For a service, the compiler and the Kit generate the database tables, the access checks and the service itself from the program and from its contracts, whose forms say who may read each field.</p>
+<p>Most services protect stored data in one of two ways. They leave it readable to the database, which can then search and sort it, or they encrypt it in the application and give up most of what a database does. Products and papers between those two poles let the database work on encrypted values, and each of them shows something to somebody. Choosing among them normally falls to a developer who understands what each one leaks. In a language whose code nobody reads, that choice has to be made by the language, and a wrong declaration has to fail closed.</p>
+<h3>The design under study</h3>
+<p>The starting point was the design of Aiv’s services as it stood on 27 December 2026. This report does not say which parts have changed since.</p>
+<ul>
+<li>The store was PostgreSQL. Each version of a record was a row of its own, and the service added rows and never changed them.</li>
+<li>The service <em>sealed</em> each record before it left the process: it encrypted it so that any change is also detected, with AES-256-GCM or ChaCha20-Poly1305 and a random 96-bit nonce. All keys were derived from one 32-byte root key that the service received at start.</li>
+<li>A keyed hash found one record by its identifier. Lists came in order of creation, and nothing could be searched or sorted by the content of a sealed field.</li>
+<li>Stored records were never removed, there was no limit on how much one person read, and there was no record of who read what.</li>
+</ul>
+<p>The goal was to add exact, prefix, substring and full-text search, search by meaning, ordering, ranges, counts and stable pages over lists of 10<sup>4</sup> to 10<sup>8</sup> records, with answers within tens of milliseconds, without giving up the protection of the stored data.</p>
+<h3>What this report claims</h3>
+<ol>
+<li>Each examined technique in which the database compares encrypted values reveals equality, order or shared fragments, and published attacks turn that into values. (<a href="#f1">Finding 1</a>)</li>
+<li>In a store that never deletes, the order of arrival makes a leak of order much worse: in simulation, exact recovery of names rose from 59.5% to 100%. (<a href="#f2">Finding 2</a>)</li>
+<li>Sealing an index is not enough. What it reveals depends on how it is written and read, and the evaluation derived six conditions that it has to meet. (<a href="#f5">Finding 5</a>)</li>
+<li>An index that exists only in the memory of the service answers fast enough for a million rows and adds nothing to a stolen copy. Its price is paid when somebody takes over the service. (<a href="#f6">Finding 6</a>)</li>
+<li>Encryption of stored data does not limit an intruder in the service or an agent with valid rights. Separate keys, limits and a record of reads do. (<a href="#f9">Finding 9</a> and <a href="#f14">Finding 14</a>)</li>
+<li>Data sealed with 256-bit symmetric keys is not the quantum weakness. Recorded connections, signatures and the path of the root key are, and existing standards cover them. (<a href="#f11">Finding 11</a> and <a href="#f12">Finding 12</a>)</li>
+<li>In this setting the first threat is a program that gives a field to the wrong reader. A compiler can compute such flows, at a cost in sentences that somebody has to approve. (<a href="#f15">Finding 15</a> and <a href="#f16">Finding 16</a>)</li>
+</ol>
+<h3 id="terms">Terms</h3>
+<table class="terms" aria-label="Terms"><tbody>
+<tr><th scope="row">Kit</th><td>The command-line tool of Aiv. It compiles, checks, serves and tests a program, and answers the questions of the model that writes it.</td></tr>
+<tr><th scope="row">Contract</th><td>What a program declares about itself, apart from its source: what each module may use and do, who may read each field, and which outside services it calls. It can be approved without reading code.</td></tr>
+<tr><th scope="row">Form</th><td>In a contract, the fixed set of fields that the Kit writes and somebody fills in. On a page, the fields that a person fills in and sends. The text says which one it means where that is not clear.</td></tr>
+<tr><th scope="row">Act</th><td>A value that names something a person asks a service to do from a page, such as “assign this order”. It carries data and no code.</td></tr>
+<tr><th scope="row">Page</th><td>What a person sees at one address. In Aiv it is a value of a type that lists every page of the program, and a function computes its content.</td></tr>
+<tr><th scope="row">Page of a list</th><td>The part of a long list that one request shows, such as 50 records. In this report “page” has this meaning wherever it speaks of lists, records or an index.</td></tr>
+<tr><th scope="row">Service</th><td>The running program that answers people and agents, and that stores its data in PostgreSQL.</td></tr>
+<tr><th scope="row">Sealed</th><td>Encrypted so that any change is also detected.</td></tr>
+<tr><th scope="row">Namespace</th><td>The part of the store that belongs to one service.</td></tr>
+<tr><th scope="row">Reader</th><td>Anybody who can learn something about the stored data, with or without permission. Section 2 lists them.</td></tr>
+</tbody></table>
+</section>
+
+<section id="threat" aria-labelledby="threat-t">
+<h2 id="threat-t">2. Threat model</h2>
+<p>The investigators received six readers. The evaluation added a seventh, the program itself, and put it first.</p>
+<div class="scroll" id="t1" tabindex="0" role="region" aria-label="Table 1"><table>
+<caption>Table 1. The readers of the data and what the research sets as the limit for each</caption>
+<thead><tr><th scope="col">Reader</th><th scope="col">What it has</th><th scope="col">What it may learn</th></tr></thead>
+<tbody>
+<tr><th scope="row">The program itself</th><td>The rights of the service. It needs no attacker: the code hands a field to another person, another site or an outside service</td><td>Nothing goes to a new reader until somebody has approved that flow</td></tr>
+<tr><th scope="row">Holder of a stolen copy</th><td>One copy of the database and no key</td><td>Number of records and versions, their times, and sizes in steps. Nothing that can be compared between values</td></tr>
+<tr><th scope="row">Database administrator</th><td>Months of queries, with their rows and times</td><td>That somebody asked, and which record is opened. Not the values, their order or what was searched for</td></tr>
+<tr><th scope="row">Hosting company</th><td>The same, the disks, and the memory of its own machines</td><td>As the administrator. Protection of memory from the host needs special hardware and is optional</td></tr>
+<tr><th scope="row">Intruder in the service</th><td>What the process holds and can ask for</td><td>Once keys live elsewhere: what the limits allow, with a trace</td></tr>
+<tr><th scope="row">Quantum adversary</th><td>Today’s copy and today’s recorded traffic, and a large quantum computer later</td><td>No more than the holder of a stolen copy</td></tr>
+<tr><th scope="row">Agent, and the stranger whose text it reads</th><td>The rights of one person, exercised by a model that stored text can influence</td><td>References where a value is not needed, within a limit of its own</td></tr>
+</tbody></table></div>
+<p>Three distinctions proved necessary. A logical dump keeps the order in which rows were written, while a copy of the files also shows which rows were written together. An intruder who reads fragments of memory is weaker than one who controls the process. And in a service where people share records, a stranger can place chosen values inside another person’s index, a position that the reports named and seldom applied.</p>
+<p>The recommended order of priority is the program that gives too much, then a valid credential in the wrong hands (a stolen session or a deceived agent), then an intruder in the process that faces the network. The stolen copy comes last because sealed records already resist it, and it is treated as a line that no later feature may cross. Outside data supports this only in part. In Verizon’s 2026 report, exploiting a flaw was the first way in for 31% of breaches, a deceptive message for 16% and another’s credentials for 13%; a third party was involved in 48%; stolen copies have no figure <a class="cite" href="#ref-57">[57]</a>. A crawl of 34,545 applications built with one AI tool found 7,403 from which email addresses could be read without signing in, although its authors warn that this is not a rate of leaks <a class="cite" href="#ref-58">[58]</a>.</p>
+<p><strong>Out of scope:</strong> physical attacks on the machine that runs the service; destruction of data and denial of service; errors in the compiler, the Kit or the service itself, which are assumed to do what they claim; hiding from the administrator that a record was read; differences in response time, which are named and not solved; and what a person or model does with a value after reading it with permission.</p>
+</section>
+
+<section id="background" aria-labelledby="background-t">
+<h2 id="background-t">3. Background and prior art</h2>
+<p>To search data, somebody has to see its order or its words. The known techniques differ in who that is: the database, hardware around it, a trusted searcher, the person’s device, or nobody. <a href="#t2">Table 2</a> classifies them against the readers of the previous section. In every row except the last, an intruder who controls the service learns whatever its keys open. A quantum computer adds nothing to a stolen copy wherever only symmetric cryptography is used.</p>
+<div class="scroll" id="t2" tabindex="0" role="region" aria-label="Table 2"><table class="wide">
+<caption>Table 2. Known techniques against the threat model. Costs are published figures, several of them from vendors</caption>
+<thead><tr><th scope="col">Technique</th><th scope="col">Answers</th><th scope="col">A stolen copy shows</th><th scope="col">A watching administrator also sees</th><th scope="col">Published cost</th></tr></thead>
+<tbody>
+<tr><th scope="row">Keyed hash of the value (blind index), deterministic encryption <a class="cite" href="#ref-16">[16]</a> <a class="cite" href="#ref-17">[17]</a></th><td>Exact match</td><td>Which records share a value, and how often</td><td>Which value is asked for</td><td>0.12 ms on 10<sup>6</sup> rows <a class="cite" href="#ref-18">[18]</a></td></tr>
+<tr><th scope="row">Order-preserving and order-revealing encryption <a class="cite" href="#ref-17">[17]</a></th><td>Order, ranges, exact</td><td>The complete order, and equality</td><td>The limits of each range</td><td>0.12 and 0.52 ms on 10<sup>6</sup> rows <a class="cite" href="#ref-18">[18]</a></td></tr>
+<tr><th scope="row">Hashed fragments of words, Bloom filters <a class="cite" href="#ref-17">[17]</a></th><td>Substring candidates, no ranking</td><td>Which fragments the rows share</td><td>The fragments of each query</td><td>15.7 ms on 10<sup>6</sup> rows; writes fall from 11,000 to 1,300 rows a second <a class="cite" href="#ref-18">[18]</a></td></tr>
+<tr><th scope="row">Structured encryption in the database (MongoDB Queryable Encryption) <a class="cite" href="#ref-20">[20]</a></th><td>Exact, range, prefix; substring up to 50 characters</td><td>Little from the data files; logs have leaked statistics <a class="cite" href="#ref-4">[4]</a></td><td>Outside the vendor’s guarantee <a class="cite" href="#ref-19">[19]</a></td><td>By the vendor’s worst-case formula, about 92 GB for one substring field in 10<sup>6</sup> documents <a class="cite" href="#ref-21">[21]</a></td></tr>
+<tr><th scope="row">Searchable encryption from research</th><td>Keywords, some ranges</td><td>Sizes and the shape of the index</td><td>Search and access patterns, which attacks turn into queries <a class="cite" href="#ref-6">[6]</a></td><td>Depends on the scheme</td></tr>
+<tr><th scope="row">Enclave inside the engine (Always Encrypted) <a class="cite" href="#ref-22">[22]</a></th><td>Ranges, patterns, sorting, joins</td><td>The order of an indexed column, and its histogram <a class="cite" href="#ref-8">[8]</a></td><td>Results of comparisons</td><td>About half of plaintext throughput in one 2020 test, as read by investigator B</td></tr>
+<tr><th scope="row">Confidential virtual machine</th><td>Everything</td><td>Nothing if the files were copied, everything if the copy was made through SQL</td><td>Everything, after signing in</td><td>4 to 7% on average, much more with heavy input and output <a class="cite" href="#ref-23">[23]</a></td></tr>
+<tr><th scope="row">Homomorphic encryption, private retrieval</th><td>Little, slowly</td><td>Sizes</td><td>That a query ran</td><td>About 140 ms for each row of an equality query on a GPU <a class="cite" href="#ref-24">[24]</a></td></tr>
+<tr><th scope="row">Oblivious memory</th><td>Hides which item is read</td><td>Sizes</td><td>Number of requests</td><td>5 to 12 times less throughput <a class="cite" href="#ref-26">[26]</a>; about a second for search by meaning <a class="cite" href="#ref-25">[25]</a></td></tr>
+<tr><th scope="row">Vectors encrypted so that distances survive</th><td>Search by meaning</td><td>Which texts are alike, and with candidate texts the text itself <a class="cite" href="#ref-32">[32]</a></td><td>The same for each question</td><td>Works with an ordinary vector index; no independent figure was found</td></tr>
+<tr><th scope="row">Sealed index opened by a trusted searcher <a class="cite" href="#ref-27">[27]</a> <a class="cite" href="#ref-29">[29]</a></th><td>Everything</td><td>Number and size of blocks, and more if it is written carelessly</td><td>Which blocks are read, and when</td><td>Not published for sealed database rows</td></tr>
+<tr><th scope="row">Plain index only in the searcher’s memory</th><td>Everything</td><td>Nothing new</td><td>When an index is loaded, and its size</td><td>Measured here, <a href="#f6">Finding 6</a></td></tr>
+<tr><th scope="row">Index on the person’s device <a class="cite" href="#ref-28">[28]</a></th><td>Everything, for one person</td><td>Sizes</td><td>Sizes</td><td>A long first download; the service cannot apply rules or build shared lists</td></tr>
+</tbody></table></div>
+<h3>Attacks that matter for the choice</h3>
+<p>Frequency and sorting attacks are more than ten years old. With public statistics and the encrypted column alone, one study recovered age and severity of disease for more than 80% of patients in 95% of 200 hospitals from order-preserving columns, and sex, race or mortality risk for more than 60% of patients in more than 60% of them from deterministic ones <a class="cite" href="#ref-1">[1]</a>. For order-preserving encryption of customer records, another recovered 99% of first names, 97% of last names and 90% of birth dates <a class="cite" href="#ref-2">[2]</a>. Hiding the frequencies did not hold: three later attacks recover over 90% of what is hidden <a class="cite" href="#ref-3">[3]</a>.</p>
+<p>Two papers of 2026 shift attention from the cipher to the structure around it. In one, a single copy of an encrypted index gives the histogram of a column, because the record numbers beside the encrypted keys rise within a group of equal values; exact recovery of first names goes from 31.4% to 98.7% <a class="cite" href="#ref-8">[8]</a>. In the other, index pages that are encrypted whole still reveal order and values, because an observer sees which pages change <a class="cite" href="#ref-9">[9]</a>. A perfect enclave stops neither.</p>
+<h3>Trusted hardware</h3>
+<p>Enclaves and confidential machines keep plaintext from the software of the host. In 2025 and 2026, equipment costing less than 1,000 dollars, and later less than 200, was enough to extract keys or forge attestation by touching the memory bus <a class="cite" href="#ref-14">[14]</a> <a class="cite" href="#ref-15">[15]</a>. Manufacturers place such attacks outside their guarantee. The company that owns the machine has exactly that access.</p>
+<h3>Destroying keys, and post-quantum standards</h3>
+<p>In stores that keep their history, a person’s data can be removed by destroying the key that opens it, a pattern called crypto-shredding <a class="cite" href="#ref-54">[54]</a>. For the quantum threat, key exchange (ML-KEM) and two signature schemes (ML-DSA and SLH-DSA) have been final US standards since August 2024 <a class="cite" href="#ref-39">[39]</a> <a class="cite" href="#ref-40">[40]</a> <a class="cite" href="#ref-41">[41]</a>. The US transition report of October 2026 deprecates today’s public-key algorithms after 2030 and disallows them after 2035 <a class="cite" href="#ref-42">[42]</a>, and on 3 December NIST said that a faster timetable would follow <a class="cite" href="#ref-43">[43]</a>.</p>
+<h3>Languages that follow data</h3>
+<p>No language in use was found that joins the flow of data with the way it is stored. Three solve a part. Compact, a language for contracts, refuses to publish a value computed from a private one unless the author writes a disclosure, with one cryptographic exception <a class="cite" href="#ref-66">[66]</a>. SPARK checks which inputs can influence each output, and has no notion of secrecy <a class="cite" href="#ref-67">[67]</a>. Meta enforces purpose rules on data at run time in Hack and other languages <a class="cite" href="#ref-68">[68]</a>. In research, Clio turned labels into encryption keys over an untrusted store, and left out timing, access patterns and any way to release a value <a class="cite" href="#ref-70">[70]</a>.</p>
+<p>The failures are as useful. Ruby removed its taint marks because libraries did not maintain them and one omission defeated them <a class="cite" href="#ref-72">[72]</a>. A user’s account of Jif, a Java dialect with labels in its types, describes authors who delete annotations until the program compiles <a class="cite" href="#ref-71">[71]</a>. What fails is what the author has to write, what depends on others marking their code, and what loses its mark in a calculation.</p>
+</section>
+
+<section id="questions" aria-labelledby="questions-t">
+<h2 id="questions-t">4. Research questions</h2>
+<ol class="questions">
+<li id="rq1"><strong>RQ1.</strong> Which techniques let a service search, order, count and page through encrypted records, and what does each reveal to each reader?</li>
+<li id="rq2"><strong>RQ2.</strong> Where should the search run and where should its index live, for lists of 10<sup>4</sup> to 10<sup>8</sup> records?</li>
+<li id="rq3"><strong>RQ3.</strong> Where should keys live, what should each key open, and how can one person’s data be removed from a history that never deletes?</li>
+<li id="rq4"><strong>RQ4.</strong> What does a quantum computer break, including for an adversary who stores data today?</li>
+<li id="rq5"><strong>RQ5.</strong> What changes when attackers have AI and when agents use the service with a person’s rights?</li>
+<li id="rq6"><strong>RQ6.</strong> What can a compiler enforce here that a library or a review cannot?</li>
+</ol>
+</section>
+
+<section id="method" aria-labelledby="method-t">
+<h2 id="method-t">5. Method</h2>
+<p>The work had three stages on one day: five independent investigations, a comparison with source checks, and an evaluation. AI models did all three.</p>
+<div class="scroll" id="t3" tabindex="0" role="region" aria-label="Table 3"><table>
+<caption>Table 3. The five investigators. Report lengths were counted for this document</caption>
+<thead><tr><th scope="col">Investigator</th><th scope="col">Model</th><th scope="col">Effort setting</th><th scope="col">Report</th></tr></thead>
+<tbody>
+<tr><th scope="row">A</th><td>Fable 5.2</td><td>Extra high</td><td>About 18,000 words</td></tr>
+<tr><th scope="row">B</th><td>Opus 5.6</td><td>Extra high</td><td>About 17,000 words</td></tr>
+<tr><th scope="row">C</th><td>Opus 5.6</td><td>Medium</td><td>About 12,500 words</td></tr>
+<tr><th scope="row">D</th><td>Sonnet 5.6</td><td>High</td><td>About 10,300 words</td></tr>
+<tr><th scope="row">E</th><td>Haiku 5.5</td><td>High</td><td>About 9,800 words</td></tr>
+</tbody></table></div>
+<p><strong>The investigations.</strong> Each investigator received the same task and did not see the others’ work. The task described the design under study and the six readers. It asked for proven approaches with their leaks, attacks and costs; for new ideas, each with a one-day test and the result that would end it; for the handling of keys, the quantum threat and the effect of AI; and for a ranking. Cost and complexity were not to limit the ideas. Investigators could search the web and read five named files of the project. They were told to run nothing, so their own times and sizes are arithmetic on published figures. Every claim had to say whether its source had been opened, only seen in a search result, or remembered from training.</p>
+<p><strong>The comparison.</strong> The five reports were merged into a catalogue of 140 distinct ideas from about 305 sources. Of these ideas, 28 appear in all five reports, 20 in four, 20 in three, 22 in two and 50 in only one. Helper models then opened the sources of the claims that mattered most and had only been seen in search results, in two groups: standards and news, and systems and attacks. The model and effort of the comparison are not recorded.</p>
+<p><strong>The evaluation.</strong> Opus 5.6 at maximum effort judged the reports and the comparison. It read the project’s code to check statements about the design, read several papers in full or in part, and wrote its own simulations and measurements. Each idea went through six questions in a fixed order, and the first failure decided: does it solve something the language needs without taking something else away; is it silent to a stolen copy and a watching administrator; does it withstand a quantum computer; does it work in any deployment, without special hardware or a second company; does it fit in the time of a page; and is it a part that the compiler or the service can enforce, or only a principle?</p>
+<p>The evaluation also proposed rules for following data through a program. A second model, Fable 5.2 (effort not recorded), was asked to break them. The evaluator kept back one gap that it already knew, to see how far the review could be trusted. The reviewer reported fifteen gaps and saw the withheld one only in part.</p>
+<p><strong>Conditions of the measurements.</strong> All data was invented. Simulated attackers know the exact public distribution of names, which is their best case. Times come from one Apple Silicon computer that was busy with other work, with Erlang/OTP 29, OpenSSL 3.5.8 and PostgreSQL 19, mostly on one core. They show orders of magnitude.</p>
+<p><strong>What people did.</strong> People of the project commissioned the work and supplied the files of two papers and the text of one news article that the tools could not open. The research material does not record that a person checked the findings, the numbers, the proofs or the references. Of the 140 verdicts, 99 are the evaluator’s reasoning and 41 rest on a test or on something read.</p>
+</section>
+<section id="findings" aria-labelledby="findings-t">
+<h2 id="findings-t">6. Findings</h2>
+
+<h3 class="group">RQ1. Searching encrypted records</h3>
+
+<h4 id="f1">Finding 1. A database that can compare encrypted values gives the values away</h4>
+<p>The attacks of section 3 need one copy of the column and public statistics. Vendors describe the same leaks in their documentation: equality and frequency for keyed hashes, relative order for order-revealing terms, overlap of fragments for hashed pieces of words <a class="cite" href="#ref-16">[16]</a> <a class="cite" href="#ref-17">[17]</a>. MongoDB places an attacker who has both copies and query records outside its guarantee <a class="cite" href="#ref-19">[19]</a>. For fragments of words, one attack on a related structure recovered 74% of substrings with a tenth of the data known <a class="cite" href="#ref-7">[7]</a>, and planted documents reveal the queries of others <a class="cite" href="#ref-5">[5]</a>. No attack on exactly the hashed-fragment construction was found, which does not show that it is safe.</p>
+<p class="found"><strong>Found by</strong> all five. All refuse order terms for personal fields. <strong>Disagreement:</strong> E ranked order terms second for fields that are not personal, and an equality index for personal fields fourth. <strong>Evaluation:</strong> the comparison said that all five reject any database comparison of personal data, and that was too strong. B and C accept a keyed hash for values that hardly repeat, A keeps one with a key for each owner, and E proposes one for personal data. The evaluation keeps one exception, a value that must be unique, such as a sign-in address, because only the database can prevent duplicates across several service nodes and a value that never repeats has no frequency.</p>
+
+<h4 id="f2">Finding 2. A store that never deletes turns a small leak into a large one</h4>
+<p>One investigator proposed that the service place each new value between its neighbours and store an order label, so that the database would learn the order and nothing more. In a store that keeps every version, the copy also says when each value arrived. If a new value always goes after its equals, arrival times rise within a group of equal names and drop at its border, as in the published attack on enclave indexes <a class="cite" href="#ref-8">[8]</a>.</p>
+<div class="scroll" id="t4" tabindex="0" role="region" aria-label="Table 4"><table class="numbers">
+<caption>Table 4. Names recovered exactly from one copy with order labels. Simulation with invented records and 2,000 distinct names</caption>
+<thead><tr><th scope="col">Records</th><th scope="col">Order only</th><th scope="col">Order and arrival</th></tr></thead>
+<tbody>
+<tr><th scope="row">1,000</th><td>30.5%</td><td>59.0%</td></tr>
+<tr><th scope="row">5,000</th><td>38.7%</td><td>81.2%</td></tr>
+<tr><th scope="row">20,000</th><td>52.0%</td><td>94.7%</td></tr>
+<tr><th scope="row">200,000</th><td>59.5%</td><td>100%</td></tr>
+</tbody></table></div>
+<p>Putting each value at a random place among its equals removes the effect of arrival and leaves the leak of order. The general point is wider: attacks that need a copy after every change look unrealistic, and a single copy of such a store contains the earlier ones.</p>
+<p class="found"><strong>Found by</strong> the evaluation. A noted that a copy holds the times and C called it a trap in one sentence; neither applied it to an index.</p>
+
+<h4 id="f3">Finding 3. A vector of a text has to be treated as the text</h4>
+<p>One method rebuilds 92% of texts of 32 tokens exactly from their vectors <a class="cite" href="#ref-30">[30]</a>, and a later one needs no training <a class="cite" href="#ref-31">[31]</a>. Encryption that preserves distances does not help. With one copy and a list of 100,000 candidate texts, an attack identified 50,000 of 50,000 records, and with one known pair it rebuilt the vectors with a similarity of 0.997 <a class="cite" href="#ref-32">[32]</a>. Another breaks the same family without any known text, and a repaired variant yields to between three and seven known pairs <a class="cite" href="#ref-33">[33]</a>.</p>
+<p class="found"><strong>Found by</strong> all five, from search results. <strong>Evaluation:</strong> it read both papers and confirmed the results, with their limits: the original text must be among the candidates and the model must be public.</p>
+
+<h4 id="f4">Finding 4. Computing without seeing solves a different problem</h4>
+<p>Homomorphic encryption, private retrieval and splitting trust between servers protect a client from a server that must see nothing. Here the service is trusted and the store is not, so their cost buys little. Hiding access patterns does address the watching administrator, and the one system found for a single trusted intermediary with transactions costs 5 to 12 times the throughput and 17 to 70 times the waiting time <a class="cite" href="#ref-26">[26]</a>.</p>
+<p class="found"><strong>Found by</strong> all five for homomorphic encryption. <strong>Disagreement:</strong> B and C proposed to read each index block only once between two rewrites, which would hide access cheaply. A thought oblivious memory unsuited to a store that only adds rows. <strong>Evaluation:</strong> reading once fails with two service nodes or after a restart, unless the state is saved as the published system does.</p>
+
+<h3 class="group">RQ2. Where the search runs and the index lives</h3>
+
+<h4 id="f5">Finding 5. The service should search, and a sealed index is quiet only under six conditions</h4>
+<p>Four investigators concluded that the service should search over blocks of index that it seals and PostgreSQL only stores. In the design of 27 December 2026 the service already held the key and saw every record. The evaluation agrees that the service should search. It does not accept the sentence that the database would then see only sizes, blocks and times, because that holds for one way of writing the index and not for others:</p>
+<ul>
+<li><strong>Pages rewritten one insertion at a time.</strong> If old pages remain, one copy gives back 62.5% of names among 200,000 records and 2,000 names, and 98.7% when there are only 20 distinct values. Below about a thousand records the attack does worse than always guessing the commonest name.</li>
+<li><strong>A page that fetches its records.</strong> An observer sees which 50 records go together. After 25,000 pages of a list of 100,000, the whole order is known, with 2.5 records of doubt for each position.</li>
+<li><strong>Merges that rewrite only the blocks they touch.</strong> With one change in each merge 62.7% of names are recovered, with 16 changes 6.1%, and with 256 no more than without the copy.</li>
+<li><strong>Compressed entries.</strong> Somebody who can insert values and see sizes reads another’s value letter by letter. In the simulation, 141 insertions completed a full name from its first three letters. The effect is known from compressed databases <a class="cite" href="#ref-12">[12]</a>.</li>
+</ul>
+<p>A sealed index therefore has to meet six conditions. (1) Each change writes one row of fixed size that serves every index and total. (2) A merge rewrites all blocks of the index, or joins at least 256 changes and never runs by the clock. (3) Blocks get new random names and are written in random order, in a transaction of their own. (4) Entries are not compressed together, and all blocks have one size. (5) The page of a list comes entirely from the index. (6) The index stays out of the backups. No published attack was found that reads the order of values from sealed segments that never change; the authors of the page attack leave that case open <a class="cite" href="#ref-9">[9]</a>.</p>
+<p class="found"><strong>Found by</strong> A, B, C and D for the direction, B and C for condition 5; the other conditions and the simulations come from the evaluation. <strong>Disagreement:</strong> E would let the database compare tokens and open only the records shown. A starts with an index for each owner; B, C and D start with a plain scan.</p>
+
+<h4 id="f6">Finding 6. An index in memory is enough at first and adds nothing to a stolen copy</h4>
+<p>Nobody had shown that the index needs to be stored at all. One investigator listed an index that exists only in the memory of the service, and the comparison left it out of its summary. The evaluation measured it with the ordered table that Erlang/OTP already provides.</p>
+<div class="scroll" id="t5" tabindex="0" role="region" aria-label="Table 5"><table>
+<caption>Table 5. Measured parts of a search inside the service. One core of a busy computer, invented data, no network or database</caption>
+<thead><tr><th scope="col">Operation</th><th scope="col">Result</th></tr></thead>
+<tbody>
+<tr><th scope="row">Load 1,000,000 rows (person, name, email, telephone) into an ordered table</th><td>3.0 s, 264 MB</td></tr>
+<tr><th scope="row">Read a page of 50 rows from it</th><td>38 µs median, 109 µs at the 99th percentile</td></tr>
+<tr><th scope="row">Open, split and scan 100,000 sealed entries for three letters</th><td>51 to 59 ms; 16 to 23 ms if the process reserves memory first</td></tr>
+<tr><th scope="row">The same, and sort them by name</th><td>74 to 79 ms</td></tr>
+<tr><th scope="row">Open one sealed value of 1,000 bytes</th><td>0.65 µs, and 1.27 µs to derive a key</td></tr>
+<tr><th scope="row">A page of 50 from a second process on the same machine</th><td>68 to 94 µs median, against 22 to 24 µs inside one process</td></tr>
+</tbody></table></div>
+<p>By arithmetic, building the index from sealed records takes about 8 seconds for a million rows, 83 seconds and 2.6 GB for ten million, and 14 minutes and 26 GB for a hundred million, without the time that PostgreSQL needs to deliver the data. A row counts once for each person who may read the record. The recommended limit for this form is around ten million rows. The price is that all searchable fields are open in one process, where an intruder can take them at once.</p>
+<p class="found"><strong>Found by</strong> C as an approach; measured by the evaluation. <strong>Evaluation:</strong> the reports’ own limits for scanning 100,000 entries were 20, 30 and 50 ms. The ordered table needs 31 to 35 ms for that scan, so it suits ordered lists and beginnings of words, and a search inside the text needs the texts stored one after another. No report had counted the cost of sorting.</p>
+
+<div class="scroll" id="t6" tabindex="0" role="region" aria-label="Table 6"><table class="wide">
+<caption>Table 6. Eight ways to find a page of a list, by what each reader learns. The last column assumes that keys already live in a separate process that counts openings</caption>
+<thead><tr><th scope="col">Design</th><th scope="col">One copy</th><th scope="col">Watching administrator</th><th scope="col">Somebody who inserts chosen values</th><th scope="col">Intruder in the service</th></tr></thead>
+<tbody>
+<tr><th scope="row">No search, as in the design of 27 December 2026</th><td>Exact sizes, order of all changes</td><td>Which record is read, and when</td><td>Nothing</td><td>One record at a time</td></tr>
+<tr><th scope="row">Keyed hash of the value</th><td>Which records share a value</td><td>Also which value is sought</td><td>Confirms a guess</td><td>One record at a time</td></tr>
+<tr><th scope="row">Order labels</th><td>Almost everything, through arrival</td><td>The same</td><td>Narrows any value by halves</td><td>One record at a time</td></tr>
+<tr><th scope="row">Hashed fragments</th><td>The fragments of each row</td><td>Also the fragments sought</td><td>Recovers others’ searches</td><td>One record at a time</td></tr>
+<tr><th scope="row">Sealed pages, rewritten</th><td>55 to 99% of names in a large index, nothing in a small one</td><td>The same</td><td>Where its own values fell</td><td>Hundreds of entries for each page</td></tr>
+<tr><th scope="row">Sealed blocks under the six conditions</th><td>Nothing; a disk image shows how many blocks</td><td>Which block, and which record was opened from it</td><td>Nothing</td><td>Hundreds of entries for each block</td></tr>
+<tr class="pick"><th scope="row">Index only in memory</th><td>Nothing new</td><td>When a person’s part is loaded, and its size</td><td>Nothing</td><td>Everything searchable, at once</td></tr>
+<tr><th scope="row">Scan of all that a person may read</th><td>How fast each person’s data grows</td><td>That somebody asked</td><td>Nothing</td><td>All data of each person who asks</td></tr>
+</tbody></table></div>
+
+<h4 id="f7">Finding 7. Asking about a field is reading it</h4>
+<p>A filter, an order, a count or a ranking tells something about the field it uses. Published attacks recover records or whole keys through response time and ranking when a system searches first and checks permission afterwards <a class="cite" href="#ref-10">[10]</a> <a class="cite" href="#ref-11">[11]</a>. The rule that follows is that a list searches only among the records in which the person asking may read every field that the question uses. Records outside that set do not appear, are not counted and do not affect the order.</p>
+<p class="found"><strong>Found by</strong> C, as a rule of the language, and B in part. B and D also proposed a separate index for what each reader may see. <strong>Evaluation:</strong> adopted, with a published attack behind it.</p>
+
+<h3 class="group">RQ3. Keys and erasure</h3>
+
+<h4 id="f8">Finding 8. Opening a record is cheap; one key for everything is the problem</h4>
+<p>All five reports agree that the cipher takes a small part of the time of a page. Published times for sealing and opening 1,100 bytes in Erlang range from 1.7 to 6.9 µs <a class="cite" href="#ref-52">[52]</a>. The weakness was that the design of 27 December 2026 used a single data key for each namespace and type of record. With random 96-bit nonces, the standard allows 2<sup>32</sup> encryptions under one key <a class="cite" href="#ref-35">[35]</a>, which 10<sup>8</sup> records reach after about 43 versions each. The European list of agreed mechanisms does not accept random nonces in this mode at all <a class="cite" href="#ref-36">[36]</a>. D found in the code of that day that the same key also sealed sessions, permissions and page positions, so ordinary traffic used up the allowance too.</p>
+<p>A cipher with a longer nonce removes the limit, and its specification allows 2<sup>80</sup> messages for each key <a class="cite" href="#ref-37">[37]</a>. The comparison concluded that Erlang/OTP offered none. The evaluation built one from the primitives that it does offer; the result passes the published test vectors and adds 1.5 to 2.5 µs to each record.</p>
+<p class="found"><strong>Found by</strong> all five for the limit, D for its scope. <strong>Disagreement:</strong> only on urgency. C called it no emergency and still advised dividing the key at once; A and D wanted it fixed before any prototype.</p>
+
+<h4 id="f9">Finding 9. Only the place of the keys and a limit on their use hold back an intruder</h4>
+<p>Four investigators proposed a small separate process that holds the keys, checks who is asking, counts what it opens and writes a record before it answers. D added a condition: the process must check the person’s own credential, because one that believes the service protects little.</p>
+<p>The evaluation found that this collides with the other shared conclusion. An honest question that shows 50 results may open 327 entries of an index block, 16,383 entries for three words in a text index, or 100,000 for a scan. A limit on <em>openings</em> cannot tell that from theft. The answer is to put the index and the keys together in the inner process and to count what <em>leaves</em> it. The extra trip costs about 50 µs for a page, against limits of 2 to 5 ms in the reports. The cost of writing the record of reads to disk before answering was not measured.</p>
+<p class="found"><strong>Found by</strong> A, B, C and D for the key process. B alone put search and keys together in one of its later ideas, and did not carry it into its recommendation. E relied on an external key service and on splitting the root key.</p>
+
+<h4 id="f10">Finding 10. Erasing a person needs a key of their own, and probably more than destroying it</h4>
+<p>All five proposed a hierarchy of keys and the destruction of one person’s key. Two problems remain. First, somebody has to say whose data a field holds, since the owner of a record is often not the person it describes. Second, no authority was found that calls the destruction of a key erasure. The European Data Protection Board says that the data becomes unintelligible at least until the algorithm is broken, and that encrypted personal data is still personal data <a class="cite" href="#ref-55">[55]</a>. The French authority says that the effect comes close to erasure and is not erasure in the strict sense <a class="cite" href="#ref-56">[56]</a>. The research therefore pairs the destruction of the key with later removal of the unreadable ciphertext. This is not legal advice.</p>
+<p>The same hierarchy gives a change of keys without a pause, because a new root key re-encrypts a small table of keys and not the records, and it gives data a lifetime: values that expire together share a key that is then deleted. With many keys, each sealed value also has to be bound to its own key, because in these ciphers one ciphertext can be made to open under two <a class="cite" href="#ref-38">[38]</a>. A precedent for making the declaration compulsory is Facebook’s DELF, which requires every type of stored data to say how it is deleted <a class="cite" href="#ref-69">[69]</a>.</p>
+<p class="found"><strong>Found by</strong> all five for a key for each person; A, B and D for the question of whose data it is; B for lifetimes and for a small key table that is wrapped again every few days, so that old backups stop opening. <strong>Disagreement:</strong> D holds that a derived key cannot be destroyed, so a person’s key must be random and stored. A proposed a root key that can forget one person <a class="cite" href="#ref-53">[53]</a>. <strong>Evaluation:</strong> the stored form, because the other would change the backup of the root key at every erasure.</p>
+
+<h3 class="group">RQ4. Quantum computers</h3>
+
+<h4 id="f11">Finding 11. Stored data holds if the root key never travelled under classical protection</h4>
+<p>In the design of 27 December 2026 everything stored used symmetric cryptography with 256-bit keys, which all five bodies consulted (NIST, BSI, ANSSI, ENISA and the UK NCSC) accept for long-term data <a class="cite" href="#ref-42">[42]</a> <a class="cite" href="#ref-44">[44]</a>. The exposed parts are elsewhere: connections recorded today, signatures that could be forged later, and the root key. If the root key or its spare copy ever crossed a classical connection that somebody recorded, that recording could one day open everything. None of the project’s texts of that day said how the key should travel. The rule that follows is to keep public-key cryptography out of stored data.</p>
+<p class="found"><strong>Found by</strong> all five. A, B, C and D ask to keep public keys out of the store; E proposed a hash computed with public-key methods, which the others’ argument excludes.</p>
+
+<h4 id="f12">Finding 12. Connections and signatures can be protected with what already ships</h4>
+<p>PostgreSQL 19 offers only classical key exchange by default <a class="cite" href="#ref-50">[50]</a>, while Erlang/OTP 29 prefers a hybrid of X25519 and ML-KEM-768 <a class="cite" href="#ref-51">[51]</a>. In tests, one server setting was enough for the service of 27 December 2026 to agree on the hybrid without a change in its code, at 1 to 4 ms more for each connection. For approvals, which are few and must hold for years, a second signature was measured:</p>
+<div class="scroll" id="t7" tabindex="0" role="region" aria-label="Table 7"><table class="numbers">
+<caption>Table 7. Signature schemes, measured with Erlang/OTP 29 and OpenSSL 3.5.8</caption>
+<thead><tr><th scope="col">Scheme</th><th scope="col">Size</th><th scope="col">Sign</th><th scope="col">Verify</th></tr></thead>
+<tbody>
+<tr><th scope="row">Ed25519 (classical)</th><td>64 bytes</td><td>0.1 ms</td><td>0.1 ms</td></tr>
+<tr><th scope="row">ML-DSA-65 (lattices)</th><td>3,309 bytes</td><td>0.9 ms</td><td>0.2 ms</td></tr>
+<tr><th scope="row">SLH-DSA-SHA2-128s (hash functions)</th><td>7,856 bytes</td><td>222 ms</td><td>0.2 ms</td></tr>
+</tbody></table></div>
+<p class="found"><strong>Found by</strong> all five; tested by the evaluation. <strong>Disagreement:</strong> E chose ML-DSA; A and B preferred SLH-DSA, which rests only on hash functions; C proposed ML-DSA beside Ed25519, and D accepted either. The evaluation chose SLH-DSA beside Ed25519.</p>
+
+<h4 id="f13">Finding 13. No long-lived secret should rest on one family of public-key mathematics</h4>
+<p>On 30 November 2026 Anthropic published quantum algorithms, found with its models, for problems on the structured lattices behind ML-KEM and ML-DSA <a class="cite" href="#ref-45">[45]</a>. They are asymptotic and give no practical attack at standard sizes, and reviewers advise continuing the transition with hybrids <a class="cite" href="#ref-46">[46]</a>. No machine able to break today’s public keys exists. For RSA-2048, published estimates run from about 22,600 qubits of one kind <a class="cite" href="#ref-48">[48]</a> to just under a million of another <a class="cite" href="#ref-47">[47]</a>. An independent rerun of the second gives 2.4 million, and the largest gate-model processor in the same register has 156 <a class="cite" href="#ref-49">[49]</a>. The research draws two rules: use two methods together wherever a public key is needed, and make every algorithm replaceable while the service runs. It found no use for quantum technology as a defence here, since quantum key distribution protects a line and not a store.</p>
+<p class="found"><strong>Found by</strong> A, B and C for the lattice results; all five for hybrids. A rumour that the P-256 curve is broken was checked and not confirmed.</p>
+
+<h3 class="group">RQ5. Attackers with AI, and agents</h3>
+
+<h4 id="f14">Finding 14. A valid agent that has read a stranger’s text is a new kind of reader</h4>
+<p>AI lowers the cost of attacks. Generated text helps an attack on encrypted search recover 36 to 49% of queries with 0.1% of the documents known <a class="cite" href="#ref-6">[6]</a>, and reports describe agents that turn a patch into a working exploit <a class="cite" href="#ref-59">[59]</a> and a simulated attack on a company that costs about 65 pounds an attempt, although no attempt completed it <a class="cite" href="#ref-60">[60]</a>. The reports conclude that a leak has to be judged by what a model can infer from it together with everything public.</p>
+<p>The agent matters more, because it breaks no cipher. An agent that can read private data, read text from strangers and send something out can be led to leak <a class="cite" href="#ref-61">[61]</a>. Limits on structure hold better than filters: CaMeL solves 77% of a benchmark’s tasks with a guarantee, against 84% without defence <a class="cite" href="#ref-62">[62]</a>. Meta’s rule allows an agent two of the three abilities unless a person approves <a class="cite" href="#ref-63">[63]</a>. In Microsoft’s FIDES, a tool that somebody forgot to label counts as trusted <a class="cite" href="#ref-64">[64]</a>, and a compiler that fails closed can reverse that default.</p>
+<p>The proposals that survived are to give the agent an identity, a limit and a line in the record of its own; to hand it references in place of values; to give text from strangers a type of its own; and to take the right to send and share from a session that has read such text. All but the first are marked for testing first.</p>
+<p class="found"><strong>Found by</strong> all five for the type of a stranger’s text; A, B and D for an agent identity; B, C and D for references. <strong>Evaluation:</strong> an agent must also lose the right to share a record. Otherwise the reference protects the value while the deceived agent shares the whole record. An agent also cannot be allowed to order names that it may not see, because repeated questions would spell them out.</p>
+
+<h3 class="group">RQ6. What the compiler can enforce</h3>
+
+<h4 id="f15">Finding 15. The first risk is a program that gives a field to the wrong reader</h4>
+<p>The six readers that the investigators worked with did not include the program. The reviewer put it first, in a ranking written without sight of the evaluator’s, although it had read the proposed rules, and the evaluator changed its own. No break-in is needed, and nobody reads the code. The evaluation and the reviewer wrote small changes to an example service to see which kinds of flow the Kit would notice. The tools of 27 December 2026 accepted five kinds without a warning: a field placed in the address of an image on another site; a stylesheet that requests a different external image depending on the content of a field, a published technique <a class="cite" href="#ref-13">[13]</a>; an action that stores a private value where more people read; an action that changes one record or another depending on a private value; and an action that copies a value into a record with other readers. These changes were written on purpose. They show that such a program can exist unnoticed, not that one does.</p>
+
+<h4 id="f16">Finding 16. A compiler can compute the flows, and approval is the cost</h4>
+<p>In the proposed analysis the author writes no marks. For each value the compiler computes a <em>label</em>: the set of stored fields that it may come from, and from which record. When a field reaches a reader who could not read it, the tool says so in a sentence, for example that placing an order lets the editors of a shop read the lines of a customer’s cart. The author sees the sentence as a warning. An operator approves it, and without approval the service does not answer. A few flows, such as a field in the address of an external image, cannot be approved at all. Approval is what keeps labels usable: a simulation study of agents concludes that, without a declared way to release data, marks spread to everything <a class="cite" href="#ref-65">[65]</a>. The main rules are:</p>
+<ul>
+<li>What the program puts into a form on a page is still stored data. Only what the person types is theirs.</li>
+<li>“The same record” means that record, and not another of the same type.</li>
+<li>Whether an action happened, and to which record, tells something about every condition that decided it.</li>
+<li>Chains are followed to the end and computed again for each version of the program.</li>
+<li>The answer of an outside service may speak of everything that service has received, unless somebody signs that it keeps nothing.</li>
+</ul>
+<p>The first version of these rules looked sound and passed 100,000 random programs. The reviewer then found fifteen ways through it, all confirmed. Checking the reviewer’s repairs exposed eight more, and three repairs that went too far. The second version lets no forbidden flow through in 260,000 random programs with pages, references and public fields, and removing any one of its nine tested rules produces between 97 and 1,791 failures in 20,000. The main properties are proved on paper for a small model. The part that covers pages has been read only by the model that wrote it.</p>
+<p>The cost falls on approval. In twelve small programs with 79 fields, a field reaches a new reader 23 times by the rules, and running the programs showed 22 of these. In the tools of 27 December 2026, eleven of the 23 already appeared beside a line that approvers read for outside services. The other twelve, and four statements that an outside service keeps nothing, make 16 new things to read: about two for every ten fields, twice the limit that the evaluation had set.</p>
+<p class="found"><strong>Found by</strong> all five for the idea that each leak is declared and signed; that the author should write no marks at all is the reviewer’s. <strong>Prior art:</strong> declaring what may be asked of an encrypted field already exists in libraries. No language was found that prints what each reader learns and has it approved.</p>
+
+<h4 id="f17">Finding 17. Running a program twice finds many flows without any analysis</h4>
+<p>B proposed twin worlds: two stores that differ only in what a reader must not see, which must look the same to that reader. The evaluation built a prototype that runs each operation twice with one field changed. It found the 22 flows in the twelve programs in two seconds and four of the five planted flows. The stylesheet escaped it because that flow is not in the program. One of the four was found only after the prototype began to try the texts that the program itself contains. The method finds flows and never proves that there are none, so it complements labels and costs far less.</p>
+
+<h3 class="group">What the evaluation corrected</h3>
+<div class="scroll" id="t8" tabindex="0" role="region" aria-label="Table 8"><table class="wide">
+<caption>Table 8. Statements of the reports or their comparison that did not survive as written</caption>
+<thead><tr><th scope="col">Statement</th><th scope="col">Result</th><th scope="col">Basis</th></tr></thead>
+<tbody>
+<tr><td>Four investigators reached the sealed index independently</td><td>They had the same task and related models, two were the same model, and B had read an earlier proposal of the project</td><td>Reading</td></tr>
+<tr><td>An index that the service opens gives an intruder nothing new</td><td>True only while the service holds the keys, which the same reports wanted to remove</td><td>Reasoning</td></tr>
+<tr><td>Order labels show the order and nothing else</td><td>False where the store keeps arrival times</td><td>Simulation</td></tr>
+<tr><td>A copy of a sealed tree says nothing about order</td><td>Depends on how many changes each write joins</td><td>Simulation</td></tr>
+<tr><td>A sealed total shows only that a total changed</td><td>Written with its record, it also shows to which group the record belongs</td><td>Reasoning; the pairing was tested</td></tr>
+<tr><td>Erlang/OTP has no cipher with a long nonce</td><td>It can be built from what is there</td><td>Test vectors</td></tr>
+<tr><td>Forms already declare every question a service answers</td><td>On 27 December 2026 a list could not be filtered at all; it is a possible advantage</td><td>Code</td></tr>
+</tbody></table></div>
+</section>
+<section id="design" aria-labelledby="design-t">
+<h2 id="design-t">7. The design that follows</h2>
+<p>The evaluation gave each of the 140 ideas a verdict: adopt 30, test first 13, leave for later 18, offer as an option of deployment 13, keep as a rule of design 9, already present or covered by another 9, and reject 48. Of the 30 to adopt, 22 are methods that other products use and 8 appear to be new. Of the 48, 27 reveal the data, 9 do not solve what the language needs or take something from it, 8 are too slow, 3 fall to a quantum computer and 1 needs two companies that never cooperate. The recommendation is one design, reached in steps.</p>
+<figure id="fig1">
+<svg viewBox="0 0 960 300" role="img" aria-labelledby="fig1-t fig1-d" xmlns="http://www.w3.org/2000/svg">
+<title id="fig1-t">The recommended design in its final form</title>
+<desc id="fig1-d">People and agents talk to an outer process that runs the program and holds no keys. It sends declared questions to an inner process that holds the keys and the index in memory, checks who asks, limits what leaves and records reads. Only sealed records reach PostgreSQL.</desc>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#006756"/></marker></defs>
+<g fill="#fff" stroke="#7ea598" stroke-width="1.5">
+<rect x="10" y="80" width="150" height="130" rx="12"/><rect x="265" y="50" width="190" height="190" rx="12"/>
+<rect x="560" y="30" width="200" height="230" rx="12" fill="#e2f1e9" stroke="#006756" stroke-width="2.5"/><rect x="838" y="80" width="118" height="130" rx="12" fill="#fcebd4" stroke="#b75a23"/></g>
+<g font-family="system-ui,sans-serif" font-size="15" fill="#132f35">
+<g font-weight="700"><text x="26" y="110">People</text><text x="26" y="158">Agents</text><text x="281" y="80">Outer process</text><text x="576" y="60">Inner process</text><text x="853" y="110">PostgreSQL</text></g>
+<g font-size="14"><text x="26" y="130">see values</text><text x="26" y="178">see references</text>
+<text x="281" y="106">runs the program</text><text x="281" y="128">faces the network</text><text x="281" y="150">holds no keys</text><text x="281" y="186">flows approved</text><text x="281" y="206">before it answers</text>
+<text x="576" y="88">keys</text><text x="576" y="110">index in memory</text><text x="576" y="132">checks who asks</text><text x="576" y="154">counts what leaves</text><text x="576" y="176">records who read</text><text x="576" y="212">answers only</text><text x="576" y="232">declared questions</text>
+<text x="853" y="136">sealed</text><text x="853" y="156">records,</text><text x="853" y="176">no index</text></g>
+<g font-size="13" fill="#465e61" text-anchor="middle"><text x="212" y="132">hybrid</text><text x="212" y="168">TLS</text><text x="508" y="132">questions,</text><text x="508" y="168">results</text><text x="799" y="132">hybrid</text><text x="799" y="168">TLS</text></g></g>
+<g stroke="#006756" stroke-width="2.5" marker-start="url(#arr)" marker-end="url(#arr)"><path d="M165 145H260"/><path d="M460 145H555"/><path d="M765 145H833"/></g>
+</svg>
+<figcaption>Figure 1. The recommended design in its final form. The first steps keep keys and index in one process, behind the same narrow entrance.</figcaption>
+</figure>
+<div class="scroll" id="t9" tabindex="0" role="region" aria-label="Table 9"><table class="wide">
+<caption>Table 9. The parts of the recommendation, in the recommended order</caption>
+<thead><tr><th scope="col">Part</th><th scope="col">Reader it holds back</th><th scope="col">Basis</th><th scope="col">What would count against it</th></tr></thead>
+<tbody>
+<tr><th scope="row">1. Pages and stylesheets cannot call another site unless a form of the contract allows it</th><td>The program</td><td>Seen in a browser</td><td>Nothing found; a small change</td></tr>
+<tr><th scope="row">2. Hybrid key exchange, a second signature, a cipher with a long nonce, a root key kept out of the environment and off classical connections</th><td>Quantum adversary; the limit of a single key</td><td>Tested, except the path of the root key</td><td>Nothing found</td></tr>
+<tr><th scope="row">3. Run each operation twice with one field changed</th><td>The program</td><td>Prototype</td><td>It misses the rare cases</td></tr>
+<tr><th scope="row">4. Labels computed by the compiler, and approved sentences, also for what reaches a model</th><td>The program</td><td>Random programs, proofs for a small model</td><td>Authors make no such mistakes, or approvers sign without reading</td></tr>
+<tr><th scope="row">5. A limit for each person and agent, a record of reads, an identity for agents</th><td>Stolen credential, agent</td><td>Reading and reasoning</td><td>Normal use needs limits so high that they stop nobody</td></tr>
+<tr><th scope="row">6. Search in memory, only by declared questions and only among what the person may read; a keyed hash for unique values alone</th><td>Copy, administrator</td><td>Measured in parts</td><td>Memory runs out, at around ten million rows</td></tr>
+<tr><th scope="row">7. Keys and index in a separate process that counts what leaves</th><td>Intruder</td><td>Trip measured; the rest reasoned</td><td>Writing the record of reads costs more than 2 ms for a page</td></tr>
+<tr><th scope="row">8. Keys for each period and person, lifetimes in the type, a declaration of whose data a field is, removal of dead ciphertext, sizes in steps</th><td>Copy, and old backups</td><td>Rules tested with random programs; the rest reasoned</td><td>The law does not accept it as erasure even with removal</td></tr>
+<tr><th scope="row">9. A sealed index in the store, under the six conditions</th><td>None; it shortens the start</td><td>Simulated</td><td>It may never be needed</td></tr>
+</tbody></table></div>
+<p>Part 4 depends on an experiment that part 3 makes possible: give new authors a task with one confidential field and count how often it goes where it should not. If no author makes the mistake, the labels are not worth building. Part 8 changes the format of stored data and is expensive to alter later, so it belongs before the format is declared stable. A field that nobody mentions in its form of the contract stays closed: it counts as the owner’s personal data and only the owner reads it.</p>
+
+<h3>Alternatives and why they were set aside</h3>
+<div class="scroll" id="t10" tabindex="0" role="region" aria-label="Table 10"><table class="wide">
+<caption>Table 10. Main alternatives</caption>
+<thead><tr><th scope="col">Alternative</th><th scope="col">In its favour</th><th scope="col">Why not</th><th scope="col">When it would win</th></tr></thead>
+<tbody>
+<tr><th scope="row">The database compares hashes, order terms or fragments</th><td>Fast; needs no memory in the service; the only family that fits a limit on openings</td><td><a href="#f1">Finding 1</a> and <a href="#f2">Finding 2</a></td><td>The main threat is an intruder, and questions use few fields of low sensitivity</td></tr>
+<tr><th scope="row">A sealed index in the store from the beginning (A, B, C, D)</th><td>Scales past memory; starts quickly</td><td>More ways to be wrong, and no shown need</td><td>Loading or memory falls short</td></tr>
+<tr><th scope="row">A type of its own for personal values, instead of computed labels</th><td>The type checker already visits every kind of expression</td><td>Each operation needs a new way to open and close the value, and two origins need nested types</td><td>Labels prove too slow or too noisy</td></tr>
+<tr><th scope="row">Index or keys on the person’s device</th><td>The strongest answer to an intruder</td><td>The service can no longer apply rules or build shared lists; a lost device loses the data</td><td>Fields that no code on the server reads, which the compiler could find by itself</td></tr>
+<tr><th scope="row">Enclaves and confidential machines</th><td>Hide memory from the host’s software</td><td>Special hardware; physical attacks; no help against a flaw in the service</td><td>As an added layer when the host is not trusted</td></tr>
+<tr><th scope="row">Homomorphic encryption, oblivious memory</th><td>Least leakage</td><td><a href="#f4">Finding 4</a></td><td>Costs fall by orders of magnitude</td></tr>
+<tr><th scope="row">Data split between two companies, or a one-time pad</th><td>One half is useless to any computer, for ever</td><td>Two operators and twice the storage</td><td>A few short fields that must stay secret for decades</td></tr>
+<tr><th scope="row">Stored vectors for search by meaning</th><td>Good results</td><td><a href="#f3">Finding 3</a></td><td>Kept sealed and compared in the service. Rewriting the question into words with a small model is to be tested first <a class="cite" href="#ref-34">[34]</a></td></tr>
+</tbody></table></div>
+
+<h3>Drawbacks and costs of the recommendation</h3>
+<ul>
+<li>Every field that can be searched is open in the memory of one process. Until part 7 exists, an intruder takes all of it at once, and after it an intruder in the inner process still does.</li>
+<li>A person with a million records waits about 8 seconds the first time, unless the index is loaded at start.</li>
+<li>With two service nodes, each needs its own index and must catch up before it answers. Otherwise somebody who has just lost a permission may see one page too many.</li>
+<li>Approvers read more: about two sentences for ten fields at the first approval. A large program could have several hundred.</li>
+<li>Removing dead ciphertext is an exception to a store that otherwise never deletes.</li>
+<li>Restoring a backup needs the current table of keys. If that table and its second copy are lost, the data is lost.</li>
+<li>Labels follow paths and not values, so some warnings are false. In the twelve programs there was one among 23.</li>
+<li>Building effort was not estimated for any part.</li>
+</ul>
+</section>
+
+<section id="validity" aria-labelledby="validity-t">
+<h2 id="validity-t">8. Threats to validity</h2>
+<ul>
+<li><strong>The investigators are models from one company.</strong> All five, the evaluator and the reviewer were made by Anthropic. Their agreement is not independent evidence. B, C and the evaluator are the same model, so the evaluator judged reports that its own model had written. Anthropic also published the lattice results and part of the statements about AI and cryptography that the reports cite.</li>
+<li><strong>No outside expert took part.</strong> No cryptographer, security specialist or lawyer reviewed the design, the rules, the proofs or the reading of the regulators.</li>
+<li><strong>Later reading kept finding faults.</strong> More than twenty rules that looked right on reading turned out to be wrong, some of the evaluator’s and some of the reviewer’s. The second version of the rules has had no outside review.</li>
+<li><strong>The tests share authors with what they test.</strong> The evaluator wrote its test programs after reading the reviewer’s. The models are small: numbers in place of texts, and two or three records.</li>
+<li><strong>The simulations favour the attacker,</strong> who knows the exact distribution of names. They show that a leak exists and roughly how it grows. They do not predict a percentage for a real application.</li>
+<li><strong>The times are of parts,</strong> from one busy computer. Nothing was measured from end to end, across a network, or with 10<sup>7</sup> or 10<sup>8</sup> records. Response-time leaks were not measured.</li>
+<li><strong>Sources were read unevenly.</strong> Many pages reached the models through a tool that extracts text, some papers were read only as abstracts, and a few only as search results. Several performance figures come from vendors.</li>
+<li><strong>Novelty is weakly supported.</strong> Statements that nobody has built something rest on short searches.</li>
+<li><strong>The cost of approval comes from twelve small programs,</strong> three of which are versions of the same payment adapter.</li>
+</ul>
+</section>
+
+<section id="open" aria-labelledby="open-t">
+<h2 id="open-t">9. Open questions</h2>
+<ol>
+<li>How often does an AI author send a confidential field to the wrong reader? A trial with at most twelve authors was designed and had not been run. Even zero cases in twelve would be compatible with a rate of one in five.</li>
+<li>Do approvers notice one harmful sentence among 5 or 20 harmless ones?</li>
+<li>Do indexes made of immutable sealed segments resist the attacks known against encrypted pages?</li>
+<li>Whose is a value that comes from two people, such as an order that joins a shop’s price and a customer’s address? Deleting it with either person protects the data and can destroy what the other needs. The research suggests that the program should have to say.</li>
+<li>Do regulators accept the destruction of a key together with later removal of the ciphertext as erasure, and how soon must the removal follow?</li>
+<li>What does it cost to write the record of reads to disk before each answer?</li>
+<li>Can agents do ordinary work with references in place of values? The proposed limit was that no more than a third of tasks should need the value.</li>
+<li>How should a restored old copy be detected? The proposal is a digest of the history held by an outside witness, or a key process that refuses to open an old state. Neither has been tested.</li>
+<li>What remains of timing, of memory use and of a program that stops because of a secret value? These channels are known and unsolved.</li>
+</ol>
+</section>
+<section id="references" class="references" aria-labelledby="references-t">
+<h2 id="references-t">References</h2>
+<p>The addresses are those that the research material gives, consulted on 27 December 2026. Works are listed only if this report uses them.</p>
+<h3>Attacks on encrypted data and its indexes</h3>
+<ol start="1">
+<li id="ref-1">Naveed, Kamara, Wright. Inference attacks on property-preserving encrypted databases. ACM CCS 2015. <a href="https://www.microsoft.com/en-us/research/wp-content/uploads/2017/02/edb.pdf">www.microsoft.com/en-us/research/wp-content/uploads/2017/02/edb.pdf</a></li>
+<li id="ref-2">Grubbs and others. Leakage-abuse attacks against order-revealing encryption. IEEE S&amp;P 2017. <a href="https://www.ieee-security.org/TC/SP2017/papers/433.pdf">www.ieee-security.org/TC/SP2017/papers/433.pdf</a></li>
+<li id="ref-3">Cao and others. Frequency-revealing attacks against frequency-hiding order-preserving encryption. PVLDB 16(11), 2023. <a href="https://www.vldb.org/pvldb/vol16/p3124-liu.pdf">www.vldb.org/pvldb/vol16/p3124-liu.pdf</a></li>
+<li id="ref-4">Gui, Paterson, Tang. Security analysis of MongoDB Queryable Encryption. USENIX Security 2023. <a href="https://www.usenix.org/conference/usenixsecurity23/presentation/gui">www.usenix.org/conference/usenixsecurity23/presentation/gui</a></li>
+<li id="ref-5">Zhang, Katz, Papamanthou. All your queries are belong to us. USENIX Security 2016. <a href="https://www.usenix.org/conference/usenixsecurity16/technical-sessions/presentation/zhang">www.usenix.org/conference/usenixsecurity16/technical-sessions/presentation/zhang</a></li>
+<li id="ref-6">Bian and others. Whisper, an attack on searchable encryption that uses language models. USENIX Security 2026. <a href="https://www.usenix.org/system/files/usenixsecurity26-bian-mingyu.pdf">www.usenix.org/system/files/usenixsecurity26-bian-mingyu.pdf</a></li>
+<li id="ref-7">Attack on substring search over encrypted suffix trees. arXiv 2511.00930, 2 November 2025. <a href="https://arxiv.org/abs/2511.00930">arxiv.org/abs/2511.00930</a></li>
+<li id="ref-8">Espiritu. Snapshots of TEE-based encrypted databases leak plaintext histograms via dendrochronology. ACM CCS 2026. <a href="https://zacharyespiritu.com/papers/dendrochronology-ccs2026.pdf">zacharyespiritu.com/papers/dendrochronology-ccs2026.pdf</a></li>
+<li id="ref-9">Espiritu, Kamara, Moataz, Ogier. Leafblower: a leakage attack against TEE-based encrypted databases. IEEE S&amp;P 2026. <a href="https://zacharyespiritu.com/papers/leafblower-sp2026.pdf">zacharyespiritu.com/papers/leafblower-sp2026.pdf</a></li>
+<li id="ref-10">Kaufman, Hershcovitch, Morrison. Prefix siphoning. USENIX ATC 2023, revised 2025. <a href="https://arxiv.org/html/2306.04602v4">arxiv.org/html/2306.04602v4</a></li>
+<li id="ref-11">Espiritu, Cash. Plaintext recovery against post-filtering access control. USENIX Security 2026. <a href="https://arxiv.org/abs/2608.11730">arxiv.org/abs/2608.11730</a></li>
+<li id="ref-12">Hogan, Michalevsky, Eskandarian. DBREACH. IEEE S&amp;P 2023. The addresses that the research found no longer open, and only a search result was read.</li>
+<li id="ref-13">Heyes. Blind CSS exfiltration. PortSwigger, 5 December 2023, revised 11 July 2024. <a href="https://portswigger.net/research/blind-css-exfiltration">portswigger.net/research/blind-css-exfiltration</a></li>
+<li id="ref-14">TEE.fail. IEEE S&amp;P 2026. <a href="https://tee.fail/files/paper.pdf">tee.fail/files/paper.pdf</a></li>
+<li id="ref-15">DDRop. ACM CCS 2026. <a href="https://ddropattack.eu/ddrop.pdf">ddropattack.eu/ddrop.pdf</a></li>
+</ol>
+<h3>Systems and products</h3>
+<ol start="16">
+<li id="ref-16">AWS Database Encryption SDK. Choosing a beacon length. Undated. <a href="https://docs.aws.amazon.com/database-encryption-sdk/latest/devguide/choosing-beacon-length.html">docs.aws.amazon.com/database-encryption-sdk/latest/devguide/choosing-beacon-length.html</a></li>
+<li id="ref-17">CipherStash. Searchable encryption. Undated. <a href="https://cipherstash.com/docs/concepts/searchable-encryption">cipherstash.com/docs/concepts/searchable-encryption</a></li>
+<li id="ref-18">CipherStash. Benchmarks. Undated, measured by the vendor. <a href="https://cipherstash.com/docs/reference/benchmarks">cipherstash.com/docs/reference/benchmarks</a></li>
+<li id="ref-19">MongoDB. Queryable Encryption, limitations. Undated. <a href="https://www.mongodb.com/docs/manual/core/queryable-encryption/reference/limitations/">www.mongodb.com/docs/manual/core/queryable-encryption/reference/limitations/</a></li>
+<li id="ref-20">MongoDB. Prefix, suffix and substring queries are generally available. 6 October 2026. <a href="https://mongodb.com/company/blog/product-release-announcements/queryable-encryption-prefix-suffix-substring-queries-are-now-ga">mongodb.com/company/blog/product-release-announcements/queryable-encryption-prefix-suffix-substring-queries-are-now-ga</a></li>
+<li id="ref-21">MongoDB. Storage impact of Queryable Encryption. Undated. <a href="https://www.mongodb.com/docs/manual/core/queryable-encryption/qe-estimate-storage-impact/">www.mongodb.com/docs/manual/core/queryable-encryption/qe-estimate-storage-impact/</a></li>
+<li id="ref-22">Microsoft. Always Encrypted with secure enclaves. 1 October 2026. <a href="https://learn.microsoft.com/en-us/sql/relational-databases/security/encryption/always-encrypted-enclaves?view=sql-server-ver17">learn.microsoft.com/en-us/sql/relational-databases/security/encryption/always-encrypted-enclaves?view=sql-server-ver17</a></li>
+<li id="ref-23">Confidential virtual machines explained. Slides, SIGMETRICS 2025. <a href="https://dse.in.tum.de/wp-content/uploads/2025/06/CVM-Explained-SIGMETRICS-2025-slide.pdf">dse.in.tum.de/wp-content/uploads/2025/06/CVM-Explained-SIGMETRICS-2025-slide.pdf</a></li>
+<li id="ref-24">FHE-SQL. arXiv 2510.15413, October 2025. <a href="https://arxiv.org/pdf/2510.15413">arxiv.org/pdf/2510.15413</a></li>
+<li id="ref-25">Zhu, Patel, Zaharia, Popa. Compass: encrypted semantic search with high accuracy. OSDI 2025. <a href="https://www.usenix.org/conference/osdi25/presentation/zhu-jinhao">www.usenix.org/conference/osdi25/presentation/zhu-jinhao</a></li>
+<li id="ref-26">Crooks and others. Obladi: oblivious serializable transactions in the cloud. OSDI 2018. <a href="https://www.usenix.org/conference/osdi18/presentation/crooks">www.usenix.org/conference/osdi18/presentation/crooks</a></li>
+<li id="ref-27">Slack. Engineering dive into Slack Enterprise Key Management. 2019, updated 2020. <a href="https://slack.engineering/engineering-dive-into-slack-enterprise-key-management">slack.engineering/engineering-dive-into-slack-enterprise-key-management</a></li>
+<li id="ref-28">Proton. Engineering message content search. 31 August 2022. <a href="https://proton.me/blog/engineering-message-content-search">proton.me/blog/engineering-message-content-search</a></li>
+<li id="ref-29">Seshat 4.3.0, the encrypted search index of Matrix clients. Source code. <a href="https://docs.rs/crate/seshat/4.3.0/source/src/index/encrypted_dir.rs">docs.rs/crate/seshat/4.3.0/source/src/index/encrypted_dir.rs</a></li>
+</ol>
+<h3>Vectors and search by meaning</h3>
+<ol start="30">
+<li id="ref-30">Morris and others. Text embeddings reveal (almost) as much as text. EMNLP 2023. <a href="https://arxiv.org/abs/2310.06816">arxiv.org/abs/2310.06816</a></li>
+<li id="ref-31">Zero2Text. arXiv 2602.01757, February 2026. <a href="https://arxiv.org/abs/2602.01757">arxiv.org/abs/2602.01757</a></li>
+<li id="ref-32">Gong and others. Recovery attacks on distance-preserving encrypted vector databases. IACR ePrint 2026/2941. <a href="https://eprint.iacr.org/2026/2941">eprint.iacr.org/2026/2941</a></li>
+<li id="ref-33">Fuchsbauer, Luck, O’Neill, Rapko. Membership inference in privacy-preserving vector search. IACR ePrint 2026/2570. <a href="https://eprint.iacr.org/2026/2570">eprint.iacr.org/2026/2570</a></li>
+<li id="ref-34">Keyword search driven by an agent, compared with vector systems. arXiv 2602.23368, 19 December 2025. <a href="https://arxiv.org/abs/2602.23368">arxiv.org/abs/2602.23368</a></li>
+</ol>
+<h3>Cryptography: standards, limits and quantum estimates</h3>
+<ol start="35">
+<li id="ref-35">NIST SP 800-38D. Galois/Counter Mode. November 2007. <a href="https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf">nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf</a></li>
+<li id="ref-36">ENISA/ECCG. Agreed cryptographic mechanisms 3.0. December 2026. <a href="https://certification.enisa.europa.eu/publications/eucc-guidelines-cryptography_en">certification.enisa.europa.eu/publications/eucc-guidelines-cryptography_en</a></li>
+<li id="ref-37">C2SP. XAES-256-GCM. Undated. <a href="https://c2sp.org/XAES-256-GCM">c2sp.org/XAES-256-GCM</a></li>
+<li id="ref-38">Len, Grubbs, Ristenpart. Partitioning oracle attacks. USENIX Security 2021. <a href="https://usenix.org/conference/usenixsecurity21/presentation/len">usenix.org/conference/usenixsecurity21/presentation/len</a></li>
+<li id="ref-39">NIST FIPS 203, ML-KEM. 13 August 2024. <a href="https://csrc.nist.gov/pubs/fips/203/final">csrc.nist.gov/pubs/fips/203/final</a></li>
+<li id="ref-40">NIST FIPS 204, ML-DSA. 13 August 2024. <a href="https://csrc.nist.gov/pubs/fips/204/final">csrc.nist.gov/pubs/fips/204/final</a></li>
+<li id="ref-41">NIST FIPS 205, SLH-DSA. 13 August 2024. <a href="https://csrc.nist.gov/pubs/fips/205/final">csrc.nist.gov/pubs/fips/205/final</a></li>
+<li id="ref-42">NIST IR 8547. Transition to post-quantum cryptography standards. October 2026. <a href="https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf">nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf</a></li>
+<li id="ref-43">NIST. Statement on the implications of recent research for cryptographic security. 3 December 2026. <a href="https://www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security">www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security</a></li>
+<li id="ref-44">BSI TR-02102-1, version 2026-01. <a href="https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-1.pdf?__blob=publicationFile">www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-1.pdf?__blob=publicationFile</a></li>
+<li id="ref-45">Anthropic. Four papers on lattices with a formalisation. 30 November 2026. <a href="https://github.com/anthropics/formal-math/tree/main/lattices">github.com/anthropics/formal-math/tree/main/lattices</a></li>
+<li id="ref-46">Cryptography Incident Review Group. Statement 1. 30 November 2026. <a href="https://cirg.org/statements/1/">cirg.org/statements/1/</a></li>
+<li id="ref-47">Gidney. How to factor 2048 bit RSA integers with less than a million noisy qubits. May 2025. <a href="https://arxiv.org/abs/2505.15917">arxiv.org/abs/2505.15917</a></li>
+<li id="ref-48">The Quantum Insider. Alice &amp; Bob estimates 22,593 qubits to break RSA-2048. 29 October 2026. <a href="https://thequantuminsider.com/2026/10/29/alice-bob-22593-qubits-break-rsa-2048/">thequantuminsider.com/2026/10/29/alice-bob-22593-qubits-break-rsa-2048/</a></li>
+<li id="ref-49">The Quantum Insider. EigenOrbit reruns quantum resource estimates. 18 December 2026. <a href="https://thequantuminsider.com/2026/12/18/eigenorbit-quantum-resource-estimates-rsa-2048-lattice-attacks/">thequantuminsider.com/2026/12/18/eigenorbit-quantum-resource-estimates-rsa-2048-lattice-attacks/</a></li>
+<li id="ref-50">PostgreSQL 19. Connection settings. <a href="https://www.postgresql.org/docs/19/runtime-config-connection.html">www.postgresql.org/docs/19/runtime-config-connection.html</a></li>
+<li id="ref-51">Erlang/OTP. Release notes of the ssl application. <a href="https://www.erlang.org/doc/apps/ssl/notes.html">www.erlang.org/doc/apps/ssl/notes.html</a></li>
+<li id="ref-52">Measurements of authenticated encryption in Erlang. July 2021. <a href="https://gist.github.com/voluntas/a0d42ddd6c8c4e7806e774ec92258174">gist.github.com/voluntas/a0d42ddd6c8c4e7806e774ec92258174</a></li>
+</ol>
+<h3>Keys and erasure</h3>
+<ol start="53">
+<li id="ref-53">Backendal, Günther, Paterson. Puncturable key wrapping and its applications. ASIACRYPT 2022. <a href="https://eprint.iacr.org/2022/1209">eprint.iacr.org/2022/1209</a></li>
+<li id="ref-54">Verraes. Eventsourcing patterns: crypto-shredding. 2019. <a href="https://verraes.net/2019/05/eventsourcing-patterns-throw-away-the-key/">verraes.net/2019/05/eventsourcing-patterns-throw-away-the-key/</a></li>
+<li id="ref-55">European Data Protection Board. Guidelines 02/2025 on blockchain, version 2.0. 7 July 2026. <a href="https://www.edpb.europa.eu/system/files/2026-07/edpb_guidelines_202502_blockchain_v2_en.pdf">www.edpb.europa.eu/system/files/2026-07/edpb_guidelines_202502_blockchain_v2_en.pdf</a></li>
+<li id="ref-56">CNIL. Blockchain. September 2018, in French. <a href="https://www.cnil.fr/sites/default/files/2025-08/la_blockchain_chaine_blocs.pdf">www.cnil.fr/sites/default/files/2025-08/la_blockchain_chaine_blocs.pdf</a></li>
+</ol>
+<h3>Breaches, attackers with AI, and agents</h3>
+<ol start="57">
+<li id="ref-57">Verizon. 2026 Data Breach Investigations Report, executive summary. <a href="https://www.verizon.com/business/resources/executivebriefs/2026-dbir-executive-summary.pdf">www.verizon.com/business/resources/executivebriefs/2026-dbir-executive-summary.pdf</a></li>
+<li id="ref-58">Cybernews. Report on a crawl of applications built with an AI tool. November 2026. <a href="https://cybernews.com/security/lovable-ai-apps-expose-personal-information/">cybernews.com/security/lovable-ai-apps-expose-personal-information/</a></li>
+<li id="ref-59">Help Net Security. Report on Google’s findings about AI in attacks. 17 November 2026. <a href="https://www.helpnetsecurity.com/2026/11/17/ai-powered-cyberattacks-gtig-report/">www.helpnetsecurity.com/2026/11/17/ai-powered-cyberattacks-gtig-report/</a></li>
+<li id="ref-60">UK NCSC. Why cyber defenders need to be ready for frontier AI. 30 March 2026. <a href="https://www.ncsc.gov.uk/blogs/why-cyber-defenders-need-to-be-ready-for-frontier-ai">www.ncsc.gov.uk/blogs/why-cyber-defenders-need-to-be-ready-for-frontier-ai</a></li>
+<li id="ref-61">Willison. The lethal trifecta for AI agents. 16 June 2025. <a href="https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/">simonwillison.net/2025/Jun/16/the-lethal-trifecta/</a></li>
+<li id="ref-62">Debenedetti and others. Defeating prompt injections by design (CaMeL). arXiv 2503.18813, 2025. <a href="https://arxiv.org/abs/2503.18813">arxiv.org/abs/2503.18813</a></li>
+<li id="ref-63">Meta. Practical AI agent security (Rule of Two). 31 October 2025. <a href="https://ai.meta.com/blog/practical-ai-agent-security/">ai.meta.com/blog/practical-ai-agent-security/</a></li>
+<li id="ref-64">Microsoft. FIDES in the agent framework. 20 May 2026. <a href="https://devblogs.microsoft.com/agent-framework/fides/">devblogs.microsoft.com/agent-framework/fides/</a></li>
+<li id="ref-65">Gregory and others. The limits of information-flow control enforcement for agentic systems. arXiv 2611.10395, 7 November 2026. <a href="https://arxiv.org/abs/2611.10395">arxiv.org/abs/2611.10395</a></li>
+</ol>
+<h3>Languages and information flow</h3>
+<ol start="66">
+<li id="ref-66">Midnight. Compact, explicit disclosure. <a href="https://docs.midnight.network/compact/explicit_disclosure">docs.midnight.network/compact/explicit_disclosure</a></li>
+<li id="ref-67">SPARK 28. Subprogram contracts. <a href="https://docs.adacore.com/spark2014-docs/html/ug/en/source/subprogram_contracts.html">docs.adacore.com/spark2014-docs/html/ug/en/source/subprogram_contracts.html</a></li>
+<li id="ref-68">Meta. Privacy Aware Infrastructure and purpose limitation. 27 August 2024. <a href="https://engineering.fb.com/2024/08/27/security/privacy-aware-infrastructure-purpose-limitation-meta/">engineering.fb.com/2024/08/27/security/privacy-aware-infrastructure-purpose-limitation-meta/</a></li>
+<li id="ref-69">Cohn-Gordon and others. DELF. USENIX Security 2020. <a href="https://www.usenix.org/conference/usenixsecurity20/presentation/cohn-gordon">www.usenix.org/conference/usenixsecurity20/presentation/cohn-gordon</a></li>
+<li id="ref-70">Waye and others. Cryptographically secure information flow control on key-value stores (Clio). ACM CCS 2017. <a href="https://arxiv.org/abs/1708.08895">arxiv.org/abs/1708.08895</a></li>
+<li id="ref-71">Pullicino. Jif: language-based information-flow security in Java. 2014. <a href="https://arxiv.org/abs/1412.8639">arxiv.org/abs/1412.8639</a></li>
+<li id="ref-72">Ruby. Issue 16131, removal of taint checking. 2019. <a href="https://redmine.ruby-lang.org/issues/16131">redmine.ruby-lang.org/issues/16131</a></li>
+</ol>
+</section>
+<section id="appendix" aria-labelledby="appendix-t">
+<h2 id="appendix-t">Appendix. The research material</h2>
+<p>The material behind this report consists of the task, the five reports, the merged catalogue of 140 ideas with a table of the same, two files of claims checked at their sources, the comparison, and the evaluation. The evaluation has a complete report with a verdict for each idea, a critique of the five reports, the proposed rules for following data, an analysis of leaks for each design and reader, a list of sources that says how each was read, the reviewer’s report, and the programs of the simulations and measurements with their results. The random programs use fixed seeds and can be repeated.</p>
+<p>The material is not public yet. Part of it is in Spanish. Aiv itself is at <a href="https://github.com/adnumaro/aivlang">github.com/adnumaro/aivlang</a>.</p>
+</section>
+</main>
+<footer><a href="../index.html">← Aiv home</a><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>
