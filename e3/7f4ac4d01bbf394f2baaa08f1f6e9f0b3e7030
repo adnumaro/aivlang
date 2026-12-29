@@ -1,0 +1,28 @@
+packages/core/ui.aivl
+  s_1efe148ed4d180::t_0ddb8f19831a2c 25
+tools/cli/src/acts.rs
+  s_1efe148ed4d180::t_df345dd5907e9d 1199
+tools/cli/src/equations/forms.rs
+  s_1efe148ed4d180::t_df345dd5907e9d 445-450
+  s_1efe148ed4d180::t_208d70c7e28c5f 11,19-20,23-28,143,152-155,169-170,437-444,451-486,581,652,665-682,748-753,760,766,771,778-782,789-790,796,824,829-830,832
+tools/cli/src/equations/html.rs
+  s_1efe148ed4d180::t_5b343d6b921294 26,376-386,425-430,560,600-606,625-627,819-824,1002-1009,1034-1039,1049,1055,1175-1180,1261-1262
+tools/cli/src/equations/html/refused.rs
+  s_1efe148ed4d180::t_f0c0f65f1e979c 203-206,226-228,719-732,931
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e37f4ac4d01bbf394f2baaa08f1f6e9f0b3e7030",
+  "prompts": {},
+  "sessions": {
+    "s_1efe148ed4d180": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c733ff32-02cd-4ec7-ad12-05370bd3f0fe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
