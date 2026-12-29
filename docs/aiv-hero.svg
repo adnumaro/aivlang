@@ -106,7 +106,7 @@
     <use xlink:href="#aiv-sloth-chevron" transform="translate(142 411)"/>
   </g>
   <g id="aiv-sloth-sloth" transform="translate(-12 -9)">
-    <path id="aiv-sloth-coat" fill="#C16B49" d="
+    <path id="aiv-sloth-coat" fill="#BC5859" d="
       M186.3 398.7 C239 390 251 275 401 294.9
       C513 311.5 593.3 398.7 593.3 502
       C593.3 569.1 552.4 624.5 504.6 624.5
@@ -122,13 +122,13 @@
       C198 450.6 164 455.1 164 425.5
       C164 412 173.7 402.3 186.3 398.7 Z"/>
     <g id="head">
-      <path fill="#C16B49" d="
+      <path fill="#BC5859" d="
         M186.3 398.7
         C175.8 358.5 179.1 321.6 207.8 284.3
         C230 255.5 263 240.6 294 240.6
         C335 240.6 375.7 262 401 294.9
         C444 353 409 435 324 451 C254 464 199 442 186.3 398.7 Z"/>
-      <g id="aiv-sloth-claws" fill="#F8EFE1">
+      <g id="aiv-sloth-claws" fill="#FAF0E4">
         <path d="M188.2 320.3
           C181.1 300.8 199.3 281.1 215.7 283.4
           C229.7 285.4 241.5 298.3 241.5 310.5
@@ -146,7 +146,7 @@
           C287.6 258.3 266.7 246.5 247.7 253 Z"/>
       </g>
       <g id="aiv-sloth-face">
-        <path id="aiv-sloth-face-patch" fill="#F8EFE1" d="
+        <path id="aiv-sloth-face-patch" fill="#FAF0E4" d="
           M210.3 405.1
           C195.6 370.3 217 337.1 246.3 325.6
           C270.8 316 279.6 330.3 298.8 312.2
@@ -177,7 +177,7 @@
             C312.7 405.4 292.8 407.2 283.3 399.6 Z"/>
         </g>
         <g id="aiv-sloth-eyes" transform="translate(250 378) rotate(-18.6)">
-          <g fill="#F8EFE1">
+          <g fill="#FAF0E4">
             <path d="M-11.9 -0.5 Q-12 -1.6 -10.9 -1.8 Q0 -3.8 10.9 -1.8 Q12 -1.6 11.9 -0.5 C10.4 12.5 -10.4 12.5 -11.9 -0.5 Z"/>
             <path transform="translate(106.6 0)" d="M-11.9 -0.5 Q-12 -1.6 -10.9 -1.8 Q0 -3.8 10.9 -1.8 Q12 -1.6 11.9 -0.5 C10.4 12.5 -10.4 12.5 -11.9 -0.5 Z"/>
           </g>
@@ -190,7 +190,7 @@
         </g>
       </g>
     </g>
-    <path id="forearm" fill="#C16B49" d="
+    <path id="forearm" fill="#BC5859" d="
       M186.3 398.7 Q195 403 210.3 405.1
       C246.2 408.7 289.3 419.5 326 431.1
       C385 449 414 397 427 396
@@ -198,10 +198,10 @@
   </g>
   <g stroke-width="8" stroke-linecap="round">
     <use xlink:href="#cable" stroke="#1A1A1A"/>
-    <use xlink:href="#cable" stroke="#F8EFE1" clip-path="url(#sign)"/>
+    <use xlink:href="#cable" stroke="#FAF0E4" clip-path="url(#sign)"/>
   </g>
-  <circle id="terminal" cx="569" cy="343" r="14" fill="#C16B49"/>
-  <use id="pulse" xlink:href="#cable" stroke="#C16B49" stroke-width="18" stroke-linecap="round" stroke-dasharray=".05 200" opacity="0"/>
+  <circle id="terminal" cx="569" cy="343" r="14" fill="#BC5859"/>
+  <use id="pulse" xlink:href="#cable" stroke="#BC5859" stroke-width="18" stroke-linecap="round" stroke-dasharray=".05 200" opacity="0"/>
   <g transform="translate(-14 0)" stroke="#1A1A1A" stroke-linecap="round" fill="none" stroke-width="12">
     <path id="left-key" d="M-78 358 V416 Q-78 438 -57 438 H-53 Q-45 438 -43 447"/>
     <path id="right-key" d="M-24 365 V418 Q-24 439 -4 439 H1 Q7 439 9 446"/>
@@ -210,18 +210,18 @@
     <path d="M-107 462 H110 Q111 478 93 478 H-87 Q-104 478 -107 462Z"/>
     <path d="M-67 454H-54 M-43 454H-31 M-20 454H-7 M4 454H17" stroke="#1A1A1A" stroke-width="7" stroke-linecap="round"/>
     <path d="M21 464 L49 384 Q51 378 58 378 H126 Q134 378 131 387 L105 464Z"/>
-    <path d="M79 409 L90 419 L72 429" stroke="#F8EFE1" stroke-width="6" fill="none"/>
+    <path d="M79 409 L90 419 L72 429" stroke="#FAF0E4" stroke-width="6" fill="none"/>
   </g>
   <g id="agent">
     <g transform="translate(-48 347) rotate(8)" stroke-linecap="round">
       <path d="M-12 -43V-78" stroke="#1A1A1A" stroke-width="6"/>
-      <circle id="lamp" cx="-12" cy="-79" r="14" fill="#C16B49"/>
-      <g stroke="#C16B49" stroke-width="6">
+      <circle id="lamp" cx="-12" cy="-79" r="14" fill="#BC5859"/>
+      <g stroke="#BC5859" stroke-width="6">
         <path id="call" d="M15 -93 Q22 -80 16 -67" opacity="0"/>
         <path id="echo" d="M31 -104 Q45 -81 33 -59" opacity="0"/>
       </g>
       <path id="housing" d="M-70 -12Q-70 -48 -30 -48H19Q70 -48 70 0V46H-33Q-70 46 -70 8Z" fill="#1A1A1A"/>
-      <path d="M-48 -9Q-48 -30 -25 -30H18Q52 -30 52 1V26H-28Q-48 26 -48 6Z" fill="#F8EFE1"/>
+      <path d="M-48 -9Q-48 -30 -25 -30H18Q52 -30 52 1V26H-28Q-48 26 -48 6Z" fill="#FAF0E4"/>
       <path id="sensors" d="M-3 -7V5 M28 -7V5" stroke="#1A1A1A" stroke-width="10"/>
     </g>
   </g>

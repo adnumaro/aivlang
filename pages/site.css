@@ -1,5 +1,5 @@
 :root {
-  --panel: #f6f1ed;
+  --panel: #f8f0ed;
   --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --serif: Georgia, "Times New Roman", serif;
   color-scheme: light;
@@ -51,7 +51,7 @@ h1 em { color: var(--aiv-accent); letter-spacing: -.055em }
 .buttons a:hover { text-decoration: none }
 .primary { background: var(--aiv-ink); color: white; border: 1px solid transparent }
 .primary:hover { background: var(--aiv-link) }
-.secondary { border: 1px solid #a99286; color: var(--aiv-ink) }
+.secondary { border: 1px solid #ab9089; color: var(--aiv-ink) }
 .secondary:hover { background: var(--aiv-soft) }
 .figure { width: 100%; max-width: 640px; height: auto; justify-self: center; pointer-events: none }
 .latest, .archive { border-block: 1px solid var(--aiv-line); background: var(--panel); padding-block: 45px 56px }
@@ -70,7 +70,7 @@ h1 em { color: var(--aiv-accent); letter-spacing: -.055em }
 .feature:hover { border-color: var(--aiv-link) }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; font-size: 12px; color: var(--aiv-muted) }
 .meta strong { text-transform: uppercase; letter-spacing: .07em; font-weight: 650; color: var(--aiv-link) }
-.meta span { border-left: 1px solid #c6b5aa; padding-left: 16px }
+.meta span { border-left: 1px solid #cbb3ac; padding-left: 16px }
 .feature h3 { font: 30px/1.15 var(--serif); letter-spacing: -.03em; margin: 9px 0; text-wrap: balance }
 .feature a { color: var(--aiv-ink) }
 .feature a::after { content: ''; position: absolute; inset: 0 }
@@ -81,12 +81,12 @@ h1 em { color: var(--aiv-accent); letter-spacing: -.055em }
 form { display: grid; grid-template-columns: 1fr repeat(3,minmax(168px,17%)); gap: 12px }
 label { min-width: 0; position: relative }
 .search svg { color: var(--aiv-muted); position: absolute; left: 15px; top: 50%; transform: translateY(-50%) }
-input,select { width: 100%; background: #fff; border: 1px solid #a99286; border-radius: 7px; padding: 10px 14px; height: 46px }
+input,select { width: 100%; background: #fff; border: 1px solid #ab9089; border-radius: 7px; padding: 10px 14px; height: 46px }
 input { padding-left: 45px }
 input::placeholder { opacity: 1; color: var(--aiv-muted) }
 .status { display: flex; align-items: center; gap: 16px; color: var(--aiv-muted); font-size: 14px }
 .status button { font-weight: 600; text-decoration: underline }
-.version { display: grid; grid-template-columns: minmax(162px,20%) 1fr; border-top: 1px solid #d6c9bf }
+.version { display: grid; grid-template-columns: minmax(162px,20%) 1fr; border-top: 1px solid #ddc6bf }
 .stamp { position: sticky; top: var(--aiv-site-height, 77px); align-self: start; padding: 27px 0 22px }
 .stamp h3 { font: 600 16px/1.5 var(--mono) }
 .stamp time { color: var(--aiv-muted); font-size: 14px }
@@ -189,7 +189,7 @@ footer a { font-size: 14px }
 .sample .pair { display: grid; gap: 14px }
 .sample h2 { margin-bottom: 18px }
 .sample p { color: var(--aiv-text); margin-bottom: 14px; max-width: 52ch }
-.sample p code { font: .87em/1.5 var(--mono); background: #ede4dc; padding: .12em .32em; border-radius: 4px }
+.sample p code { font: .87em/1.5 var(--mono); background: #f0e0da; padding: .12em .32em; border-radius: 4px }
 .sample a { display: inline-flex; align-items: center; gap: .42em; min-height: 36px; font-size: 15px; font-weight: 600 }
 /* The program comes from the introduction, with the markup of docs/guide/guide.css. */
 .example { background: var(--aiv-ink); color: var(--aiv-paper); border-radius: 10px; overflow: hidden }
@@ -212,7 +212,7 @@ footer a { font-size: 14px }
   grid-template-columns: minmax(185px, .62fr) 1fr 1fr;
   align-items: start;
   gap: 12px clamp(28px, 4vw, 72px);
-  border-top: 1px solid #d6c9bf;
+  border-top: 1px solid #ddc6bf;
   padding-top: 28px;
 }
 .release-id { display: grid; justify-items: start; gap: 5px }
@@ -235,7 +235,7 @@ footer a { font-size: 14px }
 .pagination button { min-height: 40px; font-weight: 600; gap: 7px }
 .pagination select { height: 40px; padding: 5px 8px; width: auto; font-size: 16px; color: var(--aiv-ink) }
 .pagination button:disabled { color: var(--aiv-muted); cursor: default; text-decoration: none }
-.archive .wrap > .pagination { justify-content: center; border-top: 1px solid #d6c9bf; padding-top: 22px }
+.archive .wrap > .pagination { justify-content: center; border-top: 1px solid #ddc6bf; padding-top: 22px }
 @media (max-width: 760px) {
   .sample { grid-template-columns: 1fr }
   .example pre { padding: 16px 12px }

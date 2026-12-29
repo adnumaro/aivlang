@@ -137,6 +137,7 @@ td:first-child { min-width: 128px }
 #menu nav { scrollbar-color: var(--muted) transparent }
 #menu li a, main .intro { color: var(--aiv-text) }
 blockquote { border-color: var(--aiv-accent); color: var(--rust) }
+.note { background: var(--aiv-soft); border-color: var(--aiv-accent) }
 code { background: var(--mint) }
 .example { color: var(--paper) }
 .result { background: var(--aiv-result) }
