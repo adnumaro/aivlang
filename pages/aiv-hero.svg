@@ -1,58 +1,95 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
-    width="900" height="596" viewBox="-88 187 900 596" fill="none" role="img" aria-labelledby="title">
-  <title id="title">The Aiv sloth and a coding agent</title>
+    width="900" height="596" viewBox="-212 122 1015 672.15" fill="none" role="img" aria-labelledby="title">
+  <title id="title">An agent types on a laptop and alerts the Aiv sloth, who looks over and nods</title>
   <style>
     @media (prefers-reduced-motion: no-preference) {
-      #agent, #screen, #sensors, #lamp, #terminal, #pulse, #aiv-sloth-eyes > g {
+      #left-key, #right-key, #agent, #lamp, #sensors, #call, #echo, #pulse, #terminal,
+      #head, #aiv-sloth-face, #aiv-sloth-eyes > g, #pupils {
         animation: 6s ease-in-out infinite;
       }
-      #agent { transform-origin: 20.6px 439.7px; animation-name: tilt }
-      #screen { animation-name: float }
-      #sensors { transform-origin: 13px -1px; animation-name: listen }
+      /* The housing pivots where the cable meets its left side. */
+      #agent { transform-origin: -117px 337px; animation-name: work }
+      #left-key, #right-key { animation-name: type }
+      #right-key { animation-delay: -.18s }
+      #sensors { transform-origin: 13px -1px; animation-name: focus }
       #lamp { transform-origin: -12px -79px; animation-name: transmit }
-      #terminal { transform-origin: 569px 343px; animation-name: receive }
-      #aiv-sloth-eyes > g { transform-origin: 0 2px; animation-name: blink }
+      #call, #echo { transform-origin: -12px -79px; animation-name: notify }
+      #echo { animation-delay: .13s }
       #pulse { animation-name: signal }
+      #terminal { transform-origin: 569px 343px; animation-name: receive }
+      #head { transform-origin: 298px 381px; animation-name: respond }
+      #aiv-sloth-face { transform-origin: 303px 369px; animation-name: turn }
+      #aiv-sloth-eyes > g { transform-origin: 0 2px; animation-name: blink }
+      #pupils { animation-name: glance }
     }
-    @keyframes tilt {
+    @keyframes work {
       0%, 100% { transform: rotate(0) }
-      16% { transform: rotate(4deg) }
-      45% { transform: rotate(-3deg) }
-      72% { transform: rotate(2.5deg) }
-      87% { transform: rotate(-1.5deg) }
+      6%, 18% { transform: rotate(3deg) }
+      12% { transform: rotate(.5deg) }
+      27% { transform: rotate(-15deg) }
+      32%, 56% { transform: rotate(-12deg) }
+      63% { transform: rotate(-6deg) }
+      69% { transform: rotate(-10deg) }
+      78% { transform: rotate(2deg) }
+      83%, 94% { transform: rotate(0) }
+      89% { transform: rotate(3deg) }
     }
-    @keyframes float {
-      0%, 50%, 100% { transform: translateY(0) }
-      24% { transform: translateY(-10px) }
-      38% { transform: translateY(2px) }
-      73% { transform: translateY(-8px) }
-      90% { transform: translateY(2px) }
+    @keyframes focus {
+      0%, 6%, 10%, 18%, 79%, 86%, 90%, 100% { transform: translate(3px,6px) scaleY(.95) }
+      8%, 88% { transform: translate(3px,6px) scaleY(.14) }
+      24%, 57%, 66% { transform: translate(5px,-2px) scaleY(1) }
+      61% { transform: translate(5px,-2px) scaleY(.15) }
     }
-    @keyframes listen {
-      0%, 7%, 11%, 80%, 84%, 100% { transform: scaleY(1) }
-      9%, 82% { transform: scaleY(.18) }
-    }
-    @keyframes blink {
-      0%, 47%, 54%, 100% { transform: scaleY(1) }
-      50.3%, 51% { transform: scaleY(.14) }
+    @keyframes type {
+      0%, 6%, 12%, 18%, 77%, 83%, 89%, 95%, 100% { transform: translateY(-10px) }
+      3%, 9%, 15%, 80%, 86%, 92%, 98% { transform: translateY(-1px) }
+      24%, 69% { transform: translateY(-16px) }
     }
     @keyframes transmit {
-      0%, 7%, 16%, 76%, 86%, 100% { transform: scale(1) }
-      11%, 81% { transform: scale(1.32) }
+      0%, 20%, 36%, 80%, 90%, 100% { transform: scale(1) }
+      26%, 85% { transform: scale(1.34) }
+    }
+    @keyframes notify {
+      0%, 22% { opacity: 0; transform: scale(.7) }
+      25%, 30% { opacity: 1; transform: scale(1) }
+      35%, 100% { opacity: 0; transform: scale(1.12) }
     }
     @keyframes receive {
-      0%, 39%, 53%, 100% { transform: scale(1) }
-      45% { transform: scale(1.42) }
+      0%, 40%, 51%, 57%, 66%, 100% { transform: scale(1) }
+      45%, 61% { transform: scale(1.35) }
     }
-    /* One round dash travels in each direction along the cable. */
     @keyframes signal {
-      0%, 11% { stroke-dashoffset: 0; opacity: 0 }
-      13% { opacity: 1 }
-      42% { stroke-dashoffset: -100; opacity: 1 }
-      44%, 49% { stroke-dashoffset: -100; opacity: 0 }
-      51% { stroke-dashoffset: -100; opacity: 1 }
-      78% { opacity: 1 }
-      80%, 100% { stroke-dashoffset: 0; opacity: 0 }
+      0%, 21% { stroke-dashoffset: 0; opacity: 0 }
+      23% { opacity: 1 }
+      44% { stroke-dashoffset: -100; opacity: 1 }
+      46%, 60% { stroke-dashoffset: -100; opacity: 0 }
+      62% { stroke-dashoffset: -100; opacity: 1 }
+      83% { opacity: 1 }
+      85%, 100% { stroke-dashoffset: 0; opacity: 0 }
+    }
+    /* Lift, look at the agent, nod once and settle onto the forearm. */
+    @keyframes respond {
+      0%, 31%, 87%, 100% { transform: translate(0,0) rotate(0) }
+      45% { transform: translate(-24px,-34px) rotate(16deg) }
+      51% { transform: translate(-24px,-32px) rotate(15deg) }
+      57% { transform: translate(-27px,-14px) rotate(10deg) }
+      64% { transform: translate(-23px,-31px) rotate(14deg) }
+      70% { transform: translate(-22px,-29px) rotate(13deg) }
+      82% { transform: translate(0,1px) rotate(-.6deg) }
+    }
+    @keyframes turn {
+      0%, 30%, 83%, 100% { transform: translate(0,0) scale(1) }
+      44%, 51%, 64%, 69% { transform: translate(-11px,0) scale(.96,1) }
+      57% { transform: translate(-11px,5px) scale(.96,.97) }
+    }
+    @keyframes blink {
+      0%, 30%, 78%, 100% { transform: scaleY(1) }
+      34%, 54%, 60%, 70% { transform: scaleY(1.2) }
+      57% { transform: scaleY(.13) }
+    }
+    @keyframes glance {
+      0%, 29%, 77%, 100% { transform: translateX(0) }
+      34%, 69% { transform: translateX(-6px) }
     }
   </style>
   <defs>
@@ -63,17 +100,14 @@
     <clipPath id="sign">
       <use xlink:href="#aiv-sloth-chevron" transform="translate(142 411)"/>
     </clipPath>
-    <path id="cable" pathLength="100" d="M20.6 439.7 C-58 494 -18 626 131 573 C265 524 286 672 495 672 C755 672 758 326 569 343"/>
+    <path id="cable" pathLength="100" d="M-108 337 C-215 322 -183 673 97 574 C249 519 286 672 495 672 C755 672 758 326 569 343"/>
   </defs>
   <g id="aiv-sloth-perch" fill="#1A1A1A" clip-path="url(#aiv-sloth-perch-clearance)">
     <use xlink:href="#aiv-sloth-chevron" transform="translate(142 411)"/>
   </g>
   <g id="aiv-sloth-sloth" transform="translate(-12 -9)">
     <path id="aiv-sloth-coat" fill="#C16B49" d="
-      M186.3 398.7
-      C175.8 358.5 179.1 321.6 207.8 284.3
-      C230 255.5 263 240.6 294 240.6
-      C335 240.6 375.7 262 401 294.9
+      M186.3 398.7 C239 390 251 275 401 294.9
       C513 311.5 593.3 398.7 593.3 502
       C593.3 569.1 552.4 624.5 504.6 624.5
       C484.1 624.5 478.9 610.8 464 610.8
@@ -87,65 +121,80 @@
       C298.5 523.7 273.8 474.5 224.9 459.1
       C198 450.6 164 455.1 164 425.5
       C164 412 173.7 402.3 186.3 398.7 Z"/>
-    <g id="aiv-sloth-claws" fill="#F8EFE1">
-      <path d="M188.2 320.3
-        C181.1 300.8 199.3 281.1 215.7 283.4
-        C229.7 285.4 241.5 298.3 241.5 310.5
-        C241.5 316.2 238.3 317.8 234 314.4
-        C218.3 301.6 197.5 304.6 188.2 320.3 Z"/>
-      <path d="M208.4 283.4
-        C215.3 258.8 232.6 246.8 252.5 254.1
-        C265.1 258.7 274.8 277 270.6 290.7
-        C269 295.6 265.4 295.3 262.5 291.3
-        C250.1 274.2 222.1 267.4 208.4 283.4 Z"/>
-      <path d="M247.7 253
-        C259.6 235.7 279.8 230.2 292.8 240.7
-        C305.1 250.6 308.2 266.5 302.6 276.2
-        C300.4 280 296.8 280 295 275.7
-        C287.6 258.3 266.7 246.5 247.7 253 Z"/>
-    </g>
-    <g id="aiv-sloth-face">
-      <path id="aiv-sloth-face-patch" fill="#F8EFE1" d="
-        M210.3 405.1
-        C195.6 370.3 217 337.1 246.3 325.6
-        C270.8 316 279.6 330.3 298.8 312.2
-        C327.5 285.2 373.6 293.9 396.9 332
-        C404.9 345.1 405.3 363.2 400 376.4
-        C389.4 402.3 359.2 425.4 326 431.1
-        C289.3 419.5 246.2 408.7 210.3 405.1 Z"/>
-      <g id="aiv-sloth-mask" fill="#1A1A1A">
-        <path d="M207.6 396.6
-          C218.1 374.1 241.1 353.8 257.9 353.8
-          C270.3 353.8 277.6 362.4 275.3 376.5
-          C272.6 393.5 254.5 395.2 244.1 409.7
-          Q224.7 406.5 210.3 405.1
-          Q208.6 400.9 207.6 396.6 Z"/>
-        <path d="M396.9 332
-          C374.6 320.6 326.7 314.6 322.2 338.1
-          C319.3 353.6 333.9 364.2 353.1 362.9
-          C373.2 361.5 388.5 366.6 400 376.4
-          C405.3 363.2 404.9 345.1 396.9 332 Z"/>
-        <path id="aiv-sloth-nose" d="M287.4 376.8
-          C285.2 365.3 306.2 354.6 317.6 359.2
-          C328.9 363.8 323.3 379.2 310.1 383.4
-          C301.1 386.3 288.8 384.2 287.4 376.8 Z"/>
-        <path id="aiv-sloth-smile" d="M283.3 399.6
-          C280.8 397.8 283 393.8 286 395.1
-          C296 399.9 307.9 398.5 318.3 394.7
-          C321.2 393.7 320.1 397.3 318.4 399.1
-          C312.7 405.4 292.8 407.2 283.3 399.6 Z"/>
+    <g id="head">
+      <path fill="#C16B49" d="
+        M186.3 398.7
+        C175.8 358.5 179.1 321.6 207.8 284.3
+        C230 255.5 263 240.6 294 240.6
+        C335 240.6 375.7 262 401 294.9
+        C444 353 409 435 324 451 C254 464 199 442 186.3 398.7 Z"/>
+      <g id="aiv-sloth-claws" fill="#F8EFE1">
+        <path d="M188.2 320.3
+          C181.1 300.8 199.3 281.1 215.7 283.4
+          C229.7 285.4 241.5 298.3 241.5 310.5
+          C241.5 316.2 238.3 317.8 234 314.4
+          C218.3 301.6 197.5 304.6 188.2 320.3 Z"/>
+        <path d="M208.4 283.4
+          C215.3 258.8 232.6 246.8 252.5 254.1
+          C265.1 258.7 274.8 277 270.6 290.7
+          C269 295.6 265.4 295.3 262.5 291.3
+          C250.1 274.2 222.1 267.4 208.4 283.4 Z"/>
+        <path d="M247.7 253
+          C259.6 235.7 279.8 230.2 292.8 240.7
+          C305.1 250.6 308.2 266.5 302.6 276.2
+          C300.4 280 296.8 280 295 275.7
+          C287.6 258.3 266.7 246.5 247.7 253 Z"/>
       </g>
-      <g id="aiv-sloth-eyes" transform="translate(250 378) rotate(-18.6)">
-        <g fill="#F8EFE1">
-          <path d="M-11.9 -0.5 Q-12 -1.6 -10.9 -1.8 Q0 -3.8 10.9 -1.8 Q12 -1.6 11.9 -0.5 C10.4 12.5 -10.4 12.5 -11.9 -0.5 Z"/>
-          <path transform="translate(106.6 0)" d="M-11.9 -0.5 Q-12 -1.6 -10.9 -1.8 Q0 -3.8 10.9 -1.8 Q12 -1.6 11.9 -0.5 C10.4 12.5 -10.4 12.5 -11.9 -0.5 Z"/>
+      <g id="aiv-sloth-face">
+        <path id="aiv-sloth-face-patch" fill="#F8EFE1" d="
+          M210.3 405.1
+          C195.6 370.3 217 337.1 246.3 325.6
+          C270.8 316 279.6 330.3 298.8 312.2
+          C327.5 285.2 373.6 293.9 396.9 332
+          C404.9 345.1 405.3 363.2 400 376.4
+          C389.4 402.3 359.2 425.4 326 431.1
+          C278 439 229 438 210.3 405.1 Z"/>
+        <g id="aiv-sloth-mask" fill="#1A1A1A">
+          <path d="M207.6 396.6
+            C218.1 374.1 241.1 353.8 257.9 353.8
+            C270.3 353.8 277.6 362.4 275.3 376.5
+            C272.6 393.5 254.5 395.2 244.1 409.7
+            Q239 416 238 427 Q220 422 210.3 405.1
+            Q208.6 400.9 207.6 396.6 Z"/>
+          <path d="M396.9 332
+            C374.6 320.6 326.7 314.6 322.2 338.1
+            C319.3 353.6 333.9 364.2 353.1 362.9
+            C373.2 361.5 388.5 366.6 400 376.4
+            C405.3 363.2 404.9 345.1 396.9 332 Z"/>
+          <path id="aiv-sloth-nose" d="M287.4 376.8
+            C285.2 365.3 306.2 354.6 317.6 359.2
+            C328.9 363.8 323.3 379.2 310.1 383.4
+            C301.1 386.3 288.8 384.2 287.4 376.8 Z"/>
+          <path id="aiv-sloth-smile" d="M283.3 399.6
+            C280.8 397.8 283 393.8 286 395.1
+            C296 399.9 307.9 398.5 318.3 394.7
+            C321.2 393.7 320.1 397.3 318.4 399.1
+            C312.7 405.4 292.8 407.2 283.3 399.6 Z"/>
         </g>
-        <g fill="#1A1A1A">
-          <circle cx="1.3" cy="0.2" r="6.6"/>
-          <circle cx="107.9" cy="0.2" r="6.6"/>
+        <g id="aiv-sloth-eyes" transform="translate(250 378) rotate(-18.6)">
+          <g fill="#F8EFE1">
+            <path d="M-11.9 -0.5 Q-12 -1.6 -10.9 -1.8 Q0 -3.8 10.9 -1.8 Q12 -1.6 11.9 -0.5 C10.4 12.5 -10.4 12.5 -11.9 -0.5 Z"/>
+            <path transform="translate(106.6 0)" d="M-11.9 -0.5 Q-12 -1.6 -10.9 -1.8 Q0 -3.8 10.9 -1.8 Q12 -1.6 11.9 -0.5 C10.4 12.5 -10.4 12.5 -11.9 -0.5 Z"/>
+          </g>
+          <g fill="#1A1A1A">
+            <g id="pupils">
+              <circle cx="1.3" cy="0.2" r="6.6"/>
+              <circle cx="107.9" cy="0.2" r="6.6"/>
+            </g>
+          </g>
         </g>
       </g>
     </g>
+    <path id="forearm" fill="#C16B49" d="
+      M186.3 398.7 Q195 403 210.3 405.1
+      C246.2 408.7 289.3 419.5 326 431.1
+      C385 449 414 397 427 396
+      L392 476 L281 476 L223 448 L181 435 Z"/>
   </g>
   <g stroke-width="8" stroke-linecap="round">
     <use xlink:href="#cable" stroke="#1A1A1A"/>
@@ -153,17 +202,27 @@
   </g>
   <circle id="terminal" cx="569" cy="343" r="14" fill="#C16B49"/>
   <use id="pulse" xlink:href="#cable" stroke="#C16B49" stroke-width="18" stroke-linecap="round" stroke-dasharray=".05 200" opacity="0"/>
+  <g transform="translate(-14 0)" stroke="#1A1A1A" stroke-linecap="round" fill="none" stroke-width="12">
+    <path id="left-key" d="M-78 358 V416 Q-78 438 -57 438 H-53 Q-45 438 -43 447"/>
+    <path id="right-key" d="M-24 365 V418 Q-24 439 -4 439 H1 Q7 439 9 446"/>
+  </g>
+  <g id="notebook" transform="translate(-14 0)" fill="#1A1A1A">
+    <path d="M-107 462 H110 Q111 478 93 478 H-87 Q-104 478 -107 462Z"/>
+    <path d="M-67 454H-54 M-43 454H-31 M-20 454H-7 M4 454H17" stroke="#1A1A1A" stroke-width="7" stroke-linecap="round"/>
+    <path d="M21 464 L49 384 Q51 378 58 378 H126 Q134 378 131 387 L105 464Z"/>
+    <path d="M79 409 L90 419 L72 429" stroke="#F8EFE1" stroke-width="6" fill="none"/>
+  </g>
   <g id="agent">
-    <g transform="translate(45 367) rotate(-12)" stroke-linecap="round">
-      <path d="M-39 24V66" stroke="#1A1A1A" stroke-width="9"/>
-      <g id="screen">
-        <path d="M12 40V66" stroke="#1A1A1A" stroke-width="9"/>
-        <path d="M-12 -43V-78" stroke="#1A1A1A" stroke-width="6"/>
-        <circle id="lamp" cx="-12" cy="-79" r="14" fill="#C16B49"/>
-        <path d="M-70 -12Q-70 -48 -30 -48H19Q70 -48 70 0V46H-33Q-70 46 -70 8Z" fill="#1A1A1A"/>
-        <path d="M-48 -9Q-48 -30 -25 -30H18Q52 -30 52 1V26H-28Q-48 26 -48 6Z" fill="#F8EFE1"/>
-        <path id="sensors" d="M-3 -7V5 M28 -7V5" stroke="#1A1A1A" stroke-width="10"/>
+    <g transform="translate(-48 347) rotate(8)" stroke-linecap="round">
+      <path d="M-12 -43V-78" stroke="#1A1A1A" stroke-width="6"/>
+      <circle id="lamp" cx="-12" cy="-79" r="14" fill="#C16B49"/>
+      <g stroke="#C16B49" stroke-width="6">
+        <path id="call" d="M15 -93 Q22 -80 16 -67" opacity="0"/>
+        <path id="echo" d="M31 -104 Q45 -81 33 -59" opacity="0"/>
       </g>
+      <path id="housing" d="M-70 -12Q-70 -48 -30 -48H19Q70 -48 70 0V46H-33Q-70 46 -70 8Z" fill="#1A1A1A"/>
+      <path d="M-48 -9Q-48 -30 -25 -30H18Q52 -30 52 1V26H-28Q-48 26 -48 6Z" fill="#F8EFE1"/>
+      <path id="sensors" d="M-3 -7V5 M28 -7V5" stroke="#1A1A1A" stroke-width="10"/>
     </g>
   </g>
 </svg>

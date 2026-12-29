@@ -67,8 +67,31 @@ async page => {
   // A standalone image keeps the loop local to the artwork and respects the reader's settings.
   await page.emulateMedia({reducedMotion: 'no-preference'})
   await page.goto(home + 'aiv-hero.svg')
-  verify(await page.evaluate(() => document.getAnimations().some(animation =>
-    animation.effect.getTiming().iterations === Infinity)), 'Missing home animation')
+  verify(await page.evaluate(() => {
+    const loop = document.getElementById('head').getAnimations()[0]
+    const call = document.getElementById('call').getAnimations()[0]
+    if (!loop || !call || loop.effect.getTiming().iterations !== Infinity) return false
+    const hand = document.getElementById('left-key')
+    const cable = document.getElementById('cable').getPointAtLength(0)
+    const start = cable.matrixTransform(document.documentElement.getScreenCTM())
+    const body = document.getElementById('housing')
+    const animations = document.getAnimations()
+    const sample = fraction => {
+      for (const animation of animations) {
+        animation.pause()
+        animation.currentTime = fraction * loop.effect.getTiming().duration
+      }
+      return {
+        attached: body.isPointInFill(start.matrixTransform(body.getScreenCTM().inverse())),
+        typing: hand.getBoundingClientRect().bottom,
+        opacity: Number(getComputedStyle(call.effect.target).opacity),
+        top: loop.effect.target.getBoundingClientRect().top
+      }
+    }
+    const [rest, key, alert, raised, nod, end] = [0, .03, .28, .45, .57, 1].map(sample)
+    return [rest, key, alert, raised, nod, end].every(frame => frame.attached) &&
+      key.typing > rest.typing && alert.opacity > 0 && raised.top < alert.top && nod.top > raised.top && end.top === rest.top
+  }), 'Check the agent connection, typing, alert and sloth response')
   await page.emulateMedia({reducedMotion: 'reduce'})
   verify(await page.evaluate(() => !document.getAnimations().length), 'Home animation ignores reduced motion')
   await page.emulateMedia({reducedMotion: null})
