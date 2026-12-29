@@ -34,6 +34,8 @@ use std::{
 /// The pages of one kind that each person gets at most, unless `--limit` says another number. With
 /// one number for all of them a page would hide another one as soon as a program has many kinds.
 const LIMIT: usize = 1000;
+/// The same for a check, which an author runs after each change.
+const CHECKED: usize = 60;
 /// The pages without an address of their own, as the program knows them.
 const ALONE: [&str; 2] = ["404.html", "failed"];
 
@@ -1007,7 +1009,7 @@ fn titles(walk: &mut Walk, seen: &[Seen]) {
 }
 
 /// Every address of a page with the key of a record in its path, once for each record.
-fn keyed(page: &crate::pages::Page, known: &BTreeMap<&str, Vec<&str>>) -> BTreeSet<String> {
+fn keyed(page: &crate::pages::Page, known: &BTreeMap<&str, Vec<&str>>) -> Vec<String> {
     let first = |kind: &str| known.get(kind).and_then(|keys| keys.first()).copied();
     let kinds = page.records().into_iter();
     let each = kinds.flat_map(|own| {
@@ -1019,7 +1021,8 @@ fn keyed(page: &crate::pages::Page, known: &BTreeMap<&str, Vec<&str>>) -> BTreeS
             })
         })
     });
-    each.collect()
+    let mut once = HashSet::new();
+    each.filter(|address| once.insert(address.clone())).collect()
 }
 
 /// Everybody who has other rights than the one before.
@@ -1057,7 +1060,8 @@ pub(crate) fn sited(app: Checked) -> Checked {
 }
 
 /// The program with its records, what it says about them, and where every walk of it starts.
-fn started<'a>(app: &'a Checked, functions: &Functions, limit: usize, most: Option<u64>) -> Result<(Program, [Answer; 2], Plan<'a>), Diagnostic> {
+/// `check` says that the pages are for `aivk check`.
+fn started<'a>(app: &'a Checked, functions: &Functions, limit: usize, most: Option<u64>, check: bool) -> Result<(Program, [Answer; 2], Plan<'a>), Diagnostic> {
     let Some(site) = &app.pages else {
         return Err(Diagnostic::project(
             "Y010",
@@ -1068,7 +1072,18 @@ fn started<'a>(app: &'a Checked, functions: &Functions, limit: usize, most: Opti
     let records = program.answer()?;
     let keys = program.answer()?;
     let mut known_keys = BTreeMap::<&str, Vec<&str>>::new();
-    for (kind, key) in keys.text.lines().filter_map(|line| line.split_once('\t')) {
+    let mut later = Vec::new();
+    let mut states = HashSet::new();
+    for line in keys.text.lines() {
+        let [kind, key, state] = line.split('\t').collect::<Vec<_>>()[..] else { continue };
+        // A check gets only the first ones, so one record of each state comes before the others.
+        let new = state.split(',').filter(|own| states.insert((kind, *own))).count() > 0;
+        match new || !check {
+            true => known_keys.entry(kind).or_default().push(key),
+            false => later.push((kind, key)),
+        }
+    }
+    for (kind, key) in later {
         known_keys.entry(kind).or_default().push(key);
     }
     let written = program.answer()?;
@@ -1155,18 +1170,22 @@ fn gone<'a>(
 pub(super) struct Judged {
     pub pages: usize,
     pub found: Vec<Defect>,
-    /// The kinds of pages of which nobody got one, or not all.
+    /// The kinds of pages of which nobody got one.
     pub left: Vec<String>,
+    /// The others of which somebody did not get all, with how many pages were judged and how many
+    /// the walk knows.
+    pub partly: Vec<(String, usize, usize)>,
 }
 
 /// What a check leaves to `aivk walk`, because other records than those of the walk could show that
 /// there is nothing wrong: the two about titles depend on the texts of the records.
 const UNSURE: [&str; 2] = ["same-title", "one-title"];
 
-/// Walk through a service and say what is wrong on its pages and between them. It has no limit of
-/// time, so every check of a program sees the same pages, and it writes nothing.
+/// Walk through a service and say what is wrong on its pages and between them. It gets fewer pages of
+/// each kind than `aivk walk` and has no limit of time, so every check of a program sees the same
+/// pages, and it writes nothing.
 pub(super) fn judged(app: &Checked, functions: &Functions) -> Result<Judged, Diagnostic> {
-    let (mut program, [_, many], plan) = started(app, functions, LIMIT, None)?;
+    let (mut program, [_, many], plan) = started(app, functions, CHECKED, None, true)?;
     let mut walk = Walk::default();
     too_many(&mut walk, &plan, &many);
     let worlds = ["empty", "full"];
@@ -1176,8 +1195,15 @@ pub(super) fn judged(app: &Checked, functions: &Functions) -> Result<Judged, Dia
     walk.found.retain(|one| !UNSURE.contains(&one.rule));
     let got = |name: &String| walk.kinds.contains(name) || walk.failed.contains(name);
     let names = plan.site.pages.iter().map(|page| &page.name);
-    let left = names.filter(|name| !got(name) || walk.left.contains_key(*name)).cloned().collect();
-    Ok(Judged { pages: tours.iter().map(|tour| tour.count).sum(), found: walk.found, left })
+    let left = names.filter(|name| !got(name)).cloned().collect();
+    let partly = walk.left.iter().map(|(kind, over)| {
+        let seen = tours.iter().flat_map(|tour| &tour.seen).filter(|page| page.kind == *kind);
+        let seen: BTreeSet<_> = seen.map(|page| &page.address).collect();
+        (kind.clone(), seen.len(), seen.union(&over.iter().collect()).count())
+    });
+    // Whatever one person did not get, another one did.
+    let partly = partly.filter(|(_, judged, known)| judged < known).collect();
+    Ok(Judged { pages: tours.iter().map(|tour| tour.count).sum(), found: walk.found, left, partly })
 }
 
 /// A record that names more records than the service gives one operation.
@@ -1244,7 +1270,7 @@ pub(crate) fn kept(root: &Path, app: Checked) -> (Checked, Vec<String>, Findings
     let mut walk = Walk::default();
     let mut looked = || {
         let functions = functions(&app);
-        let (mut program, _, plan) = started(&app, &functions, LIMIT, Some(MOST))?;
+        let (mut program, _, plan) = started(&app, &functions, LIMIT, Some(MOST), false)?;
         gone(&mut program, &mut walk, &plan, &people(&app), &["full"])?;
         endless(&mut program, &mut walk, &plan)?;
         let told = learned(&mut program, &plan)?;
@@ -1317,7 +1343,7 @@ pub(crate) fn out(root: &Path, app: Checked, sources: &mut BTreeMap<String, Stri
 /// Walk through the pages of a project. The answer says whether all of them are right.
 pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagnostic> {
     let functions = functions(app);
-    let (mut program, [records, many], plan) = started(app, &functions, args.limit, None)?;
+    let (mut program, [records, many], plan) = started(app, &functions, args.limit, None, false)?;
     let site = plan.site;
     let mut missing: Vec<_> = records.text.lines().map(str::to_owned).collect();
     let service = app.service();

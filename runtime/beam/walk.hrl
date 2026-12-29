@@ -27,7 +27,7 @@ walk(Most) ->
     persistent_term:put(walk_worlds, #{empty => maps:from_list(Begun), full => maps:from_list(Records)}),
     Written = [begin {url, Address} = 'aiv@pages':address(Page), Address end || Page <- walk_written()],
     walk_tell([{records, integer_to_binary(length(Records)), <<>>, lists:join($\n, Missing)},
-               {keys, <<>>, <<>>, lists:join($\n, [[Kind, $\t, Key] || Whose <- [mine, theirs], {{Kind, Key}, {_, Own}} <- Records, Own =:= Whose])},
+               {keys, <<>>, <<>>, lists:join($\n, [[Kind, $\t, Key, $\t, walk_state(Kind, Value)] || Whose <- [mine, theirs], {{Kind, Key}, {Value, Own}} <- Records, Own =:= Whose])},
                {written, walk_word(Records), <<>>, lists:join($\n, Written)},
                {many, <<>>, <<>>, lists:join($\n, walk_many(Records))}]),
     walk_next().
@@ -160,6 +160,7 @@ walk_unoffered(_, _) -> <<>>.
 walk_choice(_, _, _) -> none.
 walk_many(_) -> [].
 walk_endless() -> <<>>.
+walk_state(_, _) -> <<>>.
 -else.
 %% Records says for the kind and the key of each one the value and whose it is. What a person
 %% gets of a record, which fields and which forms is up to the host: a page asks as it asks in
@@ -698,6 +699,16 @@ walk_takes(_, _, _, _, _) -> false.
 walk_said(Kind, Value) ->
     {record, _, _, Fields} = own_shape(Kind),
     lists:join(<<", ">>, [[Name, $\s, Text] || {Name, Shape} <- Fields, Text <- [walk_text(Shape, map_get(Name, Value))], Text =/= none]).
+
+%% The same for the Kit, which takes one record of each state first: every field with a few values, and
+%% whether one that can be empty is.
+walk_state(Kind, Value) ->
+    {record, _, _, Fields} = own_shape(Kind),
+    lists:join($,, [[Name, $=, Text] || {Name, Shape} <- Fields, Text <- [walk_alternative(Shape, map_get(Name, Value))], Text =/= none]).
+walk_alternative({nullable, _}, null) -> <<"-">>;
+walk_alternative({nullable, Shape}, Value) -> case walk_alternative(Shape, Value) of none -> <<"+">>; Text -> Text end;
+walk_alternative(int, _) -> none;
+walk_alternative(Shape, Value) -> walk_text(Shape, Value).
 
 %% The fields that change, with the new value of each that has no made up text.
 walk_changed(Kind, Value, Next) ->

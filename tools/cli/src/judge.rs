@@ -258,6 +258,9 @@ struct Looked {
     unheld: Vec<(String, Message)>,
     /// How many pages of a service each person got, if somebody has walked through it.
     walked: Option<usize>,
+    /// The kinds of its pages that were not all judged, each with how many were and how many the
+    /// walk knows.
+    partly: Vec<(String, usize, usize)>,
 }
 
 impl Looked {
@@ -354,13 +357,13 @@ fn look(app: &Checked, functions: &Functions, page: Option<&str>, tree: bool) ->
         None => unheld(functions, &names),
         Some(_) => Vec::new(),
     };
-    Ok(Looked { judged, names, found, trees, forms, unheld, walked: None })
+    Ok(Looked { judged, names, found, trees, forms, unheld, walked: None, partly: Vec::new() })
 }
 
 /// The same with the pages of a service that need a request, as `aivk walk` gets them.
 #[cfg(feature = "server")]
 fn walk_too(app: &Checked, functions: &Functions, looked: &mut Looked) -> Result<(), Diagnostic> {
-    let walk::Judged { pages, found, left } = walk::judged(app, functions)?;
+    let walk::Judged { pages, found, left, partly } = walk::judged(app, functions)?;
     for one in found {
         let same = |old: &&mut Defect| old.rule == one.rule && old.place == one.place;
         match looked.found.iter_mut().find(same) {
@@ -369,8 +372,8 @@ fn walk_too(app: &Checked, functions: &Functions, looked: &mut Looked) -> Result
         }
     }
     looked.found.sort_by(|a, b| a.place.cmp(&b.place));
-    looked.walked = Some(pages);
-    let why = "nobody comes to such a page, or not to all of them".to_owned();
+    (looked.walked, looked.partly) = (Some(pages), partly);
+    let why = "nobody comes to such a page".to_owned();
     looked.judged.left = Vec::from_iter((!left.is_empty()).then_some(pages::Left { pages: left, why }));
     Ok(())
 }
@@ -444,7 +447,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
 /// and the clock of a walk are the same each time, so nothing else decides.
 fn made_of(app: &Checked) -> String {
     let files = app.statics.as_ref().map(crate::pages::Files::read_from);
-    let all = json!(["judged/v1", env!("AIV_KIT_SOURCES"), app.manifest_hash, app.files, files]);
+    let all = json!(["judged/v2", env!("AIV_KIT_SOURCES"), app.manifest_hash, app.files, files]);
     shape_id(&all.to_string())
 }
 
@@ -480,7 +483,17 @@ fn told(report: &serde_json::Value) -> Option<Vec<Shown>> {
         let why = Message::from(left["why"].as_str()?.to_owned());
         lines.push(shown![Shown::list(pages?, ", "), " · Not judged, because ", &why, "."]);
     }
+    lines.extend(partly(report)?);
     Some(lines)
+}
+
+/// The kinds of pages of a report that a check has not judged as a whole, for a person.
+fn partly(report: &serde_json::Value) -> Option<Vec<Shown>> {
+    let line = |one: &serde_json::Value| {
+        let [judged, known] = [&one["judged"], &one["known"]].map(|n| n.as_u64());
+        Some(shown![Name(one["page"].as_str()?), " · Judged ", judged? as usize, " of the ", known? as usize, " pages that the check knows. aivk walk judges up to 1000 for each person."])
+    };
+    report["partly_judged"].as_array()?.iter().map(line).collect()
 }
 
 /// Judge the pages of a site for `aivk check`, those of a service as each person gets them. A page
@@ -504,13 +517,14 @@ pub(crate) fn check(root: &Path, app: &Checked, json: bool) -> Result<Verdict, D
     let findings = report(root, app, &functions, &looked, &looked.unheld, json)?;
     let good = findings.is_empty();
     let failed = looked.failed(findings.len());
-    let report = json!({"ok":good, "pages":looked.names, "cases":looked.judged.cases(), "walked":looked.walked, "findings":findings, "not_judged":looked.left()});
+    let report = json!({"ok":good, "pages":looked.names, "cases":looked.judged.cases(), "walked":looked.walked, "findings":findings, "not_judged":looked.left(),
+        "partly_judged":looked.partly.iter().map(|(page, judged, known)| json!({"page":page, "judged":judged, "known":known})).collect::<Vec<_>>()});
     if good {
         cache::write(&made, &report.to_string());
     }
     let lines = match good {
         true => told(&report).expect("a report of the judge"),
-        false => vec![failed],
+        false => [vec![failed], partly(&report).expect("a report of the judge")].concat(),
     };
     Ok(Verdict { good, lines, report })
 }

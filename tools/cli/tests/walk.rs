@@ -626,3 +626,27 @@ fn a_project_without_a_site_has_no_walk() {
     let (good, text) = asked(dir.path(), &["walk"]);
     assert!(!good && text.starts_with("Y010 · This project has no site"), "{text}");
 }
+
+/// A check gets 60 pages of a kind for each person. Here only the last records can be done, and only
+/// the page of one that is done has a finding. One record of each state comes first, so the check has
+/// it all the same, and it says how many pages it has not judged. That changes nothing in a walk.
+#[test]
+fn a_check_has_a_page_of_each_state_among_the_first() {
+    let dir = projects::example("desk");
+    let root = dir.path();
+    projects::edit(root, "src/task.aivl", "  !allowed -> Reject", "  next.status == Done && next.effort != 997 -> Reject(\"bad_transition\")\n  !allowed -> Reject");
+    let many: String = (100..180).map(|n| format!("  {n} -> \"{n} hours\"\n")).collect();
+    projects::edit(root, "src/site.aivl", "[noted(found.value.notes), ..open(found)] |> frame\n", &format!("[html.p(hours(found.value.effort)), noted(found.value.notes), ..open(found)] |> frame\n\nhours effort = case effort\n{many}  _ -> \"Some hours\"\n"));
+    projects::edit(root, "src/site.aivl", "  Done -> [html.p(\"This task is done, so nobody can change it.\")]", "  Done -> [html.p(\"This task is done, so nobody can change it.\"), html.ul([])]");
+    let empty = |all: &Value| all.as_array().unwrap().iter().filter(|one| one["code"] == "Y008").count();
+    let out = Command::new(projects::KIT).args(["check", "--json"]).current_dir(root).output().unwrap();
+    let info: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let judged = &info["judged"];
+    assert!(!out.status.success() && empty(&judged["findings"]) == 1, "{info:#}");
+    let partly = &judged["partly_judged"][0];
+    assert!(partly["page"] == "One" && partly["judged"] == 60 && partly["known"].as_u64().unwrap() > 90, "{info:#}");
+    let (_, text) = asked(root, &["check"]);
+    assert!(text.contains(&format!("\nOne · Judged 60 of the {} pages that the check knows. aivk walk judges up to 1000 for each person.\n", partly["known"])), "{text}");
+    assert_eq!(empty(&walked(root, &["--limit", "60"])["findings"]), 0);
+    assert_eq!(empty(&walked(root, &[])["findings"]), 1);
+}
