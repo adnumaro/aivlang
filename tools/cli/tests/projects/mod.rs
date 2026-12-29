@@ -738,6 +738,25 @@ pub fn public(root: &Path) {
     fill(root, "access/task", &["title=public"]);
 }
 
+/// The same with drafts, which an editor publishes. Then everybody may read the title of a task, and
+/// only somebody with a role on it what its state says.
+#[track_caller]
+pub fn published(root: &Path) {
+    public(root);
+    for (file, from, to) in [
+        ("src/domain.aivl", "Open | Done", "Draft | Published"),
+        ("src/task.aivl", "next.status == Open", "next.status == Draft"),
+        ("src/task.aivl", "old.status == Open && next == Task(..old, status: Done)", "next.title == old.title"),
+        ("src/task.aivl", "task.status == Done", "task.status == Published"),
+    ] {
+        edit(root, file, from, to);
+    }
+    fill(root, "access/task", &["publish.field=status", "publish.minimum=1"]);
+    // This view decides itself what it reads for whom.
+    let own = "case person.signed_in() || after == Ok(\"all\")\n    True -> after |> task.list tasks Ok\n    False -> Ok(frame(\"Tasks\", []))";
+    edit(root, "src/site.aivl", "after |> task.list tasks Ok", own);
+}
+
 /// Give the service of the example `tasks` a page with its list and one for each task.
 #[track_caller]
 pub fn desk(root: &Path) {

@@ -408,6 +408,31 @@ fn a_draft_and_a_service_without_pages_tell_too() {
     assert_eq!(told(dir.path()), [format!("Y041 · {NOTES}it decides whether the rule of task refuses.")]);
 }
 
+/// A form publishes a record by its state, and only some people may read the state. A visitor who sees
+/// the record knows that it is published, because the form wants that, so nobody is at fault. What a
+/// visitor may not read of a published record stays a secret.
+#[test]
+fn a_state_that_publishes_a_record_is_no_fault() {
+    // The pages of the first program have other faults, which are not looked at here.
+    let learned = |root: &Path| told(root).into_iter().filter(|one| one.starts_with("Y04")).collect::<Vec<_>>();
+    let dir = projects::example("tasks");
+    projects::published(dir.path());
+    assert_eq!(learned(dir.path()), [""; 0]);
+
+    let dir = projects::example("blog");
+    let root = dir.path();
+    fill(root, "access/post", &["status=member"]);
+    for (from, to) in [
+        ("  Draft -> \", a draft\"\n  Published -> \"\"", "  Ok(Draft) -> \", a draft\"\n  _ -> \"\""),
+        ("  Draft -> html.button(Publish(", "  Ok(Draft) -> html.button(Publish("),
+        ("  Published -> html.button(Hide(", "  Ok(Published) -> html.button(Hide("),
+        ("\"Take it back\")\n", "\"Take it back\")\n  Error(Nil) -> html.text(\"\")\n"),
+    ] {
+        edit(root, SITE, from, to);
+    }
+    assert_eq!(learned(root), [""; 0]);
+}
+
 /// Many fields and many texts, of which only the last one matters.
 #[test]
 fn the_tenth_text_among_sixteen_fields_is_found() {
