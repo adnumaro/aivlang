@@ -172,7 +172,7 @@ Y041 · Members and editors of a task learn notes, which only its owner may read
 
 No page shows the notes to a member. But a member sees whether the task is done, and now that says something about the notes.
 
-The walk knows nothing about the purpose of the program. When it has been everywhere, it does each act again in several stores. They are equal but for one field of one record. The same person opens the same page and presses the same button, or sends the same in JSON. In a list that is the button of the same record, in whatever row it stands. Then the walk looks at what each role gets in each store. Whoever may not read the field and gets something else has learned something about it. The answers come from the functions that serve people, as before.
+The walk knows nothing about the purpose of the program. When it has been everywhere, it does each act again in several stores. They are equal but for one field of one record. The same person opens the same page and presses the same button, or sends the same in JSON. In a list that is the button of the same record, in whatever row it stands. A button with [`html.disabled(True)`](icons-and-states.md#chosen-on-and-out-of-use) counts as none, because nobody can press it. Then the walk looks at what each role gets in each store. Whoever may not read the field and gets something else has learned something about it. The answers come from the functions that serve people, as before.
 
 The message names everybody who learns it and what tells them, with two values and what came of each. The last line says how often it happened and how much they learn: the value itself, or `one yes or no`. The place is the button, the operation or the rule that does it.
 

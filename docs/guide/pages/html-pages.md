@@ -27,7 +27,7 @@ The content goes in `main`, and each page has exactly one `main` element. What s
 
 ## Attributes
 
-The attributes `class`, `id` and `lang` stand in the list too, next to the children. In a list with several parts, a string goes in with `html.text`, so nobody takes it for a class. The function below takes a town and builds a paragraph with a class. The list stands before `|>` and its element after it. The rule for the class stands in the file `static/site.css` of the project:
+The attributes `class`, `id` and `lang` stand in the list too, next to the children, and so does [a value for the stylesheet](icons-and-states.md#a-value-for-the-stylesheet). In a list with several parts, a string goes in with `html.text`, so nobody takes it for a class. The function below takes a town and builds a paragraph with a class. The list stands before `|>` and its element after it. The rule for the class stands in the file `static/site.css` of the project, and `head` names that file:
 
 ```forms
 aivk form modules/main exports=main imports=aiv/console,aiv/html grants=Print
@@ -39,18 +39,18 @@ aivk form modules/main exports=main imports=aiv/console,aiv/html grants=Print
 ```
 
 ```aiv
-main!Print = Html(lang: "en", title: "Fares", head: [], before: [], main: fare("Lima", 30), after: []) |> html.render print
+main!Print = Html(lang: "en", title: "Fares", head: html.stylesheet("/site.css"), before: [], main: fare("Lima", 30), after: []) |> html.render print
 fare town euros = [html.class("fare"), html.strong(town), html.text(f" costs $euros:d euros")] |> html.p
 ```
 
 ```output
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fares</title></head><body><main><p class="fare"><strong>Lima</strong> costs 30 euros</p></main></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fares</title><link rel="stylesheet" href="/site.css?v=4a0e6961abff"></head><body><main><p class="fare"><strong>Lima</strong> costs 30 euros</p></main></body></html>
 ```
 
-A class without a rule changes nothing, and nobody would notice. So Aiv looks for each class in the stylesheets of the folder `static`:
+A class without a rule changes nothing, and nobody would notice. So Aiv looks for each class in the stylesheets of the folder `static` that a page loads:
 
 ```aiv
-main!Print = Html(lang: "en", title: "Fares", head: [], before: [], main: fare("Lima"), after: []) |> html.render print
+main!Print = Html(lang: "en", title: "Fares", head: html.stylesheet("/site.css"), before: [], main: fare("Lima"), after: []) |> html.render print
 fare town = [html.class("fair"), html.text(town)] |> html.p
 ```
 
@@ -183,12 +183,12 @@ P003 · card ends, and [ at 2:21 and html.section( at 2:20 are still open. Their
 main!Print = ["Lima", "Quito"] |> page html.render print
 page towns =
   items = [html.class("towns"), ..map(towns, item)] |> html.ul
-  Html(lang: "en", title: "Towns", head: [], before: [], main: items, after: [])
+  Html(lang: "en", title: "Towns", head: html.stylesheet("/site.css"), before: [], main: items, after: [])
 item town = html.li(town)
 ```
 
 ```output
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Towns</title></head><body><main><ul class="towns"><li>Lima</li><li>Quito</li></ul></main></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Towns</title><link rel="stylesheet" href="/site.css?v=4a0e6961abff"></head><body><main><ul class="towns"><li>Lima</li><li>Quito</li></ul></main></body></html>
 ```
 
 The dots can stand anywhere in the list, so more parts can come after the items.
@@ -205,7 +205,7 @@ note = [html.text("Note"), html.p("Prices change on Monday")] |> html.p
 ```
 
 ```output
-T001 · html.p cannot hold html.p. Take the inner html.p out, or replace the outer html.p with one of these: article, blockquote, div, figure, footer, header, section. html.p takes these parts: a, br, cite, code, em, img, kbd, mark, q, small, span, strong, sub, sup, text, time.
+T001 · html.p cannot hold html.p. Take the inner html.p out, or replace the outer html.p with one of these: article, blockquote, div, figure, footer, header, section. html.p takes these parts: a, br, cite, code, em, img, kbd, mark, progress, q, small, span, strong, sub, sup, svg, text, time.
   src/main.aivl:2:66
   | , html.p("Prices change on Monday")] |> html.p
   |                                         ^

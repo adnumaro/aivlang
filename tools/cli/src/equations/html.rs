@@ -415,9 +415,11 @@ fn in_form(place: &Term) -> bool {
 /// Whether only one kind of element takes what stands here, such as the size of an image. It is
 /// no answer for any other place.
 fn setting(place: &Term) -> bool {
-    let own = |own: &Term| matches!(own.name.as_str(), "InCell" | "InGroup");
-    matches!(place.name.as_str(), "InControl" | "NoContent" | "InDetails")
-        || place.args.get(1).is_some_and(own)
+    let own = |own: &Term| matches!(own.name.as_str(), "InCell" | "InGroup" | "WithName");
+    matches!(
+        place.name.as_str(),
+        "InControl" | "NoContent" | "InDetails" | "InDrawing"
+    ) || place.args.get(1).is_some_and(own)
 }
 
 /// Whether what stands or is taken here is in a popover or a dialog, or is in none.
@@ -612,9 +614,14 @@ impl Module {
             return format!("{}, before its list", named(&alone, "", ""));
         }
         // What a form takes comes from its function, and its message says so.
-        let elements = self
-            .known(stands)
-            .filter(|part| part.takes().is_some_and(|own| !in_form(own)));
+        let known: Vec<_> = match setting(stands) {
+            true => self.content().collect(),
+            false => self.known(stands).collect(),
+        };
+        let elements = known.into_iter().filter(|part| {
+            part.takes()
+                .is_some_and(|own| setting(stands) || !in_form(own))
+        });
         let (take, others): (Vec<_>, Vec<_>) =
             elements.partition(|part| part.takes().is_some_and(|takes| takes.fits(stands)));
         let elements = match others.len() < take.len() {
@@ -698,7 +705,7 @@ impl Module {
                     let holders = self
                         .content()
                         .filter(|part| part.takes().is_some_and(|takes| takes.fits(stands)));
-                    if boxed(stands) || holders.count() <= 4 {
+                    if own(stands) || holders.count() <= 4 {
                         add(goes, self.goes_in(stands), true, short);
                     }
                 }
@@ -813,6 +820,10 @@ impl Module {
             );
         }
         let start = format!("{holder} cannot hold {child}.");
+        // It stands in the list of a few elements and nowhere else.
+        if setting(gives) && gives.name != "InControl" {
+            return format!("{start} {child} goes in {}.", self.goes_in(gives));
+        }
         // An element that needs an address as well is no mere wrapper.
         let holding = |place: &Term| -> Vec<_> {
             self.content()
@@ -865,9 +876,6 @@ impl Module {
                 // A phrase does not start a sentence.
                 let child = if child.contains(' ') { "It" } else { child };
                 format!("{start} {child} goes in {}.", named(&holders, "", ""))
-            }
-            0 if setting(gives) && gives.name != "InControl" => {
-                format!("{start} {child} goes in {}.", self.goes_in(gives))
             }
             _ => format!(
                 "{start} Take {child} out. Here {holder} takes {}.",
@@ -987,7 +995,7 @@ fn wordless(fun: &TypedExpr) -> Option<(usize, String)> {
     let label = part.inputs.iter().position(|(input, _)| input == "label");
     let text =
         matches!(name, "option" | "wrong" | "refused" | "done").then(|| part.inputs.len() - 1);
-    let text = text.or((name == "sign_in").then_some(0));
+    let text = text.or(matches!(name, "sign_in" | "label" | "progress").then_some(0));
     Some(match (label, text) {
         (Some(0), _) => (
             0,
@@ -1163,7 +1171,7 @@ pub fn var(children: List(Node(Inside(PhrasingContent, NoCaption, around)))) -> 
             "html.menu cannot hold html.p. Put html.p in html.li."
         );
         assert!(
-            says("p", "menu").ends_with("strong, sub, sup, text, time, var."),
+            says("p", "menu").ends_with("strong, sub, sup, svg, text, time, var."),
             "{}",
             says("p", "menu")
         );

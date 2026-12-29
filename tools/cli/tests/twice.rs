@@ -9,6 +9,7 @@ use leaks::*;
 use projects::{KIT, edit, fill};
 use serde_json::json;
 use std::{fs, path::Path, process::Command};
+use tempfile::TempDir;
 
 const SITE: &str = "src/site.aivl";
 const NOTES: &str = "Members and editors of a task learn notes, which only its owner may read: ";
@@ -194,6 +195,95 @@ fn a_button_in_a_menu_is_told_with_its_own_words() {
     let mut found = told(root);
     found.sort();
     assert_eq!(found, [format!("Y041 · {NOTES}the button \"Mark as seen\" writes it into title."), format!("Y041 · {NOTES}the button \"Plan it\" writes it into effort.")]);
+}
+
+/// The desk with one more part on the page of a task, and the functions of that part.
+fn with_part(part: &str, more: &str) -> TempDir {
+    let dir = desk();
+    edit(dir.path(), SITE, FINISH, &format!("{part}, {FINISH}"));
+    let used = if format!("{part}{more}").contains("told(") { TOLD } else { "" };
+    add(dir.path(), SITE, &format!("{used}\n{more}\n"));
+    dir
+}
+
+/// A button that is out of use for most notes is there only for the others, in all three ways to
+/// send an act. The second choice of a form is always there and does not stand for the first one.
+#[test]
+fn a_button_out_of_use_counts_as_none() {
+    let inside = "[html.disabled(notes != Ok(\"paid\")), html.text(\"Close it\")]";
+    for (part, more) in [
+        ("closing(found.key, found.value.notes)", format!("closing key notes = html.button(Finish(key, status: Done), {inside})")),
+        ("html.form(Finish(key: found.key, status: Done), closing(found.value.notes))", format!("closing _ _ notes = [html.submit({inside})]")),
+        ("html.form(Finish(key: found.key, status: _), closing(found.value.notes))", format!("closing _ status notes = [html.choose(status, Done, {inside}), html.choose(status, Open, \"Keep it open\")]")),
+    ] {
+        let dir = with_part(part, &more);
+        assert_eq!(told(dir.path()), [format!("Y041 · {NOTES}the button \"Close it\" is there only for some values of it.")], "{more}");
+    }
+}
+
+/// A button with an icon alone has the words of its label. While it is out of use, nobody sends
+/// what it would write.
+#[test]
+fn a_button_with_an_icon_is_told_by_its_label() {
+    let form = |effort: &str| format!("html.div([html.id(\"marks\"), html.form(Change(key: found.key, title: told(found.value.notes), effort: {effort}), marking)])");
+    for off in ["False", "True"] {
+        let inside = format!("[html.disabled({off}), html.label(\"Mark as seen\"), html.svg(16, 16, Decoration, [html.shape(\"M3 9h10\")])]");
+        for (part, more) in [
+            ("marking(found)".to_owned(), format!("marking found task.Found = html.button(Change(key: found.key, title: told(found.value.notes), effort: found.value.effort), {inside})")),
+            (form("found.value.effort"), format!("marking _ _ _ = [html.submit({inside})]")),
+            (form("_"), format!("marking _ _ effort = [html.choose(effort, 5, {inside})]")),
+        ] {
+            let dir = with_part(&part, &more);
+            let wanted: Vec<_> = (off == "False").then(|| format!("Y041 · {NOTES}the button \"Mark as seen\" writes it into title.")).into_iter().collect();
+            assert_eq!(told(dir.path()), wanted, "{more}");
+        }
+    }
+}
+
+/// The value of a choice comes from the notes, for a field that is always there and for one that can
+/// be missing.
+#[test]
+fn a_choice_that_carries_the_field_is_told() {
+    let form = |asks: &str| format!("html.div([html.id(\"marks\"), html.form({asks}, choosing(urgent(found.value.notes)))])");
+    let more = |urgent: &str, other: &str, row: &str| format!("urgent notes = case notes\n  Ok(\"urgent\") -> {urgent}\n  _ -> {other}\nchoosing {row}, \"Take it\")]");
+    let wanted = |into: &str| [format!("Y041 · {NOTES}the button \"Take it\" writes it into {into}.")];
+    let dir = with_part(&form("Change(key: found.key, title: found.value.title, effort: _)"), &more("1", "8", "_ _ effort hours = [html.choose(effort, hours"));
+    assert_eq!(told(dir.path()), wanted("effort"));
+
+    let dir = with_part(&form("Keep(key: found.key, mark: _)"), &more("Done", "Open", "_ mark status = [html.choose(mark, Open, \"Mark it open\"), html.choose(mark, Done, \"Mark it done\"), html.choose(mark, status"));
+    let root = dir.path();
+    edit(root, "src/domain.aivl", "notes String)", "notes String, mark Result(Status, Nil))");
+    edit(root, "src/asks.aivl", "notes Result(String, Nil))", "notes Result(String, Nil), mark Result(Status, Nil))");
+    edit(root, "src/asks.aivl", "Finish(key task.Key, status Status)", "Finish(key task.Key, status Status) | Keep(key task.Key, mark Result(Status, Nil))");
+    edit(root, SITE, "notes: _), adding)", "notes: _, mark: Error(Nil)), adding)");
+    edit(root, SITE, "adding title effort _ notes = [", "adding title effort _ notes _ = [");
+    edit(root, SITE, "  Finish(..) -> html.done(page, \"Finished.\")", "  Finish(..) -> html.done(page, \"Finished.\")\n  Keep(..) -> html.done(page, \"Kept.\")");
+    fill(root, "acts/asks", &["Keep.does=task.change"]);
+    fill(root, "access/task", &["mark=member"]);
+    assert_eq!(told(root), wanted("mark"));
+}
+
+/// The walk compares two pages of each shape, and the first tasks are all short ones. A form is in
+/// each page, so only its button tells the pages apart on which somebody can send it.
+#[test]
+fn a_form_is_compared_where_its_button_works() {
+    let part = "html.div([html.id(\"marks\"), html.form(Change(key: found.key, title: told(found.value.notes), effort: found.value.effort), marking(found.value.effort))])";
+    let dir = with_part(part, "marking _ _ _ hours = [html.submit([html.disabled(hours < 9), html.text(\"Mark as seen\")])]");
+    assert_eq!(told(dir.path()), [format!("Y041 · {NOTES}the button \"Mark as seen\" writes it into title.")]);
+}
+
+/// A browser asks for the picture in a button too, also while the button is out of use.
+#[test]
+fn a_picture_in_a_button_tells_its_site() {
+    for off in ["False", "True"] {
+        let dir = with_part("badge(found.key, found.value.notes)", &format!("badge key notes = case html.url(\"https://map.example/at?place=\" <> told(notes))\n  Ok(address) -> html.button(Finish(key, status: Done), [html.disabled({off}), html.img(address, Alt(\"Close it\"), [])])\n  Error(Nil) -> html.p(\"no address\")"));
+        fill(dir.path(), "pages/sitemap", &["img=https://map.example"]);
+        let mut found = told(dir.path());
+        found.sort();
+        // Only the page of an open task has the button, so the site learns that too.
+        let open = MAP.replace("notes", "status").replace("its owner", "its members, editors and owner");
+        assert_eq!(found, [format!("Y040 · {MAP}"), format!("Y040 · {open}")], "{off}");
+    }
 }
 
 /// A rule tells whoever sees the task that it refuses, and whoever asks what its words say. The

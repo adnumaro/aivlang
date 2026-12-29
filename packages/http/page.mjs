@@ -69,16 +69,27 @@ function given(field) {
 // Which element is which. Text, focus and what is open go with an element, so a wrong pair would hand
 // them to a neighbour. An element that nothing identifies is replaced, and its state goes with it.
 
+// The id of a menu or a dialog that the Kit made ends in a number of its texts, and they can change
+// while it is open. Without the number it says what the list does. `single` are those that both pages
+// have once. Two lists that do the same have only the number to tell them apart, and it counts.
+let single = new Set();
+const bare = id => id.replace(/^((?:popover|dialog):.*;)\d+$/s, "$1");
+const called = id => single.has(bare(id)) ? bare(id) : id;
+function once(root) {
+    const boxes = [...root.querySelectorAll("dialog[id], [popover][id]")];
+    const all = Map.groupBy(boxes, node => bare(attribute(node, "id")));
+    return new Set([...all.keys()].filter(id => all.get(id).length === 1));
+}
 // The name of one element in the whole page: its id, or for a form without one, where it goes and the
 // nearest id around it. A page has one main. A name that a page has twice says nothing.
 function named(node) {
     if (!(node instanceof Element)) return null;
     const id = attribute(node, "id");
-    if (id) return `${kind(node)} ${id}`;
+    if (id) return `${kind(node)} ${called(id)}`;
     if (kind(node) === "MAIN") return "MAIN";
     if (!(node instanceof HTMLFormElement)) return null;
     const around = closest(node, "[id]");
-    return ["FORM", attribute(node, "method"), attribute(node, "action"), around && attribute(around, "id")].join("\n");
+    return ["FORM", attribute(node, "method"), attribute(node, "action"), around && called(attribute(around, "id"))].join("\n");
 }
 function index(root) {
     const found = new Map();
@@ -87,6 +98,11 @@ function index(root) {
         found.set(name, found.has(name) ? null : node);
     }
     return found;
+}
+function compare(page) {
+    const theirs = once(page);
+    single = new Set([...once(document)].filter(id => theirs.has(id)));
+    return [index(document), index(page)];
 }
 // What identifies an element from the inside: `names` of the elements in it, and `leads`, which is
 // where its links go and which fields it has. The value of a field says something only about a choice
@@ -100,8 +116,9 @@ function traits(node, index) {
         const name = named(part);
         if (name && index.get(name) === part) names.add(name);
         for (const key of LEADS) {
-            const to = attribute(part, key);
-            if (to === null) continue;
+            const own = attribute(part, key);
+            if (own === null) continue;
+            const to = called(own);
             leads.add(`${key} ${to}`);
             if (/^([?#]|$)/.test(to) || to.split(/[?#]/)[0] === path) loose.add(`${key} ${to}`);
         }
@@ -128,7 +145,7 @@ function patch(page, same, form) {
         typed.set(field, value);
         if (field.form && field.form !== form) drafts.add(field.form);
     }
-    const was = index(document), now = index(page), used = new Set(), left = [], settled = [];
+    const [was, now] = compare(page), used = new Set(), left = [], settled = [];
 
     // Attributes that belong to the person, or to the text that the person has not sent. A form with
     // such text keeps its hidden values and its address: they say which version the person started from.
@@ -406,7 +423,7 @@ async function ask(to, { form, data, body, headers, signal, cache }) {
 // The same page is the same path, or a refusal that shows the form again.
 const isSame = ({ page, response, ok }, form) => ok
     ? new URL(response.url).pathname === path
-    : !!form && !!index(page).get(named(form));
+    : !!form && !!compare(page)[1].get(named(form));
 
 function onNavigate(event) {
     const { navigationType: type, sourceElement: source, formData: data, signal } = event;
