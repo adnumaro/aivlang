@@ -904,3 +904,65 @@ fn a_service_with_several_databases_has_no_pages_and_no_records_of_ones_own() {
     let said = refused(&["check"], root);
     assert!(said.contains("A service with several databases has no pages yet."), "{said}");
 }
+
+/// Only the workshop pages ask for the library. Their cases describe the same status in
+/// words that the two badges show in different colors.
+#[test]
+fn the_style_library_keeps_the_words_of_a_page() {
+    let dir = projects::example("styled");
+    let root = dir.path();
+    let report = accepted(&["judge"], root);
+    assert!(report.contains("5 pages · 3 cases"), "{report}");
+    accepted(&["build"], root);
+    let read = |file: &str| fs::read_to_string(root.join("build/main").join(file)).unwrap();
+    let home = read("index.html");
+    for part in [
+        r#"<link rel="stylesheet" href="/plain/look.css?v="#,
+        r#"<header class="plain-panel plain-ink">"#,
+        r#"<div class="plain-grid"><article class="plain-panel plain-paper">"#,
+        r#"<div class="plain-row"><strong>10 am</strong> <span class="plain-badge plain-mint">4 places left</span>"#,
+        r#"<span class="plain-badge plain-gold">Full</span>"#,
+        r#"<a href="/posters/" class="plain-action plain-ink">About Posters</a>"#,
+    ] {
+        assert!(home.contains(part), "{part}\n{home}");
+    }
+    assert!(read("books/index.html").contains(r#"<section class="plain-panel plain-mint">"#));
+    assert_eq!(read("plain/look.css"), fs::read_to_string(root.join("static/plain/look.css")).unwrap());
+    let missing = read("404.html");
+    assert!(!missing.contains("stylesheet") && !missing.contains("plain-"), "{missing}");
+}
+
+/// A different site copies only the library. It can keep its own sheet everywhere and
+/// use a typed style on just one page.
+#[test]
+fn the_style_library_moves_to_another_site() {
+    let dir = site(
+        "",
+        r#"home =
+  link = Pricing, [look.style(Action(Mint)), html.text("Prices")] |> html.a
+  Html(lang: "en", title: "Shop", head: [look.head, html.stylesheet("/site.css")], before: [], main: [html.h1("Shop"), link], after: [])
+"#,
+    );
+    let root = dir.path();
+    let library = Path::new("../../examples/styled");
+    for folder in ["src/plain", "contracts/modules/plain", "static/plain"] {
+        projects::copy(&library.join(folder), &root.join(folder));
+    }
+    let file = "src/site.aivl";
+    projects::edit(root, file, r#"Home -> frame("Home", [])"#, "Home -> home");
+    projects::fill(root, "modules/site", &["imports+=plain/look,plain/styles", "calls+=plain/look.head,plain/look.style"]);
+    accepted(&["build"], root);
+    let read = |file: &str| fs::read_to_string(root.join("build/site").join(file)).unwrap();
+    let home = read("index.html");
+    assert!(home.contains(r#"<a href="/pricing/" class="plain-action plain-mint">Prices</a>"#), "{home}");
+    assert!(home.contains("/plain/look.css?v=") && home.contains("/site.css?v="), "{home}");
+    let other = read("pricing/index.html");
+    assert!(other.contains("/site.css?v=") && !other.contains("/plain/"), "{other}");
+
+    projects::edit(root, file, "Action(Mint)", r#"Action("mint")"#);
+    assert_eq!(refused(&["check"], root), "T001 · Expected Tone and found String.");
+    projects::edit(root, file, r#"Action("mint")"#, "Action(Mint)");
+    projects::edit(root, file, "look.head, ", "");
+    let issue = refused(&["check"], root);
+    assert!(issue.starts_with("H009 · ") && issue.contains("static/plain/look.css"), "{issue}");
+}

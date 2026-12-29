@@ -2,13 +2,17 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.1-dev.2
+
+This development build follows 0.3.1-dev.1. Before upgrading a site, review its form controls and styles. The stable release is still 0.3.0.
 
 - Build a [form field](docs/guide/pages/forms-and-acts.md#the-parts-of-a-field) from its control, label, hint and error message. The nine controls in [`aiv/ui`](docs/guide/modules/aiv-ui.md) put those parts together in Aiv. A module that imports `aiv/html` can call them as `ui`. Rename any project module whose last name is `ui`.
 - In a form, `aivk build` rewrites a standalone control to the complete field when no other part refers to it. Review the reported changes. A class, ID, language or data attribute in the control settings now goes on the control itself. Update styles that targeted its wrapper. Classes that begin with `aiv-` belong to the Kit.
 - Radio buttons and groups of checkboxes take `html.choice`, which can hold text and images. A select still takes `html.option`. The judge checks where labels and hints appear. The walk compares the values of choices as well as what their labels show.
 - Each choice belongs to the nearest group. A group can contain another group or a separate checkbox without taking its labels or values. The [walk](docs/guide/pages/walking-through-a-site.md) names the choice when it reports that a submitted value reveals a field. It tries one box at a time.
 - [`aivk compare`](docs/guide/pages/comparing-with-a-design.md) draws a design and an Aiv page in the same local Chromium browser. It reports differences in appearance and behavior and points to the source of the affected parts. It accepts HTML, design artifacts and pictures. A service needs a sample page. Install Chromium or Google Chrome to use the command. The new codes are `Y021` to `Y024`.
+- A site can copy the optional [`plain` library](docs/guide/pages/typed-styles.md) from `examples/styled`. Its Aiv types give a page rows, grids, panels, badges and actions with paired text and background colors. A page chooses the library stylesheet, its own, both or neither. An existing site can keep its own styles.
+- The site, wordmark and illustration use a rosier terracotta. The published guide uses the same palette for its notes.
 
 ## 0.3.1-dev.1
 

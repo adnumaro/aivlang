@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.1-dev.1.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.1-dev.2.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit. Test whether [generating information on demand](principles.md#5-generate-information-on-demand) reduces total work without hiding a changed obligation.
 

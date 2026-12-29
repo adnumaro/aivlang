@@ -1,0 +1,30 @@
+.plain-frame {
+  box-sizing: border-box;
+  max-width: 64rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  font: 1rem/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  color: #172f36;
+  background: #fff;
+}
+.plain-frame :is(h1, h2, h3) { line-height: 1.15; letter-spacing: -.025em }
+.plain-frame h1 { font-size: clamp(2.25rem, 6vw, 4.5rem); margin-block: .25em }
+.plain-frame h2 { font-size: 1.75rem; margin-block: 1.5em .75em }
+.plain-frame h3 { font-size: 1.5rem; margin-block: 1em .5em }
+.plain-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem }
+.plain-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1rem }
+.plain-grid > .plain-panel { display: flex; flex-direction: column }
+.plain-grid > .plain-panel > .plain-action:last-child { align-self: flex-start; margin-block-start: auto }
+.plain-panel { padding: clamp(1rem, 2.5vw, 1.5rem); border: 1px solid currentColor; border-radius: .75rem }
+.plain-panel > :first-child { margin-block-start: 0 }
+.plain-panel > :last-child { margin-block-end: 0 }
+.plain-badge { display: inline-block; font-size: .875rem; font-weight: 600; padding: .25rem .75rem; border-radius: 2rem }
+.plain-action { display: inline-block; font-weight: 600; padding: .625rem 1rem; border: 1px solid currentColor; border-radius: .4rem; text-decoration: none }
+.plain-action:hover { text-decoration: underline }
+.plain-action:focus-visible { outline: 3px solid #fff; box-shadow: 0 0 0 6px #172f36 }
+.plain-paper { color: #172f36; background-color: #fff }
+.plain-ink { color: #fff; background-color: #172f36 }
+.plain-mint { color: #134d40; background-color: #d3f4df }
+.plain-gold { color: #58370b; background-color: #ffe8ad }
+:where(.plain-paper, .plain-ink, .plain-mint, .plain-gold) a { color: inherit }
