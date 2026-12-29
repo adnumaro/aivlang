@@ -141,7 +141,7 @@ The guides on [storage, keys and audit](docs/guide/pages/storage-keys-and-audit.
 | [BEAM adapters](packages/adapters/) | Give console programs three functions from a Gleam and an Elixir package |
 | [Linux packaging](packaging/linux/Dockerfile) | Build the Kit, server or complete toolchain image |
 
-The Kit is one command, `aivk`, and it can be built in several variants. One has no parts for services, and others add an experimental target. The [workspace map](docs/research/workspace.md) describes the boundaries between the components and [which variant a project needs](docs/research/workspace.md#select-a-kit). The [JavaScript target](docs/guide/pages/browser-clients.md) and [Linux ARM64 target](docs/guide/pages/linux-arm64.md) are experimental. A web service provides a JSON API. Applications supply their own interface.
+The Kit is one command, `aivk`, and it can be built in several variants. One has no parts for services, and others add an experimental target. The [workspace map](docs/research/workspace.md) describes the boundaries between the components and [which variant a project needs](docs/research/workspace.md#select-a-kit). The [JavaScript target](docs/guide/pages/browser-clients.md) and [Linux ARM64 target](docs/guide/pages/linux-arm64.md) are experimental. A web service provides a JSON API and can have [pages and forms](docs/guide/pages/html-pages.md) written in Aiv.
 
 ## Acknowledgments
 
