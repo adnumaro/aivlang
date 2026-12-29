@@ -1,0 +1,26 @@
+pages/ui-research/index.html
+  s_4ac54d2fd87c27::t_f02f5d8b3c03c7 178,237,272,296
+pages/ui-research/brief.txt
+  s_4ac54d2fd87c27::t_f02f5d8b3c03c7 3,38
+pages/data-security/index.html
+  s_4ac54d2fd87c27::t_f02f5d8b3c03c7 171,253,269,303
+  s_4ac54d2fd87c27::t_67138cf1679265 213,294
+docs/research/Aiv.sha256
+  s_4ac54d2fd87c27::t_2495faba616822 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f9efaa298869c07109a9bf0346a348b9f5c6fb7",
+  "prompts": {},
+  "sessions": {
+    "s_4ac54d2fd87c27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f268a98-4ec6-4c81-a5bf-4f3b0388b9a8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
