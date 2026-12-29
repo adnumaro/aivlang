@@ -132,6 +132,15 @@ fn record_of(ty: &Type) -> Option<String> {
 pub(crate) const CARRIED: &str = "It can be a String, an Int, a Bool, a Day of aiv/day, a type whose constructors have no fields, or a type around one String, Int or Bool in a module without equations.";
 
 impl Kind {
+    fn scalar(name: &str) -> Option<Kind> {
+        match name {
+            "String" => Some(Kind::Text),
+            "Int" => Some(Kind::Int),
+            "Bool" => Some(Kind::Bool),
+            _ => None,
+        }
+    }
+
     pub(crate) fn of(ty: &Type, modules: &BTreeMap<String, TypedModule>) -> Option<Kind> {
         let (module, name, arguments) = match ty {
             Type::Named {
@@ -152,11 +161,9 @@ impl Kind {
                 kind.single().then(|| Box::new(kind))
             };
             return match (name.as_str(), &arguments[..]) {
-                ("String", _) => Some(Kind::Text),
-                ("Int", _) => Some(Kind::Int),
-                ("Bool", _) => Some(Kind::Bool),
                 ("List", [item]) => Some(Kind::List(inner(item)?)),
                 ("Result", [item, none]) if none.is_nil() => Some(Kind::Optional(inner(item)?)),
+                (name, []) => Kind::scalar(name),
                 _ => None,
             };
         }
@@ -179,9 +186,13 @@ impl Kind {
         let [field] = &one.arguments[..] else {
             return None;
         };
-        let inner = Kind::of(&field.type_, modules).filter(|_| !own.opaque)?;
-        matches!(inner, Kind::Text | Kind::Int | Kind::Bool)
-            .then(|| Kind::Own(one.name.to_string(), Box::new(inner)))
+        // A wrapper holds a scalar directly. Following another declaration can lead back here.
+        let (module, name) = field.type_.named_type_name()?;
+        if own.opaque || module != PRELUDE_MODULE_NAME {
+            return None;
+        }
+        let inner = Kind::scalar(&name)?;
+        Some(Kind::Own(one.name.to_string(), Box::new(inner)))
     }
 
     /// One text says it, so it can be a part of a path.
@@ -312,7 +323,7 @@ pub(crate) fn declared<'a>(module: &'a TypedModule, name: &str) -> Option<&'a Ty
 #[derive(Clone)]
 pub(crate) enum Part {
     Word(String),
-    /// A field by its place, and the words that other pages have there.
+    /// A field by its place, and the words reserved there by the host, service or another page.
     Field(usize, Vec<String>),
 }
 
@@ -503,9 +514,10 @@ impl Page {
     pub(crate) fn filled(&self, key: &dyn Fn(&str) -> Option<String>) -> Option<String> {
         let word = |part: &Part| match part {
             Part::Word(word) => Some(format!("{word}/")),
-            Part::Field(at, _) => {
+            Part::Field(at, taken) => {
                 let key = key(self.fields[*at].record.as_deref()?)?;
-                Some(format!("{key}/"))
+                let mark = if taken.contains(&key) { "~" } else { "" };
+                Some(format!("{mark}{key}/"))
             }
         };
         let path: String = self.path.iter().map(word).collect::<Option<_>>()?;
@@ -608,6 +620,7 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
     let mut faults: Vec<String> = Vec::new();
     let mut pages = Vec::new();
     let mut missing = Vec::new();
+    let service = bases(app);
     for one in &own.constructors {
         let name = one.name.to_string();
         let mut fields = Vec::new();
@@ -719,11 +732,15 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
                     "{name}.path · /{OWN}/ is for the host, which serves its script there. Begin with another word."
                 ));
             }
-            if bases(app).contains(&word.as_str()) {
+            if service.contains(&word.as_str()) {
                 faults.push(format!(
                     "{name}.path · The service answers in JSON at /{word}. Begin with another word, or give the form web/{word} another name."
                 ));
             }
+        } else if let Some(Part::Field(_, taken)) = path.first_mut() {
+            // The host chooses the service by the first word, whatever the length of the path.
+            taken.push(OWN.into());
+            taken.extend(service.iter().map(|word| (*word).to_owned()));
         }
         pages.push(Page {
             name,

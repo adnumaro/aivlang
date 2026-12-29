@@ -1229,14 +1229,14 @@ impl<'a, 'doc> Generator<'a> {
             function.arguments.as_slice(),
         );
 
-        // The first use computes the value. The host links `$once`, and no name of a program
-        // has a `$` at the start or before a letter.
+        // The first use computes the value. Reserve two leading dollar signs
+        // for host helpers, as `$once` can name an imported module.
         let (once, body) = if self.kept.contains(name.as_str()) {
             let module = &self.module.name;
             let once = docvec![
                 arena,
                 eco_format!(
-                    "const {name}$once = /* @__PURE__ */ $once(\"{module}\", \"{name}\", () => {{"
+                    "const {name}$once = /* @__PURE__ */ $$once(\"{module}\", \"{name}\", () => {{"
                 ),
                 docvec![arena, LINE_DOCUMENT, body].nest(arena, INDENT),
                 LINE_DOCUMENT,
@@ -1379,8 +1379,8 @@ pub fn module(config: ModuleConfig<'_>) -> (String, Option<SourceMap>) {
 
 /// Numbers behave as on the Erlang virtual machine. A Float that gets too large stops the
 /// program, a zero with a sign is another value than one without, and an Int has no such
-/// zero. The host links the functions that this needs: `$int`, `$finite`, `$divide`,
-/// `$equal` and `$holds`.
+/// zero. The host links `$$int`, `$$finite`, `$$divide`, `$$equal` and `$$holds`.
+/// A module import has only one leading dollar sign.
 pub fn module_with_erlang_numbers(config: ModuleConfig<'_>) -> (String, Option<SourceMap>) {
     let mut generator = Generator::new(config);
     generator.tracker.erlang_numbers = true;

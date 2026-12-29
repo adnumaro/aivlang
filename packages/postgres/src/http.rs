@@ -398,6 +398,7 @@ impl Host<'_> {
         let mut encoding = String::new();
         let mut etag = String::new();
         let mut host = None;
+        let mut duplicate_host = false;
         loop {
             let mut line = String::new();
             if !reader.read_line(&mut line).is_ok_and(|n| n > 0) {
@@ -412,13 +413,15 @@ impl Host<'_> {
             match k.to_ascii_lowercase().as_str() {
                 "accept-encoding" => encoding = v.trim().into(),
                 "if-none-match" => etag = v.trim().into(),
-                "host" if host.is_some() => return bad(),
+                // Finish reading the bounded header block before replying. Closing
+                // with its last bytes unread can reset the connection on Linux.
+                "host" if host.is_some() => duplicate_host = true,
                 "host" => host = Some(v.trim().to_owned()),
                 _ => (),
             }
         }
         // Another name can lead a browser here from a page of somebody else.
-        if host.as_deref() != self.base.strip_prefix("http://") {
+        if duplicate_host || host.as_deref() != self.base.strip_prefix("http://") {
             return bad();
         }
         let missing = || Ok(("404 Not Found", r#"{"error":"missing"}"#.into()));
@@ -544,6 +547,33 @@ mod tests {
         ] {
             assert_eq!(get(&address, &other), "400", "{other}");
         }
+    }
+
+    #[test]
+    fn a_duplicate_host_in_a_split_request_gets_a_complete_bad_request() {
+        let address = listen();
+        let mut socket = TcpStream::connect(&address).unwrap();
+        let host = format!("Host: {address}\r\n");
+        write!(socket, "GET /other HTTP/1.1\r\n{host}{host}").unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_millis(200)))
+            .unwrap();
+        // The last header and the blank line have not arrived yet.
+        let result = socket.peek(&mut [0]);
+        assert!(
+            matches!(result, Err(ref e) if matches!(
+                e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+            )),
+            "{result:?}"
+        );
+        socket.write_all(b"Accept: */*\r\n\r\n").unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(20)))
+            .unwrap();
+        let mut reply = String::new();
+        socket.read_to_string(&mut reply).unwrap();
+        assert!(reply.starts_with("HTTP/1.1 400 Bad Request\r\n"), "{reply}");
+        assert!(reply.ends_with(r#"{"error":"invalid"}"#), "{reply}");
     }
 
     /// A client that sends a byte now and then has as long as any other.

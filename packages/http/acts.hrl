@@ -82,10 +82,9 @@ page_done(Act, Key, Page, Headers, Origin, Owner, Person) ->
         {failed, Why, Place} -> page_failed(page_name(Page), Why, Place, Headers, Origin)
     end.
 
-%% Nobody knows whether the act is done, and the page with the form cannot be made either. So
-%% the words stand on the page for a view that fails, or alone.
-page_unknown(Page, Why, Place, Headers, Origin) ->
-    page_reported(page_name(Page), Why, Place),
+%% Nobody knows whether the act is done, and the page with the form is unavailable.
+%% Show the words on the fallback page or alone, without the submitted fields.
+page_unknown(Page, Headers, Origin) ->
     Ran = page_run(fun() ->
         Words = 'aiv@pages':say(unknown, Page),
         case own_failed() of
@@ -117,7 +116,8 @@ page_do(Act, {Own, Form, Texts}, Show, Page, Headers, Origin, Owner) ->
             Words = fun(Why) -> {act, Why, Act, Own, Form, Texts} end,
             Start = erlang:monotonic_time(microsecond),
             {Outcome, Told} = try
-                {Version, Once} = page_offered(Person, Own, Texts, Owner),
+                Binding = page_binding(Act, {Own, Does, Fields}),
+                {Version, Once} = page_offered(Person, Binding, Texts, Owner),
                 {#{<<"key">> := Key}, Done} = page_service(page_intent(Does, Act, Fields, Version, Once), Person, Owner),
                 true = Done =:= commit orelse Done =:= replay,
                 {Done, fun() -> page_done(Act, Key, Page, Headers, Origin, Owner, Person) end}
@@ -204,14 +204,14 @@ page_offer(Person, Owner, Back) ->
        ({offer, Act, Fixed, Open}) ->
             case own_act(page_tag_of(Act)) of
                 {_, none, _} -> {ok, []};
-                {Name, Does, _} ->
+                {_, Does, _} = Spec ->
                     put(page_offered, true),
                     Version = case page_mine(Does, Act) of
                         #{version := Seen} when element(1, Does) =/= child -> integer_to_binary(Seen);
                         _ -> <<>>
                     end,
                     Once = binary:encode_hex(crypto:strong_rand_bytes(16), lowercase),
-                    Sum = page_sum(Person, Name, Fixed, Open, Version, Once, Owner),
+                    Sum = page_sum(Person, page_binding(Act, Spec), Fixed, Open, Version, Once, Owner),
                     {ok, [{<<"Version">>, Version} || Version =/= <<>>] ++
                          [{<<"Once">>, Once}, {<<"Offer">>, iolist_to_binary(lists:join(<<",">>, [Sum | Open]))}]}
             end
@@ -223,7 +223,7 @@ page_offer(Person, Owner, Back) ->
 page_known(Person, Owner) when is_binary(Person) ->
     case get(page_known) of
         true -> true;
-        false -> page_knows(Person, Owner, true, nobody)
+        false -> page_view_knows(Person, Owner, true, nobody)
     end;
 page_known(_, _) -> false.
 
@@ -295,6 +295,8 @@ page_ask_right({create, Kind, none} = What, Person, Owner) ->
 page_ask_right(What, Person, Owner) -> page_asks_right(What, Person, Owner).
 
 page_asks_right(What, Person, Owner) ->
+    %% Exhaustion stops the view. It is not a refusal of this act.
+    page_spend(1),
     try {_, read} = page_service({may, What}, Person, Owner), true
     catch throw:_ -> false; _:_ -> unavailable end.
 
@@ -326,20 +328,35 @@ page_names(Kind, #{<<"value">> := Value}) ->
 page_names(_, _) -> ok.
 -endif.
 
-page_sum(Person, Name, Fixed, Open, Version, Once, Owner) ->
+%% The name of an act can stay the same when a new program changes the operation,
+%% the meaning of its fields or which fields a reader sees. Bind a version to
+%% that interpretation and to the key it came from. A creation has no version.
+page_binding(_, {Name, {create, _, _, _}, _}) -> Name;
+page_binding(_, {Name, {child, _, _}, _}) -> Name;
+page_binding(Act, {_, Does, _} = Spec) ->
+    {key, Key} = element(element(tuple_size(Does), Does), Act),
+    {Spec, Key, page_projection(element(2, Does))}.
+
+-ifdef(AIV_KINDS).
+page_projection(Kind) -> maps:with([tag, roles, least], kind(Kind)).
+-else.
+page_projection(_) -> element(4, gate_policy()).
+-endif.
+
+page_sum(Person, Binding, Fixed, Open, Version, Once, Owner) ->
     {_, {_, Seal}} = session_store(Owner),
     %% A browser sends every kind of line break as the same one.
     Lines = [{Own, binary:replace(binary:replace(Text, <<"\r\n">>, <<"\n">>, [global]), <<"\r">>, <<"\n">>, [global])} || {Own, Text} <- Fixed],
-    Bytes = term_to_binary({Person, Name, Lines, Open, Version, Once}, [deterministic]),
+    Bytes = term_to_binary({Person, Binding, Lines, Open, Version, Once}, [deterministic]),
     base64:encode(seal_index(Seal, <<"offer">>, Bytes), #{mode => urlsafe, padding => false}).
 
 %% The version and the name of the form that came back, if a page has offered it as it is.
-page_offered(Person, Name, Texts, Owner) ->
+page_offered(Person, Binding, Texts, Owner) ->
     One = fun(Own) -> case [Text || {Given, Text} <- Texts, Given =:= Own] of [Text] -> Text; [] -> <<>>; _ -> throw(aiv_changed) end end,
     [Sum | Open] = binary:split(One(<<"Offer">>), <<",">>, [global]),
     {Version, Once} = {One(<<"Version">>), One(<<"Once">>)},
     Fixed = [Pair || {<<First, _/binary>> = Own, _} = Pair <- Texts, First < $A orelse First > $Z, not lists:member(Own, Open)],
-    Wanted = page_sum(Person, Name, Fixed, Open, Version, Once, Owner),
+    Wanted = page_sum(Person, Binding, Fixed, Open, Version, Once, Owner),
     byte_size(Sum) =:= byte_size(Wanted) andalso crypto:hash_equals(Sum, Wanted) orelse throw(aiv_changed),
     {case Version of <<>> -> 0; _ -> binary_to_integer(Version) end, Once}.
 

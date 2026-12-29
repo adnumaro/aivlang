@@ -98,6 +98,8 @@ greet name = "Hello " <> name
 
 It does this for `map`, `all`, `any` and `fold`, and for a recursion that puts one list before another, which is `[..first, ..second]`.
 
+The empty row sees the empty list. If it uses the name of the list, the Kit keeps the recursion. It also keeps a call in the repeated step when moving it outside would change how often it runs. A name without parentheses can itself be [a call](what-is-computed-and-when.md#a-value-is-a-function-without-parameters).
+
 ## When it never ends
 
 A common mistake is to pass the whole list again instead of the rest. Aiv sees that this function would take the same row forever:

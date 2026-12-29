@@ -85,6 +85,23 @@ fn printed(source: &str) -> String {
     run(dir.path())
 }
 
+#[test]
+fn division_and_remainder_evaluate_nested_effects_once_in_order() {
+    let source = r#"main!Print =
+  a = (mark("left", 7) + 2) / mark("right", 3)
+  b = #(1, mark("tuple", 2)).0 % mark("zero", 0)
+  c = mark("literal", 5) * 2 / 0
+  print(f"$a:d $b:d $c:d")
+mark name n!Print =
+  _ = print(name)
+  n
+"#;
+    assert_eq!(
+        printed(source),
+        "left\nright\ntuple\nzero\nliteral\n3 0 0\n"
+    );
+}
+
 /// Names that Erlang reserves or defines itself, and text that looks like its escapes.
 #[test]
 fn names_and_strings_of_a_source_stay_what_they_are_in_erlang() {

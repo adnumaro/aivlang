@@ -4,8 +4,8 @@
 // Puts the page that a request brings back over the page on screen, and changes only what differs.
 // It takes a link or a search form to the path of the open page, every form sent with POST, and a
 // step back or forward between pages that it put there. Everything else stays with the browser.
-// So does every answer that this file cannot use, and every browser that cannot wait with the address
-// until the page is there (NavigationPrecommitController).
+// So does every answer that this file cannot use, except an unconfirmed write, and every browser that
+// cannot wait with the address until the page is there (NavigationPrecommitController).
 
 // A form answers for its fields: with a field named "attributes" or "matches", form.attributes and
 // form.matches are that field. These always ask the browser's own definition.
@@ -399,6 +399,8 @@ async function ask(to, { form, data, body, headers, signal, cache }) {
     }
     const response = await reply;
     const stop = Object.assign(Error("Not a page of this service"), { response });
+    // Even a readable failure page can offer a new Once. Only the original form can retry this write.
+    if (unconfirmed(data, response)) throw stop;
     if (!/^text\/html *(; *charset="?utf-8"? *)?$/i.test(response.headers.get("Content-Type"))) throw stop;
     if (/^ *attachment/i.test(response.headers.get("Content-Disposition"))) throw stop;
     const text = await response.text();
@@ -424,6 +426,9 @@ async function ask(to, { form, data, body, headers, signal, cache }) {
 const isSame = ({ page, response, ok }, form) => ok
     ? new URL(response.url).pathname === path
     : !!form && !!compare(page)[1].get(named(form));
+
+// A redirect confirms an act even when the page after it fails. A separate GET cannot confirm it.
+const unconfirmed = (data, response) => data?.has("Once") && (!response || !response.redirected && response.status >= 500);
 
 function onNavigate(event) {
     const { navigationType: type, sourceElement: source, formData: data, signal } = event;
@@ -479,7 +484,7 @@ function onNavigate(event) {
     event.intercept({ ...quiet, async precommitHandler(commit) {
         try {
             answer = await ask(to, request).catch(error => {
-                if (!data || error.response || signal.aborted) throw error;
+                if (!data || data.has("Once") || error.response || signal.aborted) throw error;
                 // The answer is lost, and the server may have done what the form asks. Never send it
                 // again: show what the server has now, with the form as the person left it.
                 act = { focus: act.focus };
@@ -493,6 +498,10 @@ function onNavigate(event) {
         } catch (error) {
             const { response } = error;
             if (signal.aborted || response?.status === 204 || response?.status === 205) throw error;
+            if (unconfirmed(data, response)) {
+                unsure(form, "We do not know whether that was saved. Check before sending it again.");
+                throw error;
+            }
             if (data && !response && unsure(form)) throw error;
             // Without a network the browser shows its error page, which takes the place of a page with
             // the same address. One step more keeps this page, and the text in it, one step back.
@@ -518,12 +527,12 @@ function onNavigate(event) {
     } });
 }
 
-// No answer came, so nobody knows whether the form did something. The head of a page with an act has
+// Nobody knows whether the form did something. The head of a page with an act has
 // the words for that. They go to the start of the form, or of the page if the form is not there any
 // more, and the next page takes them away.
 let unsaid = null;
-function unsure(form) {
-    const text = document.querySelector("meta[name=aiv-unknown]")?.content;
+function unsure(form, fallback) {
+    const text = document.querySelector("meta[name=aiv-unknown]")?.content || fallback;
     if (!text) return false;
     const place = form && document.contains(form) ? form : document.querySelector("main") ?? document.body;
     unsaid?.remove();
@@ -545,10 +554,13 @@ function onSubmit(event) {
 // While an application is being written, its pages name a stream of events. Each event, and each
 // connection after the first, says that the page may have changed. So does a page that comes out of
 // the memory of the browser.
-async function refresh() {
+async function refresh(development = false) {
     asking?.abort();
     const { signal } = asking = new AbortController();
     await window.navigation?.transition?.finished.catch(() => {});
+    // A rebuild can wait for the person to resolve an uncertain write. A history
+    // restore still has to recheck the session, even on a development server.
+    if (development && unsaid?.isConnected) return;
     try {
         const answer = await ask(location.href, { signal, cache: "no-cache" });
         answer.same = isSame(answer);
@@ -560,16 +572,17 @@ async function refresh() {
 }
 function listen(address) {
     let stream = null, before = document.hidden;
+    const rebuild = () => refresh(true);
     const open = () => {
         // A browser has six connections for one site, and each tab would take one of them.
         if (document.hidden) return stream?.close();
         if (stream && stream.readyState !== EventSource.CLOSED) return;
         stream = new EventSource(address);
         stream.onopen = () => {
-            if (before) refresh();
+            if (before) rebuild();
             before = true;
         };
-        stream.onmessage = refresh;
+        stream.onmessage = rebuild;
         // Firefox gives up when the server is away for a moment.
         stream.onerror = () => stream.readyState === EventSource.CLOSED && setTimeout(open, 1000);
     };

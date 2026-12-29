@@ -277,6 +277,8 @@ value="Build four shelves"
 
 The second time is a repetition, as when somebody presses the button twice. The service answers it as the first time and changes nothing. The page for the third one has the words of `SentBefore`, and the page for the other window those of `Stale`.
 
+A form that changes a record belongs to the operation, key, field mapping and access rules it was given. If the fields that a role may read change while a form is open, the old form gets `Stale` even if the version number stayed the same. Read the record again before sending another change.
+
 So a view has to read the record of a form. If the page reads no task at all, `aivk check` refuses it. If it reads another task than the one in the form, only the data shows it. Then the service answers with the page in `failed` and writes a line with `"why":"unread"`, the page and the act.
 
 ## What a request by hand can do
@@ -297,6 +299,8 @@ curl -b jar --config form -o /dev/null -w '%{http_code}' $site$(cat place)
 ```
 
 The first request asks for another status than the button. The same happens to the form of somebody else. If somebody loses the right between the page and the request, the page comes back with the status 403 and without the form, and the words of `refused` stand at its start. If the database does not answer, nobody knows whether the task has changed. Then the page has the words of `Unknown` and the status 503.
+
+When the script of the Kit sends a change and the connection breaks or the server answers 503 directly, the script keeps the form, its text and its request number. It shows the warning even if the server could only send plain text. Check whether the change went through before sending the form again. The script never repeats the write by itself.
 
 An act that does something needs a person. Without one the service answers 401 with the page in `sign_in`, and [who signs in there](#signing-in) comes back to the page with the form. Somebody who has signed in, and whose key was taken away since then, gets the same answer to every form.
 

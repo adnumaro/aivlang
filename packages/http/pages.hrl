@@ -19,8 +19,8 @@
 %% The milliseconds and the words of memory that a view has, as a query of a service.
 -define(VIEW_TIME, 1000).
 -define(VIEW_HEAP, 4000000).
-%% The statements that one page may ask the database for. A record that the page has read before
-%% needs none.
+%% The questions that one view may ask the service, including permission to offer an act.
+%% An answer that the host has kept costs nothing.
 -define(VIEW_ASKS, 32).
 %% The records that one of them brings.
 -define(VIEW_MANY, 100).
@@ -214,15 +214,19 @@ page_shown(Page, Address, Headers, Origin, Owner, Show) ->
         %% The script asks again when a browser takes this page out of its memory.
         _ -> page_proved(Who, Owner, Give(private, true, page_reader(Who, Owner), Who))
     end,
-    Open = case Mine of
-        nobody when Kind =/= closed -> Give({visitor, Kind}, State, page_visitor(Owner), nobody);
+    Open = case {Mine, Show} of
+        {nobody, {503, _}} -> nobody;
+        {nobody, _} when Kind =/= closed -> Give({visitor, Kind}, State, page_visitor(Owner), nobody);
         _ -> Mine
     end,
     case {Open, Show} of
+        %% Losing the record or the session cannot tell us whether the write committed.
+        {Missing, {503, _}} when Missing =:= lost; Missing =:= nobody -> page_unknown(Page, Headers, Origin);
+        {{failed, Why, Place}, {503, _}} ->
+            page_reported(Name, Why, Place),
+            page_unknown(Page, Headers, Origin);
         {nobody, _} -> page_closed(Headers, Origin, Owner, Page, {error, nil});
         {lost, _} -> page_lost(Headers, Origin, Owner, case Mine of nobody -> nobody; _ -> Who end);
-        %% Nobody knows whether the act is done, and the page that would say so cannot be made.
-        {{failed, Why, Place}, {503, _}} -> page_unknown(Page, Why, Place, Headers, Origin);
         {{failed, Why, Place}, _} -> page_failed(Name, Why, Place, Headers, Origin);
         _ -> Open
     end.
@@ -233,7 +237,11 @@ page_shown(Page, Address, Headers, Origin, Owner, Show) ->
 page_proved(Who, Owner, Made) ->
     case Made =:= nobody orelse get(page_known) of
         true -> Made;
-        false -> page_knows(Who, Owner, Made, nobody)
+        %% An offer can be the last question in the view. Even the final identity
+        %% check must fit its budget, after the view process has finished.
+        false ->
+            try page_view_knows(Who, Owner, Made, nobody)
+            catch throw:page_asks -> {failed, asks, <<>>} end
     end.
 
 page_tag_of(Value) when is_atom(Value) -> Value;
@@ -377,20 +385,20 @@ page_wait(Pid, Ref, Reader, Offer, Time) ->
     receive
         {'DOWN', Ref, process, Pid, {page, Result}} -> Result;
         {'DOWN', Ref, process, Pid, _} -> {failed, memory, <<>>};
-        {aiv_asked, Pid, Tag, Question} when element(1, Question) =:= offers; element(1, Question) =:= offer ->
-            case Offer(Question) of
-                {ok, Told} ->
-                    Pid ! {Tag, Told},
-                    page_wait(Pid, Ref, Reader, Offer, Rest());
-                %% The person is unknown, or nobody can say who it is.
-                Other -> Stop(Other)
-            end;
         {aiv_asked, Pid, Tag, Question} ->
+            Ask = case Question of
+                {offers, _} -> Offer;
+                {offer, _, _, _} -> Offer;
+                _ -> Reader
+            end,
+            Before = get(page_asks),
             Left = Rest(),
-            case try Reader(Question) catch throw:page_asks -> {failed, asks, <<>>} end of
+            case try Ask(Question) catch throw:page_asks -> {failed, asks, <<>>} end of
                 {ok, Answer} ->
+                    %% Only questions that went to the service have a deadline of their own.
+                    Next = case get(page_asks) of Before -> Rest(); _ -> Left end,
                     Pid ! {Tag, Answer},
-                    page_wait(Pid, Ref, Reader, Offer, Left);
+                    page_wait(Pid, Ref, Reader, Offer, Next);
                 Other -> Stop(Other)
             end
     after Time -> Stop({failed, time, <<>>})
@@ -493,7 +501,7 @@ page_post(Target, Headers, Given, Origin, Owner) -> page_act(Target, Headers, Gi
 page_person(_, _, _) -> nobody.
 page_reader(_, _) -> none.
 page_visitor(_) -> none.
-page_knows(_, _, Known, _) -> Known.
+page_view_knows(_, _, Known, _) -> Known.
 page_alone(_) -> [{<<"Cache-Control">>, <<"no-cache">>}].
 page_offer(_, _, _) -> fun({offers, _}) -> {ok, true}; (_) -> {ok, []} end.
 page_said(_, _, _, _, _) -> <<>>.
@@ -607,7 +615,7 @@ page_reader(Digest, Owner) ->
     fun({<<"signed_in">>, _, _}) ->
             case get(page_known) of
                 true -> {ok, true};
-                false -> page_spend(1), page_knows(Digest, Owner, {ok, true}, {ok, false})
+                false -> page_view_knows(Digest, Owner, {ok, true}, {ok, false})
             end;
        ({<<"get">>, Kind, {key, Key}}) -> page_get(Kind, Key, Digest, Owner);
        ({<<"named">>, Kind, {Above, Name}}) -> page_named(Kind, Above, Name, Digest, Owner);
@@ -726,7 +734,7 @@ page_record(Intent, Digest, Owner, None, Typed) ->
         Digest =:= none orelse put(page_known, true),
         {read, {ok, Typed(Result)}}
     catch
-        throw:aiv_denied -> {denied, page_knows(Digest, Owner, {ok, None}, nobody)};
+        throw:aiv_denied -> {denied, page_view_knows(Digest, Owner, {ok, None}, nobody)};
         throw:aiv_invalid -> {invalid, {ok, None}};
         throw:aiv_position -> {invalid, {ok, None}};
         _:_ -> {unavailable, {failed, unavailable, <<>>}}
@@ -737,6 +745,12 @@ page_record(Intent, Digest, Owner, None, Typed) ->
 
 %% Everything that a page asks of the service, with the rights of this person.
 page_service(Intent, Digest, Owner) -> gate_authorized(Digest, record_action(Intent), Owner).
+
+%% The same identity check also runs outside a view, for example when signing in.
+page_view_knows(none, _, Known, _) -> Known;
+page_view_knows(Digest, Owner, Known, Unknown) ->
+    page_spend(1),
+    page_knows(Digest, Owner, Known, Unknown).
 
 %% The service refuses an unknown token and somebody else's record in the same words. The
 %% person has to sign in again only for the first.

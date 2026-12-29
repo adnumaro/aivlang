@@ -8,7 +8,7 @@ use super::{
     words::{Change, respelled},
 };
 use crate::loops::{ELEMENT, FORMS, MODULE, POSITION, RESULT};
-use std::ops::Range;
+use std::{collections::BTreeSet, ops::Range};
 
 /// Whether the call at `i` is a form.
 pub(super) fn is_form(tokens: &[Spanned], i: usize) -> bool {
@@ -145,26 +145,67 @@ fn anonymous(tokens: &[Spanned]) -> Option<(Vec<&Spanned>, &[Spanned])> {
     plain.then_some((names, body))
 }
 
+/// A bare reference to one of these may be a call. At this stage the
+/// compiler has not yet inferred effects or supplied missing ().
+pub(super) fn nullary<'a>(lines: &[&'a [Spanned]]) -> BTreeSet<&'a str> {
+    use Token::*;
+    lines
+        .iter()
+        .filter_map(|line| match line {
+            [(_, Name { name }, _), (_, Equal | Bang, _), ..] => Some(name.as_str()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A further argument moves out of the repeated call. Even a computation
+/// without effects can fail, and the list can be empty.
+pub(super) fn fixed(tokens: &[Spanned], local: impl Fn(&str) -> bool) -> bool {
+    use Token::*;
+    match tokens {
+        [(_, Name { name }, _)] => local(name),
+        [(_, Int { .. } | Float { .. } | String { .. } | UpName { .. }, _)] => true,
+        _ => false,
+    }
+}
+
 /// The function of a form in place of an anonymous one that only calls it. `first` counts
 /// the values that the form gives before the position.
-fn direct(source: &str, tokens: &[Spanned], first: usize) -> Option<String> {
+fn direct(
+    source: &str,
+    tokens: &[Spanned],
+    first: usize,
+    local: impl Fn(&str) -> bool,
+) -> Option<String> {
     let (parameters, body) = anonymous(tokens)?;
     let own = named(body, 0..body.len())?;
+    // The form supplies its arguments and, optionally, the position.
+    // Removing the parameters must not resolve a different callee.
+    if !(first..=first + 1).contains(&parameters.len()) {
+        return None;
+    }
+    let distinct = parameters.iter().enumerate().all(|(i, parameter)| {
+        parameter.1 != body[own.name.start].1
+            && parameters[..i].iter().all(|other| other.1 != parameter.1)
+    });
+    if !distinct {
+        return None;
+    }
     let text =
         |tokens: &[Spanned]| &source[tokens[0].0 as usize..tokens[tokens.len() - 1].2 as usize];
     let (given, more) = own.values.split_at_checked(first)?;
     let same = |(value, parameter): (&Range<usize>, &&Spanned)| {
         body[value.clone()].len() == 1 && body[value.start].1 == parameter.1
     };
-    (parameters.len() >= first && given.iter().zip(&parameters).all(same)).then_some(())?;
+    given.iter().zip(&parameters).all(same).then_some(())?;
     let mut values = Vec::new();
     for value in more {
         let value = &body[value.clone()];
         let uses = |t: &Spanned| parameters.iter().any(|own| own.1 == t.1);
         match value {
             [only] if parameters.get(first).is_some_and(|own| own.1 == only.1) => values.push("#"),
-            value if value.iter().any(uses) => return None,
-            value => values.push(text(value)),
+            value if !value.iter().any(uses) && fixed(value, &local) => values.push(text(value)),
+            _ => return None,
         }
     }
     let name = text(&body[own.name]);
@@ -181,6 +222,7 @@ const NAME: &str = "A function is no value. Write an equation and name it here";
 pub(super) fn unnamed(module: &str, source: &str, tokens: &[Spanned]) -> Option<Diagnostic> {
     let mut changes: Vec<Change> = Vec::new();
     let mut first = None;
+    let mut globals = None;
     for i in (0..tokens.len()).filter(|i| is_form(tokens, *i)) {
         let Some(last) = arguments(tokens, i + 1).and_then(|found| found.last().cloned()) else {
             continue;
@@ -192,12 +234,16 @@ pub(super) fn unnamed(module: &str, source: &str, tokens: &[Spanned]) -> Option<
         }
         let at = own[0].0 as usize;
         let given = 1 + usize::from(word(&tokens[i]) == "fold");
-        match direct(source, own, given) {
+        let globals = globals.get_or_insert_with(|| nullary(&super::declarations(source, tokens)));
+        let local = |name: &str| !globals.contains(name);
+        match direct(source, own, given, local) {
             Some(text) => changes.push((at..own[own.len() - 1].2 as usize, text)),
             None => {
                 let form = written(word(&tokens[i]));
                 let more = form.replace("f)", "f(y))");
-                let why = format!("{NAME}, as in {form}, or {more} with a further value.");
+                let why = format!(
+                    "{NAME}, as in {form}, or {more} with a further value. Further values are computed once, even for an empty list. Put work for each element inside the named equation."
+                );
                 return Some(Diagnostic::at("P007", module, at as u32, why));
             }
         }

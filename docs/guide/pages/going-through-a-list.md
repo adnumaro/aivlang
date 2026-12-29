@@ -32,7 +32,7 @@ Ada flies to Lima on day 4
 Bo flies to Lima on day 4
 ```
 
-These values are computed once, before the first call.
+These values are computed once, even when the list is empty. Put any work that should run for each element inside the named function. If rewriting an anonymous function would move that work outside the loop, the Kit asks for a named equation with P007.
 
 The sign `#` stands for the position of the element. Positions start at zero, as in a tuple:
 

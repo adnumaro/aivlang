@@ -12,6 +12,7 @@
 -include("../../../../packages/server/seal.hrl").
 
 main([Path,"kept"]) -> kept(Path);
+main(["receipts"]) -> receipts();
 main([Path]) ->
     process_flag(sensitive,true),
     {ok,#file_info{uid=Uid}} = file:read_file_info(Path),
@@ -23,6 +24,39 @@ main([Path]) ->
     Rows = [group(Source,People,Tokens,Owner,Mask,Drafts,Keys)
             || Owner <- People, Mask <- lists:seq(0,31)],
     ok = file:write(standard_io,Rows).
+
+%% The second write leaves the visible version unchanged. The third write
+%% therefore starts at a different version from its physical predecessor.
+receipts() ->
+    process_flag(sensitive,true),
+    Keys = {keys(),keys()},
+    Owner = <<"a">>,
+    Digest = token(Owner),
+    Grant = #{<<"owner">>=>Owner,<<"members">>=>[],<<"editors">>=>[],
+              <<"revision">>=>0,<<"approvals">>=>[]},
+    Directory = {unused,#{Digest=>Owner},#{<<"doc">>=>Grant}},
+    Send = fun(Input,Rows) ->
+        Action = gate_record(iolist_to_binary(json:encode(Input))),
+        Action(Directory,<<"example">>,Digest,{postgres,#{history=>Rows},Keys})
+    end,
+    Writes = [{<<"create">>,0,<<"A">>,1},{<<"same">>,1,<<"A">>,1},
+              {<<"edit">>,1,<<"B">>,2},{<<"later">>,2,<<"C">>,3}],
+    {Sent,History} = lists:mapfoldl(fun({Id,V,Title,Next},Rows) ->
+        Input = #{<<"id">>=>Id,<<"key">>=><<"doc">>,<<"version">>=>V,
+                  <<"value">>=>#{<<"status">>=><<"Draft">>,<<"title">>=>Title}},
+        {Receipt,commit} = Send(Input,Rows),
+        #{<<"id">>:=Id,<<"version">>:=Next,<<"commit">>:=true} = Receipt,
+        {{Input,Receipt},Rows ++ [erase(inserted)]}
+    end,[],Writes),
+    %% Retry only after all four commits. Recover the exact receipt only for
+    %% the original input, even if a newer receipt has the same version.
+    [begin
+        Expected = case V of Original -> {Receipt,replay}; _ -> changed end,
+        Expected = try Send(Input#{<<"version">>:=V},History)
+                   catch throw:aiv_changed -> changed end,
+        undefined = erase(inserted)
+    end || {#{<<"version">>:=Original}=Input,Receipt} <- Sent, V <- lists:seq(0,3)],
+    ok = file:write(standard_io,<<"receipts">>).
 
 %% The policy is asked for once each time that the file is read and decoded.
 kept(Path) ->
@@ -142,8 +176,20 @@ pg_insert(_, {Old,New}, Command) ->
     Command = Reopened,
     undefined = put(inserted,Reopened).
 
+pg_prior(#{history:=Rows},_,Id,Key) ->
+    case [Row || #{<<"id">>:=I,<<"key">>:=K}=Row <- Rows, I =:= Id, K =:= Key] of
+        [] -> none;
+        [Receipt] -> Receipt
+    end;
 pg_prior(#{receipt:=Receipt},_,_,_) -> Receipt.
+pg_current_command(#{history:=[]},_,_) -> none;
+pg_current_command(#{history:=Rows},_,_) -> lists:last(Rows);
 pg_current_command(#{draft:=Draft},_,_) -> Draft.
+pg_revision_command(Key,V,{postgres,#{history:=Rows},_}) ->
+    Command = lists:nth(V,Rows),
+    {V,_} = pg_value(Key,Command),
+    Command.
+pg_value(_,none) -> {0,#{}};
 pg_value(Key,#{<<"key">>:=Key,<<"version">>:=V,<<"value">>:=Value}) -> {V+1,Value}.
 
 %% Vote yes only on the ordinary four-field envelope.

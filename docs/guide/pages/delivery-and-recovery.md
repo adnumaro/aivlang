@@ -147,10 +147,12 @@ An unknown delivery can be settled by asking. If the service has a call that sea
 
 A long failure of the service can leave many unknown deliveries. Each run asks about 64 of them at most, two at a time, and starts with those that have waited longest since they were sent or last asked about. The options `--limit` and `--workers` change the two numbers, for these questions as for the requests. With more unknown deliveries than that, a delivery whose deadline has passed can wait a few runs before the report says that a person has to look.
 
+The command reads open deliveries and saved answers in batches. The limit on new attempts applies across those batches. The run still reads the history and keeps the identifiers of the open deliveries in memory.
+
 ## What the queue promises
 
 - One decision makes one request, and that request leaves the machine once at most.
-- A request leaves only while the record still holds the decision. Some rules let a person take a decision back, and then nothing is sent. The rule of our example does not.
+- If a rule lets a person take a decision back and that change is stored before the queue marks the request as sending, nothing leaves. The queue checks the decision while it holds the same lock as a change to that record. It releases the lock before sending.
 - Once a person closes a delivery, nothing more leaves for that decision.
 - Every answer that the service gave ends up in the record or in the report.
 - If the project changes and the new queue would forget an open delivery, the installation stops and names it.
@@ -159,7 +161,7 @@ A test makes up orders of events, such as a crash or a change of mind at a bad m
 
 ## What it does not promise
 
-- If the rule allows it, a person can take the decision back while the request is on its way. The charge happens, and the report says so.
+- After the queue has marked the request as sending, taking the decision back may be too late, even if the first byte has yet to leave. A charge can still happen and appear in the report.
 - A database restored from an old copy does not know what was sent after that copy. It sends those requests again, with the same key. Whether that charges twice depends on the service.
 - If the key of the queue is lost, it cannot read its own notes.
 - The queue has been tried with a server on the same machine. It has not been tried with a service that somebody else runs, nor with a real restart of a database.

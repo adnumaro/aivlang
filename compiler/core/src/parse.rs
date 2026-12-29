@@ -622,9 +622,10 @@ where
         }
         // A part of the list, which has no brackets of its own.
         let part = |elements: Vec<UntypedExpr>, tail: Option<UntypedExpr>| {
+            let first = elements.first().expect("a non-empty list part");
             let last = tail.as_ref().or(elements.last()).expect("an element");
             UntypedExpr::List {
-                location: SrcSpan::new(elements[0].location().start, last.location().end),
+                location: SrcSpan::new(first.location().start, last.location().end),
                 elements,
                 tail: tail.map(Box::new),
             }

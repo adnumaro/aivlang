@@ -120,7 +120,7 @@ share seats tables = case seats
 Fine
 ```
 
-A row does not apply if its guard makes a `Float` too large.
+A row does not apply if its guard makes a `Float` too large. In `x *. x /. 0.0 == 0.0`, the product has to fit first, even though the divisor is zero.
 
 It cannot call a function that takes values, and in a list it has two dots only at the end. Calculate the result first and give it a name:
 

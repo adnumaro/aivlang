@@ -453,21 +453,31 @@ fn a_draft_is_not_public() {
     assert_eq!(request(url, "", "GET", TASK, "", 200)["value"], json!({"title":"Paint <it>"}));
 }
 
-/// Each question of a view is a transaction, so a page has a limit for them. The operator
-/// learns which page asked too much.
+/// The operator learns which page exceeded its budget, including identity checks.
 #[test]
 fn a_page_asks_the_service_at_most_thirty_two_times() {
     let f = Fixture::new();
-    let (project, _) = tasks_with(&f, projects::desk);
+    let (project, _) = tasks_with(&f, projects::public);
     let mut host = f.start_with_trace(&project, true);
-    let url = host.address.clone();
-    let (code, _, main) = page(&url, &f.owner, "/many/32/", "");
-    assert_eq!((code, main.matches("none").count()), (200, 32));
-    let (code, _, main) = page(&url, &f.owner, "/many/33/", "");
-    assert_eq!((code, main.as_str()), (500, "<h1>Later</h1>"));
+    // Each distinct key is ungranted. A visitor pays for the read alone. With a token,
+    // each refusal also asks whether the person is still signed in.
+    for (token, reads) in [("", 32), (f.owner.as_str(), 16)] {
+        let get = |n: usize| page(&host.address, token, &format!("/many/{n}/"), "");
+        let (code, _, main) = get(reads);
+        assert_eq!((code, main.matches("<p>none</p>").count()), (200, reads));
+        let (code, _, main) = get(reads + 1);
+        assert_eq!((code, main.as_str()), (500, "<h1>Later</h1>"));
+    }
     host.child.kill().unwrap();
     let mut said = String::new();
     host.child.stderr.take().unwrap().read_to_string(&mut said).unwrap();
-    assert!(said.contains(r#""event":"page_failed""#) && said.contains(r#""page":"Many""#) && said.contains(r#""why":"asks""#) && said.contains(r#""limit":32"#), "{said}");
-    assert!(!said.contains("none33") && !said.contains(&f.owner), "{said}");
+    let failures: Vec<_> = said.lines().filter(|line| line.contains(r#""event":"page_failed""#)).collect();
+    assert_eq!(failures.len(), 2, "{said}");
+    for failure in failures {
+        let event: Value = serde_json::from_str(failure).unwrap();
+        assert_eq!(event["page"], "Many");
+        assert_eq!(event["why"], "asks");
+        assert_eq!(event["limit"], 32);
+    }
+    assert!(!said.contains("none33") && !said.contains("none17") && !said.contains(&f.owner), "{said}");
 }

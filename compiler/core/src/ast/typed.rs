@@ -1208,23 +1208,48 @@ impl TypedExpr {
         matches!(self, Self::Pipeline { .. })
     }
 
-    /// Returns true if this function is guaranteed to not have any side
-    /// effects.
+    /// Check for effects, including in the parts of a value. Even a pure
+    /// expression can fail or loop, so purity alone cannot justify skipping it.
     pub fn is_pure_value_constructor(&self) -> bool {
         match self {
             TypedExpr::Int { .. }
             | TypedExpr::Float { .. }
             | TypedExpr::String { .. }
-            | TypedExpr::List { .. }
-            | TypedExpr::Tuple { .. }
-            | TypedExpr::BitArray { .. }
             | TypedExpr::Var { .. }
-            | TypedExpr::BinOp { .. }
-            | TypedExpr::RecordAccess { .. }
-            | TypedExpr::PositionalAccess { .. }
-            | TypedExpr::TupleIndex { .. }
-            | TypedExpr::RecordUpdate { .. }
             | TypedExpr::Fn { .. } => true,
+
+            TypedExpr::BinOp { left, right, .. } => {
+                left.is_pure_value_constructor() && right.is_pure_value_constructor()
+            }
+            TypedExpr::List { elements, tail, .. } => {
+                elements.iter().all(Self::is_pure_value_constructor)
+                    && tail.as_deref().is_none_or(Self::is_pure_value_constructor)
+            }
+            TypedExpr::Tuple { elements, .. } => {
+                elements.iter().all(Self::is_pure_value_constructor)
+            }
+            TypedExpr::BitArray { segments, .. } => segments.iter().all(|segment| {
+                segment.value.is_pure_value_constructor()
+                    && segment
+                        .options
+                        .iter()
+                        .filter_map(BitArrayOption::value)
+                        .all(Self::is_pure_value_constructor)
+            }),
+            TypedExpr::RecordAccess { record, .. } | TypedExpr::PositionalAccess { record, .. } => {
+                record.is_pure_value_constructor()
+            }
+            TypedExpr::TupleIndex { tuple, .. } => tuple.is_pure_value_constructor(),
+            TypedExpr::RecordUpdate {
+                updated_record,
+                arguments,
+                ..
+            } => {
+                updated_record.is_pure_value_constructor()
+                    && arguments
+                        .iter()
+                        .all(|arg| arg.value.is_pure_value_constructor())
+            }
 
             TypedExpr::NegateBool { value, .. } | TypedExpr::NegateInt { value, .. } => {
                 value.is_pure_value_constructor()

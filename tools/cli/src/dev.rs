@@ -11,6 +11,7 @@ use std::{
     collections::BTreeMap,
     fs::{self, OpenOptions},
     io::{BufRead, BufReader, Read, Write},
+    net::{Ipv4Addr, SocketAddr, TcpStream},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{
@@ -154,10 +155,13 @@ fn bound_address(line: &str) -> Option<String> {
 
 /// Start a version and wait for its address. Nothing if somebody stopped the command meanwhile.
 /// `broken` says what to look at if it ends by itself.
-fn start(cmd: &mut Command, broken: &'static str) -> Result<Option<(Server, String)>> {
+fn start(mut cmd: Command, broken: &'static str) -> Result<Option<(Server, String)>> {
+    if stopped() {
+        return Ok(None);
+    }
     cmd.env("AIV_DEV", "1").stdin(Stdio::null()).stdout(Stdio::piped());
     #[cfg(unix)]
-    std::os::unix::process::CommandExt::process_group(cmd, 0);
+    std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
     let mut server = Server(cmd.spawn()?);
     let output = server.0.stdout.take().expect("piped server stdout");
     let (send, ready) = mpsc::sync_channel(1);
@@ -190,6 +194,27 @@ fn start(cmd: &mut Command, broken: &'static str) -> Result<Option<(Server, Stri
     Ok(None)
 }
 
+/// Check the listener without credentials or a call to application code.
+/// A host of pages has the Kit script. A JSON-only host has no such file,
+/// or declines HEAD if its records live at /aiv.
+fn answers(port: u16) -> std::io::Result<bool> {
+    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    let timeout = Duration::from_secs(2);
+    let mut socket = TcpStream::connect_timeout(&address, timeout)?;
+    socket.set_read_timeout(Some(timeout))?;
+    socket.set_write_timeout(Some(timeout))?;
+    write!(
+        socket,
+        "HEAD /aiv/page.mjs HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
+    )?;
+    let mut status = [0; 13];
+    socket.read_exact(&mut status)?;
+    Ok(matches!(
+        &status,
+        b"HTTP/1.1 200 " | b"HTTP/1.1 404 " | b"HTTP/1.1 405 "
+    ))
+}
+
 /// Every file that the program is built from, with its last change and its size.
 fn seen(root: &Path) -> BTreeMap<PathBuf, (Option<SystemTime>, u64)> {
     let mut found = BTreeMap::new();
@@ -220,33 +245,40 @@ fn folder(dir: &Path, version: usize, running: Option<&Path>) -> Result<PathBuf>
     Ok(own)
 }
 
-/// Serve until somebody stops the command, and put the next version in the place of this one
-/// when a file changes. `next` builds it for the same port. If it cannot, this one stays.
-fn serve(
+/// Building a version leaves the running one and its grants alone. Only after
+/// the old listener stops may the new version activate its rules. A restart
+/// without a known predecessor must check the actual binding in the database.
+fn serve<V>(
     root: &Path,
     dir: &Path,
-    mut cmd: Command,
-    route: &str,
-    mut info: Value,
-    site: bool,
+    mut current: V,
+    announce: impl FnOnce(&str),
     broken: &'static str,
-    mut next: impl FnMut(&Path, &str, &mut BTreeMap<String, String>) -> Result<Command>,
+    mut next: impl FnMut(&Path, &mut BTreeMap<String, String>) -> Result<V>,
+    command: impl Fn(&V, &str, Option<&V>) -> Result<Command>,
 ) -> Result<()> {
     let mut running = dir.join("0");
     let mut known = seen(root);
     let mut last = known.clone();
-    let Some((mut server, address)) = start(&mut cmd, broken)? else {
+    let Some((mut server, address)) = start(command(&current, "0", None)?, broken)? else {
         return Ok(());
     };
-    info["url"] = json!(format!("{address}{route}"));
-    for (_, base) in info.get_mut("addresses").and_then(Value::as_object_mut).into_iter().flatten() {
-        *base = json!(format!("{address}{}", base.as_str().unwrap_or_default()));
-    }
-    if site {
-        info["site"] = json!(address);
-    }
-    show::json(&info);
-    let port = address.rsplit(':').next().expect("a bound address").to_owned();
+    announce(&address);
+    let port = address.rsplit(':').next().expect("a bound address");
+    let number = port.parse().expect("a checked loopback port");
+    // Port zero is only for the first launch, never for a recovery.
+    let replace = |version: &V, previous: Option<&V>| -> Result<Option<Server>> {
+        let Some((server, bound)) = start(command(version, port, previous)?, broken)? else {
+            return Ok(None);
+        };
+        if bound != address {
+            return Err(fail("The new listener did not bind the advertised development address."));
+        }
+        if previous.is_none() && !answers(number).unwrap_or(false) {
+            return Err(fail("The development listener did not answer at its advertised address."));
+        }
+        Ok(Some(server))
+    };
     let mut version = 0;
     // Without the answer nobody knows the address, so nobody can use the service.
     while show::intact() && !stopped() {
@@ -267,31 +299,39 @@ fn serve(
         let own = folder(dir, version, Some(&running))?;
         let mut sources = BTreeMap::new();
         let started = Instant::now();
-        let refused = match next(&own, &port, &mut sources) {
-            Err(refused) => refused,
-            Ok(mut new) => {
+        match next(&own, &mut sources) {
+            Err(refused) => refused.report(&sources, false, crate::EXT, false),
+            Ok(candidate) => {
                 drop(server);
-                match start(&mut new, broken) {
+                match replace(&candidate, Some(&current)) {
                     Ok(None) => return Ok(()),
-                    Ok(Some((newer, _))) => {
-                        (server, cmd) = (newer, new);
+                    Ok(Some(newer)) => {
+                        (server, current) = (newer, candidate);
                         let _ = fs::remove_dir_all(std::mem::replace(&mut running, own));
                         let took = started.elapsed().as_millis() as usize;
                         show::warn(shown!["Built again · ", took, " ms"]);
                         continue;
                     }
                     Err(refused) => {
-                        let Some((own, _)) = start(&mut cmd, broken)? else {
-                            return Ok(());
+                        refused.report(&sources, false, crate::EXT, false);
+                        server = match replace(&current, None) {
+                            Ok(Some(previous)) => previous,
+                            Ok(None) => return Ok(()),
+                            Err(reason) => {
+                                reason.report(&BTreeMap::new(), false, crate::EXT, false);
+                                return Err(fail(
+                                    "Could not restore the previous version at its advertised address. Development has stopped.",
+                                ));
+                            }
                         };
-                        server = own;
-                        refused
                     }
                 }
             }
-        };
+        }
         let _ = fs::remove_dir_all(own);
-        refused.report(&sources, false, crate::EXT, false);
+        if server.0.try_wait()?.is_some() {
+            return Err(fail(broken));
+        }
         show::warn("The version from before this change keeps running.".into());
     }
     Ok(())
@@ -311,24 +351,28 @@ fn prepared() -> Result<tempfile::TempDir> {
 fn site(root: &Path, app: &project::Checked) -> Result<()> {
     let work = prepared()?;
     let dir = work.path().canonicalize()?;
-    let build = |app: &project::Checked, own: &Path, port: &str| -> Result<Command> {
+    let build = |app: &project::Checked, own: &Path| -> Result<PathBuf> {
         runtime::site(app, own)?;
+        crate::bundle::link(own)
+    };
+    let command = |service: &PathBuf, port: &str, _: Option<&PathBuf>| {
         let mut cmd = runtime::service_command(&["AIV_TRACE"]);
-        cmd.arg(crate::bundle::link(own)?)
+        cmd.arg(service)
             .args(["--site", "--port", port])
-            .current_dir(own);
+            .current_dir(service.parent().expect("a linked site"));
         Ok(cmd)
     };
-    let first = build(app, &folder(&dir, 0, None)?, "0")?;
+    let first = build(app, &folder(&dir, 0, None)?)?;
     let broken = "The site stopped. Check OTP, and that the page in failed can be built.";
-    serve(root, &dir, first, "", json!({}), false, broken, |own, port, sources| {
+    let announce = |address: &str| show::json(&json!({"url": address}));
+    serve(root, &dir, first, announce, broken, |own, sources| {
         *sources = project::load(root)?;
         let app = project::check(root, sources)?;
         if !pages::sited(&app) {
             return Err(fail("This project is not only a site any more. Start aivk dev again."));
         }
-        build(&app, own, port)
-    })?;
+        build(&app, own)
+    }, command)?;
     work.close()?;
     Ok(())
 }
@@ -355,6 +399,15 @@ fn rules(app: &project::Checked) -> String {
     json!([gate, rows, crate::web::sessions(app)]).to_string()
 }
 
+/// Keep the checked policy with the executable that uses it. The sources on
+/// disk can already describe a different service when a restart is needed.
+struct Version {
+    app: project::Checked,
+    program: PathBuf,
+    service: PathBuf,
+    identity: Option<PathBuf>,
+}
+
 pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<()> {
     *sources = project::load(root)?;
     let app = project::check(root, sources)?;
@@ -377,16 +430,12 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
         ));
     }
     let (seal, role) = database::contract(&app)?;
+    let key_env = seal.key_env.clone();
     let work = prepared()?;
     let dir = work.path().canonicalize()?;
-    let build = |app: &project::Checked, own: &Path| -> Result<(PathBuf, PathBuf)> {
-        Ok((runtime::compile(app, own)?, crate::bundle::link(own)?))
-    };
-    let (program, service) = build(&app, &folder(&dir, 0, None)?)?;
     let all = bases(&app);
     let own = app.kinds.iter().find(|kind| all.contains_key(kind.name.as_str()));
     let begun = |kind: &crate::kinds::Kind| kind.within.is_none() && kind.owned().is_none();
-    let file = dir.join("identity.json");
     let (route, paths, people) = match (&app.web, &app.gate) {
         (Some(web), Some(gate)) => {
             let clients = Clients::for_service(gate, web);
@@ -405,47 +454,68 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
             (route, paths, Some(people))
         }
     };
+    let build = |app: project::Checked, own: &Path| -> Result<Version> {
+        let program = runtime::compile(&app, own)?;
+        let service = crate::bundle::link(own)?;
+        let identity = if people.is_none() {
+            let gate = app.gate.as_ref().ok_or_else(|| fail("Missing development policy."))?;
+            let file = own.join("identity.json");
+            permit(&dir.join("identity.json"), &file, &gate.digest)?;
+            Some(file)
+        } else {
+            None
+        };
+        Ok(Version { app, program, service, identity })
+    };
+    let held = stored(&app)?;
+    let site = app.pages.is_some();
+    let role = role.to_owned();
+    let first = build(app, &folder(&dir, 0, None)?)?;
     let key = devdb::random_hex(32)?;
     if stopped() {
         return Ok(());
     }
-    let db = DevDb::start(role)?;
-    let result = (|| {
+    let db = DevDb::start(&role)?;
+    let result = {
         let target = database::Target {
             path: root.to_owned(),
             postgres: NAMESPACE.into(),
         };
-        let mut epoch = 0;
-        let mut prepare = |app: &project::Checked, program: &Path| -> Result<()> {
-            match &people {
-                Some(people) => target.prepare_dev_people(app, program, &db, &key, people, epoch)?,
-                None => target.prepare_dev(app, program, &db, &key, &file, epoch)?,
+        let command = |version: &Version, port: &str, previous: Option<&Version>| {
+            let Version { app, program, service, identity } = version;
+            if previous.is_none_or(|old| rules(&old.app) != rules(app)) {
+                if let Some(people) = &people {
+                    target.prepare_dev_people(app, program, &db, &key, people)?;
+                } else {
+                    let file = identity.as_ref().expect("a version with a directory");
+                    target.prepare_dev(app, program, &db, &key, file)?;
+                }
             }
-            epoch += 1;
-            Ok(())
-        };
-        prepare(&app, &program)?;
-        if stopped() {
-            return Ok(());
-        }
-        let command = |service: &Path, port: &str| {
             let mut cmd = runtime::service_command(&["AIV_TRACE"]);
             cmd.arg(service)
                 .args(["--postgres", NAMESPACE, "--port", port])
                 .current_dir(&dir)
                 .env("AIV_DATABASE_URL", db.service_url())
-                .env(&seal.key_env, &key);
-            if people.is_none() {
-                cmd.env("AIV_IDENTITY_FILE", &file);
+                .env(&key_env, &key);
+            if let Some(file) = identity {
+                cmd.env("AIV_IDENTITY_FILE", file);
             }
-            cmd
+            Ok(cmd)
         };
-        let mut info = paths;
-        info["disposable"] = json!(true);
+        let announce = |address: &str| {
+            let mut info = paths;
+            info["disposable"] = json!(true);
+            info["url"] = json!(format!("{address}{route}"));
+            for (_, base) in info.get_mut("addresses").and_then(Value::as_object_mut).into_iter().flatten() {
+                *base = json!(format!("{address}{}", base.as_str().unwrap_or_default()));
+            }
+            if site {
+                info["site"] = json!(address);
+            }
+            show::json(&info);
+        };
         let broken = "The development service exited. Check OTP and PostgreSQL availability.";
-        let first = command(&service, "0");
-        let (held, mut active) = (stored(&app)?, rules(&app));
-        serve(root, &dir, first, &route, info, app.pages.is_some(), broken, |own, port, sources| {
+        serve(root, &dir, first, announce, broken, |own, sources| {
             *sources = project::load(root)?;
             let app = project::check(root, sources)?;
             if app.web.is_none() && app.rows.is_none() {
@@ -456,31 +526,21 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
                     "The record, its storage or the address of the service changed, and the database of this run holds the earlier one. Start aivk dev again. That begins with an empty database.",
                 ));
             }
-            let (program, service) = build(&app, own)?;
-            if rules(&app) != active {
-                if let Some(gate) = app.gate.as_ref().filter(|_| people.is_none()) {
-                    permit(&file, &gate.digest)?;
-                }
-                prepare(&app, &program)?;
-                active = rules(&app);
-            }
-            Ok(command(&service, port))
-        })
-    })();
+            build(app, own)
+        }, command)
+    };
     db.close()?;
     work.close()?;
     result
 }
 
-/// The same people under the rules of a new version.
-fn permit(file: &Path, policy: &str) -> Result<()> {
-    let mut directory: Value = serde_json::from_slice(&fs::read(file)?)
+/// From the credentials issued once for this run, write a private directory
+/// for one version. A failed candidate cannot edit the previous version's file.
+fn permit(original: &Path, file: &Path, policy: &str) -> Result<()> {
+    let mut directory: Value = serde_json::from_slice(&fs::read(original)?)
         .map_err(|_| fail("The list of people of this run is damaged. Start aivk dev again."))?;
     directory["policy"] = json!(policy);
-    let next = file.with_extension("next");
-    private(&next, &directory.to_string())?;
-    fs::rename(next, file)?;
-    Ok(())
+    private(file, &directory.to_string())
 }
 
 #[cfg(test)]

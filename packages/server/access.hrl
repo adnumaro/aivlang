@@ -228,10 +228,14 @@ gate_open() ->
 gate_receipt(Role,#{<<"id">> := Id,<<"key">> := Key},Stored) ->
     #{<<"commit">> => true,<<"id">> => Id,<<"key">> => Key,<<"version">> => gate_number(Role,gate_counts(Stored))}.
 
-%% Whether the owner can have sent this number with the request that left this version. It is the one
-%% before it, or the same one if they have stored the same value again.
-gate_left(#{<<"seen">> := [_,_,_,Owner]},Number) -> Owner =:= Number+1 orelse Owner =:= Number;
-gate_left(#{<<"version">> := V},Number) -> V =:= Number.
+%% Only the owner writes here. A write of the same value leaves their count unchanged.
+%% The receipt stores the preceding physical revision. Its row gives the exact count
+%% the owner had to send, even after later writes. Creation has no preceding row.
+gate_left(#{<<"version">> := 0},Number,_) -> Number =:= 0;
+gate_left(#{<<"seen">> := _,<<"key">> := Key,<<"version">> := V},Number,Live) ->
+    Previous = pg_revision_command(Key,V,Live),
+    Number =:= gate_number(owner,gate_counts(Previous));
+gate_left(#{<<"version">> := V},Number,_) -> V =:= Number.
 
 gate_read(owner,Value) -> Value;
 gate_read(Role,Value) ->
@@ -457,7 +461,7 @@ gate_change(Role,#{<<"key">> := Key,<<"version">> := Number}=Command,Fields,Mine
             ok = gate_draft(Next,Previous),
             gate_commit(Role,Next,maps:merge(Next,Mine),Last,Live);
         Saved ->
-            gate_again(gate_same(Saved,Key,Fields) andalso gate_left(Saved,Number)),
+            gate_again(gate_same(Saved,Key,Fields) andalso gate_left(Saved,Number,Live)),
             {gate_receipt(Role,Command,Saved),replay}
     end.
 
@@ -554,7 +558,7 @@ gate_write(Role,#{<<"key">> := Key,<<"version">> := Number}=Command,#{<<"id">> :
             ok = gate_draft(Command,Previous),
             gate_commit(Role,Command,Bound,Last,Live);
         Saved ->
-            gate_fresh(Said(Saved) =:= Said(Bound) andalso gate_left(Saved,Number)),
+            gate_fresh(Said(Saved) =:= Said(Bound) andalso gate_left(Saved,Number,Live)),
             {gate_receipt(Role,Command,Saved),replay}
     end.
 

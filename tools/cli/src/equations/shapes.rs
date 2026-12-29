@@ -6,6 +6,7 @@ use super::{
     words::{Change, respelled},
 };
 use aiv_frontend::declarations;
+use std::collections::BTreeSet;
 
 /// An equation that goes through one of its parameters.
 struct Walk<'a> {
@@ -130,7 +131,10 @@ impl<'a> Walk<'a> {
                 Some((_, element, rest)) => (element, rest, true),
                 None => {
                     if let [(_, LeftSquare, _), (_, RightSquare, _)] = left {
-                        base = Some(result);
+                        // Keep a second empty row for the pattern checker.
+                        if base.replace(result).is_some() {
+                            return None;
+                        }
                         continue;
                     }
                     pattern(left)?
@@ -307,7 +311,7 @@ fn behind(base: &[Spanned], source: &str) -> Option<String> {
 
 /// The form that says the same as this recursion, if its step is one call that takes the
 /// element first and nothing but values that stay the same.
-fn form(walk: &Walk, source: &str) -> Option<String> {
+fn form(walk: &Walk, source: &str, globals: &BTreeSet<&str>) -> Option<String> {
     let [row] = walk.rows.as_slice() else {
         return None;
     };
@@ -316,6 +320,16 @@ fn form(walk: &Walk, source: &str) -> Option<String> {
     };
     let element = name(element)?;
     let list = walk.header[walk.list + 1];
+    // Removing the pattern must not hide a repeated name from the checker.
+    let bound = |name: &str| walk.header.contains(&name) || globals.contains(name);
+    if element == rest || bound(element) || bound(rest) {
+        return None;
+    }
+    // At the base case the list is empty. A spread after the loop would
+    // instead read the original list.
+    if names(walk.base, list) {
+        return None;
+    }
     let taken = taken(walk, row);
     let base = |word: &str| matches!(walk.base, [(_, Token::UpName { name }, _)] if name == word);
     let empty = matches!(
@@ -338,19 +352,23 @@ fn form(walk: &Walk, source: &str) -> Option<String> {
         _ => return None,
     };
     let (function, given) = loops::parts(call)?;
+    if matches!(name(&function[0]), Some(callee) if callee == element || callee == rest) {
+        return None;
+    }
     let function_name = &source[function[0].0 as usize..function[function.len() - 1].2 as usize];
     let first: Vec<_> = start.into_iter().chain([element]).collect();
     let (own, more) = given.split_at_checked(first.len())?;
     let same =
         |(given, name_): (&&[Spanned], &&str)| matches!(given, [only] if name(only) == Some(name_));
     own.iter().zip(&first).all(same).then_some(())?;
-    // A call could act, and here it would run once.
-    let changes = |value: &&[Spanned]| {
-        let moves = [element, rest, list].into_iter().chain(start);
-        value.iter().any(|t| t.1 == Token::LeftParen)
-            || moves.into_iter().any(|own| names(value, own))
+    // Only the unchanged parameters are already evaluated. A bare name
+    // outside the header can itself be a call, even before () is added.
+    let fixed = |value: &&[Spanned]| {
+        loops::fixed(value, |name| {
+            walk.header[1..].contains(&name) && name != list && Some(name) != start
+        })
     };
-    (function_name != walk.header[0] && !more.iter().any(changes)).then_some(())?;
+    (function_name != walk.header[0] && more.iter().all(fixed)).then_some(())?;
     let more = more
         .iter()
         .map(|value| &source[value[0].0 as usize..value[value.len() - 1].2 as usize]);
@@ -370,8 +388,11 @@ fn form(walk: &Walk, source: &str) -> Option<String> {
 /// Write the form in place of each recursion that says the same.
 pub(super) fn check(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnostic> {
     let lines = declarations(source, tokens);
+    let mut globals = None;
     let found = lines.iter().filter_map(|line| {
-        let form = form(&Walk::read(source, line)?, source)?;
+        let walk = Walk::read(source, line)?;
+        let globals = globals.get_or_insert_with(|| loops::nullary(&lines));
+        let form = form(&walk, source, globals)?;
         let body = line.iter().find(|t| t.1 == Token::Case)?.0 as usize;
         Some((body..line[line.len() - 1].2 as usize, form))
     });

@@ -118,7 +118,8 @@ web_one(#{name := Kind}, Key, [Name], []) when Name =/= <<"create">> ->
     end;
 web_one(_, _, _, _) -> web_nowhere().
 
-web_version(V, Least) when is_integer(V), V >= Least, V < 9223372036854775807 -> V.
+%% A client must be able to return the exact number it read, also in JavaScript.
+web_version(V, Least) when is_integer(V), V >= Least, V < (1 bsl 53) -> V.
 
 %% Without a record above, a person gets what they own of a kind that lies in others.
 web_listed(#{name := Kind, reads := Most}, #{public := true, within := Place, 'after' := After, limit := Limit}) ->

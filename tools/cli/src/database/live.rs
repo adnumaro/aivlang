@@ -861,6 +861,14 @@ fn reject(issues: Vec<String>) -> Result<()> {
     Err(d)
 }
 
+/// A failed reload may already have committed an activation. Use the actual
+/// epoch and binding seen by the service, including when restoring a version.
+fn dev_grants(service: &mut Client, plan: &Plan<'_>) -> Result<db_policy::GrantState> {
+    let audit = db_policy::audit_state(service, plan).map_err(invalid)?;
+    reject(audit.issues)?;
+    audit.grants.ok_or_else(unconfirmed_directory)
+}
+
 fn selected_primary(app: &Checked) -> Result<Option<String>> {
     if app.shards().is_empty() {
         return Ok(None);
@@ -1019,7 +1027,6 @@ impl Target {
         db: &crate::devdb::DevDb,
         key: &str,
         identity: &Path,
-        epoch: i64,
     ) -> Result<()> {
         let (seal, role) = contract(app)?;
         let digest = check_fingerprint(host_with(
@@ -1033,11 +1040,14 @@ impl Target {
         let own = self.keys(app, program, &shape, &mut client, &[], HostInputs::Local(key.as_ref()))?;
         let plan = self.plan(app, &shape, &own.proof)?;
         db_policy::deploy(&mut client, &plan, own.keys.as_ref()).map_err(|e| Diagnostic::project("P407", e))?;
-        db_policy::activate_directory(&mut client, &plan, epoch, &digest, None, &forgotten()).map_err(|_| unconfirmed_directory())?;
         let mut service = connect_with_roots(false, role, db.service_url(), None)?.0;
-        let audit = db_policy::audit_state(&mut service, &plan).map_err(invalid)?;
-        reject(audit.issues)?;
-        if !audit.grants.is_some_and(|grant| grant.matches(&digest)) {
+        let current = dev_grants(&mut service, &plan)?;
+        if current.matches(&digest) {
+            return Ok(());
+        }
+        db_policy::activate_directory(&mut client, &plan, current.epoch, &digest, None, &forgotten())
+            .map_err(|_| unconfirmed_directory())?;
+        if !dev_grants(&mut service, &plan)?.matches(&digest) {
             return Err(unconfirmed_directory());
         }
         Ok(())
@@ -1351,7 +1361,6 @@ impl Target {
         db: &crate::devdb::DevDb,
         key: &str,
         people: &[(&str, String)],
-        epoch: i64,
     ) -> Result<()> {
         let (seal, role) = contract(app)?;
         let shape = runtime::contract_shape(app);
@@ -1361,23 +1370,37 @@ impl Target {
         let plan = self.plan(app, &shape, &own.proof)?;
         let failed = |e| Diagnostic::project("P407", e);
         db_policy::deploy(&mut client, &plan, own.keys.as_ref()).map_err(failed)?;
+        let mut service = connect_with_roots(false, role, db.service_url(), None)?.0;
+        let current = dev_grants(&mut service, &plan)?;
+        let forms = activation(app, &own)?;
+        if !current.matches(forms.digest) {
+            let again = |kinds: &[i64]| {
+                let mode = HostInputs::Development(key, db.admin_url());
+                told(host_input(program, seal, &["--people-told", &self.postgres, &numbers(kinds)], mode, None))
+            };
+            db_policy::activate_people(&mut client, &plan, current.epoch, &forms, &forgotten(), &[], again)
+                .map_err(unchanged)?;
+        }
+        let active = dev_grants(&mut service, &plan)?;
+        if !active.matches(forms.digest) || !active.keeps(&forms) {
+            return Err(unconfirmed_directory());
+        }
+        // A reload or a recovery keeps the people and their original tokens.
+        if current.epoch != 0 {
+            return Ok(());
+        }
         // The rows of these people, who are there from the first of these questions on.
         let ask = |client: &mut Client, args: &[&str], more: &str| {
             let at = names.iter().position(|name| *name == args[2]).ok_or_else(unconfirmed_directory)?;
             let row = somebody(client, &plan, &own.names[at])?;
             about(program, seal, args, HostInputs::Development(key, db.admin_url()), &own, row.as_ref(), more)
         };
-        let again = |kinds: &[i64]| {
-            let mode = HostInputs::Development(key, db.admin_url());
-            told(host_input(program, seal, &["--people-told", &self.postgres, &numbers(kinds)], mode, None))
-        };
-        db_policy::activate_people(&mut client, &plan, epoch, &activation(app, &own)?, &forgotten(), &[], again).map_err(unchanged)?;
         for (person, digest) in people {
             let (told, who) = ask(&mut client, &["--people-row", &self.postgres, person], digest)?;
             let [token, sealed] = &sealed_token(&told)?;
             db_policy::add_token(&mut client, &plan, &db_policy::Token { token, person: &who, sealed }).map_err(failed)?;
         }
-        let first = app.kinds.iter().filter(|kind| epoch == 0 && kind.within.is_none() && kind.owned().is_none());
+        let first = app.kinds.iter().filter(|kind| kind.within.is_none() && kind.owned().is_none());
         for kind in first {
             for (person, role) in [("owner", "3"), ("editor", "2"), ("member", "1")] {
                 let start = ask(&mut client, &["--people-start", &self.postgres, person, &kind.name, STARTED, role], "")?;

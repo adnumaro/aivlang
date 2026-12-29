@@ -612,7 +612,12 @@ impl Code<'_> {
                 left,
                 right,
                 ..
-            } if self.wide => self.divide(left, right)?,
+            } if self.wide && right.is_zero_compile_time_number() => {
+                // A written zero of either sign gives +0.0, but the
+                // numerator must still run and may overflow.
+                self.expr(left, false)?;
+                self.number("0")?;
+            }
             E::BinOp {
                 operator,
                 left,
@@ -976,31 +981,6 @@ impl Code<'_> {
         );
     }
 
-    // Outside a guard x/0.0 is the zero itself, and 0.0 for a literal of either
-    // sign. OTP then evaluates the left side only if it might have an effect.
-    fn divide(&mut self, left: &E, right: &E) -> Result<()> {
-        let done = self.label();
-        let left_first = if left.is_pure_value_constructor() {
-            None
-        } else {
-            Some(self.arg(left)?)
-        };
-        if right.is_zero_compile_time_number() {
-            return self.number("0");
-        }
-        self.expr(right, false)?;
-        op!(self, "adds x2,x0,x0\nb.eq {done}");
-        let divisor = self.save(0);
-        match left_first {
-            Some(slot) => self.load(0, slot),
-            None => self.expr(left, false)?,
-        }
-        self.load(1, divisor);
-        self.float("fdiv");
-        op!(self, "{done}:");
-        Ok(())
-    }
-
     fn begin(&mut self, operator: BinOp) -> (usize, String) {
         let done = self.label();
         let offset = match operator {
@@ -1056,7 +1036,7 @@ impl Code<'_> {
                     _ => "fdiv",
                 };
                 if self.wide {
-                    // Only the division of a guard gets here. `divide` has the others.
+                    // A computed zero retains its sign, including in a guard.
                     let zero = operator == DivFloat;
                     if zero {
                         op!(self, "adds x2,x1,x1\nb.eq {done}");
@@ -1124,14 +1104,15 @@ impl Code<'_> {
                 operator,
                 ..
             } => {
-                // As in `divide`, a zero that is written out has no sign.
+                // Even with a literal zero divisor, overflow on the left
+                // rejects the row. The result otherwise has no sign.
+                self.guard(left)?;
                 if self.wide
                     && *operator == BinOp::DivFloat
                     && matches!(&**right, Guard::Constant(Constant::Float { float_value, .. }) if float_value.value() == 0.0)
                 {
                     return self.number("0");
                 }
-                self.guard(left)?;
                 let saved = self.begin(*operator);
                 self.guard(right)?;
                 self.end(*operator, &left.type_(), saved, false)?;

@@ -512,7 +512,7 @@ impl<'module, 'a, 'doc> Generator<'module, 'a, 'doc> {
             TypedExpr::NegateInt { value, .. } => {
                 let negated = self.negate_with(arena, MINUS_SPACE_DOCUMENT, value);
                 if self.tracker.erlang_numbers {
-                    docvec![arena, "$int(", negated, CLOSE_PAREN_DOCUMENT]
+                    docvec![arena, "$$int(", negated, CLOSE_PAREN_DOCUMENT]
                 } else {
                     negated
                 }
@@ -2107,7 +2107,7 @@ impl<'module, 'a, 'doc> Generator<'module, 'a, 'doc> {
             BinOp::MultInt if positive(left) || positive(right) => return None,
             BinOp::MultInt | BinOp::DivInt | BinOp::RemainderInt => {
                 let result = self.plain_bin_op(arena, &name, left, right);
-                docvec![arena, "$int(", result, CLOSE_PAREN_DOCUMENT]
+                docvec![arena, "$$int(", result, CLOSE_PAREN_DOCUMENT]
             }
             BinOp::DivFloat if !right.is_non_zero_compile_time_number() => {
                 let left = self.not_in_tail_position(Some(Ordering::Strict), |this| {
@@ -2121,11 +2121,11 @@ impl<'module, 'a, 'doc> Generator<'module, 'a, 'doc> {
                         this.wrap_expression(arena, right)
                     })
                 };
-                docvec![arena, "$divide", wrap_arguments(arena, [left, right])]
+                docvec![arena, "$$divide", wrap_arguments(arena, [left, right])]
             }
             BinOp::AddFloat | BinOp::SubFloat | BinOp::MultFloat | BinOp::DivFloat => {
                 let result = self.plain_bin_op(arena, &name, left, right);
-                docvec![arena, "$finite(", result, CLOSE_PAREN_DOCUMENT]
+                docvec![arena, "$$finite(", result, CLOSE_PAREN_DOCUMENT]
             }
             BinOp::Eq | BinOp::NotEq if left.type_().is_float() => {
                 let left = self.not_in_tail_position(Some(Ordering::Strict), |this| {
@@ -2533,7 +2533,11 @@ impl<'module, 'a, 'doc> Generator<'module, 'a, 'doc> {
     ) -> Document<'a, 'doc> {
         let arguments = wrap_arguments(arena, [left, right]);
         if self.tracker.erlang_numbers {
-            let name = if should_be_equal { "$equal" } else { "!$equal" };
+            let name = if should_be_equal {
+                "$$equal"
+            } else {
+                "!$$equal"
+            };
             return docvec![arena, name, arguments];
         }
         // Record that we need to import the prelude's isEqual function into the module
@@ -3357,7 +3361,7 @@ impl<'module, 'a, 'doc> Generator<'module, 'a, 'doc> {
                 self.tracker.int_remainder_used = true;
                 "remainderInt"
             }
-            BinOp::DivFloat => "$divide",
+            BinOp::DivFloat => "$$divide",
             BinOp::Eq | BinOp::NotEq if left.type_().is_float() => "",
             _ => return None,
         };
@@ -3373,13 +3377,13 @@ impl<'module, 'a, 'doc> Generator<'module, 'a, 'doc> {
             BinOp::DivFloat => docvec![arena, symbol, wrap_arguments(arena, [left, right])],
             BinOp::DivInt | BinOp::RemainderInt => {
                 let result = docvec![arena, symbol, wrap_arguments(arena, [left, right])];
-                docvec![arena, "$int(", result, CLOSE_PAREN_DOCUMENT]
+                docvec![arena, "$$int(", result, CLOSE_PAREN_DOCUMENT]
             }
             _ => {
                 let name = if operator == BinOp::MultInt {
-                    "$int("
+                    "$$int("
                 } else {
-                    "$finite("
+                    "$$finite("
                 };
                 docvec![arena, name, left, symbol, right, CLOSE_PAREN_DOCUMENT]
             }
@@ -3478,7 +3482,7 @@ impl<'module, 'a, 'doc> Generator<'module, 'a, 'doc> {
         // Where a Float gets too large in a condition, the row does not apply.
         if self.tracker.erlang_numbers && computes_float(guard) {
             let guard = self.guard_expression(arena, guard);
-            return docvec![arena, "$holds(() => ", guard, CLOSE_PAREN_DOCUMENT];
+            return docvec![arena, "$$holds(() => ", guard, CLOSE_PAREN_DOCUMENT];
         }
         match guard {
             ClauseGuard::BinaryOperator {
@@ -3757,7 +3761,9 @@ pub fn eco_string_int<'a, 'doc>(
 
     let value = value.trim_start_matches(['0', '_']);
     if value.is_empty() {
-        out.push('0');
+        // Int has one zero. Emitting -0 would give it a distinct identity
+        // inside records and lists, where equality also handles Float.
+        return "0".to_doc(arena);
     }
 
     out.push_str(value);

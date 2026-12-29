@@ -426,6 +426,63 @@ fn a_parameter_and_a_field_can_have_these_names() {
     );
 }
 
+#[test]
+fn recursion_reads_the_remaining_list_in_the_empty_row() {
+    let source = r#"main!Print =
+  _ = ["a", "b"] |> copy map(print)
+  ["c"] |> last map(print)
+copy xs = case xs
+  [] -> xs
+  [x, ..rest] -> [x, ..copy(rest)]
+last xs = case xs
+  [] -> [first(xs)]
+  [x, ..rest] -> [x, ..last(rest)]
+first xs = case xs
+  [] -> "empty"
+  [x, ..] -> x
+"#;
+    prints(source, "a\nb\nc\nempty\n");
+}
+
+#[test]
+fn recursion_runs_an_implicit_call_once_per_element() {
+    let source = r#"main!Print =
+  _ = mark([])
+  _ = print("start")
+  ["a", "b"] |> mark map(print)
+mark xs!Print = case xs
+  [] -> []
+  [x, ..rest] -> [add(x, suffix), ..mark(rest)]
+suffix!Print = print("!")
+add a b = a <> b
+"#;
+    prints(source, "start\n!\n!\na!\nb!\n");
+}
+
+#[test]
+fn recursion_does_not_hide_repeated_pattern_names() {
+    refused(
+        "main = copy([1])\ncopy xs = case xs\n  [] -> []\n  [x, ..x] -> [id(x), ..copy(x)]\nid n = n\n",
+        "T001",
+        "Duplicate variable in pattern",
+    );
+    refused(
+        "main = copy([1])\nx = 2\ncopy xs = case xs\n  [] -> []\n  [x, ..rest] -> [id(x), ..copy(rest)]\nid n = n\n",
+        "P012",
+        "x is a value of main",
+    );
+}
+
+#[test]
+fn anonymous_functions_cannot_move_a_call_before_the_list() {
+    for argument in [r#"print("!")"#, "suffix"] {
+        let source = format!(
+            "main!Print = map([], x => add(x, {argument}))\nsuffix!Print = print(\"!\")\nadd a b = a <> b\n"
+        );
+        refused(&source, "P007", "even for an empty list");
+    }
+}
+
 /// The step has to be one call that takes the element, and values that stay the same.
 #[test]
 fn any_other_recursion_stays_as_it_is() {

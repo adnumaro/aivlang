@@ -63,15 +63,15 @@ pub fn emit(
     let numbers = ["int", "finite", "divide", "holds", "equal"];
     let used: Vec<_> = numbers
         .iter()
-        .filter(|name| output.contains(&format!("${name}(")))
-        .map(|name| format!("{name} as ${name}"))
+        .filter(|name| output.contains(&format!("$${name}(")))
+        .map(|name| format!("{name} as $${name}"))
         .collect();
     if !used.is_empty() {
         let used = used.join(", ");
         linked = format!("import {{ {used} }} from \"{root}{NUMBER}\";\n{linked}");
     }
     if !kept.is_empty() {
-        linked = format!("import {{ once as $once }} from \"{root}{VALUE}\";\n{linked}");
+        linked = format!("import {{ once as $$once }} from \"{root}{VALUE}\";\n{linked}");
     }
     Ok(linked)
 }

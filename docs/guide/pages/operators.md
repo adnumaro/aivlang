@@ -26,6 +26,8 @@ Operators of the same level go from left to right. Parentheses change the order:
 True || False && False
 ```
 
+In a division or a remainder, the program computes the left operand first, then the right one. Each runs once, even when the divisor is zero. If the left operand fails, the program stops before it gets to the divisor. For instance, a product of two `Float` values can be too large. Inside a [guard](patterns-and-guards.md#guards) that failure rules out the row.
+
 A `!` takes only the value next to it. Put a comparison in parentheses:
 
 ```values

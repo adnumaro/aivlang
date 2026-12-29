@@ -2,6 +2,17 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- On a record started by an operator with `write.by=editor`, the owner and editor now get distinct version numbers. Reopen old editor forms and read the record again before changing it. A service with people in a file checks the original version on a repeated write, including a write that left the value unchanged.
+- Division and remainder evaluate both operands in order. Even a pure numerator can fail before division by zero. An overflow in a guard rules out the row. JavaScript gives `Int` one zero also in lists, and a user module such as `int` can share a name with a runtime helper.
+- The Kit keeps a list recursion when replacing it would change what the empty row reads, the scope of a name or how often a call runs. P007 asks for a named equation when converting an anonymous function would move a call out of the loop.
+- Reopen forms that carry a record version after upgrading. They now bind the version to the record, operation, field mapping and read policy. With people in PostgreSQL, all roles skip the numbers for closed people at the end of their range. OpenAPI describes the safe integer range, the first write at version zero and receipts for unchanged values.
+- The queue orders a withdrawal and the permission to send under the record lock. It now reads large backlogs and saved answers in batches.
+- If a form submission loses confirmation, the browser keeps the original form and warns the person. A missing page or expired session during recovery preserves the uncertain response.
+- A page or act with an unsupported recursive field gets a diagnostic. Links escape dynamic first words that name a service or the host script. Uncached permission and identity checks count towards the 32 questions of a view.
+- After a failed reload, `aivk dev` checks the previous policy and the original address before reporting that the previous version is running again.
+
 ## 0.3.0
 
 This is the first stable version since 0.2.0. It holds everything of the versions from 0.3.0-dev.1 to 0.3.0-dev.51, which have their own entries below, and the changes listed here. Against 0.2.0 it brings one syntax in place of four editions, contracts that somebody signs before a program calls a real service, pages and forms written in Aiv, several kinds of record in one service, and a key for each person, so that a person can be erased. The Kit does not migrate a project of 0.2.0, and a namespace that 0.2.0 deployed does not open. AI agents wrote this version. Nobody outside the project has reviewed or audited it.

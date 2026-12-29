@@ -755,21 +755,60 @@ people_raw(#{kind := Kind, key := Key, value := Value, role := Role} = Record) -
     #{<<"key">> => Key, <<"version">> => people_version(Record), <<"value">> => people_fields(Kind, Role, Value),
       <<"role">> => Role, <<"open">> => true, <<"whole">> => Value}.
 
-%% The number that this person gets with a record.
-people_version(#{role := Role, seen := Seen} = Record) -> gate_number(Role, Seen) + maps:get(away, Record, 0).
+-define(PEOPLE_AWAY, 1000000000).
+-define(PEOPLE_HALF, (?PEOPLE_AWAY div 2)).
+-define(PEOPLE_MARK_BITS, 23).
+-define(PEOPLE_CYCLE, (((1 bsl ?PEOPLE_MARK_BITS) + 1) * ?PEOPLE_AWAY)).
+
+%% Keep the role, its range and the mark for closed people together. A receipt uses
+%% the view of the request, even if the record has changed since the first attempt.
+-record(people_view, {role, start = 0, width = ?PEOPLE_AWAY, away = 0}).
+
+%% Only an operator can transfer a root record. If both people can write it, keep their
+%% counters in disjoint ranges, even when the owner later becomes an editor. The offset
+%% depends on the form and the role alone. A hidden change must never affect it.
+people_view(#{within := none, owned := 0, least := 2}, editor) ->
+    #people_view{role = editor, start = ?PEOPLE_HALF, width = ?PEOPLE_HALF};
+people_view(#{within := none, owned := 0, least := 2}, owner) ->
+    #people_view{role = owner, width = ?PEOPLE_HALF};
+people_view(_, Role) -> #people_view{role = Role}.
+
+people_version(#{kind := Kind, role := Role, seen := Seen} = Record) ->
+    View = people_view(kind(Kind), Role),
+    people_number_seen(Seen, View#people_view{away = maps:get(away, Record, 0)}).
+
+%% Zero starts a record. After a full range, skip every block for closed people.
+%% This also holds for a reader with the entire block of a billion. Otherwise the
+%% next change would have the same number as the first with somebody closed.
+people_number_seen([_, _, _, 0], _) -> 0;
+people_number_seen(Seen, #people_view{role = Role, start = Start, width = Width, away = Away}) ->
+    N = gate_number(Role, Seen) - 1,
+    Number = (N div Width) * ?PEOPLE_CYCLE + Away + Start + (N rem Width) + 1,
+    %% A rounded number could refer to a different edit. Check before committing too.
+    gate_fresh(Number < (1 bsl 53)),
+    Number.
+
+%% Check the original role even for a replay. A receipt must refer to the view that
+%% produced it, including the people who were closed when the caller read the record.
+people_observed(View, 0) -> View;
+people_observed(#people_view{start = Start, width = Width} = View, V) ->
+    gate_fresh(is_integer(V) andalso V > 0 andalso V < (1 bsl 53)),
+    N = (V - 1) rem ?PEOPLE_CYCLE,
+    Within = N rem ?PEOPLE_AWAY,
+    gate_fresh(Within >= Start andalso Within < Start + Width),
+    View#people_view{away = N - Within}.
 
 %% What comes on top of that number while somebody is closed about whom this person would read a field,
 %% because no version says it. It depends on who that is: each closing and each undo writes another row
 %% of `keys`. So nobody sends back what they have read without a field that is there again, and stores
 %% nothing over it. The digest has a key, or it would find the row for whoever has a copy of the table.
-%% With 23 bits the number stays below 2^53, up to which a client in JavaScript has every whole number.
--define(PEOPLE_AWAY, 1000000000).
+%% A full cycle, including all 23 bits, fits in a JavaScript safe integer.
 people_away(Seal, #{kind := Kind, role := Role, parts := Parts}, Holders, Stored) ->
     #{roles := Roles} = kind(Kind),
     Reads = [Field || Field := Least <- Roles, people_field(Role, Least)],
     case [map_get(Holder, Stored) || {[Holder], Names, _} <- Parts, #{Holder := {ends, _}} <- [Holders], people_any(Names, Reads)] of
         [] -> 0;
-        Rows -> <<Mark:23, _/bitstring>> = seal_index(Seal, <<"away">>, Rows), ?PEOPLE_AWAY * (1 + Mark)
+        Rows -> <<Mark:?PEOPLE_MARK_BITS, _/bitstring>> = seal_index(Seal, <<"away">>, Rows), ?PEOPLE_AWAY * (1 + Mark)
     end.
 
 people_get(Found, Name) ->
@@ -976,17 +1015,17 @@ people_ref(Seal, Ns, #{name := Kind}, Key, #{refers := Refers}) -> gate_ref(Seal
 %% Whoever sends a request again gets the receipt of the first time, also if the same one would be
 %% refused now. PostgreSQL finds it by its id, because the number that they sent can still be the one
 %% of the last version.
-people_repeated(Live, Request, Id, Role, V, Ask, Refusal) ->
+people_repeated(Live, Request, Id, View, Ask, Refusal) ->
     case people_receipt(Live, Request) of
         {#{<<"key">> := Key, <<"seen">> := Seen} = Then, Texts} ->
             people_again(Then, Texts, Ask),
-            {people_done(Id, Key, Role, Seen, V), replay};
+            {people_done(Id, Key, Seen, View), replay};
         _ -> throw(Refusal)
     end.
 
-%% What was left out of the record that they have read, with the number `V`, is left out of the next one.
-people_done(Id, Key, Role, Seen, V) ->
-    #{<<"commit">> => true, <<"id">> => Id, <<"key">> => Key, <<"version">> => gate_number(Role, Seen) + V - V rem ?PEOPLE_AWAY}.
+%% A receipt uses the same range and the same closed people as the original request.
+people_done(Id, Key, Seen, View) ->
+    #{<<"commit">> => true, <<"id">> => Id, <<"key">> => Key, <<"version">> => people_number_seen(Seen, View)}.
 
 %% Change one record: look at it, find out what it becomes, and store that if everything that
 %% it rests on is still as it was. No lock waits for code of the program. If something has
@@ -1003,9 +1042,10 @@ people_changes(#{name := Kind, operated := Operated} = K, Key, Id, V, Ask, Ns, D
     #{role := Role} = Record = people_role_on(Found, {Kind, Key}),
     gate_require(people_writes(Record)),
     Request = gate_named(Seal, [<<"change">>, people_name(K, Key), maps:get(refers, Self), <<V:64>>, Id]),
-    Again = fun(Refusal) -> people_repeated(Live, Request, Id, Role, V, Ask, Refusal) end,
+    View = people_observed(people_view(K, Role), V),
+    Again = fun(Refusal) -> people_repeated(Live, Request, Id, View, Ask, Refusal) end,
     try gate_fresh(V =:= people_version(Record)), people_changed(K, Record, Request, Ask, Ns, Self, Found, Digest, Live) of
-        {1, Seen} -> {people_done(Id, Key, Role, Seen, V), commit};
+        {1, Seen} -> {people_done(Id, Key, Seen, View), commit};
         {2, _} when Tries > 1 -> people_changes(K, Key, Id, V, Ask, Ns, Digest, Live, Tries - 1);
         %% Nothing is written, and that is known.
         {2, _} -> throw(aiv_changed);
@@ -1042,6 +1082,7 @@ people_changed(#{tag := Tag} = K, #{key := Key, version := Now, value := Old, ro
     ok = people_stays(K, Now, Old, Next),
     ok = people_refers(K, Old, Next, maps:merge(Found, Given), Digest, Live),
     Seen = people_counted(Record, Record#{version := Now + 1, value := Next}),
+    _ = people_version(Record#{seen := Seen}),
     Bound = Command#{<<"actor">> => Actor, <<"kind">> => Tag, <<"made">> => First, <<"asked">> => Ask, <<"seen">> => Seen},
     Known = maps:merge(people_same(K, Record, Next), case Role of owner -> #{owner => people_me(Self)}; _ -> #{} end),
     {Keyed, Values, Rests} = people_laid(Live, Self, K, Record#{whole => people_name(K, Key), carried => Carried}, Known, Next, Ask),
@@ -1350,7 +1391,7 @@ people_create(#{name := Kind, created := Built} = K, Id, Ask, Ns, Digest, {postg
     Built =:= (element(1, Ask) =:= input) orelse throw(aiv_invalid),
     {#{refers := Refers} = Self, Found} = people_load(Live, Digest, lists:usort(people_named(Ask, Kind)), whole),
     Request = gate_named(Seal, [<<"create">>, maps:get(tag, K), Refers, Id]),
-    Again = fun(Refusal) -> people_repeated(Live, Request, Id, owner, 0, Ask, Refusal) end,
+    Again = fun(Refusal) -> people_repeated(Live, Request, Id, people_view(K, owner), Ask, Refusal) end,
     try people_made(K, Id, Ask, Ns, Self, Found, Request, Digest, Live) of
         {1, Command} -> {receipt(Command), commit};
         {2, _} when Tries > 1 -> people_create(K, Id, Ask, Ns, Digest, Live, Tries - 1);

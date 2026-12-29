@@ -106,7 +106,7 @@ remainder a b = case a
   n if n % b == 1 -> "p"
   n if n % b == 0 -> "0"
   _ -> "-"
-part = ratio(1.0, 0.0) <> ratio(1.0, 4.0) <> ratio(-1.0, 4.0) <> ratio(1.0, 3.0) <> literal(1.0)
+part = ratio(1.0, 0.0) <> ratio(1.0, 4.0) <> ratio(-1.0, 4.0) <> ratio(1.0, 3.0) <> literal(-3.0) <> literal(1.0e308)
 ratio a b = case a
   x if x /. b == 0.0 -> "0"
   x if x /. b == 0.25 -> "q"
@@ -114,7 +114,7 @@ ratio a b = case a
   x if x /. b == 0.3333333333333333 -> "t"
   _ -> "-"
 literal a = case a
-  x if x /. 0.0 == 0.0 -> "0"
+  x if x *. 2.0 /. 0.0 == 0.0 -> "0"
   _ -> "-"
 both = right(1, 0) <> right(9, 0) <> right(1, 3)
 right a b = case a
@@ -125,7 +125,7 @@ nested a b c = case a
   n if n / b / c == 0 -> "0"
   _ -> "-"
 "#,
-    answers: "aarannp00 npn00 0qnt0 yyn 009",
+    answers: "aarannp00 npn00 0qnt0- yyn 009",
 };
 
 /// A zero with a sign is another Float than one without, also in a pattern and inside a list
@@ -154,7 +154,7 @@ guarded x = case x
   y if y == -0.0 -> "-"
   _ -> "x"
 inside = yes([zero(0)] == [zero(1)]) <> yes([zero(1)] == [zero(1)]) <> yes(Share(part: zero(1), name: "a") == Share(part: 0.0, name: "a")) <> yes(Share(part: 0.5, name: "a") == Share(part: 0.5, name: "a")) <> yes([1, 2] == [1, 2, 3])
-whole = yes([times(0, -3)] == [0]) <> yes([over(-1, 2)] == [0]) <> yes([rest(-4, 2)] == [0]) <> yes([-times(0, 1)] == [0]) <> yes([times(-2, 3)] == [-6])
+whole = yes([times(0, -3)] == [0]) <> yes([over(-1, 2)] == [0]) <> yes([rest(-4, 2)] == [0]) <> yes([-times(0, 1)] == [0]) <> yes([times(-2, 3)] == [-6]) <> yes([-0] == [0])
 times a b = a * b
 over a b = a / b
 rest a b = a % b
@@ -164,7 +164,7 @@ grown a = case a
   x if x >. 1.0 -> "l"
   _ -> "s"
 "#,
-    answers: "nyyyyyyn 0-xx0-0 nynyn yyyyy lgs",
+    answers: "nyyyyyyn 0-xx0-0 nynyn yyyyyy lgs",
 };
 
 #[test]
@@ -179,6 +179,35 @@ fn a_division_by_zero_gives_zero_in_every_condition() {
     on_erlang(&DIVISIONS);
     #[cfg(feature = "javascript")]
     in_javascript(&DIVISIONS);
+}
+
+// Outside a guard the same overflow must stop the program. A pure call
+// can fail too, even if the divisor turns out to be zero at run time.
+const QUOTIENTS: [&str; 2] = ["x *. x /. 0.0", "square(x) /. y"];
+
+fn overflowing_quotient(expression: &str) -> TempDir {
+    printing(&format!(
+        r#"answers = case quotient(1.0e200, 0.0)
+  0.0 -> "zero"
+  _ -> "other"
+quotient x y Float = {expression}
+square x = x *. x
+"#
+    ))
+}
+
+#[test]
+fn division_by_zero_preserves_a_failure_in_the_numerator() {
+    for expression in QUOTIENTS {
+        let dir = overflowing_quotient(expression);
+        build(dir.path(), &[]);
+        let out = Command::new("escript")
+            .arg(dir.path().join("build/main.escript"))
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(1), "{expression} {out:?}");
+        assert!(String::from_utf8_lossy(&out.stderr).contains("a Float got too large."));
+    }
 }
 
 #[cfg(feature = "native")]
@@ -250,6 +279,12 @@ const TOO_LARGE: &str = "A number got too large. An Int on ARM64 has 64 bits.\n"
 #[test]
 #[ignore = "needs Linux ARM64 or Docker, run by bench/arm64/targets/check.sh"]
 fn arm64_says_that_a_number_got_too_large() {
+    for expression in QUOTIENTS {
+        let dir = overflowing_quotient(expression);
+        let out = elf(dir.path()).output().unwrap();
+        assert_eq!(out.status.code(), Some(123), "{expression} {out:?}");
+        assert_eq!(String::from_utf8_lossy(&out.stderr), TOO_LARGE);
+    }
     for more in ["next 9_223_372_036_854_775_807", "grow 1.0e308"] {
         let (name, value) = more.split_once(' ').unwrap();
         let source = format!(

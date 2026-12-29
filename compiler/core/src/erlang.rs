@@ -2984,12 +2984,8 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                 self.maybe_block_expr(builder, left);
                 self.maybe_block_expr(builder, right);
             }
-            HowToDivide::MatchOnRight {
-                is_left_hand_side_pure,
-            } => {
-                // We first have to evaluate the left hand side, and store its
-                // result in a variable to use later.
-                let left_name = if !is_left_hand_side_pure {
+            HowToDivide::MatchOnRight { bind_left } => {
+                let left_name = if bind_left {
                     let left_name = self.new_generated_variable();
                     builder.match_operator(left.location());
                     builder.variable_pattern(left.location(), &left_name);
@@ -3063,13 +3059,8 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                 self.maybe_block_expr(builder, left);
                 self.maybe_block_expr(builder, right);
             }
-            HowToDivide::MatchOnRight {
-                is_left_hand_side_pure,
-            } => {
-                // If the left hand side is not a pure expression we will have
-                // to evaluate it before the right hand side of the expression.
-                // So we assign it to a generated variable that we will then
-                // reference in the case expression's body.
+            HowToDivide::MatchOnRight { bind_left } => {
+                // Evaluate the numerator before inspecting the denominator.
                 // It will look something like this:
                 //
                 // ```erl
@@ -3080,7 +3071,7 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                 // end
                 // ```
                 //
-                let left_name = if !is_left_hand_side_pure {
+                let left_name = if bind_left {
                     let left_name = self.new_generated_variable();
                     builder.match_operator(left.location());
                     builder.variable_pattern(left.location(), &left_name);
@@ -3421,8 +3412,13 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
     ) {
         if operator == BinOp::DivFloat {
             if let ClauseGuard::Constant(_) = right {
-                // Only a zero that is written out gets here, and it has no sign.
-                return builder.float_expression(location, 0.0);
+                // A written zero gives +0.0, but the guard must still fail
+                // if computing the numerator overflows. abs removes the sign.
+                let abs = builder.start_remote_call(location, ErlangModuleName::erlang(), "abs");
+                builder.binary_operator(location, "*");
+                self.clause_guard(builder, left, assignments);
+                builder.float_expression(location, 0.0);
+                return builder.end_call(abs);
             }
             let result = self.start_guard_zero_choice(builder, location, right, assignments);
             self.clause_guard(builder, right, assignments);
@@ -3812,9 +3808,7 @@ enum HowToDivide {
     /// The entire division can be safely replaced with a literal `0`.
     ReplaceWithZero,
 
-    /// This means the left hand side could have side effects, but then we're
-    /// dividing it by zero, so we can just ignore its result and directly
-    /// return 0.
+    /// Evaluate the numerator and return zero if it succeeds.
     EvaluateLeftAndReturnZero,
 
     /// This means we have to pattern match on the right hand side to make sure
@@ -3829,7 +3823,7 @@ enum HowToDivide {
     ///   _denominator -> left_hand_side / _denominator
     /// ```
     ///
-    MatchOnRight { is_left_hand_side_pure: bool },
+    MatchOnRight { bind_left: bool },
 }
 
 fn is_non_zero_guard(guard: &TypedClauseGuard) -> bool {
@@ -3842,33 +3836,17 @@ fn is_non_zero_guard(guard: &TypedClauseGuard) -> bool {
 
 fn how_to_divide(left: &TypedExpr, right: &TypedExpr) -> HowToDivide {
     if right.is_non_zero_compile_time_number() {
-        // Right can't be zero, so it's safe to just divide!
-        HowToDivide::PlainErlangDivision
-    } else if left.is_pure_value_constructor() {
-        if right.is_zero_compile_time_number() {
-            // Left has no side effects and `right` is `0`, so we can just
-            // replace the result with zero!
-            HowToDivide::ReplaceWithZero
-        } else {
-            // Left has no side effects, but `right` could still be zero at
-            // runtime, we need to match on it.
-            HowToDivide::MatchOnRight {
-                is_left_hand_side_pure: true,
-            }
-        }
-    } else {
-        // Left can have side effects, but the right hand side is zero!
-        // In that case we have to evaluate `left`, but then we can directly
-        // return 0.
-        if right.is_zero_compile_time_number() {
-            HowToDivide::EvaluateLeftAndReturnZero
-        } else {
-            // Otherwise we'll have to make sure things are evaluated in the
-            // correct order.
-            HowToDivide::MatchOnRight {
-                is_left_hand_side_pure: false,
-            }
-        }
+        return HowToDivide::PlainErlangDivision;
+    }
+
+    // A pure numerator can still overflow or loop. Only a literal or an
+    // already evaluated local needs no work before we inspect the divisor.
+    let ready = matches!(left, TypedExpr::Int { .. } | TypedExpr::Float { .. })
+        || matches!(left, TypedExpr::Var { constructor, .. } if constructor.variant.is_local_variable());
+    match (right.is_zero_compile_time_number(), ready) {
+        (true, true) => HowToDivide::ReplaceWithZero,
+        (true, false) => HowToDivide::EvaluateLeftAndReturnZero,
+        (false, _) => HowToDivide::MatchOnRight { bind_left: !ready },
     }
 }
 
@@ -4157,16 +4135,12 @@ fn needs_begin_end_wrapping(expression: &TypedExpr) -> bool {
         } => match how_to_divide(left, right) {
             // In these cases we'll have to generate two statements: a variable
             // assignment for the left hand side, and one to return the value!
-            HowToDivide::MatchOnRight {
-                is_left_hand_side_pure: false,
-            }
+            HowToDivide::MatchOnRight { bind_left: true }
             | HowToDivide::EvaluateLeftAndReturnZero => true,
             // Here we just generate a single statement.
             HowToDivide::PlainErlangDivision
             | HowToDivide::ReplaceWithZero
-            | HowToDivide::MatchOnRight {
-                is_left_hand_side_pure: true,
-            } => false,
+            | HowToDivide::MatchOnRight { bind_left: false } => false,
         },
 
         TypedExpr::Int { .. }
