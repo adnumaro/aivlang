@@ -165,6 +165,7 @@ fn the_review_says_how_long_a_session_lasts() {
 #[test]
 fn the_review_says_what_an_erasure_leaves() {
     let desk = Desk::new("practice", 1);
+    projects::edit(desk.root(), "src/site.aivl", "html.p(\"There are no bills.\")", "html.ul([])");
     let review = desk.sign("alice");
     for line in [
         "access/bill address.about=client",
@@ -178,7 +179,7 @@ fn the_review_says_what_an_erasure_leaves() {
     ] {
         assert!(review.contains(&format!("\n  + {line}\n")), "{line}\n{review}");
     }
-    // Its pages have findings. The codes stand there and nothing that an author has written.
+    // One of its pages has an empty list. The codes stand there and nothing that an author has written.
     let line = review.lines().find(|line| line.contains(" on the pages of this program · ")).unwrap_or_else(|| panic!("{review}"));
     assert!(line.contains("Y008 1") && line.ends_with(" · aivk walk shows all of them.") && !review.contains("html.ul"), "{review}");
     desk.good(&["build"]);
