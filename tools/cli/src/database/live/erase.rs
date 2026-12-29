@@ -44,6 +44,17 @@ impl<'a> List<'a> {
         (holder.len() == 34 && sort && holder.bytes().all(hex) && crate::pages::day(day).is_some()).then_some((holder, day))
     }
 
+    /// Whether this is the beginning of a line and not a whole one.
+    fn begun(rest: &str) -> bool {
+        rest.len() < 45 && rest.bytes().enumerate().all(|(at, b)| match at {
+            0 => b == b'0',
+            1 => b == b'2' || b == b'3',
+            34 => b == b' ',
+            35.. => b.is_ascii_digit() || b == b'-',
+            _ => b.is_ascii_digit() || (b'a'..=b'f').contains(&b),
+        })
+    }
+
     fn refuse(path: &Path, why: impl std::fmt::Display) -> Diagnostic {
         Diagnostic::project("P467", shown!["Nothing was changed. The list ", Name(&path.display().to_string()), " ", Name(&why.to_string())])
     }
@@ -69,9 +80,10 @@ impl<'a> List<'a> {
         let mut text = String::new();
         std::io::Read::read_to_string(&mut file, &mut text).map_err(|e| Self::refuse(path, format!("cannot be read: {e}.")))?;
         // A command that somebody stopped can have left the beginning of a line. It destroys nothing before
-        // the whole line is there, so the next one that writes takes this away.
+        // the whole line is there, so the next one that writes takes this away. Anything else is refused as
+        // it is: this can be another file, and one with a root key has no line feed at its end sometimes.
         let whole = text.rfind('\n').map_or(0, |at| at + 1);
-        if writes && Self::line(&text[whole..]).is_none() {
+        if writes && Self::begun(&text[whole..]) {
             text.truncate(whole);
         }
         Self::of(path, text, Some(file))
@@ -620,6 +632,12 @@ mod tests {
             assert!(why(List::read(&path)).contains("something else in line 2") && List::hold(&path, true).is_err(), "{odd}");
         }
         assert!(why(List::read(&dir.path().join("none"))).contains("If nobody was erased yet, there is none"));
+        // Another file keeps every byte, above all one with a root key, with its line feed or without.
+        for other in [format!("shop {}", "5a".repeat(32)), format!("shop {}\n", "5a".repeat(32)), "0".into(), line(ANA, "2027-01-04") + "shop"] {
+            fs::write(&path, &other).unwrap();
+            let held = List::hold(&path, true).map(|mut list| list.add(&[]));
+            assert_eq!((held.is_ok(), fs::read_to_string(&path).unwrap()), (other == "0", if other == "0" { String::new() } else { other }));
+        }
         // A day that has not come yet is one on which nobody was erased.
         fs::write(&path, line(ANA, "2027-01-04") + &line(BOB, "2027-01-05")).unwrap();
         let list = List::read(&path).ok().unwrap();
