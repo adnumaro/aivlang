@@ -6,7 +6,7 @@ This page lists every command of the Kit that `just build` makes. The Kit for [L
 
 ## Creating, checking and running
 
-@commands new check run judge walk build single inspect
+@commands new check run judge walk compare build single inspect
 
 ## Learning
 

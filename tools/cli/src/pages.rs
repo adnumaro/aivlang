@@ -27,6 +27,8 @@ use aiv_transition::{Acts, Pages, form, form::argument, show::Message};
 pub(crate) use build::write;
 pub(crate) use css::{DIR, Files, Looks, Word};
 #[cfg(feature = "server")]
+pub(crate) use css::encoded;
+#[cfg(feature = "server")]
 pub(crate) use reach::behind;
 pub(crate) use reach::{function, said};
 #[cfg(feature = "server")]

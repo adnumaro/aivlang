@@ -1,0 +1,175 @@
+// What the comparison asks a page, in a world of its own beside the scripts of that page.
+async (ask) => {
+  const PLACE = "aiv-part:";
+  // Whatever comes back has a limit, because a design may be made to have none.
+  const short = (text, most = 200) => String(text ?? "").slice(0, most);
+  const flat = (text) => short(text, 20000).replace(/\s+/g, " ").trim().slice(0, 200);
+  const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  const box = (r) => [r.x + scrollX, r.y + scrollY, r.width, r.height].map((n) => Math.round(n * 10) / 10);
+
+  // The judge's build writes the place of each part into its class. The stylesheet must not see it.
+  for (const e of document.querySelectorAll(`[class*="${PLACE}"]`)) {
+    const own = [...e.classList];
+    e.dataset.aivPlace = own.find((name) => name.startsWith(PLACE)).slice(PLACE.length);
+    const rest = own.filter((name) => !name.startsWith(PLACE)).join(" ");
+    if (rest) e.className.baseVal === undefined ? (e.className = rest) : e.setAttribute("class", rest);
+    else e.removeAttribute("class");
+  }
+
+  // Everything that a person can press, with the words on it and those that a screen reader says.
+  const CONTROLS = "a[href], button, summary, input:not([type=hidden]), select, textarea, [role=button], [role=menuitem], [role=tab], [role=switch], [onclick]";
+  const words = (e) => {
+    const labels = [...(e.labels ?? [])].map((label) => flat(label.innerText));
+    const named = (e.getAttribute("aria-labelledby") ?? "").split(" ").map((id) => flat(document.getElementById(id)?.innerText));
+    const button = /^(submit|button|reset)$/.test(e.type) ? e.value : "";
+    return [e.matches("input, select, textarea") ? "" : flat(e.innerText), flat(e.getAttribute("aria-label")), flat(named.join(" ")), ...labels, flat(button), flat(e.placeholder), flat(e.title)].filter(Boolean);
+  };
+  const free = (e) => !e.matches(":disabled") && !e.closest("[inert]");
+  // Inside an open modal, the page behind it cannot be pressed.
+  const modals = [...document.querySelectorAll("dialog:modal, [aria-modal=true]")].filter(seen);
+  const modal = modals.at(-1);
+  const controls = () => [...document.querySelectorAll(CONTROLS)].filter((e) => seen(e) && free(e) && (!modal || modal.contains(e)));
+  const kind = (e) =>
+    e.matches("a") ? "link" : e.matches("select") ? "select"
+    : e.matches("textarea") || (e.matches("input") && !/^(checkbox|radio|submit|button|reset|range|color|file|image)$/.test(e.type)) ? "text"
+    : e.matches("input[type=checkbox], input[type=radio]") ? "choice" : e.matches("input:not([type=submit], [type=button], [type=reset], [type=image])") ? "other" : "button";
+  // A choice that is not drawn itself is pressed at its label.
+  const target = (e) => {
+    const r = e.getBoundingClientRect();
+    return (r.width < 2 || r.height < 2) && e.labels?.[0] ? e.labels[0] : e;
+  };
+  const told = (e, at) => {
+    const [x, y, w, h] = box(target(e).getBoundingClientRect());
+    const href = e.getAttribute("href");
+    return { at, words: words(e).slice(0, 8), kind: kind(e), x, y, w, h, href: href && short(href, 500), action: e.form?.getAttribute("action") ? short(e.form.getAttribute("action"), 500) : null, place: e.dataset.aivPlace };
+  };
+
+  if (ask.do === "controls") {
+    const all = controls();
+    if (all.length > 2000) throw Error("it has more than 2000 things to press");
+    return all.map(told).filter((c) => c.w >= 1 && c.h >= 1);
+  }
+
+  // Does something with the control of this number. The Kit has chosen it from the list above, so
+  // no word of the design comes in here. `click()` gives a page no more rights than it had, and a
+  // press of the browser does.
+  if (ask.do === "press" || ask.do === "type" || ask.do === "focus" || ask.do === "show") {
+    const e = controls()[ask.at];
+    if (!e) return null;
+    const pressed = target(e);
+    pressed.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+    const r = pressed.getClientRects()[0] ?? pressed.getBoundingClientRect();
+    const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+    const top = document.elementFromPoint(x, y);
+    if (!(top && (pressed.contains(top) || top.contains(pressed) || e.contains(top)))) return null;
+    if (ask.do === "press") e.click();
+    if (ask.do === "focus") e.focus({ focusVisible: true, preventScroll: true });
+    if (ask.do === "type") {
+      e.focus({ preventScroll: true });
+      const kind = e instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
+      Object.getOwnPropertyDescriptor(kind.prototype, "value").set.call(e, ask.text);
+      e.dispatchEvent(new InputEvent("input", { bubbles: true, data: ask.text, inputType: "insertText" }));
+      e.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    return [x, y];
+  }
+
+  // An artboard is there once its runtime has put something in place of the source.
+  if (ask.do === "drawn") {
+    const root = document.querySelector("#dc-root .sc-host");
+    return Boolean(root?.firstElementChild) && !document.querySelector(".sc-placeholder");
+  }
+
+  // One sentence, also if the tool has put each value of it into an element of its own. Letters at
+  // such a seam stand a part of a pixel elsewhere, which no author means. Nothing is pressed after
+  // this.
+  if (ask.do === "join") {
+    for (const e of document.querySelectorAll(".sc-interp")) if (!e.children.length) e.replaceWith(...e.childNodes);
+    document.body.normalize();
+    return true;
+  }
+
+  // Ready for its picture: at the top, without a caret or a ring around what was pressed last.
+  if (ask.do === "calm") {
+    if (!ask.focus) document.activeElement?.blur?.();
+    if (!ask.stay) scrollTo({ top: 0, left: 0, behavior: "instant" });
+    await document.fonts.ready;
+    const root = document.documentElement;
+    return { height: Math.max(root.scrollHeight, document.body?.scrollHeight ?? 0), width: root.scrollWidth, scripts: document.scripts.length };
+  }
+
+  // The fonts that a page brings along, and those that did not come.
+  if (ask.do === "fonts") {
+    const faces = [];
+    const read = (rules, base) => {
+      for (const rule of rules) {
+        if (rule instanceof CSSFontFaceRule) {
+          const own = (name) => rule.style.getPropertyValue(name);
+          const url = /url\(\s*["']?([^"')]+)/.exec(own("src"))?.[1];
+          if (url && faces.length < 200) faces.push({ family: own("font-family").replace(/^["']|["']$/g, ""), weight: own("font-weight") || "400", style: own("font-style") || "normal", path: new URL(url, base).pathname });
+        } else if (rule instanceof CSSImportRule) sheet(rule.styleSheet);
+        else if (rule.cssRules) read(rule.cssRules, base);
+      }
+    };
+    const sheet = (own) => {
+      try {
+        if (own) read(own.cssRules, own.href ?? location.href);
+      } catch {
+        // A stylesheet of another site, which did not come anyway.
+      }
+    };
+    for (const own of document.styleSheets) sheet(own);
+    await document.fonts.ready;
+    const failed = [...document.fonts].filter((face) => face.status === "error").map((face) => short(face.family.replace(/^["']|["']$/g, "")));
+    return { faces, failed: failed.slice(0, 50) };
+  }
+  if (ask.do === "lend") {
+    for (const face of ask.faces) document.fonts.add(new FontFace(face.family, `url(${JSON.stringify(face.url)})`, { weight: face.weight, style: face.style }));
+    await Promise.allSettled([...document.fonts].map((face) => face.load()));
+    return [...document.fonts].filter((face) => face.status === "error").map((face) => face.family);
+  }
+
+  // Every part that somebody sees, as the browser has put it.
+  if (ask.do === "parts") {
+    const LOOK = ["color", "font-family", "font-size", "font-weight", "font-style", "letter-spacing", "line-height", "text-decoration-line", "text-transform"];
+    const PAINT = ["background-color", "background-image", "border-top-color", "border-top-width", "border-top-style", "border-right-width", "border-bottom-width", "border-bottom-color", "border-left-width", "border-radius", "box-shadow", "padding-top", "padding-right", "padding-bottom", "padding-left"];
+    const parts = [];
+    for (const e of document.querySelectorAll("body *")) {
+      if (parts.length > 6000) throw Error("it has more than 6000 parts");
+      if (!seen(e)) continue;
+      const css = getComputedStyle(e);
+      const place = e.closest("[data-aiv-place]")?.dataset.aivPlace;
+      const own = (kind, text, r, names) => {
+        if (r.width < 0.5 || r.height < 0.5) return;
+        parts.push({ kind, text, tag: e.tagName.toLowerCase(), place, box: box(r), css: Object.fromEntries(names.map((name) => [name, short(css.getPropertyValue(name))])) });
+      };
+      const texts = [...e.childNodes].filter((node) => node.nodeType === 3 && node.data.trim());
+      if (texts.length) {
+        const range = document.createRange();
+        range.setStart(texts[0], 0);
+        range.setEnd(texts.at(-1), texts.at(-1).length);
+        own("text", flat(texts.map((node) => node.data).join("")), range.getBoundingClientRect(), LOOK);
+      }
+      // A drawing in the page and one in a file look the same, so each is one image.
+      if (e instanceof SVGElement) {
+        if (e.matches("svg") && !e.parentElement?.closest("svg")) own("image", flat(e.getAttribute("aria-label")), e.getBoundingClientRect(), []);
+        continue;
+      }
+      const clear = /^(rgba\(.*, 0\)|transparent)$/;
+      const bordered = ["top", "right", "bottom", "left"].some((side) => css.getPropertyValue(`border-${side}-style`) !== "none" && parseFloat(css.getPropertyValue(`border-${side}-width`)) > 0 && !clear.test(css.getPropertyValue(`border-${side}-color`)));
+      const field = e.matches("input, select, textarea, progress");
+      if (field || e.matches("img, video, canvas") || bordered || !clear.test(css.backgroundColor) || css.backgroundImage !== "none" || css.boxShadow !== "none")
+        own(field ? "field" : e.matches("img, video, canvas") ? "image" : "box", field ? flat(e.value || e.placeholder) : e.tagName === "IMG" ? flat(e.alt) : "", e.getBoundingClientRect(), field ? [...PAINT, ...LOOK] : e.tagName === "IMG" ? [] : PAINT);
+    }
+    // The ring around what the keyboard is on.
+    const ringed = document.activeElement;
+    if (ringed && ringed !== document.body) {
+      const css = getComputedStyle(ringed);
+      const names = css.outlineStyle === "none" ? ["outline-style"] : ["outline-style", "outline-width", "outline-color", "outline-offset"];
+      const { x, y, width, height } = ringed.getBoundingClientRect();
+      const exact = [x + scrollX, y + scrollY, width, height].map((n) => Math.round(n * 1000) / 1000);
+      parts.push({ kind: "ring", text: "", tag: "", exact, place: ringed.closest("[data-aiv-place]")?.dataset.aivPlace, box: box(ringed.getBoundingClientRect()), css: Object.fromEntries(names.map((name) => [name, css.getPropertyValue(name)])) });
+    }
+    return parts;
+  }
+}

@@ -24,7 +24,7 @@ A known counterexample goes next to the statement that it limits.
 |---|---|
 | `just guide` | Runs the new and the changed examples and writes the pages to `pages/build/aivlang/docs` |
 | `just guide-check` | Runs every example that needs no service and no other Kit. It writes no pages |
-| `just guide-live` | Runs the examples with a service, another Kit or installed packages, and records them in `live.json`. It needs Docker, Node.js and the results of `just javascript-kit`, `just native-kit` and `just beam-libs` |
+| `just guide-live` | Runs the examples with a service, another Kit or installed packages, and records them in `live.json`. It needs Docker, Node.js, Chromium and the results of `just javascript-kit`, `just native-kit` and `just beam-libs` |
 
 All of them need `just build` and Erlang. A new version, or a change in an example that `just guide-live` runs, needs that command again. `node pages/build.mjs` builds the whole site and includes these pages.
 
@@ -52,7 +52,7 @@ After a `run`, a `live` or a `site` block, `…` in the output stands for a part
 
 Some lines give an order to the builder.
 
-- `@kit javascript`, `@kit native` or `@kit packages` marks a page whose examples need another Kit or installed packages.
+- `@kit javascript`, `@kit native`, `@kit packages` or `@kit chromium` marks a page whose examples need another Kit, installed packages or a browser.
 - `@commands NAME NAME` and `@diagnostics T` fill the two references with the text of the Kit.
 - `@checks` ends a page about services or targets with the tests of the repository that exercise it.
 - `{{version}}` becomes the version in `Cargo.toml`.

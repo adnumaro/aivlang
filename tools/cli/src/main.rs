@@ -749,6 +749,9 @@ enum Action {
     /// Walk through the pages of a site as each person does, with records that the rule accepts, and judge each one. Say who learns a field of a service that they may not read, and write it into contracts/learns/. No browser and no database runs.
     #[cfg(feature = "server")]
     Walk(judge::walk::Args),
+    /// Compare a design with Aiv pages in a local Chromium browser. Check their appearance and what changes after each press. The design can load its own files and fonts declared by the page.
+    #[cfg(feature = "server")]
+    Compare(judge::compare::Args),
     /// Run the checked entry on BEAM. Pure workers read JSON lines from stdin.
     Run {
         #[arg(default_value = ".")]
@@ -1035,6 +1038,8 @@ fn execute(
         Judge(args) => &args.path,
         #[cfg(feature = "server")]
         Walk(args) => &args.path,
+        #[cfg(feature = "server")]
+        Compare(args) => &args.project,
         Discover { path, .. }
         | Describe { path, .. }
         | Run { path, .. }
@@ -1390,6 +1395,12 @@ fn execute(
         #[cfg(feature = "server")]
         Walk(args) => {
             if !judge::walk::run(root, &judge::walk::sited(app), args)? {
+                std::process::exit(1);
+            }
+        }
+        #[cfg(feature = "server")]
+        Compare(args) => {
+            if !judge::compare::run(root, &app, args)? {
                 std::process::exit(1);
             }
         }

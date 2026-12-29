@@ -136,7 +136,7 @@ fn residents(dir: &Path, started: bool) -> Result<(Value, Vec<(&'static str, Str
     Ok((paths, people))
 }
 
-struct Server(Child);
+pub(crate) struct Server(Child);
 impl Drop for Server {
     fn drop(&mut self) {
         let _ = self.0.kill();
@@ -155,11 +155,11 @@ fn bound_address(line: &str) -> Option<String> {
 
 /// Start a version and wait for its address. Nothing if somebody stopped the command meanwhile.
 /// `broken` says what to look at if it ends by itself.
-fn start(mut cmd: Command, broken: &'static str) -> Result<Option<(Server, String)>> {
+pub(crate) fn start(mut cmd: Command, broken: &'static str) -> Result<Option<(Server, String)>> {
     if stopped() {
         return Ok(None);
     }
-    cmd.env("AIV_DEV", "1").stdin(Stdio::null()).stdout(Stdio::piped());
+    cmd.stdin(Stdio::null()).stdout(Stdio::piped());
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
     let mut server = Server(cmd.spawn()?);
@@ -338,7 +338,7 @@ fn serve<V>(
 }
 
 /// A private folder for one run, which ends with Ctrl-C.
-fn prepared() -> Result<tempfile::TempDir> {
+pub(crate) fn prepared() -> Result<tempfile::TempDir> {
     ctrlc::set_handler(|| STOP.store(true, Ordering::Relaxed))
         .map_err(|_| fail("Could not install the development shutdown handler."))?;
     let mut builder = tempfile::Builder::new();
@@ -357,6 +357,7 @@ fn site(root: &Path, app: &project::Checked) -> Result<()> {
     };
     let command = |service: &PathBuf, port: &str, _: Option<&PathBuf>| {
         let mut cmd = runtime::service_command(&["AIV_TRACE"]);
+        cmd.env("AIV_DEV", "1");
         cmd.arg(service)
             .args(["--site", "--port", port])
             .current_dir(service.parent().expect("a linked site"));
@@ -492,6 +493,7 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
                 }
             }
             let mut cmd = runtime::service_command(&["AIV_TRACE"]);
+            cmd.env("AIV_DEV", "1");
             cmd.arg(service)
                 .args(["--postgres", NAMESPACE, "--port", port])
                 .current_dir(&dir)

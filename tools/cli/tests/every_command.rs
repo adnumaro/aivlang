@@ -92,6 +92,8 @@ const CONSOLE: &[Step] = &[
     // The program has no page.
     ("judge", &[], "", "Y010"),
     ("walk", &[], "", "Y010"),
+    // A folder without a design. No browser starts for it.
+    ("compare", &["src"], "", "Y023"),
     ("dev", &[], "", "P425"),
     ("evidence", &["."], "", "ok"),
     // No project here has contracts, so one lists a new form and the other finds none.

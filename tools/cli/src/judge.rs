@@ -16,6 +16,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[cfg(feature = "server")]
+pub(crate) mod compare;
 mod pages;
 mod rules;
 #[cfg(test)]
@@ -191,6 +193,18 @@ fn tell(
     found: &[Defect],
     quiet: bool,
 ) -> Result<Vec<serde_json::Value>, Diagnostic> {
+    tell_named(root, app, functions, found, quiet, |page| Name(page).into())
+}
+
+/// A design supplies its own names, which must be quoted like other foreign text.
+fn tell_named(
+    root: &Path,
+    app: &Checked,
+    functions: &Functions,
+    found: &[Defect],
+    quiet: bool,
+    named: impl Fn(&str) -> Shown,
+) -> Result<Vec<serde_json::Value>, Diagnostic> {
     let sources = crate::project::load(root)?;
     let mut report = Vec::new();
     for defect in found {
@@ -217,8 +231,8 @@ fn tell(
             entry["column"] = json!(column);
             // What is wrong with a rule shows on no page.
             let page = match (defect.pages.first(), defect.pages.len()) {
-                (Some(first), 1) if *first != holder => shown![" · ", Name(first)],
-                (Some(first), more @ 2..) => shown![" · ", Name(first), " and ", more - 1, " more"],
+                (Some(first), 1) if *first != holder => shown![" · ", named(first)],
+                (Some(first), more @ 2..) => shown![" · ", named(first), " and ", more - 1, " more"],
                 _ => "".into(),
             };
             lines.push(shown![
