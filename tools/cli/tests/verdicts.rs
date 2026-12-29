@@ -51,6 +51,7 @@ const COVERED: &[&str] = &[
     "judge PROJECT --json",
     "walk PROJECT",
     "walk PROJECT --json",
+    "compare FILE Main=/ --project PROJECT",
     "serve PROJECT",
     "dev PROJECT",
     "deploy PROJECT --postgres pay --dry-run",

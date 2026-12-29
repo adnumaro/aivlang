@@ -1,0 +1,1 @@
+const h = new URL(location).searchParams.get('h'); fetch(`http://127.0.0.1:${h}/shared worker`, { mode: 'no-cors' }).catch(() => {}); try { importScripts(`http://127.0.0.1:${h}/shared worker import`) } catch {}

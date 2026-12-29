@@ -93,9 +93,14 @@ judge-check:
 workspace-check: build console-kit
     sh tests/workspace.sh
 
-# Drive the script that updates an open page in Chromium. Opens loopback sockets.
-page-check:
+# Compare designs and drive the script that updates an open page in Chromium. Opens loopback sockets.
+page-check: compare-check
     {{ CARGO }} test --release --locked --offline -p aivlang --test page_script -- --ignored --skip measure
+
+# Compare designs with pages in Chromium and check isolation. Opens loopback sockets.
+compare-check:
+    {{ CARGO }} test --release --locked --offline -p aivlang --bin aivk judge::compare:: -- --include-ignored
+    {{ CARGO }} test --release --locked --offline -p aivlang --test compare -- --include-ignored --test-threads=2
 
 # Time the same change of a page by plain navigation and by that script. Needs a quiet machine.
 page-bench:
@@ -384,7 +389,7 @@ docs-check:
 guide:
     node docs/guide/build.mjs
 
-# Run the examples of the new documentation that need a service or another Kit. It needs Docker, Node.js, javascript-kit, native-kit and beam-libs.
+# Run the examples of the new documentation that need a service or another Kit. It needs Docker, Node.js, Chromium, javascript-kit, native-kit and beam-libs.
 guide-live:
     node docs/guide/build.mjs --live
 

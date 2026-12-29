@@ -359,6 +359,6 @@ A task of 31 hours has an empty list on its page. The number 62 stands in the so
 
 For a [publication](access-and-roles.md) the walk asks for the role and the rule, and not whether enough people have agreed. For a page with such a fault write [an equation with sample values](judging-a-page.md#which-pages-it-judges).
 
-In the last guide of this group we write a program that answers requests in [JSON](json-and-workers.md).
+In the next guide we compare a page with [the design](comparing-with-a-design.md) that somebody has drawn for it.
 
 @checks tools/cli/tests/walk.rs, just judge-check

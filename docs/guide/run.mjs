@@ -10,7 +10,7 @@ const kit = join(home, 'bin/aivk');
 // A walk of the example keeps there what it has told, and a walk of its copy would not tell it again.
 rmSync(join(home, 'examples/shop/build/.told'), {force: true});
 /** A page with `@kit NAME` needs one of these besides, so its examples run only with --live. */
-export const kits = {javascript: join(home, 'bin/javascript/aivk'), native: join(home, 'bin/native/aivk'), packages: kit};
+export const kits = {javascript: join(home, 'bin/javascript/aivk'), native: join(home, 'bin/native/aivk'), packages: kit, chromium: kit};
 const kinds = ['aiv', 'output', 'built', 'values', 'types', 'sh', 'toml', 'forms', 'input', 'run', 'live', 'site', 'json', 'text', 'css'];
 /** Commands that run in order in the folder of the page. */
 export const commanded = kind => ['run', 'live', 'site'].includes(kind);
@@ -94,6 +94,7 @@ export const aivk = (args, input) => start(kit, args, input);
 function start(program, args, input = '', cwd, PATH = process.env.PATH) {
   return new Promise((resolve, reject) => {
     const env = {PATH, HOME: process.env.HOME, LANG: 'en_US.UTF-8', ERL_FLAGS: '+S 2:2', AIV: home};
+    if (process.env.AIV_CHROMIUM) env.AIV_CHROMIUM = process.env.AIV_CHROMIUM;
     const child = spawn(program, args, {env, cwd, timeout: 45000});
     let out = '', err = '';
     child.stdout.on('data', data => out += data);

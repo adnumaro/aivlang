@@ -2,7 +2,7 @@
 
 **0.3.1-dev.1 · 29 December 2026**
 
-**Unreleased work** · A form can use the complete fields in [`aiv/ui`](../guide/modules/aiv-ui.md) or place the parts of each field separately. The walk distinguishes the choices of nested groups and reports which value a box submits when it reveals a field.
+**Unreleased work** · A form can use the complete fields in [`aiv/ui`](../guide/modules/aiv-ui.md) or place the parts of each field separately. The walk distinguishes the choices of nested groups and reports which value a box submits when it reveals a field. [`aivk compare`](../guide/pages/comparing-with-a-design.md) compares a design with a page in Chromium.
 
 **New in this build** · Arithmetic and list rewrites preserve the order of evaluation. Changes to records use the version of the reader. A form keeps an uncertain submission and checks the rules under which it was offered. The queue checks a withdrawal before sending and reads open work in batches. The development server verifies the restored service after a failed reload.
 

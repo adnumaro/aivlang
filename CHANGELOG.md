@@ -8,6 +8,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - In a form, `aivk build` rewrites a standalone control to the complete field when no other part refers to it. Review the reported changes. A class, ID, language or data attribute in the control settings now goes on the control itself. Update styles that targeted its wrapper. Classes that begin with `aiv-` belong to the Kit.
 - Radio buttons and groups of checkboxes take `html.choice`, which can hold text and images. A select still takes `html.option`. The judge checks where labels and hints appear. The walk compares the values of choices as well as what their labels show.
 - Each choice belongs to the nearest group. A group can contain another group or a separate checkbox without taking its labels or values. The [walk](docs/guide/pages/walking-through-a-site.md) names the choice when it reports that a submitted value reveals a field. It tries one box at a time.
+- [`aivk compare`](docs/guide/pages/comparing-with-a-design.md) draws a design and an Aiv page in the same local Chromium browser. It reports differences in appearance and behavior and points to the source of the affected parts. It accepts HTML, design artifacts and pictures. A service needs a sample page. Install Chromium or Google Chrome to use the command. The new codes are `Y021` to `Y024`.
 
 ## 0.3.1-dev.1
 

@@ -71,7 +71,7 @@ impl Judged {
         let (_, file) = all.nth(at)?;
         fs::read_to_string(self.dir.path().join(format!("{file}.{kind}"))).ok()
     }
-    #[cfg(test)]
+    #[cfg(any(test, feature = "server"))]
     pub fn text(&self, at: usize) -> String {
         self.file(at, "html").expect("a judged page")
     }
