@@ -2,9 +2,9 @@ import { siteHeader, siteIcon, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0',
-  status: 'Stable release',
-  notesDigest: '74a71f9ce6fd66b6e9f93e68deb61998c0a217daddf94382ac1817b6d29a09bd'
+  version: '0.3.1-dev.1',
+  status: 'Development build',
+  notesDigest: '72a073a73d2a7be5e3fb01b99d5497e1e7da2aa97d16de385698326ffc9c6b9a'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -181,8 +181,8 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>Security by default and pages written in Aiv</h3>
-        <p>This is the first stable version since 0.2.0. A service keeps its records encrypted, and with its people in the database, what is about a person is encrypted with a key of their own. An operator can erase somebody by destroying that key. The contracts say who may read each field, and <code>aivk walk</code> looks for people who learn one in another way. Pages and forms are written in Aiv and hold no script of the program. <code>aivk check</code> judges what a person who hears a page gets from it. AI agents wrote it.</p>
+        <h3>Calculations, record versions and forms</h3>
+        <p>Division and list rewrites preserve the order of the work a program asks for. Editors and owners get distinct version numbers on records that an operator can transfer. A form keeps an uncertain submission if the connection drops. Reopen versioned forms after upgrading.</p>
       </div>
       <div>
         <h3>Limits</h3>
