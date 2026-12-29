@@ -255,11 +255,13 @@ As soon as one field is public, a view gets every other one as a `Result`, also 
 
 ## What a page costs
 
-Each `get` and each `list` is a question of its own to the database. A list brings the values of its records, so a page with a list needs one question and not one for each row. On one computer, a page with one record took 0.4 ms, and one with a list of 20 records and another question for each of them 7 ms. A page may ask 32 questions. After that the person sees the page in `failed`, and the operator a line with the name of the page and this limit.
+Each `get` and each `list` is a question to the service. One list brings all its records in one question. On one computer, a page with one record took 0.4 ms, and one with a list of 20 records and another question for each of them 7 ms.
+
+A view may ask the service 32 questions. A check of who signed in or who may publish a draft counts too, unless the host already has the answer. One list of 20 drafts and a separate check for each publish button can take 21 questions. After the limit the person sees the page in `failed`, and the operator a line with the name of the page and this limit.
 
 Two questions of one page can see two moments. If somebody changes a task between them, the page can show the old list beside the new task.
 
-Pages and JSON routes live side by side: a page has no address that begins with the word of the service, which is `tasks` here. In a service with [documents](lists-and-documents.md), a page reads the main record without its documents.
+Pages and JSON routes live side by side. The first word `tasks` belongs to the service here. If the first part of a page address is a field and its value is `tasks`, the link starts with `/~tasks/`. Reading the link gives the page the original value. In a service with [documents](lists-and-documents.md), a page reads the main record without its documents.
 
 A page can also [change records](forms-and-acts.md), with a form or a button.
 

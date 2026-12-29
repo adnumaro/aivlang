@@ -1344,9 +1344,24 @@ fn the_report_of_a_pass_compares_no_finished_deliveries() {
     assert!(scan.split_once("\nstatus(").unwrap().0.contains("(receipt_pairs(S))"));
 }
 
+/// The queue must share the migration and record lock classes with the ledger.
+/// The pass itself uses a different class.
+#[test]
+fn delivery_and_the_ledger_share_lock_classes() {
+    let compact = |source: &str| source.split_whitespace().collect::<String>();
+    let queue = compact(include_str!("../../../packages/server/delivery.hrl"));
+    let ledger = compact(include_str!("../../../packages/server/postgres.hrl"));
+    let pass = compact(include_str!("../../../runtime/beam/dispatch.escript"));
+    assert!(queue.contains("pg_advisory_xact_lock_shared(1095325200,pg_catalog.hashtext($1))"));
+    assert!(ledger.contains("pg_advisory_xact_lock(1095325200,pg_catalog.hashtext($1))"));
+    assert!(queue.contains("pg_advisory_xact_lock(1095325202,$2)"));
+    assert!(ledger.contains("pg_advisory_xact_lock(1095325202,key_lock)"));
+    assert!(pass.contains("pg_try_advisory_xact_lock(1095325204,hashtext($1))"));
+}
+
 /// Every number of the queue's code, and the row of the book that says what is
 /// beyond it. `None` is a number that bounds nothing.
-const NUMBERS: [(u64, Option<&str>); 24] = [
+const NUMBERS: [(u64, Option<&str>); 27] = [
     (32, Some("32 places in a review")),
     (131, None), // The first byte of an external term.
     (200, None), // Milliseconds between two tries to get a lock.
@@ -1371,10 +1386,13 @@ const NUMBERS: [(u64, Option<&str>); 24] = [
     (2_097_152, Some("50 million steps")),
     (4_000_000, Some("50 million steps")),
     (50_000_000, Some("50 million steps")),
+    (1_095_325_200, None), // Namespace lock class.
+    (1_095_325_202, None), // Record lock class.
+    (1_095_325_204, None), // Dispatch pass lock class.
 ];
 
 /// The numbers from 100 on, and the places of a list. A name such as sha256 is
-/// not one, and neither is the class of an advisory lock.
+/// not one.
 fn numbers(source: &str) -> BTreeSet<u64> {
     let code = source
         .lines()
@@ -1384,7 +1402,7 @@ fn numbers(source: &str) -> BTreeSet<u64> {
         let word = |c: char| c.is_alphanumeric() || c == '_';
         for part in line.split(|c| !word(c)) {
             if let Ok(number) = part.parse::<u64>() {
-                if number >= 100 && number != 1_095_325_204 {
+                if number >= 100 {
                     found.insert(number);
                 }
             }

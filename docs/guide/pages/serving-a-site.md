@@ -82,6 +82,8 @@ What stands after the `?` is answered as it is, also with an unknown name, a val
 
 If the new version does not compile, the terminal has the message and the version from before keeps running.
 
+If it compiles but cannot start, the Kit tries to start the previous version again at the same address. For a service it checks the previous rules against the temporary database and restores them if needed. If recovery fails, the command stops and tells you.
+
 For this, `aivk dev` puts [the script of the Kit](#what-comes-with-each-page) into every page. This and [the pages that come ahead](#pages-that-come-ahead) are the only differences from a site on a server.
 
 ## What a browser may keep

@@ -347,7 +347,9 @@ pub(crate) fn check(
             visible.get(field) == Some(ty)
         })?;
         let path = format!("{base}/{{key}}/{name}");
-        let mut post = openapi::query(app, &own.body, &own.answer, own.rejected.as_ref(), openapi::key(config.owned));
+        let mut post = openapi::query(
+            app, &own.body, &own.answer, own.rejected.as_ref(), openapi::key(config.owned), openapi::revision(),
+        );
         post["x-aiv-operation"] = json!(operation);
         spec["paths"][&path] = json!({"post":post});
         routes.insert(name, json!({"operation":operation,"read":own.selected}));

@@ -188,6 +188,18 @@ observe cases="bench/observer/public.jsonl" program_sha="" case_sha="":
 core-test:
     INSTA_UPDATE=no {{ CARGO }} test --workspace --locked --exclude aivlang
 
+# The local and pull request checks for one round. The full release suite remains separate.
+round-check:
+    sh tools/round-check.sh
+
+# Test the staged work and commit it with a message from a file outside the repository.
+round-commit message_file:
+    sh tools/round-check.sh --commit {{quote(message_file)}}
+
+# Count merged PRs on the integration branch since its most recent release tag.
+rounds ref="origin/main":
+    sh tools/rounds.sh {{quote(ref)}}
+
 # Substitute a stock Gleam predicate while preserving the other package entries.
 vote-host: build
     cd bench/vote_host && sh run.sh
@@ -376,9 +388,10 @@ guide-live:
 guide-check:
     node docs/guide/build.mjs --check
 
-# Search what a push of this branch and its new tags would send. The remote already has UPSTREAM.
-push-check upstream:
+# Search the proposed push and, when supplied, a file with the PR or release text.
+push-check upstream text_file="":
     sh tools/pre-push.sh --against {{quote(upstream)}}
+    @if [ -n {{quote(text_file)}} ]; then bin/aivk check-private -- {{quote(text_file)}}; fi
 
 # Run the same search before every push from this repository and its worktrees. Repeat after an update.
 push-hook:

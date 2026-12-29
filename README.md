@@ -120,6 +120,9 @@ The guides on [storage, keys and audit](docs/guide/pages/storage-keys-and-audit.
 
 `just --list` shows every task. These are the usual ones.
 
+- `just round-check` runs the unit and integration checks for a pull request. It needs Git, Rust, Node.js, Erlang/OTP 29 and loopback sockets. GitHub runs the same checks for proposed changes to `main`.
+- `just round-commit MESSAGE_FILE` checks the staged work on a branch and commits it if the inputs stayed unchanged. Keep the message file outside the checkout. Follow [the publication checks](AGENTS.md#finishing-a-round) before pushing and opening a PR.
+- `just rounds` uses the GitHub CLI and the local history of `origin/main`. Fetch the branch and tags first. Five merged PRs since the latest release tag call for a development release. The count alone never publishes anything.
 - `just acceptance` runs focused checks with local OTP and cached crates.
 - `just offline` runs the compiler and Kit suites that need no sockets.
 - `just test` checks the book and runs the workspace tests. Set `AIV_TEST_DATABASE_URL` to a disposable database, or let Docker start a temporary PostgreSQL 19. The tests with two databases come last, and they always need Docker.

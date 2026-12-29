@@ -46,7 +46,7 @@ Examples come in two kinds. A complete program has its output under it. In a blo
 
 ### Int
 
-Integers, positive or negative. They have no maximum size.
+Integers, positive or negative. They have no maximum size on Erlang. The values `0` and `-0` are the same integer, also in a list.
 
 An underscore can separate digits. The prefixes `0x`, `0o` and `0b` write a number in base 16, 8 and 2.
 
@@ -365,7 +365,7 @@ Dividing by zero does not fail. It gives zero, and so does the remainder. Check 
 
 ### Arithmetic with Float
 
-These operators end in a point. Dividing by zero gives zero here too. `0.0` and `-0.0` are two values, also in a pattern.
+These operators end in a point. Dividing by zero gives zero here too. `0.0` and `-0.0` are two values, also in a pattern. A zero divisor written as a literal gives `0.0`. A divisor that gets its value from a parameter keeps the sign of its zero. Both operands have to fit in a `Float` before the division.
 
 ```values
 0.0 != -0.0

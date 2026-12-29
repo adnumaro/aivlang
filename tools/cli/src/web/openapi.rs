@@ -61,8 +61,17 @@ fn version(min: u64) -> Value {
     json!({"type":"integer","minimum":min,"maximum":i64::MAX - 1})
 }
 
-fn revision() -> Value {
+pub(super) fn revision() -> Value {
     json!({"type":"integer","minimum":1,"maximum":i64::MAX})
+}
+
+// People in the database have a version for the fields they see. The HTTP host
+// accepts exactly representable JavaScript integers. Zero starts an operator's record.
+fn view_version(min: u64) -> Value {
+    json!({
+        "type":"integer","minimum":min,"maximum":(1_u64 << 53) - 1,
+        "description":"Return the exact version for this record and role. A write can leave it unchanged."
+    })
 }
 
 fn snapshot(key: &Value, value: Value) -> Value {
@@ -544,14 +553,15 @@ pub(super) fn query(
     answer: &Ty,
     rejected: Option<&Ty>,
     key: Value,
+    version: Value,
 ) -> Value {
     let mut op = operation(
         Some(&key),
         Some(schema(app, body)),
-        snapshot(&key, schema(app, answer)),
+        object(json!({"key":key,"version":version,"value":schema(app, answer)})),
     );
     if let Some(reason) = rejected {
-        let error = object(json!({"key":key,"version":revision(),
+        let error = object(json!({"key":key,"version":version,
             "error":schema(app,reason)}));
         op["responses"]["422"] = json!({"description":"Domain rejection","content":{"application/json":{"schema":error}}});
     }
@@ -682,7 +692,7 @@ pub(crate) fn kinds(app: &Checked, kinds: &[crate::kinds::Kind]) -> Value {
             object(body)
         };
         if web.list {
-            let mut list = collection(&own, web.owned.filter(|_| !others), true, &revision());
+            let mut list = collection(&own, web.owned.filter(|_| !others), true, &view_version(1));
             if let Some((_, above)) = &kind.within {
                 list["parameters"].as_array_mut().unwrap().push(json!({
                     "in":"query","name":"within","allowReserved":true,"schema":key(None),"x-aiv-key-of":above,
@@ -712,25 +722,28 @@ pub(crate) fn kinds(app: &Checked, kinds: &[crate::kinds::Kind]) -> Value {
             }
             paths[&web.base]["post"] = post;
         }
-        let mut get = operation(Some(&own), None, snapshot(&own, json!({"anyOf":views})));
+        let read = object(json!({"key":own,"version":view_version(1),"value":{"anyOf":views}}));
+        let mut get = operation(Some(&own), None, read);
         if kind.open() {
             opened(&mut get, OPEN);
         }
         paths[&one]["get"] = get;
         let changed = |body: Value| {
-            let mut updated = revision();
-            updated["minimum"] = json!(if kind.grows() { 2 } else { 1 });
-            let mut change = operation(Some(&own), Some(body), receipt(&own, updated));
+            let mut change = operation(Some(&own), Some(body), receipt(&own, view_version(1)));
             change["x-aiv-write"] = json!(kind.write);
             change["x-aiv-request-scope"] = json!("per_person_and_record");
             change
         };
-        if !kind.operated() {
-            let least = u64::from(kind.grows());
-            paths[&one]["put"] = changed(object(json!({"id":id(),"version":version(least),"value":whole})));
+        if !kind.operated() || !kind.grows() {
+            let start = if kind.operated() {
+                json!({"type":"integer","const":0})
+            } else {
+                view_version(u64::from(kind.grows()))
+            };
+            paths[&one]["put"] = changed(object(json!({"id":id(),"version":start,"value":whole})));
         }
         for (name, ask) in kind.operations.iter().filter(|(name, _)| *name != "create") {
-            let mut post = changed(asks(ask, json!({"id":id(),"version":version(1)})));
+            let mut post = changed(asks(ask, json!({"id":id(),"version":view_version(1)})));
             post["x-aiv-operation"] = json!(ask.function);
             paths[format!("{one}/{name}")]["post"] = post;
         }
@@ -739,7 +752,7 @@ pub(crate) fn kinds(app: &Checked, kinds: &[crate::kinds::Kind]) -> Value {
         }
         for (name, function) in &web.post {
             if let Ok(ask) = super::asked(app, name, function, web.reads.get(name), &|_, _| true) {
-                let mut post = query(app, &ask.body, &ask.answer, ask.rejected.as_ref(), own.clone());
+                let mut post = query(app, &ask.body, &ask.answer, ask.rejected.as_ref(), own.clone(), view_version(1));
                 post["x-aiv-operation"] = json!(function);
                 paths[format!("{one}/{name}")]["post"] = post;
             }
@@ -815,7 +828,10 @@ pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
     let mut write = object(json!({"id":id(),"version":version(min),"value":full}));
     let mut read = snapshot(&key, json!({"anyOf":views}));
     let mut updated = revision();
-    updated["minimum"] = json!(min + 1);
+    // With reader counts the first edit can leave the value and the version at 1.
+    if access.related.is_some() {
+        updated["minimum"] = json!(min + 1);
+    }
     if documents {
         write["properties"]["version"] = json!({"type":"integer","const":0});
         updated = json!({"type":"integer","const":1});

@@ -137,7 +137,13 @@ fn owned_openapi_has_host_assigned_keys_and_exact_creation_receipts() {
     assert_eq!(create["required"], json!(["id", "value"]));
     assert_eq!(create["properties"]["value"], update["properties"]["value"]);
     assert_eq!(update["properties"]["version"]["minimum"], 1);
-    assert_eq!(response(put)["properties"]["version"]["minimum"], 2);
+    // Saving the first value again is a successful write at reader version 1.
+    // Every route that carries this number must describe that same range.
+    let version = &update["properties"]["version"];
+    assert_eq!(version["maximum"], (1_u64 << 53) - 1);
+    for op in [&record["get"], put, query] {
+        assert_eq!(response(op)["properties"]["version"], *version);
+    }
     let receipt = response(post);
     assert_eq!(receipt["additionalProperties"], false);
     assert_eq!(

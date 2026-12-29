@@ -30,9 +30,7 @@ delivery(State,Selection,Pool,S,Workers,Limit,Open) ->
     <<"aiv_events_",Ns/binary>> = S,
     persistent_term:put(delivery_answers,veil(Ns,Dispatch)),
     persistent_term:put(delivery_mark,mark(Ns,Dispatch)),
-    Sources = maps:from_list([{Ticket,{Source,Revision,binary_to_term(Steps)}}
-                              || [Ticket,Source,Revision,Steps] <- Open]),
-    delivery_rounds(State,Selection,Pool,S,Workers,Limit,Sources,#{},
+    delivery_rounds(State,Selection,Pool,S,Workers,Limit,Open,#{},
                     #{claims=>0,worker_failures=>0,followed=>0}).
 
 delivery_rounds(State,Selection,Pool,S,Workers,Limit,Sources,Before,Report) ->
@@ -64,52 +62,41 @@ delivery_stage(State,{_,_,Key,Epoch} = Selection,Pool,S,Next) ->
     walk(Pool,fun(Queue) ->
         lock(Queue,S),
         fence(Queue,S,Epoch),
-        pg_query(Queue, <<
+        Insert = fun(Part) -> pg_query(Queue, <<
             "INSERT INTO ",S/binary,".jobs(ticket,commit,root,source,revision,state) "
             "SELECT n.ticket,n.commit,p.root,n.source,n.revision,"
             "CASE WHEN p.root IN (SELECT root FROM ",S/binary,".closed) THEN 'cancelled' ELSE 'pending' END "
             "FROM unnest($1::bytea[],$2::bytea[],$3::bytea[],$4::bytea[],$5::bigint[]) "
             "n(ticket,commit,parent,source,revision) "
             "JOIN ",S/binary,".jobs p ON p.ticket=n.parent ON CONFLICT DO NOTHING"
-        >>,[[element(I,Each) || Each <- Read] || I <- [1,3,4,5,6]])
+        >>,[[element(I,Each) || Each <- Part] || I <- [1,3,4,5,6]]) end,
+        lists:foreach(Insert,parts(4096,Read))
     end),
     #{Ticket => Follow || {Ticket,Follow,_,_,_,_} <- Read}.
 
 delivery_round(State,Pool,S,Workers,Limit,Sources,Before) ->
-    {Sent,Report} = delivery_send(State,Pool,S,Sources,Workers,Limit,maps:keys(Sources),{[],Before}),
+    %% Page in ticket order, with one budget across the pages. A ticket in the
+    %% last page can be the only pending job in a large unresolved queue.
+    Pages = parts(4096,lists:sort(maps:keys(Sources))),
+    End = maps:get(claims,Before)+Limit,
+    {Sent,Report} = lists:foldl(fun(Tickets,{_,#{claims := Claims}} = Done) ->
+        delivery_send(State,Pool,S,Sources,Workers,End-Claims,Tickets,Done)
+    end,{[],Before},Pages),
     %% A sender that died after its mark leaves an expired lease. Nobody can
     %% tell whether the request arrived.
     pg_query(Pool, <<"UPDATE ",S/binary,".jobs SET state='unknown',expires=NULL "
                      "WHERE state='sending' AND expires<=clock_timestamp()">>,[]),
-    {_, Deadline} = delivery_policy(),
+    Recalled = lists:foldl(fun(Tickets,Next) ->
+        delivery_recover(State,Pool,S,Sources,Tickets,{<<>>,<<>>},Next)
+    end,[],Pages),
+    {Dead,Unknown} = delivery_turn(Pool,S,Pages,Limit),
     %% The claim that finds an expired third attempt only marks it dead. Its
     %% program still has to learn that nothing was sent.
-    #{rows := Dead} = pg_query(Pool, <<
-        "SELECT ticket FROM ",S/binary,".jobs WHERE state='dead' AND ticket=ANY($1) ORDER BY ticket"
-    >>,[maps:keys(Sources)]),
-    lists:foreach(fun([Ticket]) ->
-        delivery_kept(fun() -> delivery_unsent(State,Ticket,maps:get(Ticket,Sources),{unsent,unreachable}) end)
-    end,Dead),
-    #{rows := Kept} = pg_query(Pool, <<
-        "SELECT a.ticket,j.owner,a.result,a.outcome FROM ",S/binary,".answers a LEFT JOIN ",S/binary,".jobs j USING(ticket) "
-        "WHERE a.outcome IS NOT NULL AND NOT a.closed AND a.ticket=ANY($1) ORDER BY a.ticket,a.result"
-    >>,[maps:keys(Sources)]),
-    Recalled = [{Ticket,delivery_round_step(fun() ->
-        delivery_recall(State,Pool,S,maps:get(Ticket,Sources),Ticket,Owner,Result,Sealed)
-    end)} || [Ticket,Owner,Result,Sealed] <- Kept],
-    %% An outage can leave thousands of them. Each pass takes as many as it may
-    %% send, first those that have waited longest since they were sent or asked
-    %% about. So one that the provider never settles does not hold up the others,
-    %% and a second pass takes the next ones.
-    #{rows := Unknown} = pg_query(Pool, <<
-        "WITH turn AS (SELECT j.ticket,o.started FROM ",S/binary,".jobs j JOIN ",S/binary,".ownership o USING(ticket,attempt,owner) "
-        "WHERE j.state='unknown' AND j.ticket=ANY($1) ORDER BY coalesce(j.asked,o.started),j.ticket LIMIT $3 "
-        "FOR UPDATE OF j SKIP LOCKED) "
-        "UPDATE ",S/binary,".jobs j SET asked=clock_timestamp() FROM turn t WHERE j.ticket=t.ticket "
-        "RETURNING j.ticket,j.owner,t.started+$2::bigint*interval '1 second'<=clock_timestamp()"
-    >>,[maps:keys(Sources),Deadline,Limit]),
-    Found = delivery_each(Workers,Unknown,fun([Ticket,Owner,Late]) ->
-        Source = maps:get(Ticket,Sources),
+    delivery_dead(State,Pool,S,Sources,Dead),
+    %% Send each worker its own locator. Capturing Sources in its closure
+    %% would copy the whole backlog once for every lookup.
+    Lookups = [[Ticket,Owner,Late,maps:get(Ticket,Sources)] || [Ticket,Owner,Late] <- Unknown],
+    Found = delivery_each(Workers,Lookups,fun([Ticket,Owner,Late,Source]) ->
         case delivery_kept(fun() -> delivery_resolve(State,Pool,S,Source,Ticket,Owner,Late) end) of
             %% The deadline also ends a delivery whose conclusion nobody can compute.
             kept when Late -> delivery_finish(Pool,S,Source,Ticket,Owner,<<"escalated">>,[]), none;
@@ -118,6 +105,69 @@ delivery_round(State,Pool,S,Workers,Limit,Sources,Before) ->
         end
     end),
     {[Each || {_,Next} = Each <- Sent ++ Recalled ++ Found, Next =/= none],Report}.
+
+%% Several answers may belong to one ticket. The pair is unique, and advancing
+%% by it still works when a conclusion consumes a row. Even 32 sealed
+%% outcomes of 1.25 MiB each fit in the client's 48 MiB result.
+delivery_recover(State,Pool,S,Sources,Tickets,{After,Last},Next) ->
+    #{rows := Rows} = pg_query(Pool, <<
+        "SELECT a.ticket,j.owner,a.result,a.outcome FROM ",S/binary,".answers a LEFT JOIN ",S/binary,".jobs j USING(ticket) "
+        "WHERE a.outcome IS NOT NULL AND NOT a.closed AND a.ticket=ANY($1) AND (a.ticket,a.result)>($2,$3) "
+        "ORDER BY a.ticket,a.result LIMIT 32"
+    >>,[Tickets,After,Last]),
+    More = lists:foldl(fun([Ticket,Owner,Result,Sealed],All) ->
+        case delivery_round_step(fun() ->
+            delivery_recall(State,Pool,S,maps:get(Ticket,Sources),Ticket,Owner,Result,Sealed)
+        end) of
+            none -> All;
+            Follow -> [{Ticket,Follow}|All]
+        end
+    end,Next,Rows),
+    case length(Rows) of
+        32 ->
+            [At,_,Result,_] = lists:last(Rows),
+            delivery_recover(State,Pool,S,Sources,Tickets,{At,Result},More);
+        _ -> More
+    end.
+
+%% Only expose a dead ticket for review after trying its Unsent conclusion.
+%% A crash before this update leaves it at the front of the next pass.
+delivery_dead(_,_,_,_,[]) -> ok;
+delivery_dead(State,Pool,S,Sources,Dead) ->
+    Tickets = [Ticket || [Ticket] <- Dead],
+    lists:foreach(fun(Ticket) ->
+        delivery_kept(fun() -> delivery_unsent(State,Ticket,maps:get(Ticket,Sources),{unsent,unreachable}) end)
+    end,Tickets),
+    pg_query(Pool, <<
+        "UPDATE ",S/binary,".jobs SET asked=clock_timestamp() WHERE state='dead' AND ticket=ANY($1)"
+    >>,[Tickets]).
+
+%% The oldest unknown jobs across the whole scan get one turn, irrespective
+%% of ticket order. Give dead jobs a separate turn too, so checking an old
+%% outage for missing Unsent conclusions cannot monopolize every pass.
+delivery_turn(_,_,[],_) -> {[],[]};
+delivery_turn(Pool,S,Pages,Capacity) ->
+    %% A round of follow-ups can include answers saved by many earlier passes.
+    Limit = min(Capacity,4096),
+    tx(Pool,fun(Queue) ->
+        pg_query(Queue,<<"CREATE TEMP TABLE aiv_turn(ticket bytea PRIMARY KEY) ON COMMIT DROP">>,[]),
+        lists:foreach(fun(Tickets) ->
+            pg_query(Queue,<<"INSERT INTO pg_temp.aiv_turn SELECT unnest($1::bytea[])">>,[Tickets])
+        end,Pages),
+        {_,Deadline} = delivery_policy(),
+        #{rows := Dead} = pg_query(Queue, <<
+            "SELECT j.ticket FROM ",S/binary,".jobs j JOIN pg_temp.aiv_turn USING(ticket) "
+            "WHERE j.state='dead' ORDER BY j.asked NULLS FIRST,j.ticket LIMIT $1 FOR UPDATE OF j SKIP LOCKED"
+        >>,[Limit]),
+        #{rows := Unknown} = pg_query(Queue, <<
+            "WITH turn AS (SELECT j.ticket,o.started FROM ",S/binary,".jobs j JOIN pg_temp.aiv_turn USING(ticket) "
+            "JOIN ",S/binary,".ownership o USING(ticket,attempt,owner) "
+            "WHERE j.state='unknown' ORDER BY coalesce(j.asked,o.started),j.ticket LIMIT $2 FOR UPDATE OF j SKIP LOCKED) "
+            "UPDATE ",S/binary,".jobs j SET asked=clock_timestamp() FROM turn t WHERE j.ticket=t.ticket "
+            "RETURNING j.ticket,j.owner,t.started+$1::bigint*interval '1 second'<=clock_timestamp()"
+        >>,[Deadline,Limit]),
+        {Dead,Unknown}
+    end).
 
 %% A few at a time, each in a process of its own. Each one may have an answer in
 %% hand, so all of a group end before the pass gives up.
@@ -189,14 +239,28 @@ delivery_named(Key,Fun) ->
 %% Nothing more is sent. The Kit prints what came and for which record.
 delivery_unstored(Lost) -> throw({refused,#{unstored=>length(Lost),deliveries=>Lost}}).
 
-%% Runs beside the temporary selection. Only this pass can find the frames.
-delivery_open(Queue,S) ->
-    #{rows := Rows} = pg_query(Queue, <<
+%% The cursor keeps one snapshot beside this pass's temporary selection.
+%% Only the locators and sequence counts survive the scan, including those
+%% of former deliveries whose answers are still waiting for a review.
+delivery_open(Queue,S,Late) ->
+    pg_query(Queue, <<
+        "DECLARE aiv_open NO SCROLL CURSOR FOR "
         "SELECT a.ticket,a.source,a.revision,a.steps FROM pg_temp.aiv_selection a "
         "JOIN ",S/binary,".jobs j USING(ticket) WHERE j.state NOT IN ('sent','refused','cancelled') "
         "OR j.ticket IN (SELECT ticket FROM ",(waiting(S))/binary," w)"
     >>,[]),
-    Rows.
+    delivery_open_pages(Queue,delivery_sources(Late,#{})).
+
+delivery_open_pages(Queue,Before) ->
+    case pg_forward(Queue,<<"aiv_open">>,1024) of
+        [] -> pg_query(Queue,<<"CLOSE aiv_open">>,[]), Before;
+        Rows -> delivery_open_pages(Queue,delivery_sources(Rows,Before))
+    end.
+
+delivery_sources(Rows,Before) ->
+    lists:foldl(fun([Ticket,Source,Revision,Steps],All) ->
+        All#{Ticket=>{Source,Revision,binary_to_term(Steps)}}
+    end,Before,Rows).
 
 %% Each pass tries a ticket once. A peer that is down cannot use up the three
 %% attempts in a single run.
@@ -276,10 +340,7 @@ delivery_one(State,Pool,S,Source,Ticket,Owner,Request) ->
     {Key,Value} = delivery_load(State,Source),
     Route = maps:get(?AIV_FIELD,Value),
     {Lease,_} = delivery_policy(),
-    %% Check again under the last permission. Connecting can take a while.
-    Mark = fun() ->
-        delivery_current(State,Source) andalso delivery_mark(Pool,S,Ticket,Owner,Lease)
-    end,
+    Mark = fun() -> delivery_mark(State,Source,Pool,S,Ticket,Owner,Lease) end,
     {Outcome,Heard} = case delivery_current(State,Source) of
         true -> delivery_call({Route,send},Request,Mark);
         false -> {{unsent,denied},none}
@@ -326,12 +387,30 @@ delivery_one(State,Pool,S,Source,Ticket,Owner,Request) ->
             Next
     end.
 
-delivery_mark(Pool,S,Ticket,Owner,Lease) ->
-    #{num_rows := N} = pg_query(Pool, <<
-        "UPDATE ",S/binary,".jobs j SET state='sending',"
-        "expires=clock_timestamp()+$3::bigint*interval '1 second' WHERE ",(live_grant(S))/binary
-    >>,[Ticket,Owner,Lease]),
-    N =:= 1.
+%% Hold off pg_migrate while the entity lock depends on this storage key.
+%% Take the same entity lock as pg_receipt, on the connection that commits
+%% the mark. The service login reads a fresh revision after the lock is ours.
+%% Losing either connection cannot give the caller permission to send. Only
+%% an acknowledged COMMIT returns true. A mark that survived a lost reply
+%% expires into unknown, and release can only put back an active attempt.
+delivery_mark(State,{<<Lock:32/signed,_/binary>>,_,_} = Source,Pool,S,Ticket,Owner,Lease) ->
+    <<"aiv_events_",Ns/binary>> = S,
+    tx(Pool,fun(Queue) ->
+        pg_query(Queue,<<
+            "WITH stable AS MATERIALIZED ("
+            "SELECT pg_catalog.pg_advisory_xact_lock_shared(1095325200,pg_catalog.hashtext($1))) "
+            "SELECT pg_catalog.pg_advisory_xact_lock(1095325202,$2) FROM stable"
+        >>,[Ns,Lock]),
+        case delivery_current(State,Source) of
+            false -> false;
+            true ->
+                #{num_rows := N} = pg_query(Queue, <<
+                    "UPDATE ",S/binary,".jobs j SET state='sending',"
+                    "expires=clock_timestamp()+$3::bigint*interval '1 second' WHERE ",(live_grant(S))/binary
+                >>,[Ticket,Owner,Lease]),
+                N =:= 1
+        end
+    end).
 
 %% When a newer revision owns the record, this attempt has nothing to settle.
 delivery_unsent(State,Ticket,Source,Outcome) ->
@@ -844,14 +923,17 @@ delivery_shown({_,{reply,{Status,Size,_,Text}},_}) -> #{reply=>#{status=>Status,
 %% A record that is newer than this pass's scan has its place in the queue, and
 %% an answer has one of its own, for a queue that never knew its delivery.
 delivery_review(State,{_,_,_,Epoch},Pool,S,Sources) ->
-    #{rows := Rows} = tx(Pool,fun(Queue) -> fence(Queue,S,Epoch), pg_query(Queue, <<
+    #{rows := Listed} = tx(Pool,fun(Queue) -> fence(Queue,S,Epoch), pg_query(Queue, <<
         "WITH open AS (SELECT ticket,state FROM ",S/binary,".jobs WHERE state IN ",(among(states(listed)))/binary," "
         "UNION ALL SELECT ticket,state FROM ",S/binary,".closed WHERE state='unread') "
-        "SELECT ticket,coalesce(o.state,'escalated'),a.result,a.answer,coalesce(j.source,c.source,a.source),"
+        "SELECT coalesce(o.state='dead' AND j.asked IS NULL,false) AS deferred,"
+        "ticket,coalesce(o.state,'escalated'),a.result,a.answer,coalesce(j.source,c.source,a.source),"
         "coalesce(j.revision,c.revision,a.revision),count(*) OVER () FROM open o FULL JOIN ",(waiting(S))/binary," a USING(ticket) "
         "LEFT JOIN ",S/binary,".jobs j USING(ticket) LEFT JOIN ",S/binary,".closed c USING(ticket) "
-        "ORDER BY a.result IS NULL,coalesce(o.state,'')='dead',ticket,a.result LIMIT 32"
+        "ORDER BY deferred,a.result IS NULL,coalesce(o.state,'')='dead',ticket,a.result LIMIT 32"
     >>,[]) end),
+    %% A dead job awaiting its first check still counts in 'more'.
+    Rows = [Row || [false|Row] <- Listed],
     Named = fun(Ticket,Place) ->
         {Source,Revision,_} = maps:get(Ticket,Sources,Place),
         Read = fun() -> delivery_reading(State,fun(Ledger) -> element(1,delivery_at(Source,Revision,Ledger)) end) end,
@@ -861,8 +943,8 @@ delivery_review(State,{_,_,_,Epoch},Pool,S,Sources) ->
                  (Named(Ticket,{Source,Revision,#{}}))#{state=>Name,ticket=>binary:encode_hex(Ticket,lowercase)})
                || [Ticket,Name,Result,Answer,Source,Revision,_] <- Rows],
       told=>fun() -> told(Pool,S,[[Ticket,Result] || [Ticket,_,Result|_] <- Rows, Result =/= nil]) end},
-    case Rows of
-        [[_,_,_,_,_,_,All]|_] when All > length(Rows) -> Report#{more=>All-length(Rows)};
+    case Listed of
+        [[_,_,_,_,_,_,_,All]|_] when All > length(Rows) -> Report#{more=>All-length(Rows)};
         _ -> Report
     end.
 

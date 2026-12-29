@@ -385,10 +385,12 @@ replace(Conn,Ns,Ledger,Seal,S,Binding,{History,Unread},Selection,Keys) ->
     {Past,Closed,Told,Left}.
 
 %% One statement takes a bounded number of values and bytes.
-parts(_,[]) -> [];
-parts(Most,List) ->
-    {Part,Rest} = lists:split(min(Most,length(List)),List),
-    [Part|parts(Most,Rest)].
+parts(Most,List) -> parts(Most,List,length(List)).
+parts(_,[],_) -> [];
+parts(Most,List,Left) when Left =< Most -> [List];
+parts(Most,List,Left) ->
+    {Part,Rest} = lists:split(Most,List),
+    [Part|parts(Most,Rest,Left-Most)].
 
 columns(Count,Rows) -> [[lists:nth(I,Row) || Row <- Rows] || I <- lists:seq(1,Count)].
 
@@ -548,7 +550,7 @@ check_queue(Pool,S,Service,Sender,Proof,Destination) ->
 -define(DELIVER(Reader,Ns,Seal,Selection,Writer,S,Workers,Limit,Open),
         delivery({postgres,Reader,{pg_schema(Ns),Seal}},Selection,Writer,S,Workers,Limit,Open)).
 -define(STEPS(Ns,Source,Command,Ticket,Tag), delivery_steps(Source,concludes(Ns,Command),Ticket,Tag)).
--define(OPEN(Queue,S,Late,Report), Report#{open=>Late ++ delivery_open(Queue,S)}).
+-define(OPEN(Queue,S,Late,Report), maps:put(open,delivery_open(Queue,S,Late),Report)).
 -else.
 -define(STEPS(Ns,Source,Command,Ticket,Tag), <<>>).
 -define(DELIVER(Reader,Ns,Seal,Selection,Writer,S,Workers,Limit,Open),

@@ -512,15 +512,21 @@ pg_receipt(Conn, {Schema, Seal}, Id, Key) ->
         #{rows := [Row]} -> {#{<<"id">> := Id}, _} = pg_auth_frame(Seal, Row)
     end.
 
--ifdef(AIV_WEB).
-pg_revision(Key, V, {postgres, Conn, {Schema, Seal}}) ->
+-ifdef(AIV_GATED).
+%% Read the authenticated command at one physical revision, even if a later one exists.
+pg_revision_command(Key, V, {postgres, Conn, {Schema, Seal}}) ->
     Entity = seal_index(Seal, <<"entity">>, Key),
     Command = pg_load(Conn, Seal, <<"aiv_edit_revision">>, <<
         "SELECT " ?AIV_COLUMNS " FROM ", Schema/binary,
         ".ledger WHERE entity_key=$1 AND revision=$2"
     >>, [Entity, V]),
-    {V, AtVersion} = pg_value(Key, Command),
-    AtVersion.
+    {V, _} = pg_value(Key, Command),
+    Command.
+-endif.
+
+-ifdef(AIV_WEB).
+pg_revision(Key, V, Live) ->
+    maps:get(<<"value">>, pg_revision_command(Key, V, Live)).
 -endif.
 
 pg_latest(Schema) ->

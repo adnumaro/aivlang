@@ -3,10 +3,27 @@
 //! Database isolation and revocation during a real insert belong to access_postgres.
 #![cfg(unix)]
 
-use std::{io::Write, process::Stdio};
+use std::{ffi::OsStr, io::Write, process::Stdio};
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const ORACLE: &str = include_str!("fixtures/access_oracle.aivl");
+
+fn host(args: &[&OsStr]) -> Vec<u8> {
+    let output = aivlang::beam_command("escript", &[])
+        .env("ERL_FLAGS", "+S 1:1 +A 1")
+        .arg("tests/fixtures/access_host.escript")
+        .args(args)
+        .output()
+        .unwrap();
+    // escript reports compilation errors on stdout.
+    assert!(output.status.success(), "{output:?}");
+    output.stdout
+}
+
+#[test]
+fn a_write_replays_only_at_its_original_visible_version() {
+    assert_eq!(host(&["receipts".as_ref()]), b"receipts");
+}
 
 #[test]
 fn offline_authorship_quorum_and_replay_match_the_independent_aiv_model() {
@@ -32,19 +49,9 @@ fn offline_authorship_quorum_and_replay_match_the_independent_aiv_model() {
     );
 
     let directory = tempfile::NamedTempFile::new().unwrap();
-    let host = aivlang::beam_command("escript", &[])
-        .env("ERL_FLAGS", "+S 1:1 +A 1")
-        .arg("tests/fixtures/access_host.escript")
-        .arg(directory.path().canonicalize().unwrap())
-        .output()
-        .unwrap();
-    assert!(
-        host.status.success(),
-        "{}",
-        String::from_utf8_lossy(&host.stderr)
-    );
+    let path = directory.path().canonicalize().unwrap();
     let expected = String::from_utf8(model.stdout).unwrap();
-    let observed = String::from_utf8(host.stdout).unwrap();
+    let observed = String::from_utf8(host(&[path.as_os_str()])).unwrap();
     assert_eq!(expected.lines().count(), 4000);
     assert_eq!(observed.lines().count(), 4000);
     assert_eq!(expected.lines().filter(|s| *s == "commit").count(), 856);
@@ -69,17 +76,5 @@ fn a_directory_is_decoded_once_until_its_file_changes() {
     let home = tempfile::tempdir().unwrap();
     let path = home.path().canonicalize().unwrap().join("directory");
     std::fs::write(&path, "").unwrap();
-    let host = aivlang::beam_command("escript", &[])
-        .env("ERL_FLAGS", "+S 1:1 +A 1")
-        .arg("tests/fixtures/access_host.escript")
-        .arg(path)
-        .arg("kept")
-        .output()
-        .unwrap();
-    assert!(
-        host.status.success(),
-        "{}",
-        String::from_utf8_lossy(&host.stderr)
-    );
-    assert_eq!(host.stdout, b"kept");
+    assert_eq!(host(&[path.as_os_str(), "kept".as_ref()]), b"kept");
 }

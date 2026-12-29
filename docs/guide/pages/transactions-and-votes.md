@@ -83,6 +83,8 @@ curl -q --config $owner $url
 
 We get the receipt of the first time, and the task is still at version 2. The service did not vote again or store anything new. So use a new `id` for a new request, and keep it when you repeat one.
 
+Keep the original `version` too. Here a repeat with version 2 in place of 1 is refused, even if the value is exactly the same. In a service with people in a file, the service can look up the version just before the write to check which number the owner sent.
+
 The `id` has to be new only for you and this record. Another person can use the same one, and so can you for another task. In a service where [each person creates their own records](access-and-roles.md#finding-records), it has to be new among all your records.
 
 ## Who does what

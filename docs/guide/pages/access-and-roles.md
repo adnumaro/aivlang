@@ -250,9 +250,15 @@ Whoever reads a record gets a number with it, such as `"version":1`, and sends t
 
 So nobody learns from a number that something hidden has changed, or how often. A hidden change is no reason to refuse another one either. If the owner has changed the notes meanwhile, the service stores what an editor sends and leaves the notes as they are now.
 
+An operator can give a record that they started to another owner. If `write.by=editor`, the owner and the editor get separate ranges of numbers. The first version is 1 for the owner and 500,000,001 for the editor. An owner who becomes an editor must read the record again before changing it. The service refuses the old number even when the editor has seen just as many changes. Send the number as it came, including when you repeat a request.
+
 The service counts for everybody without a role, for members, for editors and for the owner. Where editors [approve a publication](#approving-a-publication), they have the number of the owner, because an approval is for one version and no other. So every change counts for them, also one of a field that they do not read. A draft that everybody can see from now on is version 1 for them, however often it changed before, and so is a comment that lies below it. How many versions there really are stands in the database, and no answer says it.
 
-If another form opens or closes a field, or a record around this one is published or hidden, somebody gets something else and keeps their number until the next change that they see. So a program that keeps copies has to read them again after that. The same holds after somebody is [erased](erasing-a-person.md). While somebody is only [closed](erasing-a-person.md#the-days-to-think-again), the number is larger by a multiple of 1,000,000,000, in the record and in a list, for whoever would read a field about them. So a client keeps a number of a version in 64 bits. A program in JavaScript can keep it as an ordinary number.
+If another form opens or closes a field, or a record around this one is published or hidden, somebody gets something else and keeps their number until the next change that they see. A program that keeps copies has to read them again after that. For instance, a comment can have another text at the same public number when its parent becomes public again. The same holds after somebody is [erased](erasing-a-person.md).
+
+With people in the database, a version fits in a JavaScript safe integer. While somebody is [closed](erasing-a-person.md#the-days-to-think-again), the number is larger by a multiple of 1,000,000,000 for whoever would read a field about them. When a counter reaches the end of its range, it skips the numbers for closed people. The service refuses a version above 9,007,199,254,740,991. With somebody closed, that can first happen after 500,000,000 visible versions of one record for roles with separate ranges, or 1,000,000,000 otherwise.
+
+The OpenAPI document from `aivk inspect --web` gives the range. On a record that an operator starts, even a service with operations accepts the first value by `PUT` at version 0. After that, use the operations. A change that leaves the value as it was can return version 1 again.
 
 Where a record has [lists that several people change](lists-and-documents.md), the number counts every version and is the same for everybody.
 
