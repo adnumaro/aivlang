@@ -23,10 +23,12 @@ use aiv_transition::shown;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Another site gets the field by itself, somebody learns it, and the service gives it away.
+/// Another site gets the field by itself, somebody learns it, and the service gives it away. The last one is
+/// another question to the same runs: a copy of it stays when the person is erased whom it is about.
 const SITE: &str = "Y040";
 const LEARNED: &str = "Y041";
 const SERVICE: &str = "Y042";
+pub(super) const KEPT: &str = "Y043";
 
 /// What a code does: the walk fails, or it tells the author once and accepts the program. A program
 /// can mean what it tells, so only a fault of the service fails. Nothing else decides about it.
@@ -163,6 +165,7 @@ pub(super) fn told(text: &str, place: impl Fn(&str) -> Place) -> Told {
         let (code, rule) = match line["rule"].as_str().unwrap_or_default() {
             "site" => (SITE, "field-to-a-site"),
             "differs" | "replaces" => (SERVICE, "field-of-others"),
+            "keeps" => (KEPT, "kept-copy"),
             _ => (LEARNED, "learned-field"),
         };
         let edit = Shown::parts(&line["edit"]);

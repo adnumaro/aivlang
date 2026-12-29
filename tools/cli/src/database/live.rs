@@ -1,6 +1,6 @@
 //! Live service operations are compiled only into the server Kit.
 use aiv_transition::show::{self, Message, Name, Shown};
-use aiv_transition::shown;
+use aiv_transition::{form::LEFT, shown};
 use super::*;
 use crate::{
     db_policy::{self, Kept, KindRow, Known, Named, Person, Plan, Wrapped},
@@ -1458,7 +1458,12 @@ impl Target {
         // says afterwards which ones are new.
         let learns = app.kinds.iter().flat_map(|kind| kind.learns.iter().map(move |(way, who)| (kind, way, who)));
         for (kind, way, who) in learns {
-            show::say(shown!["Somebody learns a field that they may not read · ", Name(&format!("learns/{} {way}={who}", kind.name))]);
+            let (kept, learned): (Vec<_>, Vec<_>) = who.split(", ").partition(|who| who.ends_with(LEFT));
+            for (says, all) in [("Somebody learns a field that they may not read · ", learned), ("An erasure leaves a copy of a field · ", kept)] {
+                if !all.is_empty() {
+                    show::say(shown![says, Name(&format!("learns/{} {way}={}", kind.name, all.join(", ")))]);
+                }
+            }
         }
         show::say(shown!["Nothing has changed yet. To activate these forms: aivk grants PROJECT --postgres ", Name(plan.namespace), " --expect ", grants.epoch]);
         Ok(())

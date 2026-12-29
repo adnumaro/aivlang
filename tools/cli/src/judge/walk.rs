@@ -1373,7 +1373,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         match (whole && args.limit == LIMIT).then(|| learns(root, &learned)) {
             Some(Ok(lines)) => changed = lines,
             Some(Err(why)) => out.push(shown!["a change of contracts/learns/, which nobody could write · ", Name(&why.code)]),
-            None if !whole => out.push("who learns a field where something had no time left or was at fault, so contracts/learns/ stays as it is".into()),
+            None if !whole => out.push("who learns a field or what keeps a copy of it where something had no time left or was at fault, so contracts/learns/ stays as it is".into()),
             None => {}
         }
         let (fails, others): (Vec<_>, _) = found.into_iter().partition(|one| twice::fails(one.code));
@@ -1392,7 +1392,8 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     // It comes once, and again if somebody else learns the field, or by another way.
     let (now, earlier) = (Record::of(told.iter().map(Defect::sentence)), Record::read(root, record::TOLD));
     let before = |one: &Defect| earlier.as_ref().is_some_and(|old| old.told(&one.sentence()));
-    let old = told.iter().filter(|one| before(one)).count();
+    let told_before: Vec<_> = told.iter().filter(|one| before(one)).map(|one| one.code).collect();
+    let old = told_before.len();
     let pages: usize = counts.iter().map(|(_, count)| count).sum();
     let kinds = walk.kinds.len();
     if args.json {
@@ -1441,7 +1442,9 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         say(shown!["After an erasure · ", Name(text)]);
     }
     if old > 0 {
-        say(shown!["Told before · ", many(old, "thing"), " that somebody learns · aivk walk --json has all of them"]);
+        // Whoever is erased leaves a copy, and nobody learns anything by that.
+        let kept = told_before.iter().any(|code| *code == twice::KEPT);
+        say(shown!["Told before · ", many(old, "thing"), " that somebody learns", if kept { " or an erasure leaves" } else { "" }, " · aivk walk --json has all of them"]);
     }
     changed.iter().for_each(|line| say((&Message::from(line.clone())).into()));
     if !site.pages.is_empty() && app.kinds.iter().any(|kind| !kind.lists.is_empty()) {

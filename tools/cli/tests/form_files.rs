@@ -16,7 +16,7 @@ fn values(kind: &Kind) -> &'static [&'static str] {
         "outbound" => &["host=localhost", "charge.method=POST", "Charge.id=a.id"],
         "queue" => &["on=stage", "people=Draft, Pending", "Pending.send=a.b"],
         "access" => &["publish.field=status", "publish.minimum=2", "title=member"],
-        "learns" => &["notes.act.Change=editors, members (one yes or no)", "notes.page.One=https://map.example", "title.page.main=the owner of the wiki"],
+        "learns" => &["notes.act.Change=editors, members (one yes or no)", "notes.page.One=https://map.example", "title.page.main=the owner of the wiki", "phone.order.place=order.note after an erasure"],
         "web" => &["list=true", "owned=2"],
         "queries" => &["operation=page.length", "reads=title"],
         "collections" => &["limit=64", "refs=flow flows"],
