@@ -14,14 +14,14 @@
       C862.5 349 895.5 360.7 923 382.5 Z
       M914 523 A80 80 0 1 1 754 523 A80 80 0 1 1 914 523 Z"/>
     <rect id="aiv-integrated-i" x="1054" y="357" width="103" height="332"/>
-    <circle id="aiv-integrated-dot" cx="1105.5" cy="278" r="59" fill="#C16B49"/>
+    <circle id="aiv-integrated-dot" cx="1105.5" cy="278" r="59" fill="#BC5859"/>
   </g>
   <g id="aiv-integrated-final-symbol" transform="translate(1043 -54)">
     <g id="aiv-integrated-perch" fill="#1A1A1A" clip-path="url(#aiv-integrated-perch-clearance)">
       <use xlink:href="#aiv-integrated-chevron" transform="translate(142 411)"/>
     </g>
     <g id="aiv-integrated-sloth" transform="translate(-12 -9)">
-      <path id="aiv-integrated-coat" fill="#C16B49" d="
+      <path id="aiv-integrated-coat" fill="#BC5859" d="
         M186.3 398.7
         C175.8 358.5 179.1 321.6 207.8 284.3
         C230 255.5 263 240.6 294 240.6
@@ -39,7 +39,7 @@
         C298.5 523.7 273.8 474.5 224.9 459.1
         C198 450.6 164 455.1 164 425.5
         C164 412 173.7 402.3 186.3 398.7 Z"/>
-      <g id="aiv-integrated-claws" fill="#F8EFE1">
+      <g id="aiv-integrated-claws" fill="#FAF0E4">
         <path d="M188.2 320.3
           C181.1 300.8 199.3 281.1 215.7 283.4
           C229.7 285.4 241.5 298.3 241.5 310.5
@@ -57,7 +57,7 @@
           C287.6 258.3 266.7 246.5 247.7 253 Z"/>
       </g>
       <g id="aiv-integrated-face">
-        <path id="aiv-integrated-face-patch" fill="#F8EFE1" d="
+        <path id="aiv-integrated-face-patch" fill="#FAF0E4" d="
           M210.3 405.1
           C195.6 370.3 217 337.1 246.3 325.6
           C270.8 316 279.6 330.3 298.8 312.2
@@ -88,7 +88,7 @@
             C312.7 405.4 292.8 407.2 283.3 399.6 Z"/>
         </g>
         <g id="aiv-integrated-eyes" transform="translate(250 378) rotate(-18.6)">
-          <g fill="#F8EFE1">
+          <g fill="#FAF0E4">
             <path d="M-11.9 -0.5 Q-12 -1.6 -10.9 -1.8 Q0 -3.8 10.9 -1.8 Q12 -1.6 11.9 -0.5 C10.4 12.5 -10.4 12.5 -11.9 -0.5 Z"/>
             <path transform="translate(106.6 0)" d="M-11.9 -0.5 Q-12 -1.6 -10.9 -1.8 Q0 -3.8 10.9 -1.8 Q12 -1.6 11.9 -0.5 C10.4 12.5 -10.4 12.5 -11.9 -0.5 Z"/>
           </g>
