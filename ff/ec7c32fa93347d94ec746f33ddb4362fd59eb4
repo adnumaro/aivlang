@@ -1,0 +1,27 @@
+tools/cli/src/judge/walk.rs
+  s_1efe148ed4d180::t_bfcebc903b0422 1063-1064,1081,1188,1273,1346
+  s_1efe148ed4d180::t_5f4719a06ce8a9 37-38,1012,1024-1025,1075-1080,1082-1086,1173,1175-1177,1184-1186,1198-1206
+tools/cli/src/judge.rs
+  s_1efe148ed4d180::t_5f4719a06ce8a9 261-263,360,366,375-376,450,486,490-498,520-521,527
+tools/cli/tests/walk.rs
+  s_1efe148ed4d180::t_bfcebc903b0422 629-652
+runtime/beam/walk.hrl
+  s_1efe148ed4d180::t_5f4719a06ce8a9 30,163,703-711
+  s_1efe148ed4d180::t_c57574091ecec0 712
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ffec7c32fa93347d94ec746f33ddb4362fd59eb4",
+  "prompts": {},
+  "sessions": {
+    "s_1efe148ed4d180": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c733ff32-02cd-4ec7-ad12-05370bd3f0fe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
