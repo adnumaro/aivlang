@@ -1,0 +1,23 @@
+docs/research/tour/native-evidence.json
+  s_55ab8401dc7297::t_66d2f4e7aa3ec6 3
+packages/server/README.md
+  s_55ab8401dc7297::t_4ff731d907c5d3 14-16
+docs/research/tour/adapter-evidence.json
+  s_55ab8401dc7297::t_857777b525cb6b 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e11e112774284d0c456192cde79203bbfab543ae",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
