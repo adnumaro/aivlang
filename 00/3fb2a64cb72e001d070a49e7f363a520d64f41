@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_1efe148ed4d180::t_b0bde35066323d 7-9
+docs/guide/pages/judging-a-page.md
+  s_1efe148ed4d180::t_bb32722ab4f40a 123-125,129
+docs/research/evidence.md
+  s_1efe148ed4d180::t_9eded270d5bfc9 1671
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "003fb2a64cb72e001d070a49e7f363a520d64f41",
+  "prompts": {},
+  "sessions": {
+    "s_1efe148ed4d180": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c733ff32-02cd-4ec7-ad12-05370bd3f0fe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
