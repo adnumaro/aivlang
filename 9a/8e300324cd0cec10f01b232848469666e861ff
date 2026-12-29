@@ -1,0 +1,23 @@
+README.md
+  s_4ac54d2fd87c27::t_c0979f4dc859e9 144
+docs/research/innovation.md
+  s_4ac54d2fd87c27::t_e477b5cec9a12e 194-197,405-407
+docs/research/roadmap.md
+  s_4ac54d2fd87c27::t_5cce26f09f5b57 68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9a8e300324cd0cec10f01b232848469666e861ff",
+  "prompts": {},
+  "sessions": {
+    "s_4ac54d2fd87c27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f268a98-4ec6-4c81-a5bf-4f3b0388b9a8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
