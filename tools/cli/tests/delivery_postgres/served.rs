@@ -708,9 +708,13 @@ fn a_remark_does_not_end_the_decision() {
 /// marks the request. Nothing may leave.
 #[test]
 fn a_withdrawal_before_the_first_byte_stops_the_call() {
+    // Pause inside the send callback, before the transaction takes the record
+    // lock and checks the revision. Fail here if the callback moves again.
+    let line = "delivery_mark(State,Source,Pool,S,Ticket,Owner,Lease)";
+    let host = include_str!("../../../../packages/server/delivery.hrl");
+    assert_eq!(host.matches(line).count(), 1, "Expected one send callback");
     let mut served = Served::new();
     served.decide("p1", "good-1");
-    let line = "delivery_current(State,Source) andalso delivery_mark(Pool,S,Ticket,Owner,Lease)";
     let (path, pause) = served.trial.paused_host(line);
     let mut pass = served.trial.command("dispatch", &served.app);
     let pass = pass.env("PATH", path).spawn().unwrap();
