@@ -247,7 +247,7 @@ fn told(app: &Checked, whom: &str, all: &Value) -> (Vec<String>, String) {
             let into: Vec<_> = who.split(", ").filter_map(|who| who.strip_suffix(LEFT)).collect();
             let goes = number(&row["whole"][0]) > 0 && own.goes(&[field]) || row["fields"][0].as_array().is_some_and(|all| all.iter().any(|one| one == field));
             if !into.is_empty() && goes {
-                lines.push(format!("  the copy of {field} of a {} in {}, which {by} writes", own.name, into.join(" and ")));
+                lines.push(format!("  a copy of {field} of a {} in {}, if {by} has written one", own.name, into.join(" and ")));
                 stands.push(lines[lines.len() - 1].clone());
             }
         }
