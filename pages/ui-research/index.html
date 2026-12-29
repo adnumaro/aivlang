@@ -175,7 +175,7 @@ footer{padding:1.7rem 0 3rem}
 </div>
 <div>
 <p>The answer has two parts. A page is an ordinary value of the program, and its look is an ordinary stylesheet. To bring in a design, an agent writes it in Aiv, and a tool then presses the same places in the design and in the application and counts the pixels that differ.</p>
-<p>The first part is in Aiv 0.3.0. There <code>aivk check</code> also judges the pages, so a page that a screen reader cannot use fails the check. The tool that compares is planned for 0.3.1.</p>
+<p>The first part is in Aiv 0.3.0. There <code>aivk check</code>, the command that checks a project, also judges the pages, so a page with a fault that the check can find fails it. The tool that compares is planned for 0.3.1.</p>
 </div>
 </div>
 <div class="total">
@@ -234,7 +234,7 @@ footer{padding:1.7rem 0 3rem}
 <p>This is the text that both researchers got, with the author’s own sentences summarized and private notes removed. The briefs of the audits, the innovation report and the building work are not in the records that this page was written from.</p>
 <details><summary>Read the full brief</summary><pre># Research brief: how design should work in Aiv
 
-&gt; Edited for publication. Both researchers got this text. What the author of Aiv wrote is summarized. Paths of a computer and a list of internal notes were taken out, and a few words about private work were made more general. The brief treats a "Claude Design" design as something that a person exports from a tool of its own, which is no longer so. "The owner" is the author of Aiv.
+&gt; Edited for publication. Both researchers got this text. What the author of Aiv wrote is summarized. Paths of a computer and a list of internal notes were taken out, and a few words about private work were made more general. Some files that it names are not public. The brief treats a "Claude Design" design as something that a person exports from a tool of its own, which is no longer so. "The owner" is the author of Aiv.
 
 Written by the lead on 28 December 2026 for two researchers who work apart (`fable` and `opus`). Each writes into its own folder beside this file and does not open the other's. The lead crosses both reports afterwards and takes the result to the owner.
 
@@ -269,7 +269,7 @@ On the web: what the design tools hand over today and how others solve each part
 5. **The way in, and the way in again.** From a design to an application: which layer an import writes, what proves that the application looks like the design (the refused proposal measured pages in Chromium), and what happens when the design changes next week in an application of 500 screens that agents have meanwhile wired to data.
 6. **Security by default with nobody reviewing.** What the Kit can still tell about a custom design (computed for every design, or measured on the pages that `aivk judge` and `aivk walk` compute), what it cannot, and what follows from the policy of the host (no inline style, images and stylesheets of the own site only).
 7. **How others do it**, and what Aiv should take or leave: server-driven UIs (LiveView and its JS commands, Hotwire, htmx, Datastar, Unpoly), unstyled component systems (Radix, React Aria, Base UI, Ark and Zag, Headless UI), libraries on top of them (shadcn/ui and others), typed style systems (Elm-UI, StyleX, vanilla-extract, Panda), platform features (`dialog`, `popover`, invoker commands, anchor positioning, `:has()`, view transitions), design to code (Code Connect and the tools that generate code from a design), design tokens. Others as you find them.
-8. **Your recommendation.** One architecture, the first three small versions that would ship (each with what is done when), and what you would prototype first. For every limit say what goes wrong and what you would do; never "fine if you accept that". Judge at the scale of a large application.
+8. **Your recommendation.** One architecture, the first three small versions that would ship (each with what is done when), and what you would prototype first. For every limit say what goes wrong and what you would do; never leave a limit for the reader to accept. Judge at the scale of a large application.
 9. **Where you disagree** with the plan, with the principles, with the owner's assumption or with this brief. The owner wants to be challenged honestly. A recommendation that only confirms the question is worth little.
 
 Run at least one prototype that tests the riskiest claim of your recommendation, by hand, with `bin/aivk` of the repository on a copy outside the repository. `code/closed-style/measure.mjs` shows how the earlier session drove the Chromium of the tests.
@@ -293,7 +293,7 @@ In your folder: `report.md`, at most 300 lines, in plain English, with these sec
 <h3 class="sub">A new markup syntax was not needed</h3>
 <p>An earlier study of 132 systems had put a new markup syntax first. Both auditors came to the opposite order, each alone. Escaped text, typed links and errors that name a place were already possible with pages as values. In two small screens the new syntax was not shorter either: 41 tokens against 32 for a card, and 160 against 148 for a page with a list.</p>
 <h3 class="sub">The audit before the release found real gaps</h3>
-<p>The first pages met 20 of the 39 criteria of their plan as written, and 8 more in another way. Of the 11 others, four were repaired before the release, one of them in part. The rest became published limits or later work, and one was a decision of the author. Of 25 common forms, 11 could be written. For 11 of the 12 that could not, the service lacked an operation.</p>
+<p>The first pages met 20 of the 39 criteria of their plan as written, and 8 more in another way. Of the 11 others, four were repaired before the release, one of them in part. The rest became published limits or later work, and one was a decision of the author. Of 25 common forms, 11 could be written. Most of the others lacked an operation in the service.</p>
 <h3 class="sub">Short rows end the piles of brackets</h3>
 <p>In the examples, 29 of 57 rows of views ended with four or more closing brackets. After the change none did, and the token count stayed about the same. Whether agents now make fewer mistakes with brackets was not measured.</p>
 <h3 class="sub">Most interaction needs no script of the author</h3>

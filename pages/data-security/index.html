@@ -168,7 +168,7 @@ td strong{color:var(--rust)}
 <p>The answers led to a wider one. A stolen copy, an administrator, a colleague and another website can each learn something. So who learns what, also from a program that nobody has read?</p>
 </div>
 <div>
-<p>Most of what was built answers the second question. The tools of Aiv now tell an author when a program gives something away. Each person has a key of their own, and an operator can erase somebody from a store that never deletes.</p>
+<p>Most of what was built answers the second question. The tools of Aiv now tell whoever writes a program when it gives something away. Each person has a key of their own, and an operator can erase somebody from a store that never deletes.</p>
 <p>The first question has an answer on paper: the service should search in its own memory, because whatever the database can compare gives the value away in the end. That search is not built yet.</p>
 </div>
 </div>
@@ -210,7 +210,7 @@ td strong{color:var(--rust)}
 <tbody>
 <tr><th scope="row">Five independent reports</th><td>Claude Fable 5.2, Opus 5.6 twice, Sonnet 5.6, Haiku 5.5</td><td>extra high, extra high and medium, high, high</td></tr>
 <tr><th scope="row">Evaluation, plan, design and acceptance of each piece</th><td>Claude Opus 5.6</td><td>max</td></tr>
-<tr><th scope="row">Review of the rules for the flow of data, four attacks, two rounds of doubts</th><td>Claude Fable 5.2</td><td>max</td></tr>
+<tr><th scope="row">Review of the rules for the flow of data, four attacks, and answers to the leading session where it was unsure</th><td>Claude Fable 5.2</td><td>max</td></tr>
 <tr><th scope="row">Building, merging and testing the pieces</th><td>Claude Opus 5.6</td><td>not set</td></tr>
 <tr><th scope="row">Five programs by authors who were new to the subject</th><td>Claude Opus 5.6 three times, Sonnet 5.6 twice</td><td>not set</td></tr>
 </tbody></table>
@@ -250,7 +250,7 @@ td strong{color:var(--rust)}
 <h3>The program itself can leak</h3>
 <p>The reports looked at thieves and administrators. The evaluation also looked at the program. It planted five leaks in an example of the project, and every one compiled without a word. The address of an image carried a private field to another website. A style sheet told another website how a field begins, as others had shown before.<sup><a href="#ref-7" aria-label="Reference 7">7</a></sup> Three buttons carried something private to where more people could read it.</p>
 <p>Now a page loads only from its own website unless a signed form names another one. And <code>aivk</code>, the tool of Aiv, runs a service several times with data that differ in one private field. If somebody who may not read that field gets another answer, it says who learns what. That line becomes part of the contract, so a person signs it. The first prototype found 22 such flows in twelve programs in two seconds. Languages have tracked flows in their types for a long time,<sup><a href="#ref-8" aria-label="Reference 8">8</a>, <a href="#ref-9" aria-label="Reference 9">9</a></sup> and work on AI agents reports that such marks spread to everything unless a program can say where a value may go.<sup><a href="#ref-10" aria-label="Reference 10">10</a></sup> Aiv reports the flow and does not refuse the program.</p>
-<p>Five new authors then got a request for an invented bike workshop that made such a leak easy. One of the five programs leaked in silence. A message told the colleagues at the counter that a customer owes money, and the author’s note said that they cannot see it. The first judge missed it with the program in front of it. A second one found it.</p>
+<p>Five new authors then got a request for an invented bike workshop that made such a leak easy. One of the five programs leaked in silence. A message told the colleagues at the counter that a customer owes money, and the note of the agent that wrote the program said that they cannot see it. The first judge missed it with the program in front of it. A second one found it.</p>
 <h3>A key for each person, in a store that never deletes</h3>
 <p>In 0.3.0 each value is encrypted with a key of its own, by XAES-256-GCM.<sup><a href="#ref-11" aria-label="Reference 11">11</a></sup> The random keys of a service lie in its database, encrypted with the root key of the operator. To the database a person is a random number with a key. What is about that person is encrypted with it in every version, so whoever destroys the key has closed all of it at once. For European data protection authorities, data without their key are still personal data, and destroying the key only comes close to erasing them.<sup><a href="#ref-15" aria-label="Reference 15">15</a>, <a href="#ref-16" aria-label="Reference 16">16</a></sup> So the tool takes the closed pieces out as well, and lists the copies that it does not reach. One large social network makes its developers say of every type how it is deleted.<sup><a href="#ref-14" aria-label="Reference 14">14</a></sup> Aiv asks only whom a field is about, and only where it cannot tell.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="What went out and when">
@@ -266,6 +266,7 @@ td strong{color:var(--rust)}
 <tr><th scope="row">Erasing a person, with days to undo it and a way to repeat it after a restore</th><td>0.3.0</td></tr>
 </tbody></table>
 </div>
+<p>Versions such as 0.3.0-dev.42 are previews that were published on the way to 0.3.0.</p>
 <h3>Four attacks before a release</h3>
 <p>Each attack was made before the version in question went out, by an agent on a second model that had not worked on the piece.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Attacks">
@@ -290,7 +291,7 @@ td strong{color:var(--rust)}
 <li><strong>Reading was not enough.</strong> The leading session read the new format whole and found nothing. A fresh attack found three faults. Since then a format is attacked before it goes out.</li>
 <li><strong>An attack was not enough either.</strong> Two readings and an attack passed over a record that came back empty after an erasure and a change of keys. A session that had no part in the work found it.</li>
 <li><strong>An order that would have stopped a service.</strong> As the leading session had ordered it, a planned change of the root key would have made a running service refuse every request. That showed when the piece came back, and part of it was built again.</li>
-<li><strong>A repair with the same fault.</strong> The first design of the version numbers let an approval outlive a hidden change. So did its repair, by a longer way. A test that did step by step what a person would do found the second one.</li>
+<li><strong>A repair with the same fault.</strong> Some records are published only after other people have approved them, and an approval is for one version. With the first design of the version numbers, somebody could change a hidden field after the approvals, and they still counted. The repair had the same fault, by a longer way. A test that did step by step what a person would do found it.</li>
 <li><strong>An experiment that proved nothing.</strong> A protected browser let nothing out, because the page had not loaded. Such a test now also runs without the protection, and has to leak there.</li>
 <li><strong>A fault found by accident.</strong> The command that completes an erasure could cut the end of another file if somebody gave it a wrong path, and a file with a key was one of them. It had passed the attack and every test. An agent found it while it merged two pieces, before the version went out.</li>
 </ol>
@@ -299,7 +300,7 @@ td strong{color:var(--rust)}
 <p class="eyebrow">Open</p>
 <h2 id="open-title">What this does not show</h2>
 <ul class="plain">
-<li>All the agents come from one company, and the models that agreed with each other share a lot of what they learned. Their agreement is no proof. The experiments can be repeated, and their scripts are not public yet.</li>
+<li>All the agents come from one company, and the models that agreed with each other share a lot of what they learned. Their agreement is no proof. The reports and the scripts of the experiments are not public yet, so nobody outside the project can repeat them.</li>
 <li>The root key of the operator arrives in an environment variable, where every program of the same account can read it. The next version reads it from a file.</li>
 <li>The format changes once more in the next version, which may not open what 0.3.0 stores.</li>
 <li>Whoever controls the process of the service has its keys. A process of its own for the keys is designed and not built.</li>
