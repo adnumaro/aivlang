@@ -1,0 +1,24 @@
+tools/cli/tests/access_postgres/pages.rs
+  s_1f216073481f8a::t_715c82bd51af1c 456,460,462-470,474-482
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_b4e3f47e09d0a2 1
+packages/postgres/src/http.rs
+  s_1f216073481f8a::t_1adbbe9bba017e 401,416-418,424
+  s_1f216073481f8a::t_f992e415740d3c 552-578
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9b93921e0fa478516271e98274e54d5fd02ceaf7",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
