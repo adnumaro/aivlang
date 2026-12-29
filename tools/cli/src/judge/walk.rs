@@ -34,6 +34,8 @@ use std::{
 /// The pages of one kind that each person gets at most, unless `--limit` says another number. With
 /// one number for all of them a page would hide another one as soon as a program has many kinds.
 const LIMIT: usize = 1000;
+/// The same for a check, which an author runs after each change.
+const CHECKED: usize = 60;
 /// The pages without an address of their own, as the program knows them.
 const ALONE: [&str; 2] = ["404.html", "failed"];
 
@@ -203,11 +205,13 @@ struct Answer {
 
 impl Program {
     /// `most` ends it after so many seconds.
-    fn start(app: &Checked, own: &str, most: Option<u64>) -> Result<Program, Diagnostic> {
+    /// `stuck` asks for the records that nobody can change after an erasure.
+    fn start(app: &Checked, own: &str, most: Option<u64>, stuck: bool) -> Result<Program, Diagnostic> {
         let (dir, mut command) = runtime::walked(app, own)?;
         let said = fs::File::create(dir.path().join("said"))?;
         command
             .args(most.map(|most| most.to_string()))
+            .args(stuck.then_some("stuck"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(said);
@@ -556,6 +560,11 @@ struct Walk {
 }
 
 impl Walk {
+    /// Nothing found yet. The judge asks what the stylesheets of the program say.
+    fn of(app: &Checked) -> Self {
+        Self { looks: app.statics.as_ref().map(crate::pages::Files::looks), ..Self::default() }
+    }
+
     fn say(
         &mut self,
         code: &'static str,
@@ -1014,7 +1023,7 @@ fn titles(walk: &mut Walk, seen: &[Seen]) {
 }
 
 /// Every address of a page with the key of a record in its path, once for each record.
-fn keyed(page: &crate::pages::Page, known: &BTreeMap<&str, Vec<&str>>) -> BTreeSet<String> {
+fn keyed(page: &crate::pages::Page, known: &BTreeMap<&str, Vec<&str>>) -> Vec<String> {
     let first = |kind: &str| known.get(kind).and_then(|keys| keys.first()).copied();
     let kinds = page.records().into_iter();
     let each = kinds.flat_map(|own| {
@@ -1026,7 +1035,8 @@ fn keyed(page: &crate::pages::Page, known: &BTreeMap<&str, Vec<&str>>) -> BTreeS
             })
         })
     });
-    each.collect()
+    let mut once = HashSet::new();
+    each.filter(|address| once.insert(address.clone())).collect()
 }
 
 /// Everybody who has other rights than the one before.
@@ -1064,18 +1074,32 @@ pub(crate) fn sited(app: Checked) -> Checked {
 }
 
 /// The program with its records, what it says about them, and where every walk of it starts.
-fn started<'a>(app: &'a Checked, functions: &Functions, limit: usize, most: Option<u64>) -> Result<(Program, [Answer; 3], Plan<'a>), Diagnostic> {
+/// `check` says that the pages are for `aivk check`.
+fn started<'a>(app: &'a Checked, functions: &Functions, limit: usize, most: Option<u64>, check: bool) -> Result<(Program, [Answer; 3], Plan<'a>), Diagnostic> {
     let Some(site) = &app.pages else {
         return Err(Diagnostic::project(
             "Y010",
             "This project has no site, so there is no page to walk to. aivk judge judges the equations that give an Html. A site has a form in contracts/pages/.",
         ));
     };
-    let mut program = Program::start(app, &given(app, functions, site), most)?;
+    // A program that goes out has a limit of time, and nobody reads the answer there or in a check.
+    let stuck = !check && most.is_none();
+    let mut program = Program::start(app, &given(app, functions, site), most, stuck)?;
     let records = program.answer()?;
     let keys = program.answer()?;
     let mut known_keys = BTreeMap::<&str, Vec<&str>>::new();
-    for (kind, key) in keys.text.lines().filter_map(|line| line.split_once('\t')) {
+    let mut later = Vec::new();
+    let mut states = HashSet::new();
+    for line in keys.text.lines() {
+        let [kind, key, state] = line.split('\t').collect::<Vec<_>>()[..] else { continue };
+        // A check gets only the first ones, so one record of each state comes before the others.
+        let new = state.split(',').filter(|own| states.insert((kind, *own))).count() > 0;
+        match new || !check {
+            true => known_keys.entry(kind).or_default().push(key),
+            false => later.push((kind, key)),
+        }
+    }
+    for (kind, key) in later {
         known_keys.entry(kind).or_default().push(key);
     }
     let written = program.answer()?;
@@ -1159,6 +1183,84 @@ fn gone<'a>(
     Ok(tours)
 }
 
+/// The pages of a service that a check has judged as each person gets them.
+pub(super) struct Judged {
+    pub pages: usize,
+    pub found: Vec<Defect>,
+    /// The kinds of pages of which nobody got one.
+    pub left: Vec<String>,
+    /// The others of which somebody did not get all, with how many pages were judged and how many
+    /// the walk knows.
+    pub partly: Vec<(String, usize, usize)>,
+}
+
+/// What a check leaves to `aivk walk`, because other records than those of the walk could show that
+/// there is nothing wrong: the two about titles depend on the texts of the records.
+const UNSURE: [&str; 2] = ["same-title", "one-title"];
+
+/// Walk through a service and say what is wrong on its pages and between them. It gets fewer pages of
+/// each kind than `aivk walk` and has no limit of time, so every check of a program sees the same
+/// pages, and it writes nothing.
+pub(super) fn judged(app: &Checked, functions: &Functions) -> Result<Judged, Diagnostic> {
+    let (mut program, [_, many, _], plan) = started(app, functions, CHECKED, None, true)?;
+    let mut walk = Walk::of(app);
+    too_many(&mut walk, &plan, &many);
+    let worlds = ["empty", "full"];
+    let tours = gone(&mut program, &mut walk, &plan, &people(app), &worlds)?;
+    ended(&tours, &mut walk, &worlds);
+    endless(&mut program, &mut walk, &plan)?;
+    walk.found.retain(|one| !UNSURE.contains(&one.rule));
+    let got = |name: &String| walk.kinds.contains(name) || walk.failed.contains(name);
+    let names = plan.site.pages.iter().map(|page| &page.name);
+    let left = names.filter(|name| !got(name)).cloned().collect();
+    let partly = walk.left.iter().map(|(kind, over)| {
+        let seen = tours.iter().flat_map(|tour| &tour.seen).filter(|page| page.kind == *kind);
+        let seen: BTreeSet<_> = seen.map(|page| &page.address).collect();
+        (kind.clone(), seen.len(), seen.union(&over.iter().collect()).count())
+    });
+    // Whatever one person did not get, another one did.
+    let partly = partly.filter(|(_, judged, known)| judged < known).collect();
+    Ok(Judged { pages: tours.iter().map(|tour| tour.count).sum(), found: walk.found, left, partly })
+}
+
+/// A record that names more records than the service gives one operation.
+fn too_many(walk: &mut Walk, plan: &Plan, many: &Answer) {
+    for line in many.text.lines() {
+        let [kind, name, of, field, wanted, limit, most] = line.split('\t').collect::<Vec<_>>()[..] else { continue };
+        let place = plan.places.get(&format!("{of}.main")).cloned();
+        let message = format!(
+            "{kind}.{name} gets each {wanted} that a {of} names, and the service gives one operation at most {limit} records in all. The rule accepts a {of} with {} in {field}, and the service refuses {kind}.{name} for it each time. Let the rule refuse it before, as list.length(next.{field}) <= {most}.",
+            most.parse::<usize>().unwrap_or_default() + 1
+        );
+        walk.say("Y020", "too-many-records", line.to_owned(), place, "", message);
+    }
+}
+
+/// The rules and the operations that did not come to their end. The walk has asked none of them
+/// again, so it does not know what the service would do there.
+fn endless(program: &mut Program, walk: &mut Walk, plan: &Plan) -> Result<(), Diagnostic> {
+    let told = program.page("full", "-", "!endless")?;
+    for (name, why) in told.text.lines().filter_map(|line| line.split_once('\t')) {
+        let what = match why {
+            "time" => "did not come to its end in a second, three times in a row",
+            _ => "needs more memory than the service gives it",
+        };
+        let message = format!("{name} {what}. The service stops it then and refuses what somebody has asked for. Let each call of a function to itself come nearer to its last row.");
+        walk.say("Y015", "endless-function", name.to_owned(), plan.places.get(name).cloned(), "", message);
+    }
+    Ok(())
+}
+
+/// What shows only after everybody has gone everywhere. A link that leads nowhere with records and
+/// without any is one finding, and not one of the world without.
+fn ended(tours: &[Tour], walk: &mut Walk, worlds: &[&str]) {
+    for world in worlds.iter().rev() {
+        for tour in tours.iter().filter(|tour| tour.world == *world) {
+            tour.end(walk);
+        }
+    }
+}
+
 /// Who learns a field that they may not read, after a walk through the pages. The same service runs
 /// in several stores, and says of which act none of them showed anything.
 fn learned(program: &mut Program, plan: &Plan) -> Result<twice::Told, Diagnostic> {
@@ -1176,16 +1278,20 @@ const MOST: u64 = 60;
 
 /// Keep in the contracts who learns what in a program that goes out or that somebody signs. The
 /// lines say what came or went there, or why nobody has looked at all of the program and the
-/// contracts stay as they are. None of this stops the command.
-pub(crate) fn kept(root: &Path, app: Checked) -> (Checked, Vec<String>) {
+/// contracts stay as they are. The findings are those of the pages that this walk has seen. None
+/// of this stops the command.
+pub(crate) fn kept(root: &Path, app: Checked) -> (Checked, Vec<String>, Findings) {
     let bare = app.pages.is_none();
     let app = sited(app);
     let began = std::time::Instant::now();
-    let looked = || {
+    let mut walk = Walk::of(&app);
+    let mut looked = || {
         let functions = functions(&app);
-        let (mut program, _, plan) = started(&app, &functions, LIMIT, Some(MOST))?;
-        gone(&mut program, &mut Walk::default(), &plan, &people(&app), &["full"])?;
+        let (mut program, _, plan) = started(&app, &functions, LIMIT, Some(MOST), false)?;
+        gone(&mut program, &mut walk, &plan, &people(&app), &["full"])?;
+        endless(&mut program, &mut walk, &plan)?;
         let told = learned(&mut program, &plan)?;
+        walk.found.extend(told.found.into_iter().filter(|one| twice::fails(one.code)));
         told.whole.then(|| learns(root, &told.learned)).transpose()
     };
     let lines = match looked() {
@@ -1194,7 +1300,46 @@ pub(crate) fn kept(root: &Path, app: Checked) -> (Checked, Vec<String>) {
         Ok(None) => vec![unseen("something had no time left or was at fault. See aivk walk")],
         Err(why) => vec![unseen(&format!("it ended with {}. See aivk walk", why.code))],
     };
-    (Checked { pages: app.pages.filter(|_| !bare), ..app }, lines)
+    walk.found.sort_by(|a, b| a.place.cmp(&b.place));
+    (Checked { pages: app.pages.filter(|_| !bare), ..app }, lines, Findings(walk.found))
+}
+
+/// What is wrong on the pages of a program that goes out or that somebody signs.
+pub(crate) struct Findings(Vec<Defect>);
+
+impl Findings {
+    /// One line with the codes and how often each one comes. Whoever signs reads nothing here that
+    /// the source has written, because an author could write what looks like a line of the review.
+    pub(crate) fn line(&self) -> Option<Shown> {
+        let mut codes = BTreeMap::<&'static str, usize>::new();
+        for one in &self.0 {
+            *codes.entry(one.code).or_default() += 1;
+        }
+        let what = match self.0.len() {
+            0 => return None,
+            1 => " finding",
+            _ => " findings",
+        };
+        let codes = codes.into_iter().map(|(code, count)| shown![code, " ", count]);
+        Some(shown![self.0.len(), what, " on the pages of this program · ", Shown::list(codes, ", "), " · aivk walk shows all of them."])
+    }
+
+    /// Print the first one of each kind, and give all of them back for a program. Only a service
+    /// that gives somebody a field of others does not go out.
+    fn shown(mut self, root: &Path, app: &Checked) -> Result<serde_json::Value, Diagnostic> {
+        let functions = functions(app);
+        let all = tell(root, app, &functions, &self.0, true)?;
+        let line = self.line();
+        let fault = self.0.iter().find(|one| twice::fails(one.code)).map(|one| one.code);
+        let mut kinds = HashSet::new();
+        self.0.retain(|one| kinds.insert(one.rule));
+        tell(root, app, &functions, &self.0, false)?;
+        line.into_iter().for_each(show::warn);
+        match fault {
+            Some(code) => Err(Diagnostic::project(code, "The service itself gives somebody a field that the contracts keep from them, so nothing goes out. The finding above says which one.")),
+            None => Ok(json!(all)),
+        }
+    }
 }
 
 /// The same for a program that goes out, which is another one if its contracts are others then.
@@ -1202,19 +1347,20 @@ pub(crate) fn out(root: &Path, app: Checked, sources: &mut BTreeMap<String, Stri
     if !app.guarded() {
         return Ok(app);
     }
-    let (app, lines) = kept(root, app);
+    let (app, lines, findings) = kept(root, app);
+    let findings = Some(findings.shown(root, &app)?);
     lines.iter().for_each(|line| show::warn((&Message::from(line.clone())).into()));
     if lines.len() < 2 {
-        return Ok(app);
+        return Ok(Checked { findings, ..app });
     }
     *sources = project::load(root)?;
-    project::check(root, sources)
+    Ok(Checked { findings, ..project::check(root, sources)? })
 }
 
 /// Walk through the pages of a project. The answer says whether all of them are right.
 pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagnostic> {
     let functions = functions(app);
-    let (mut program, [records, many, stuck], plan) = started(app, &functions, args.limit, None)?;
+    let (mut program, [records, many, stuck], plan) = started(app, &functions, args.limit, None, false)?;
     // Nothing is wrong with a page here, and nobody would notice it before somebody is erased.
     let stuck: Vec<_> = stuck.text.lines().map(|line| {
         let [kind, fields, state] = line.split('\t').collect::<Vec<_>>()[..] else { return line.to_owned() };
@@ -1230,30 +1376,13 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     } else {
         &["full"]
     };
-    let mut walk = Walk {
-        looks: app.statics.as_ref().map(crate::pages::Files::looks),
-        ..Walk::default()
-    };
-    for line in many.text.lines() {
-        let [kind, name, of, field, wanted, limit, most] = line.split('\t').collect::<Vec<_>>()[..] else { continue };
-        let place = plan.places.get(&format!("{of}.main")).cloned();
-        let message = format!(
-            "{kind}.{name} gets each {wanted} that a {of} names, and the service gives one operation at most {limit} records in all. The rule accepts a {of} with {} in {field}, and the service refuses {kind}.{name} for it each time. Let the rule refuse it before, as list.length(next.{field}) <= {most}.",
-            most.parse::<usize>().unwrap_or_default() + 1
-        );
-        walk.say("Y020", "too-many-records", line.to_owned(), place, "", message);
-    }
+    let mut walk = Walk::of(app);
+    too_many(&mut walk, &plan, &many);
     let tours = gone(&mut program, &mut walk, &plan, &people(app), worlds)?;
     // What the service would do for somebody whom no page offers it.
     let mut open = Vec::<(&str, String)>::new();
     let mut counts = Vec::<(&str, usize)>::new();
-    // A link that leads nowhere with records and without any is one finding, and not one of the
-    // world without.
-    for world in worlds.iter().rev() {
-        for tour in tours.iter().filter(|tour| tour.world == *world) {
-            tour.end(&mut walk);
-        }
-    }
+    ended(&tours, &mut walk, worlds);
     for tour in &tours {
         if tour.world == "full" && tour.person != "nobody" && !tour.cut {
             let told = program.page("full", tour.person, "!acts")?;
@@ -1375,6 +1504,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             message,
         );
     }
+    endless(&mut program, &mut walk, &plan)?;
     let mut told = Vec::new();
     let mut changed = Vec::new();
     if service {

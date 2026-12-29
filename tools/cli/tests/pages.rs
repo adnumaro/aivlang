@@ -23,7 +23,7 @@ sorted sort = case sort
   HighestPrice -> "price"
 written = [Post("first")]
 lost = frame("Nothing here", [])
-frame title body = Html(lang: "en", title: title, head: html.stylesheet("/site.css"), before: [], main: body, after: [])
+frame title body = Html(lang: "en", title: title, head: html.stylesheet("/site.css"), before: [], main: [html.h1(title), ..body], after: [])
 "#;
 const FORM: [&str; 10] = [
     "view=site.view",
@@ -84,7 +84,7 @@ fn home(body: &str, more: &str) -> String {
     let dir = site(body, more);
     accepted(&["build"], dir.path());
     let text = fs::read_to_string(dir.path().join("build/site/index.html")).unwrap();
-    let (_, rest) = text.split_once("<main>").unwrap();
+    let (_, rest) = text.split_once("<main><h1>Home</h1>").unwrap();
     rest.split_once("</main>").unwrap().0.to_owned()
 }
 
@@ -336,15 +336,15 @@ fn an_image_of_another_site_is_in_the_contract() {
     assert!(head("html.preview(\"https://a.example/a.png\", Decoration)").0);
 }
 
-/// A host of files sends no policy, so the build looks at each page that it writes. Only there an
-/// address from data has its text.
+/// A host of files sends no policy, so the build looks at each page that it writes. The judge of a
+/// check has seen the address from data before.
 #[test]
 fn a_page_that_becomes_a_file_has_no_image_of_an_unlisted_site() {
     let more = "photo name = case html.url(\"https://a.example/?of=1&name=\" <> name)\n  Ok(to) -> html.img(to, Decoration, [])\n  Error(_) -> html.br\nicon name = case html.url(\"https://b.example/\" <> name)\n  Ok(to) -> html.icon(to)\n  Error(_) -> html.description(name)\n";
     let dir = site("photo(\"boat\")", more);
     let root = dir.path();
     projects::edit(root, "src/site.aivl", "head: html.stylesheet(\"/site.css\")", "head: [html.stylesheet(\"/site.css\"), icon(title)]");
-    accepted(&["check"], root);
+    assert!(refused(&["check"], root).starts_with("H008 · \"https://"));
     for (page, address, site) in [("/", "https://a.example/?of=1&name=boat", "https://a.example"), ("/", "https://b.example/Home", "https://b.example")] {
         let says = format!("H008 · On the page \"{page}\", \"{address}\" is an image of another site, and a page shows only those of the sites that its contract lists. Put the file in static/ and write its address there, or list that site: ");
         let repair = format!("aivk form pages/sitemap img+={site}");
@@ -383,17 +383,17 @@ fn every_class_stands_in_a_stylesheet() {
     assert!(refused(&["check"], dir.path()).contains("because there is no stylesheet in static/. Write one, as static/site.css with a rule for the class, or take the class out."));
 }
 
-/// The class of one library on a page that loads the other one. `check` sees that some page
-/// loads it, and the judge sees which.
+/// The class of one library on a page that loads the other one. The source shows only that some page
+/// loads it, and the judge of a check sees which.
 #[test]
 fn a_page_has_the_rules_for_its_own_classes() {
     let more = "plain = Html(lang: \"en\", title: \"Plain\", head: html.stylesheet(\"/plain.css\"), before: [], main: [html.h1(\"Plain\"), html.p([html.class(\"wide\"), html.data(\"part\", 3), html.text(\"a\")])], after: [])\n";
-    let dir = site("html.h1(\"Home\"), html.p([html.class(\"lead\"), html.data(\"part\", 3), html.text(\"a\")])", more);
+    let dir = site("html.p([html.class(\"lead\"), html.data(\"part\", 3), html.text(\"a\")])", more);
     let write = |name: &str, text: &str| fs::write(dir.path().join("static").join(name), text).unwrap();
     write("plain.css", ".wide { width: calc(attr(data-part type(<number>), 0) * 1%) }");
-    accepted(&["check"], dir.path());
     let says = |page: &str| refused(&["judge", "--page", page], dir.path());
     let home = says("/");
+    assert_eq!(refused(&["check"], dir.path()).lines().next(), home.lines().next());
     assert!(home.starts_with("H009 · The value \"part\" does nothing, because this page does not load static/plain.css, which has a rule that reads it. Put html.stylesheet(\"/plain.css\") into head of Html, or take the value out."), "{home}");
     assert_eq!(home.matches("H009").count(), 1, "{home}");
     write("site.css", ".lead, .wide { color: red } [data-part='3'] { color: blue }");
@@ -573,7 +573,7 @@ keep slug =
   slug
 written = [Post("first")]
 lost{lost}
-frame title = Html(lang: "en", title: title, head: [], before: [], main: [], after: [])
+frame title = Html(lang: "en", title: title, head: [], before: [], main: [html.h1(title)], after: [])
 "#
         )
     };
@@ -606,7 +606,7 @@ frame title = Html(lang: "en", title: title, head: [], before: [], main: [], aft
 /// The page for a view that fails has to be there when everything else is not.
 #[test]
 fn the_page_for_a_failure_needs_nothing() {
-    let dir = site("", "sorry = frame(\"Later\", html.h1(\"Later\"))\nlate!Clock =\n  time = clock.now()\n  frame(f\"$time:d\", [])\n");
+    let dir = site("", "sorry = frame(\"Later\", [])\nlate!Clock =\n  time = clock.now()\n  frame(f\"$time:d\", [])\n");
     let root = dir.path();
     projects::fill(root, "modules/site", &["exports+=late,sorry", "imports+=aiv/clock", "grants=Clock"]);
     projects::fill(root, "pages/sitemap", &["failed=site.sorry"]);

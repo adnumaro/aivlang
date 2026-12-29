@@ -46,7 +46,9 @@ noted notes = case notes
   Error(Nil) -> "The notes are for the owner."
 lost = frame("Nothing here", html.p("There is no page here for you."))
 sign_in _ = frame("Sign in", html.p("This page is for people of the service."))
-frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1(title), ..parts], after: [])
+frame title parts =
+  menu = "Site", [html.a(Home, "The start"), html.text(" "), html.a(Tasks(Error(Nil)), "Your tasks")] |> html.nav
+  Html(lang: "en", title, head: [], before: menu, main: [html.h1(title), ..parts], after: [])
 ```
 
 The grant `Read<task>` brings the store `task`, which holds the records of the form `access/task`. Its types always carry its name, as in `task.Found`. Two of its functions read:
@@ -80,7 +82,8 @@ modules/sitemap · 5 of 5 filled.
 modules/site · 5 of 5 filled.
 pages/sitemap · 13 of 13 filled.
 OK · 4 modules · 12 functions · types, architecture, and effects
-The 3 pages are not judged yet. aivk judge looks at those that need no request, and aivk walk goes through all of them as each person does.
+Judged · 2 pages · 89 pages as each person gets them
+aivk walk also says who learns a field that they may not read.
 access/task · 12 of 12 filled.
 Only the owner reads notes.
 Written, and aivk check refuses it:
@@ -224,7 +227,8 @@ access/task · 12 of 12 filled.
 Only the owner reads notes.
 H013 · title in the form access/task is public now, also for somebody who has not signed in. At the last check it was for the role member. One can show it to them. Is this intended? If it is, do nothing. If not: aivk form access/task title=member
 OK · 4 modules · 12 functions · types, architecture, and effects
-The 3 pages are not judged yet. aivk judge looks at those that need no request, and aivk walk goes through all of them as each person does.
+Judged · 2 pages · … as each person gets them
+aivk walk also says who learns a field that they may not read.
 ```
 
 The Kit asks once when an edit shows something to more people. It also asks when a page that needed a person opens for everybody.

@@ -58,7 +58,7 @@ impl App {
     }
 
     /// An example with a login and a key of its own, before anything is deployed.
-    fn empty(example: &str) -> Self {
+    pub(super) fn empty(example: &str) -> Self {
         Self::on(Space::empty(), example)
     }
 

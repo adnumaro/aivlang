@@ -9,14 +9,27 @@ use projects::KIT;
 const FORM: &str = "contracts/access/task.aivf";
 
 fn kit(root: &Path, args: &[&str], ok: bool) -> String {
+    // The judge of a check needs Erlang.
     let out = Command::new(KIT)
         .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
         .current_dir(root)
         .args(args)
         .output()
         .unwrap();
     assert_eq!(out.status.success(), ok, "{args:?} {out:?}");
     String::from_utf8(if ok { out.stdout } else { out.stderr }).unwrap()
+}
+
+const LISTED: &str = "tasks page task.Listed = \"Tasks\", [listed(page.items), more(page.next)] |> frame\nlisted items = case items\n  [] -> html.p(\"None yet.\")\n  _ -> items |> map(row) html.ul\n";
+
+/// The site of `projects::desk` with a way on from each page and a sentence for an empty list, as the
+/// judge of a check wants them.
+fn linked(root: &Path) {
+    let frame = "head: [], before: [], main: [html.h1(title), ..parts]";
+    let links = "head: [], before: html.nav(\"Site\", [html.a(Home, \"The start\"), html.a(Tasks(Error(Nil)), \"Your tasks\")]), main: [html.h1(title), ..parts]";
+    projects::edit(root, "src/site.aivl", frame, links);
+    projects::edit(root, "src/site.aivl", "[html.ul(map(page.items, row)), more(page.next)] |> frame\n", LISTED.split_once("\"Tasks\", ").unwrap().1);
 }
 
 fn report(root: &Path) -> Value {
@@ -181,6 +194,7 @@ fn a_view_gets_the_fields_of_the_form() {
     let dir = projects::example("tasks");
     let root = dir.path();
     projects::desk(root);
+    linked(root);
     kit(root, &["check"], true);
     let pages = &report(root)["pages"]["pages"];
     assert_eq!((&pages[0]["open_to"], &pages[0]["can_show"]), (&json!("everybody"), &Value::Null));
@@ -238,6 +252,7 @@ fn a_public_field_opens_the_pages_with_one_record() {
     let dir = projects::example("tasks");
     let root = dir.path();
     projects::public(root);
+    linked(root);
     let pages = report(root)["pages"]["pages"].clone();
     let who = |at: usize| (pages[at]["page"].as_str().unwrap(), pages[at]["open_to"].as_str().unwrap());
     // A list is for a person, and the front page asks who is there.
@@ -253,7 +268,7 @@ fn a_public_field_opens_the_pages_with_one_record() {
     projects::fill(root, "pages/sitemap", &["sign_in=none"]);
     assert!(first(root).starts_with("H006 · contracts/pages/sitemap.aivf · Tasks shows a record"), "{}", first(root));
     projects::edit(root, "src/site.aivl", "after |> task.list tasks Ok", "Ok(frame(\"Tasks\", [more(after)]))");
-    projects::edit(root, "src/site.aivl", "tasks page task.Listed = \"Tasks\", [html.ul(map(page.items, row)), more(page.next)] |> frame\n", "");
+    projects::edit(root, "src/site.aivl", LISTED, "");
     projects::edit(root, "src/site.aivl", "row found task.Found = html.li(html.a(One(found.key), found.value.title))\n", "");
     kit(root, &["check"], true);
 }
@@ -264,8 +279,9 @@ fn a_page_that_opens_to_more_people_is_a_question() {
     let dir = projects::example("tasks");
     let root = dir.path();
     projects::desk(root);
+    linked(root);
     let asked = |root: &Path| -> Vec<String> {
-        let out = Command::new(KIT).env_clear().current_dir(root).arg("check").output().unwrap();
+        let out = Command::new(KIT).env_clear().env("PATH", std::env::var_os("PATH").unwrap()).current_dir(root).arg("check").output().unwrap();
         assert!(out.status.success(), "{out:?}");
         let text = String::from_utf8(out.stderr).unwrap();
         text.lines().map(str::to_owned).collect()
@@ -286,7 +302,7 @@ fn a_page_that_opens_to_more_people_is_a_question() {
     assert_eq!(asked(root), [field]);
     // A view that reads nothing shows what stands in the source.
     projects::edit(root, "src/site.aivl", "after |> task.list tasks Ok", "Ok(frame(\"Tasks\", [more(after)]))");
-    projects::edit(root, "src/site.aivl", "tasks page task.Listed = \"Tasks\", [html.ul(map(page.items, row)), more(page.next)] |> frame\n", "");
+    projects::edit(root, "src/site.aivl", LISTED, "");
     projects::edit(root, "src/site.aivl", "row found task.Found = html.li(html.a(One(found.key), found.value.title))\n", "");
     assert_eq!(asked(root), ["H013 · Everybody can open Tasks now, because its view reads no record any more, and what stands in the source is for everybody. At the last check somebody had to sign in. Is this intended? If it is, do nothing. If not, undo that edit."]);
 }

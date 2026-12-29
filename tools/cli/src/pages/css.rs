@@ -140,6 +140,12 @@ impl Files {
         Ok(files)
     }
 
+    /// The names of all files and the text of each stylesheet. Nothing else of them decides what
+    /// the Kit says about a page.
+    pub(crate) fn read_from(&self) -> (&BTreeSet<String>, &BTreeMap<String, String>) {
+        (&self.names, &self.styles)
+    }
+
     fn walk(&mut self, dir: &Path, start: &str) -> Result<(), Diagnostic> {
         for item in fs::read_dir(dir)? {
             let item = item?;

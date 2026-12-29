@@ -182,6 +182,49 @@ fn an_operation_that_never_ends_does_not_hold_the_walk() {
     assert!(report["not_shown"][0].as_str().unwrap().starts_with("who learns a field or what keeps a copy of it where something had no time left"), "{report}");
 }
 
+/// The same for the rule, which the walk asks for every record that it makes. Whoever checks the
+/// program hears which function it is.
+#[test]
+fn a_rule_that_never_ends_does_not_hold_a_check() {
+    let dir = desk();
+    let root = dir.path();
+    edit(root, "src/task.aivl", "next.effort <= 0", "until(next.effort) <= 0");
+    add(root, "src/task.aivl", "\nuntil n Int =\n  n <= 1 -> n\n  _ -> until(n + 1)\n");
+    let start = std::time::Instant::now();
+    let out = Command::new(KIT).args(["check", "--json"]).current_dir(root).output().unwrap();
+    assert!(start.elapsed().as_secs() < 60, "{:?}", start.elapsed());
+    let info: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let findings = info["judged"]["findings"].as_array().unwrap();
+    let named = |one: &&serde_json::Value| one["message"].as_str().unwrap().starts_with("task.main did not come to its end in a second, three times in a row.");
+    assert!(!out.status.success() && findings.iter().filter(named).count() == 1, "{info:#}");
+    // Who learns a field stays as the contracts have it, because nobody knows.
+    let report = report(root, None);
+    assert!(sentences(&report).iter().any(|one| one.starts_with("Y015 · task.main did not")) && report["changed"] == json!([]), "{report}");
+}
+
+/// What is wrong on a page does not hold a program back. Whoever sends it out reads the first finding
+/// of each kind and how many there are, and a program gets all of them. A class counts on a page only
+/// if that page loads its stylesheet, so a check and this walk have to know the stylesheets too.
+#[test]
+fn a_program_that_goes_out_says_what_is_wrong_on_its_pages() {
+    let dir = desk();
+    let root = dir.path();
+    unloaded(root);
+    let out = tempfile::tempdir().unwrap();
+    let (good, said) = bundle(root, &out.path().join("text"), None);
+    assert!(good && said.lines().filter(|line| line.starts_with("H009 · ")).count() == 1, "{said}");
+    assert!(said.contains("\n2 findings on the pages of this program · H009 2 · aivk walk shows all of them.\n"), "{said}");
+    let mut kit = aivlang::beam_command(KIT, &[]);
+    let told = kit.arg("bundle").arg(root).arg("--json").arg("--out").arg(out.path().join("json")).env("AIV_PRIVATE_TERMS", "none").output().unwrap();
+    let info: serde_json::Value = serde_json::from_slice(&told.stdout).unwrap_or_else(|_| panic!("{told:?}"));
+    let found = info["findings"].as_array().unwrap();
+    assert!(told.status.success() && info["ok"] == true && found.len() == 2 && found.iter().all(|one| one["code"] == "H009"), "{info:#}");
+    // The author hears of it before.
+    let checked = Command::new(KIT).args(["check", "--json"]).current_dir(root).output().unwrap();
+    let info: serde_json::Value = serde_json::from_slice(&checked.stdout).unwrap();
+    assert!(!checked.status.success() && info["judged"]["findings"].as_array().unwrap().iter().filter(|one| one["code"] == "H009").count() == 2, "{info:#}");
+}
+
 /// A menu and a dialog open without an act, so what somebody presses is the button in them, and
 /// the line has its words and not those of the button that opens them.
 #[test]
@@ -754,7 +797,6 @@ fn a_button_that_copies_leaves_something_too() {
 /// Old faults of the host, put back one at a time. No program can cause what they do.
 #[test]
 fn a_fault_of_the_service_is_a_finding() {
-    let gives = "    #{<<\"key\">> => Key, <<\"version\">> => people_version(Record), <<\"value\">> => people_fields(Kind, Role, Value),\n      <<\"role\">> => Role";
     let hidden = "            gate_require(map_size(maps:with(Hidden, Value)) =:= 0),";
     for (old, new, wanted) in [
         // Whoever sent a whole record in JSON replaced the fields that they may not read.
@@ -763,7 +805,7 @@ fn a_fault_of_the_service_is_a_finding() {
             "        {write, Value} -> {Value, #{}};",
             "Y042 · Editors of a task replace notes, which only its owner may read: the service stores what they send.",
         ),
-        (gives, &gives.replace("people_fields(Kind, Role, Value)", "Value"), "Y042 · Members and editors of a task learn notes, which only its owner may read: the service gives it to the page One."),
+        (GIVES, &GIVES.replace("people_fields(Kind, Role, Value)", "Value"), "Y042 · Members and editors of a task learn notes, which only its owner may read: the service gives it to the page One."),
         // An editor who guesses the notes hears whether that is right. Nobody else does, because their
         // number stays when nothing changes that they read.
         (hidden, "            maps:with(Hidden, Value) =:= maps:with(maps:keys(maps:with(Hidden, Value)), Old) orelse throw(aiv_denied),", "Y041 · Editors of a task learn notes, which only its owner may read: it decides whether the rule of task refuses."),
@@ -773,5 +815,25 @@ fn a_fault_of_the_service_is_a_finding() {
         let tools = faulty(&dir.path().join("tools"), &[(old, new)], "");
         let report = report(dir.path(), Some(&tools));
         assert_eq!((sentences(&report), &report["ok"]), (vec![wanted.to_owned()], &json!(!wanted.starts_with("Y042"))));
+    }
+}
+
+/// Such a fault is the one finding that holds a program back. Without it the same program goes out.
+#[test]
+fn a_service_that_gives_a_field_away_does_not_go_out() {
+    let dir = edited();
+    let root = dir.path();
+    let tools = giving(root);
+    let path = std::env::var("PATH").unwrap();
+    for (path, code) in [(path.clone(), 0), (format!("{}:{path}", tools.display()), 1)] {
+        let out = tempfile::tempdir().unwrap();
+        let mut kit = aivlang::beam_command(KIT, &[]);
+        let kit = kit.arg("bundle").arg(root).arg("--out").arg(out.path().join("shop")).env("AIV_PRIVATE_TERMS", "none").env("PATH", path);
+        let told = kit.output().unwrap();
+        let said = String::from_utf8([told.stdout, told.stderr].concat()).unwrap();
+        assert_eq!(told.status.code(), Some(code), "{said}");
+        let given = "Y042 · Members and editors of a task learn notes, which only its owner may read: the service gives it to the page One.";
+        assert_eq!(said.contains(given), code == 1, "{said}");
+        assert_eq!(fs::read_dir(out.path()).unwrap().count(), usize::from(code == 0), "{said}");
     }
 }

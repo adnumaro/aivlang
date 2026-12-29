@@ -33,7 +33,8 @@ modules/sitemap · 5 of 5 filled.
 modules/site · 5 of 5 filled.
 pages/sitemap · 9 of 9 filled.
 OK · 4 modules · 5 functions · types, architecture, and effects
-The page is not judged yet. aivk judge looks at those that need no request, and aivk walk goes through all of them as each person does.
+Judged · 8 pages as each person gets them
+aivk walk also says who learns a field that they may not read.
 ```
 
 Ask once, in the view, and pass the answer on. `hello` stays pure, so [`aivk judge`](judging-a-page.md) can judge a page that it builds.

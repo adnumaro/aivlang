@@ -122,8 +122,9 @@ fn somebody_says_whom_a_record_is_about() {
         let out = Command::new(projects::KIT).args(["form"]).args(values.split(' ')).current_dir(root).output().unwrap();
         String::from_utf8([out.stdout, out.stderr].concat()).unwrap()
     };
-    let (good, told) = check(root);
-    assert!(good, "{told}");
+    // Its pages have findings of their own, and its forms have none.
+    let told = check(root).1;
+    assert!(told.starts_with("Y0") && !told.contains("U0"), "{told}");
     // The word for no answer takes the line out, and then the Kit lists what this kind can say.
     let told = form("access/note about.whom=none");
     let question = "about.whom=? owner | nobody | itself | above | field

@@ -6,28 +6,34 @@
 %% The search for records ends by itself. If it has found this many, the walk says that it
 %% stopped there.
 -define(WALK_RECORDS, 900).
+%% What a rule and an operation have in the service, in milliseconds and in words.
+-define(WALK_TIME, 1000).
+-define(WALK_HEAP, 4000000).
 %% The pages of one shape that the comparison of two stores tries for each person.
 -define(TWICE_PAGES, 2).
 
 %% A review and a program that goes out wait so many seconds at most, whatever runs then.
-walk(Most) ->
+walk(Args) ->
+    %% Only aivk walk says what an erasure leaves that nobody can change. It takes seconds if a rule is slow.
+    {Stuck, Most} = lists:partition(fun(Own) -> Own =:= "stuck" end, Args),
+    persistent_term:put(walk_asks_stuck, Stuck =/= []),
     [spawn(fun() -> timer:sleep(1000 * list_to_integer(Own)), halt(75, [{flush, false}]) end) || Own <- Most],
     %% A rule that fills the memory ends the walk and not the computer. No process of it may have more
     %% than 1 GB, and a program with a hundred kinds of record needs 195 MB in all.
     Heap = #{size => 1 bsl 27, kill => true, error_logger => false},
     _ = {process_flag(max_heap_size, Heap), erlang:system_flag(max_heap_size, Heap)},
     ok = io:setopts(standard_io, [binary, {encoding, latin1}]),
-    {Records, Missing, Stuck} = walk_records(),
+    {Records, Missing, Kept} = walk_records(),
     %% An operator starts some records. Before anybody adds one they are the only ones there.
     Begun = [One || {{Kind, <<"main">>}, _} = One <- Records, walk_started(Kind)],
     %% Every process reads the worlds from here, and none has a copy of its own.
     persistent_term:put(walk_worlds, #{empty => maps:from_list(Begun), full => maps:from_list(Records)}),
     Written = [begin {url, Address} = 'aiv@pages':address(Page), Address end || Page <- walk_written()],
     walk_tell([{records, integer_to_binary(length(Records)), <<>>, lists:join($\n, Missing)},
-               {keys, <<>>, <<>>, lists:join($\n, [[Kind, $\t, Key] || Whose <- [mine, theirs], {{Kind, Key}, {_, Own}} <- Records, Own =:= Whose])},
+               {keys, <<>>, <<>>, lists:join($\n, [[Kind, $\t, Key, $\t, walk_state(Kind, Value)] || Whose <- [mine, theirs], {{Kind, Key}, {Value, Own}} <- Records, Own =:= Whose])},
                {written, walk_word(Records), <<>>, lists:join($\n, Written)},
                {many, <<>>, <<>>, lists:join($\n, walk_many(Records))},
-               {stuck, <<>>, <<>>, lists:join($\n, Stuck)}]),
+               {stuck, <<>>, <<>>, lists:join($\n, Kept)}]),
     walk_next().
 
 walk_next() ->
@@ -88,6 +94,7 @@ walk_page(<<"404.html">> = Own, Records, Person) -> walk_alone(Own, fun own_miss
 %% The host makes this one before anybody asks, so nobody gets a form there.
 walk_page(<<"failed">> = Own, Records, Person) -> walk_alone(Own, fun own_failed/0, {fun(_) -> false end, fun(_, _, _) -> [] end, {error, nil}, <<>>}, Records, Person);
 walk_page(<<"!acts">>, Records, Person) -> {page, <<>>, <<>>, walk_unoffered(Records, Person)};
+walk_page(<<"!endless">>, _, _) -> {page, <<>>, <<>>, walk_endless()};
 walk_page(<<"!twice">>, Records, _) -> {page, <<>>, <<>>, twice(Records)};
 walk_page(<<"!", Choice/binary>>, Records, Person) -> {walk_choice(Choice, Records, Person), <<>>, <<>>, <<>>};
 walk_page(Address, Records, Person) ->
@@ -156,6 +163,8 @@ walk_word(_) -> <<>>.
 walk_unoffered(_, _) -> <<>>.
 walk_choice(_, _, _) -> none.
 walk_many(_) -> [].
+walk_endless() -> <<>>.
+walk_state(_, _) -> <<>>.
 -else.
 %% Records says for the kind and the key of each one the value and whose it is. What a person
 %% gets of a record, which fields and which forms is up to the host: a page asks as it asks in
@@ -340,6 +349,12 @@ walk_built(Records, Person, Kind, Input) ->
     walk_run(Records, Person, Kind, <<"create">>, Role, <<"new">>, none, Input).
 
 walk_run(Records, Person, Kind, Name, Role, Key, Previous, Input) ->
+    case persistent_term:get({twice_never, Kind, Name}, false) of
+        false -> walk_run(Records, Person, Kind, Name, Role, Key, Previous, Input, 3);
+        _ -> put(walk_halted, [{Kind, Key} | walk_list(walk_halted)]), refused
+    end.
+walk_run(Records, Person, Kind, Name, Role, Key, Previous, Input, Left) ->
+    Start = erlang:monotonic_time(millisecond),
     [Me, Other] = [binary:encode_hex(crypto:hash(sha256, Who), lowercase) || Who <- [<<"me">>, <<"other">>]],
     Ctx = #{<<"role">> => people_word(Role), <<"actor">> => Me, <<"now">> => walk_time(), <<"created">> => walk_time(),
             <<"author">> => case Role of owner -> Me; _ -> Other end, <<"key">> => Key},
@@ -349,7 +364,12 @@ walk_run(Records, Person, Kind, Name, Role, Key, Previous, Input) ->
         ok = people_refers(kind(Kind), case Previous of none -> #{}; _ -> Previous end, Next, #{}, <<"walk">>, Live),
         {ok, Next}
     catch
-        error:operation_failed -> put(walk_halted, [{Kind, Key} | walk_list(walk_halted)]), refused;
+        error:operation_failed ->
+            %% The host has given it its second (people_alone in people.hrl).
+            case erlang:monotonic_time(millisecond) - Start >= ?WALK_TIME of
+                true when Left > 1 -> walk_run(Records, Person, Kind, Name, Role, Key, Previous, Input, Left - 1);
+                Late -> Late andalso walk_never(Kind, Name, time), put(walk_halted, [{Kind, Key} | walk_list(walk_halted)]), refused
+            end;
         _:_ -> refused
     end.
 
@@ -685,6 +705,16 @@ walk_said(Kind, Value) ->
     {record, _, _, Fields} = own_shape(Kind),
     lists:join(<<", ">>, [[Name, $\s, Text] || {Name, Shape} <- Fields, Text <- [walk_text(Shape, map_get(Name, Value))], Text =/= none]).
 
+%% The same for the Kit, which takes one record of each state first: every field with a few values, and
+%% whether one that can be empty is.
+walk_state(Kind, Value) ->
+    {record, _, _, Fields} = own_shape(Kind),
+    lists:join($,, [[Name, $=, Text] || {Name, Shape} <- Fields, Text <- [walk_alternative(Shape, map_get(Name, Value))], Text =/= none]).
+walk_alternative({nullable, _}, null) -> <<"-">>;
+walk_alternative({nullable, Shape}, Value) -> case walk_alternative(Shape, Value) of none -> <<"+">>; Text -> Text end;
+walk_alternative(int, _) -> none;
+walk_alternative(Shape, Value) -> walk_text(Shape, Value).
+
 %% The fields that change, with the new value of each that has no made up text.
 walk_changed(Kind, Value, Next) ->
     {record, _, _, Fields} = own_shape(Kind),
@@ -749,7 +779,12 @@ walk_kind_records(Kind) ->
     Page = [case Several of true -> [<<"a second page of the list of ">>, Kind]; false -> <<"a second page of the list">> end
             || Found =/= [], walk_paged(Kind), length(Records) =< web_collection_default() + 1],
     Missing = [[<<"found no record with ">>, walk_of(Of, Text)] || Found =/= [], {Name, Shape} <- Fields, Text <- walk_missing(Shape, Name, Seen)],
-    {Records, None ++ Missing ++ Page ++ walk_unheld(Kind, length(Records) - 1) ++ Cut, walk_stuck(Kind, Found)}.
+    {Stuck, Unasked} = case persistent_term:get(walk_asks_stuck) andalso walk_going(Kind) of
+        [_ | _] -> Own = walk_stuck(Kind, Found), {Own, [[<<"whether somebody can still change a ">>, Kind, <<" after an erasure, because its rule did not come to its end">>]
+                                                        || Own =:= [], persistent_term:get({twice_never, Kind, <<"main">>}, false) =/= false]};
+        _ -> {[], []}
+    end,
+    {Records, None ++ Missing ++ Page ++ walk_unheld(Kind, length(Records) - 1) ++ Cut ++ Unasked, Stuck}.
 
 %% When somebody is erased, what was about them goes, and nobody asks the rule. So for each of these
 %% people there is a record as it is after that, also if the rule accepts none like it.
@@ -799,8 +834,39 @@ walk_accepts(Kind, Next, Prior) ->
     Shape = own_shape(Kind),
     try
         ok = walk_whole(Kind, Next),
-        commit =:= walk_vote(Kind, <<"r01">>, decode_record(Shape, Next), case Prior of none -> {error, nil}; _ -> {ok, decode_record(Shape, Prior)} end)
+        Before = case Prior of none -> {error, nil}; _ -> {ok, decode_record(Shape, Prior)} end,
+        walk_limited(Kind, <<"main">>, fun() -> commit =:= walk_vote(Kind, <<"r01">>, decode_record(Shape, Next), Before) end, 3)
     catch _:_ -> false end.
+
+%% The rule has the limits of the service here too (people_alone in people.hrl), so it cannot hold the
+%% walk. A busy computer can stop one that takes no time, and then it runs again. After the third time
+%% nobody asks it any more, and every record that it would have to accept is refused.
+walk_limited(_, _, _, 0) -> false;
+walk_limited(Kind, Name, Run, Left) ->
+    persistent_term:get({twice_never, Kind, Name}, false) =:= false andalso begin
+        {Pid, Ref} = spawn_opt(fun() -> exit({done, try Run() catch _:_ -> false end}) end,
+                               [monitor, {max_heap_size, #{size => ?WALK_HEAP, kill => true, error_logger => false}}]),
+        receive
+            {'DOWN', Ref, process, Pid, {done, Result}} -> Result;
+            {'DOWN', Ref, process, Pid, _} -> walk_never(Kind, Name, memory), false
+        after ?WALK_TIME ->
+            exit(Pid, kill),
+            receive {'DOWN', Ref, process, Pid, _} -> ok end,
+            Left =:= 1 andalso walk_never(Kind, Name, time),
+            walk_limited(Kind, Name, Run, Left - 1)
+        end
+    end.
+
+%% Nobody knows what the program does where this function did not come to its end. So the comparison
+%% of the stores is not whole either.
+walk_never(Kind, Name, Why) ->
+    persistent_term:put({twice_never, Kind, Name}, Why),
+    persistent_term:put(walk_stopped, true).
+
+%% The functions of the source that did not come to their end, each with the reason.
+walk_endless() ->
+    lists:join($\n, lists:usort([iolist_to_binary([twice_function(Kind, Name), $\t, atom_to_binary(Why)])
+                                 || {{twice_never, Kind, Name}, Why} <- persistent_term:get(), Why =/= true])).
 
 walk_try(Next, Prior) ->
     case walk_accepts(Next, none) of

@@ -124,7 +124,7 @@ fn lessons_and_discovery_use_the_checked_program() {
     let names = done.1.split_once(" (no answer came)").unwrap().0;
     let names = names.split([',', ' ', '(']).filter(|word| word.starts_with(char::is_uppercase));
     let words: String = names.map(|name| format!("  {name} -> \"{name}\"\n")).collect();
-    let more = "view which = case which\n  One(_) -> page(html.div([]))\n  Numbered(_) -> page(html.div([]))\nrename = html.form(Rename(key: task.key(\"1\"), title: \"\"), renaming)\npage part = Html(lang: \"en\", title: \"\", head: [], before: [], main: [part], after: [])\n";
+    let more = "view which = case which\n  One(_) -> page(html.a(Numbered(1), \"The number\"))\n  Numbered(_) -> page(html.a(One(task.key(\"1\")), \"The task\"))\nrename = html.form(Rename(key: task.key(\"1\"), title: \"\"), renaming)\npage part = Html(lang: \"en\", title: \"Task\", head: [], before: [], main: [html.h1(\"Task\"), part], after: [])\n";
     write("site", format!("{more}{}\ndone act key page{}\nsay trouble page = case trouble\n{words}", line("renaming _ title"), done.0));
     for form in ["asks exports=none imports=domain,aiv/store/task", "sitemap exports=none imports=aiv/store/task", "site exports=view,done,refused,say imports=aiv/html,aiv/store/task,asks,sitemap"] {
         projects::command(&service, &format!("aivk form modules/{form}"));

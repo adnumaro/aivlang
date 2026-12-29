@@ -2,6 +2,16 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- `aivk check` judges the pages of a site. A finding of `aivk judge` fails the check, so nobody has to ask for the judge. The pages of a service are judged as each person gets them, with the records of `aivk walk`. A link that leads nowhere for one of them fails the check too. A page that nobody can judge is named and fails nothing. The answer about pages without a finding stays in `~/.cache/aivk`, so a check of the same program does not judge them again. `aivk check --json` has the report in `judged`. A check of a site now needs Erlang/OTP. With 500 simple pages it took 11.5 seconds after a change, between 8.3 and 52.6 on a busy computer, and 3.3 if nothing had changed. Compiling and linking are two thirds of what the judge adds, and the check does not share them with `aivk build` yet.
+
+- A check gets 60 pages of a kind for each person, with one record of each state first, and says how many pages it knows and has not judged. `aivk walk` still gets up to 1,000. A service with 676 records took between 13 and 20 seconds that way, and between 40 and 49 with the 1,226 pages of a walk.
+
+- A rule that never ends no longer holds `aivk walk`. It gets the second that it has in the service, three times at most, and `Y015` names it. An operation that never ends is named too.
+
+- `aivk bundle` and `aivk deploy` print the first finding of each kind on the pages that they walk through and how many there are. Their report has all of them in `findings`, and `aivk bundle` has `--json` for it. Only `Y042` stops them: the service itself gives somebody a field that the contracts keep from them. An approval says how many findings there are and their codes, and never stops.
+
 ## 0.3.0-dev.52
 
 - **A namespace with its people in the database that an earlier version deployed does not open any more, and no command brings its records over.** `aivk audit` says `P404` and `aivk deploy` says `P407`. One with its people in a file goes on, with its records and its numbers.

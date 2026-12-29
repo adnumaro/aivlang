@@ -161,6 +161,26 @@ pub fn faulty(dir: &Path, changes: &[(&str, &str)], more: &str) -> PathBuf {
     dir.to_owned()
 }
 
+/// Where the host leaves out the fields of a record that somebody may not read.
+pub const GIVES: &str = "    #{<<\"key\">> => Key, <<\"version\">> => people_version(Record), <<\"value\">> => people_fields(Kind, Role, Value),\n      <<\"role\">> => Role";
+
+/// The tools for a host that gives everybody all of them.
+pub fn giving(root: &Path) -> PathBuf {
+    faulty(&root.join("tools"), &[(GIVES, &GIVES.replace("people_fields(Kind, Role, Value)", "Value"))], "")
+}
+
+/// Two classes on the page of a task, whose stylesheet only another page loads.
+pub fn unloaded(root: &Path) {
+    let site = "src/site.aivl";
+    fs::create_dir_all(root.join("static")).unwrap();
+    fs::write(root.join("static/site.css"), ".wide { width: 100% }\n.thin { width: 50% }\n").unwrap();
+    let parts = "[html.p([html.class(\"wide\"), html.text(\"One\")]), html.p([html.class(\"thin\"), html.text(\"Two\")]), noted(found.value.notes), ";
+    edit(root, site, "[noted(found.value.notes), ", parts);
+    let source = fs::read_to_string(root.join(site)).unwrap();
+    let lost = source.lines().find(|line| line.starts_with("lost = ")).unwrap();
+    edit(root, site, lost, "lost = Html(lang: \"en\", title: \"No page here\", head: html.stylesheet(\"/site.css\"), before: [], main: [html.h1(\"No page here\"), html.p(html.a(Home, \"The start\"))], after: [])");
+}
+
 fn erlang(text: &str) -> String {
     text.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n")
 }

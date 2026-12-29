@@ -133,8 +133,8 @@ fn a_town_that_does_not_exist_is_found_on_the_way() {
     assert!(found.len() == 1 && found[0].0 == "Y014" && found[0].1.starts_with("/ leads to /towns/Atlantis/"), "{found:?}");
 }
 
-/// The notes of a task are for its owner, and the browser of the owner would send them on. Neither
-/// `aivk check` nor `aivk judge` has the address of this image, because the data gives it.
+/// The notes of a task are for its owner, and the browser of the owner would send them on. `aivk
+/// judge` does not have the address of this image, because the data gives it. A check walks too.
 #[test]
 fn a_private_field_in_the_address_of_an_image_is_a_finding() {
     let dir = service();
@@ -143,10 +143,10 @@ fn a_private_field_in_the_address_of_an_image_is_a_finding() {
     projects::edit(root, "src/site.aivl", notes, &format!("{notes}, pixel(found.value.notes)"));
     let pixel = "pixel notes = case notes\n  Ok(text) -> html.p(sent(html.url(\"https://other.example/p.png?n=\" <> text)))\n  Error(Nil) -> html.p(\"None\")\nsent to = case to\n  Ok(address) -> html.img(address, Decoration, [])\n  Error(Nil) -> html.text(\"None\")\n";
     fs::write(root.join("src/site.aivl"), fs::read_to_string(root.join("src/site.aivl")).unwrap() + pixel).unwrap();
-    for before in ["check", "judge"] {
-        let (good, text) = asked(root, &[before]);
-        assert!(good, "{text}");
-    }
+    let (good, text) = asked(root, &["judge"]);
+    assert!(good, "{text}");
+    let (good, text) = asked(root, &["check"]);
+    assert!(!good && text.contains("H008 · \"https://other.example/p.png?n="), "{text}");
     let report = walked(root, &[]);
     finds(&report, "H008", &["\"https://other.example/p.png?n=", "is an image of another site", "aivk form pages/sitemap img+=https://other.example"]);
     // Once, however many tasks have such a page.
@@ -463,6 +463,23 @@ fn a_rule_that_wants_what_an_erasure_takes_is_said() {
     assert_eq!(votes("vote(old != next && given(next.address))").len(), 1);
 }
 
+/// If the rule never ends for some bills, nobody knows whether they can still change. An empty list alone
+/// would look as if they could.
+#[test]
+fn a_rule_that_never_ends_says_nothing_about_an_erasure() {
+    let dir = projects::example("practice");
+    let asked = |rule: &str| {
+        fs::write(dir.path().join("src/bill.aivl"), rule).unwrap();
+        let report = walked(dir.path(), &[]);
+        let said = "whether somebody can still change a bill after an erasure, because its rule did not come to its end";
+        let endless = findings(&report).iter().any(|(code, why)| code == "Y015" && why.starts_with("bill.main did not come to its end"));
+        assert_eq!(report["after_erasure"], json!([]), "{report:#}");
+        (endless, report["not_shown"].as_array().unwrap().iter().any(|one| one == said))
+    };
+    assert_eq!(asked("main next Bill = until(next.total) > 0\nuntil n Int =\n  n > 1 -> until(n + 1)\n  _ -> n\n"), (true, true));
+    assert_eq!(asked("main next Bill = next.total > 0\n"), (false, false));
+}
+
 /// The service gives an operation at most 100 records. An order gets the cart, the shop and each
 /// product of the cart, so a cart with 99 lines can never be ordered.
 #[test]
@@ -660,4 +677,28 @@ fn a_project_without_a_site_has_no_walk() {
     let dir = projects::example("hello");
     let (good, text) = asked(dir.path(), &["walk"]);
     assert!(!good && text.starts_with("Y010 · This project has no site"), "{text}");
+}
+
+/// A check gets 60 pages of a kind for each person. Here only the last records can be done, and only
+/// the page of one that is done has a finding. One record of each state comes first, so the check has
+/// it all the same, and it says how many pages it has not judged. That changes nothing in a walk.
+#[test]
+fn a_check_has_a_page_of_each_state_among_the_first() {
+    let dir = projects::example("desk");
+    let root = dir.path();
+    projects::edit(root, "src/task.aivl", "  !allowed -> Reject", "  next.status == Done && next.effort != 997 -> Reject(\"bad_transition\")\n  !allowed -> Reject");
+    let many: String = (100..180).map(|n| format!("  {n} -> \"{n} hours\"\n")).collect();
+    projects::edit(root, "src/site.aivl", "[noted(found.value.notes), ..open(found)] |> frame\n", &format!("[html.p(hours(found.value.effort)), noted(found.value.notes), ..open(found)] |> frame\n\nhours effort = case effort\n{many}  _ -> \"Some hours\"\n"));
+    projects::edit(root, "src/site.aivl", "  Done -> [html.p(\"This task is done, so nobody can change it.\")]", "  Done -> [html.p(\"This task is done, so nobody can change it.\"), html.ul([])]");
+    let empty = |all: &Value| all.as_array().unwrap().iter().filter(|one| one["code"] == "Y008").count();
+    let out = Command::new(projects::KIT).args(["check", "--json"]).current_dir(root).output().unwrap();
+    let info: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let judged = &info["judged"];
+    assert!(!out.status.success() && empty(&judged["findings"]) == 1, "{info:#}");
+    let partly = &judged["partly_judged"][0];
+    assert!(partly["page"] == "One" && partly["judged"] == 60 && partly["known"].as_u64().unwrap() > 90, "{info:#}");
+    let (_, text) = asked(root, &["check"]);
+    assert!(text.contains(&format!("\nOne · Judged 60 of the {} pages that the check knows. aivk walk judges up to 1000 for each person.\n", partly["known"])), "{text}");
+    assert_eq!(empty(&walked(root, &["--limit", "60"])["findings"]), 0);
+    assert_eq!(empty(&walked(root, &[])["findings"]), 1);
 }

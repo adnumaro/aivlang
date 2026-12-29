@@ -104,6 +104,9 @@ pub struct Checked {
     pub(crate) rows: Option<crate::kinds::Rows>,
     pub(crate) pages: Option<crate::pages::Site>,
     pub(crate) acts: Option<crate::acts::Acts>,
+    /// What is wrong on the pages, if this program goes out and the Kit has looked.
+    #[cfg(feature = "server")]
+    pub(crate) findings: Option<serde_json::Value>,
     /// The files that a page can name, and each address of the source that names one, with
     /// the file and the place in it.
     pub(crate) statics: Option<crate::pages::Files>,
@@ -2368,6 +2371,8 @@ fn infer_modules(
         pages: None,
         acts: None,
         statics: None,
+        #[cfg(feature = "server")]
+        findings: None,
         addresses: BTreeMap::new(),
         storage: None,
         outbound: destinations.clone(),

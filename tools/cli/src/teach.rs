@@ -1307,7 +1307,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "aivk walk followed a link and got no page. The view gives an Error for what the link names. Leave the link out where there is nothing to show, or give that case a page with a sentence."
         }
         "Y015" => {
-            "A person gets the page for a failure there. The service accepts the record that the page shows, so the view needs a row for it. A view may take a second and ask the service 32 times."
+            "A person gets the page for a failure there. The service accepts the record that the page shows, so the view needs a row for it. A view may take a second and ask the service 32 times. A rule and an operation have a second too, and the message names one that did not end: give its recursion a row that every value reaches."
         }
         "Y016" => {
             "The contract says what the act does, and aivk walk saw it in no form and no button, for any person and any record. Offer it on a page, or take it out of the type Act and out of the contract."

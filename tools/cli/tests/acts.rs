@@ -126,7 +126,7 @@ done act key _ = case act
 refused act _ _ = case act
   Add(effort:, ..) if effort <= 0 -> html.wrong("effort", "At least one hour.")
   _ -> html.refused("That is not allowed.")
-lost = frame("Nothing here")
+lost = frame([html.h1("Nothing here"), html.a(Home, "The start")])
 say trouble _ = case trouble
   Empty -> "Fill this in."
   NoNumber -> "Write a whole number."
@@ -137,6 +137,11 @@ say trouble _ = case trouble
   Unknown -> "Nobody knows whether it was saved."
 frame main = Html(lang: "en", title: "Tasks", head: [], before: [], main, after: [])
 "#;
+
+/// A form for everybody, because its act changes nothing. Without it nobody could go on from the
+/// first page.
+const FIND: &str = "html.form(Find(_), finding)";
+const FINDING: &str = "finding number = [html.number(number, \"Number\", []), html.submit(\"Find\")]\n";
 
 const RENAMING: &str = "renaming _ title = [html.input(title, \"Title\", []), html.submit(\"Rename\")]\n";
 
@@ -412,6 +417,7 @@ fn a_view_offers_acts_on_the_record_that_it_reads() {
         assert!(types.contains(line), "{line}\n{types}");
     }
     // The page that asks for a key gets the one that somebody wanted, and the judge gives it one.
+    projects::edit(root, "src/site.aivl", "enter _ = lost", "enter _ = frame(html.p(\"Sign in\"))");
     let text = asked(&["judge", "--page", "site.enter"], root).1;
     assert!(text.starts_with("Y002 · The page has no html.h1.") && text.contains(" · site.enter\n"), "{text}");
     // What a store has depends on the program, so the message names the command for this one.
@@ -441,8 +447,8 @@ fn a_form_of_a_record_needs_its_version() {
         assert!(!ok && line.starts_with("H012 · ") && line.contains(says), "{text}");
     }
     // A new record has no version, so any page may offer one.
-    let adding = "html.button(Add(title: \"New\", status: Open, effort: 1, notes: \"\"), \"Add\")";
-    let (ok, text) = asked(&["check"], &service(adding, "").path().join("shop"));
+    let adding = "html.button(Add(title: \"New\", status: Open, effort: 1, notes: \"-\"), \"Add\")";
+    let (ok, text) = asked(&["check"], &service(&format!("{adding}, {FIND}"), FINDING).path().join("shop"));
     assert!(ok, "{text}");
 }
 
@@ -511,7 +517,7 @@ fn every_trouble_has_its_words() {
 /// the refusals gets a reason of the rule, and may have a row for the rest.
 #[test]
 fn every_act_has_its_own_row() {
-    let dir = service("html.p(\"-\")", "");
+    let dir = service(FIND, FINDING);
     let root = &dir.path().join("shop");
     let site = fs::read_to_string(root.join("src/site.aivl")).unwrap();
     let says = |from: &str, to: &str| {
@@ -540,7 +546,7 @@ fn every_act_has_its_own_row() {
 /// Each way in which the contract, the acts and the two functions can disagree.
 #[test]
 fn an_act_is_an_operation_of_the_service() {
-    let dir = service("html.p(\"-\")", "");
+    let dir = service(FIND, FINDING);
     let root = &dir.path().join("shop");
     let check = || asked(&["check"], root);
     assert!(check().0, "{}", check().1);

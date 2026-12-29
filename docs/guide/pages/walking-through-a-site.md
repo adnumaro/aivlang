@@ -106,7 +106,7 @@ The Kit goes on until nothing new comes up: no value of a field, no two alternat
 
 If the forms say that a field goes [when somebody is erased](access-and-roles.md#whom-a-record-is-about), there is also a record without it, whatever the rule says about that. So a page that shows it badly is a finding. For [who learns a field](#who-learns-a-field-that-they-may-not-read) that is no value, so nobody learns one from it.
 
-The service asks the rule about every later change of such a record. If the rule took a change of it before and takes none after that, nobody can change it any more. The walk says so in a line that begins with `After an erasure`, and with `--json` in `after_erasure`. That is no finding, because no page shows it.
+The service asks the rule about every later change of such a record. If the rule took a change of it before and takes none after that, nobody can change it any more. The walk says so in a line that begins with `After an erasure`, and with `--json` in `after_erasure`. That is no finding, because no page shows it. If the rule does not come to its end, the walk does not know it, and says so under `Not shown`.
 
 With several kinds, a record comes after the one in which it lies. Most of them lie in the record that an operator starts or in one that everybody may see, and one lies in a record of somebody else. In a list nobody has more records of their own than the service lets them create. If the walk found more different ones than all these people together may have, it says so in the line `Not shown`.
 
@@ -251,6 +251,8 @@ Another text on a button, another place in the source or another example changes
 
 An author can forget the walk. So the Kit looks at the program again before the review of `aivk contract seal --key`, before `aivk bundle` and before `aivk deploy`. If a line changes there, the command says so. It takes a minute at most for this. On a computer with ten cores, that was enough for a service with eighty kinds of record, each with 28 fields. The walk makes 33,000 records and 105,000 pages for it. If the program needs more, the form stays as it is, and the command says that nobody has looked at all of it. A walk with [`--limit`](#what-it-could-not-show) does not write the form.
 
+`aivk bundle` and `aivk deploy` also print what is wrong on the pages that they see, the first finding of each kind and how many there are. They go on, so that a wrong label holds back no repair. Only [`Y042`](diagnostics.md#y042) stops them. The report of `aivk deploy` and the one of `aivk bundle --json` have all of them in `findings`, for a rule of your own. The review says how many there are and their codes and nothing else, because the text of a page comes from the author and not from the Kit.
+
 A later version of the Kit can see more than this one. Then a line can come up although the program is the same, and a service needs `aivk grants` after the next `aivk bundle`.
 
 ## What it could not show
@@ -289,7 +291,7 @@ The rule can also be right, and ask for more than three changes at once. The wal
 
 **An act.** The walk names an act if it has never seen the service store what the act changes, because then it does not know who else could ask for it. It also has no [record inside another one](forms-and-acts.md), so it cannot ask about an act on one. If something else was left out, an act that no page offered to anybody stands here too. Otherwise that is a finding.
 
-**A loop that does not end.** An operation gets a second, as in the service. If it has not come to its end three times in a row, the walk does not ask for it again, and this line says that it does not know who learns a field there. The rule has no such limit here. If a rule never ends, the walk does not end either.
+**A loop that does not end.** A rule and an operation get a second, as in the service. If one has not come to its end three times in a row, the walk does not ask for it again and names it with `Y015`. This line then says that nobody knows who learns a field there.
 
 With `--json`, the field `complete` says whether everything was shown, and `changed` has the lines of `contracts/learns/` that came or went. The command fails if there is a finding, as `aivk judge` does.
 
@@ -302,7 +304,7 @@ The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), an
 | [`Y003`](diagnostics.md#y003) | A link to a part of another page that does not have it |
 | [`Y013`](diagnostics.md#y013) | One title for two kinds of pages, or for every page of a kind |
 | [`Y014`](diagnostics.md#y014) | A link to a page that this person does not get |
-| [`Y015`](diagnostics.md#y015) | A view that stops for a record that the service accepts, takes more than a second or asks the service more than 32 times |
+| [`Y015`](diagnostics.md#y015) | A view that stops for a record that the service accepts, takes more than a second or asks the service more than 32 times. A rule or an operation that does not come to its end in a second |
 | [`Y016`](diagnostics.md#y016) | An act that does something in the service and that no page offers to anybody |
 | [`Y017`](diagnostics.md#y017) | A page without a link to another page of the site, a form or a button for this person. The button to sign out is none |
 | [`Y018`](diagnostics.md#y018) | An act or a choice that the view leaves out and the service accepts from this person |
@@ -341,6 +343,7 @@ A task of 31 hours has an empty list on its page. The number 62 stands in the so
 **No line about a field proves nothing.** The comparison finds what its values show. It misses these ways to tell somebody a field:
 
 - A decision by a text that no record has. The walk uses the texts and numbers of the source, and does not make up a text that fits a pattern, such as `text.matches(notes, "^PO-[0-9]{6}$")`.
+- The value of an option of `html.select`. If a program makes it from a field that others may not read, and the act stores it where they read it, no line says so. The service itself gives nothing away. If `html.choose` has the same value, the walk says it.
 - A decision that needs two hidden fields at once.
 - A way over two acts gets the name of the act that crosses the line, with the field from there. If a button copies the notes into a memo of the owner and another one the memo into the title, the walk names the memo.
 - A yes or no that others see for more than half of the values. That keeps an honest rule quiet, such as one that wants some notes before a task is finished.

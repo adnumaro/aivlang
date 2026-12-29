@@ -1,6 +1,7 @@
 //! The pages and the forms of a service whose people are in the database, with one kind of
 //! record of which each person has their own.
 use super::service::{App, token};
+use crate::leaks;
 use crate::projects::{self, ask, header, page, sending};
 use serde_json::{Value, json};
 
@@ -126,4 +127,20 @@ fn a_visitor_reads_what_is_public_in_a_record_of_its_own() {
     for name in ["", "bob"] {
         assert_eq!(host.ask(name, "GET", &path, &Value::Null).1["value"], json!({"title":"Paint <it>"}));
     }
+}
+
+/// What is wrong on a page goes into the report of a deployment and does not hold it back. A service
+/// that gives a field away does, and then nothing of it is in the database.
+#[test]
+fn a_deployment_says_what_is_wrong_and_stops_for_a_field_of_others() {
+    let app = App::empty("desk");
+    leaks::unloaded(app.project());
+    let path = format!("{}:{}", leaks::giving(app.project()).display(), std::env::var("PATH").unwrap());
+    let given = "learn notes, which only its owner may read: the service gives it to the page One.";
+    let (ok, out, err) = app.told(app.kit("deploy").env("PATH", path), None);
+    assert!(!ok && out.is_empty() && err.contains("Y042 · ") && err.contains(given), "{out}{err}");
+    app.refused(&mut app.kit("audit"), "P404", "");
+    let done = app.ok(&mut app.kit("deploy"), None);
+    let found = done["findings"].as_array().unwrap();
+    assert!(done["ok"] == true && found.len() == 2 && found.iter().all(|one| one["code"] == "H009"), "{done:#}");
 }

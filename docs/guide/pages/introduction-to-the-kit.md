@@ -32,7 +32,7 @@ Learn Aiv from `aivk teach` before you open its documentation. Do not change con
 
 ## Checking
 
-`aivk check` reads the whole program without running it:
+`aivk check` reads the whole program without running its `main`:
 
 ```run
 aivk check shop
