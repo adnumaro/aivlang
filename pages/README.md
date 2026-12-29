@@ -25,6 +25,7 @@ The following files make up the complete public inventory.
 - `docs/PAGE.html` for each page in `docs/guide/menu.json`, `docs/guide.css` and `docs/guide.js`
 - `Aiv.html`, `Aiv.sha256`, `Aiv-tour.html`, `Aiv-tour.sha256` generated from the verified documents
 - `branching-stories/index.html`, `branching-stories/meter.csv`, `branching-stories/prompt.txt`
+- `data-security/index.html`, whose references may lead only to the sites that `paperSites` in `build.mjs` lists
 - empty `.nojekyll` and `SHA256SUMS`, which covers every other file including the dotfile
 
 The normal build requires all three approved pilot inputs and verifies the frozen prompt digest. An optional `node pages/build.mjs --preview` omits the pilot and writes to a separate `pages/build/preview/aivlang/`. Use `--preview --check` to verify that temporary view. Only the normal build is eligible for publication.
@@ -96,5 +97,5 @@ A shortened example uses the existing parentheses comparison.
 The publishing coordinator maintains a separate branch named `codex/github-pages`. GitHub Pages serves **only `/docs` on that branch**. Run the generator in the full checkout, where the original book and changelog live. Never replace the project's documentation tree there.
 
 1. Prepare the separate publishing checkout. Put the **contents** of the verified `pages/build/aivlang/` directly in its `/docs`, including `.nojekyll`. Do not add a nested `aivlang` folder. Compare with `diff -r pages/build/aivlang "$PUBLISH_CHECKOUT/docs"` from the full checkout and run `(cd "$PUBLISH_CHECKOUT/docs" && shasum -a 256 -c SHA256SUMS)`. Review all differences, including stale files.
-2. Keep the sources under `/pages` on that branch outside the served tree. Copy only `.gitattributes`, `README.md`, `build.mjs`, `render.mjs`, `shell.mjs`, `interiors.mjs`, `serve.mjs`, `browser-check.js`, `archive.js`, `site.css`, `versions.json`, `current.json`, `services.json`, `experiments.json`, `history.json` and the three listed pilot inputs. Leave build output, screenshots, browser settings and development files out of the source copy.
+2. Keep the sources under `/pages` on that branch outside the served tree. Copy only `.gitattributes`, `README.md`, `build.mjs`, `render.mjs`, `shell.mjs`, `interiors.mjs`, `serve.mjs`, `browser-check.js`, `archive.js`, `site.css`, `versions.json`, `current.json`, `services.json`, `experiments.json`, `history.json`, the three listed pilot inputs and `data-security/index.html`. Leave build output, screenshots, browser settings and development files out of the source copy.
 3. Review the branch diff before publication. After deployment verify the public home page, the exact tour fragment, the book, the version notes, an old `research.html#study-ID` link, pilot return links and the manifest against the reviewed package. The coordinator manages remote access and deployment separately.
