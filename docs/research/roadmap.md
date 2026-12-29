@@ -65,7 +65,7 @@ What follows has no fixed order.
 - **Large lists and finding records by a field.** A list has the order of creation, so a shop cannot show one category. The owner decides how, after a measurement, because it settles what the database can read.
 - **Removing a record.** The owner decides this too, after a measurement, because it settles which data stays. One question is what happens while another record names it.
 - **One change of several records.** Taking a piece from the stock and storing the order together. All of them go to the rule of their kind, and all or none is stored.
-- **A queue** for one of several kinds, so that a shop can take payments.
+- **A queue** for one of the kinds of a service that has several.
 - **Lists that people edit item by item, documents, rooms, approvals and several databases** in a service with several kinds. They work with one kind and its people in a file.
 - **The words about a whole form.** [They stand at the start of the page or of the form](../guide/pages/trust-and-known-limits.md#pages). A program should be able to put them in another place.
 
