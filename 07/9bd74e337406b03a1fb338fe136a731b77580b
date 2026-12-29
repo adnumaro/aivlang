@@ -1,0 +1,25 @@
+docs/guide/live.json
+  s_55ab8401dc7297::t_e5c0ec4966c01d 2,6,9-10
+docs/research/tour/adapter-evidence.json
+  s_55ab8401dc7297::t_7a4697d72cec51 3
+docs/research/tour/evidence.json
+  s_55ab8401dc7297::t_7a4697d72cec51 3,3091,3095,3105,3205
+docs/research/tour/native-evidence.json
+  s_55ab8401dc7297::t_7a4697d72cec51 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "079bd74e337406b03a1fb338fe136a731b77580b",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
