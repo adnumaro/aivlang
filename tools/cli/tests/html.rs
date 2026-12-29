@@ -9,17 +9,25 @@ const HEAD: &str = r#"<meta charset="utf-8"><meta name="viewport" content="width
 
 /// What the address of an empty file has at its end.
 const EMPTY: &str = "?v=e3b0c44298fc";
+/// And that of the one with a rule for `dark`.
+const DARK: &str = "48fd6c63fc3b";
 /// Every class of these tests, also the odd ones.
-const CSS: &str = r#".a, .x, .y, .z, .row, .dark, .lead, .wide, .wide-lead, .case, .print, .else, .Lead {} .x\" {} .name\=\"title {} .\<b\>\&amp\;\<\/b\> {} .\"\'\` {} .\0 é😀 {}"#;
+const CSS: &str = r#"[data-part], [data-tone-2] {} .a, .x, .y, .z, .row, .dark, .lead, .wide, .wide-lead, .case, .print, .else, .Lead {} .x\" {} .name\=\"title {} .\<b\>\&amp\;\<\/b\> {} .\"\'\` {} .\0 é😀 {}"#;
 
 fn project(source: &str) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("static")).unwrap();
-    for (name, text) in [("site.css", CSS), ("x", ""), ("a b.css", "")] {
+    for (name, text) in [("site.css", CSS), ("x", ""), ("a b.css", ".dark {}")] {
         fs::write(dir.path().join("static").join(name), text).unwrap();
     }
     fs::create_dir(dir.path().join("src")).unwrap();
-    fs::write(dir.path().join("src/main.aivl"), source).unwrap();
+    // A class counts only if the program names a stylesheet for it. Most of these pages have an
+    // empty head, so an equation of its own does.
+    let named = match source.contains("html.class") && !source.contains("html.stylesheet") {
+        true => "look = html.stylesheet(\"/site.css\")\n",
+        false => "",
+    };
+    fs::write(dir.path().join("src/main.aivl"), format!("{source}{named}")).unwrap();
     projects::modules(
         dir.path(),
         "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/html','aiv/console']\ngrants=['Print']\n",
@@ -69,6 +77,14 @@ fn every_part_has_its_text() {
         ("img", r#"html.img("/x", Decoration, [html.id("i")])"#, format!(r#"<img src="/x{EMPTY}" alt="" id="i">"#)),
         ("size lazy", r#"html.img("/x", Alt("a"), [html.lazy, html.class("x"), html.size(640, 480)])"#, format!(r#"<img src="/x{EMPTY}" alt="a" width="640" height="480" loading="lazy" class="x">"#)),
         ("details summary", r#"html.details(html.summary([html.id("s"), html.text("a")]), [html.id("d"), html.text("b")])"#, r#"<details id="d"><summary id="s">a</summary>b</details>"#.to_owned()),
+        ("current label", r##"html.a(html.fragment("x"), [html.current(True), html.current(False), html.label("b & c"), html.current(True), html.text("b")])"##, r##"<a href="#x" aria-label="b &amp; c" aria-current="true">b</a>"##.to_owned()),
+        ("data", r#"html.p([html.data("part", "1"), html.class("x"), html.data("tone-2", "a \"b\""), html.data("part", 62)])"#, r#"<p class="x" data-part="62" data-tone-2="a &quot;b&quot;"></p>"#.to_owned()),
+        ("group", r#"html.group("Days", [html.class("x"), html.text("a")])"#, r#"<section role="group" aria-label="Days" class="x">a</section>"#.to_owned()),
+        ("output", r#"html.output("3")"#, "<output>3</output>".to_owned()),
+        ("progress", r#"html.progress("Taken", 3, 4)"#, r#"<progress aria-label="Taken" value="3" max="4"></progress>"#.to_owned()),
+        // Nobody has more than all or less than nothing, and of nothing all is taken by nobody.
+        ("progress", r#"html.progress("Taken", 7, 4), html.progress("Taken", -1, 0)"#, r#"<progress aria-label="Taken" value="4" max="4"></progress><progress aria-label="Taken" value="0" max="1"></progress>"#.to_owned()),
+        ("svg shape circle rect g", r#"html.svg(18, 16, Alt("Find"), [html.class("a"), html.shape("M3 9h12"), html.g([html.class("x"), html.circle(1, 2.5, 0.25)]), html.rect(-1, 0, 100000, 3.0)])"#, r#"<svg width="18" height="16" viewBox="0 0 18 16" role="img" aria-label="Find" class="a"><path d="M3 9h12"></path><g class="x"><circle cx="1" cy="2.5" r="0.25"></circle></g><rect x="-1" y="0" width="100000" height="3"></rect></svg>"#.to_owned()),
         ("name", r#"html.details(html.summary("a"), [html.name("b & c"), html.name("d"), html.text("e")])"#, r#"<details name="d"><summary>a</summary>e</details>"#.to_owned()),
         ("popover close", r#"html.popover(html.summary([html.id("s"), html.text("a & "), html.strong("b")]), [html.id("d"), html.text("c"), html.close("e")])"#, r#"<button type="button" popovertarget="d" id="s">a &amp; <strong>b</strong></button><div popover="" role="group" aria-label="a &amp; b" id="d">c<button type="button" popovertarget="d" popovertargetaction="hide">e</button></div>"#.to_owned()),
         ("dialog", r#"html.dialog(html.summary("a"), [html.id("d"), html.class("x"), html.close([html.class("y"), html.text("e")])])"#, r#"<button type="button" commandfor="d" command="show-modal" popovertarget="d">a</button><dialog popover="" closedby="any" aria-label="a" class="x" id="d"><button type="button" commandfor="d" command="close" popovertarget="d" popovertargetaction="hide" class="y">e</button></dialog>"#.to_owned()),
@@ -118,10 +134,25 @@ fn every_part_has_its_text() {
         // tools/cli/tests/page_cases.rs has what a case needs.
         let other = other || ["heard", "expect", "after_done", "after_refused"].contains(&name.as_str());
         // These need an act, and tools/cli/tests/acts.rs has them.
-        let form = "form button submit choose input textarea number date checkbox select radios checkboxes option hint autocomplete signed wrong refused done go password sign_in sign_out";
+        let form = "form button submit choose input textarea number date checkbox select radios checkboxes option hint placeholder autocomplete signed pressed disabled wrong refused done go password sign_in sign_out";
         let form = form.split(' ').any(|own| own == name);
         assert!(other || form || words.contains(&name.as_str()), "{name}");
     }
+}
+
+/// A path from data has the characters of a path, or it is none. In the source the Kit refuses
+/// any other, in tools/cli/tests/pages.rs.
+#[test]
+fn a_path_from_data_holds_nothing_else() {
+    let good = "M1,2.5 l-3e1+4 AaCcEeHhLlQqSsTtVvZz 09";
+    let bad = ["M1 1\\\"><script>", "M1 1 url(#a)", "M1 1b2", "M1 1/2", "M1\\n1", "M1 1é", "M1 1:2"];
+    let all: Vec<_> = [&[good][..], &bad[..]].concat().iter().map(|text| format!("read(\"{text}\")")).collect();
+    // The Kit does not follow a text out of a list, so these are data for it.
+    let more = "read text = case [text]\n  [one] -> one\n  _ -> \"\"\n";
+    let more = format!("drawn = html.svg(9, 9, Decoration, map([{}], html.shape))\n{more}", all.join(", "));
+    let start = "<svg width=\"9\" height=\"9\" viewBox=\"0 0 9 9\" aria-hidden=\"true\">";
+    let none = "<path></path>".repeat(bad.len());
+    assert_eq!(rendered("drawn", &more), format!("{start}<path d=\"{good}\"></path>{none}</svg>"));
 }
 
 /// Two rows whose menus begin with the same button. Each opens its own.
@@ -130,7 +161,7 @@ fn a_button_opens_the_menu_of_its_own_row() {
     let more = "row to = html.li(html.popover(html.summary(\"More about \" <> to), [html.sign_out(\"Sign out\"), html.a(html.fragment(to), \"Read it\")]))\n";
     let text = rendered("html.ul([row(\"a\"), row(\"b\")])", more);
     let ids: Vec<_> = text.split(" popovertarget=\"").skip(1).map(|rest| rest.split_once('"').unwrap().0).collect();
-    assert_eq!(ids, ["popover::sign-out;@%23a", "popover::sign-out;@%23b"]);
+    assert!(ids[0].starts_with("popover::sign-out;@%23a;") && ids[1].starts_with("popover::sign-out;@%23b;"), "{ids:?}");
     for id in ids {
         assert_eq!(text.matches(&format!(" id=\"{id}\"")).count(), 1, "{text}");
     }
@@ -165,14 +196,15 @@ fn no_element_has_a_name() {
     }
     // Only a details takes one, and a script of the page cannot find that by its name.
     assert!(lesson().contains("\nhtml.name goes in html.details\n"), "{}", lesson());
-    assert!(lesson().contains("\nhtml.class id lang go in the list of any element\n"), "{}", lesson());
+    assert!(lesson().contains("\nhtml.class data id lang go in the list of any element\n"), "{}", lesson());
     let odd = r#"x\" name=\"title"#;
     let all = format!("[html.class(\"{odd}\"), html.id(\"{odd}\"), html.lang(\"{odd}\")]");
     let image = format!("html.img(html.fragment(\"{odd}\"), Alt(\"{odd}\"), {all})");
     let link = format!("html.a(html.fragment(\"{odd}\"), {all})");
     let nav = format!("html.nav(\"{odd}\", {all})");
     let details = format!("html.details(html.summary(\"a\"), [html.name(\"{odd}\"), ..{all}])");
-    for (part, own) in [(image, vec!["img src", "alt"]), (link, vec!["a href"]), (nav, vec!["nav aria-label"]), (details, vec!["details name"])] {
+    let drawing = format!("html.svg(1, 1, Alt(\"{odd}\"), {all})");
+    for (part, own) in [(image, vec!["img src", "alt"]), (link, vec!["a href"]), (nav, vec!["nav aria-label"]), (details, vec!["details name"]), (drawing, vec!["svg width", "height", "viewBox", "role", "aria-label"])] {
         let text = rendered(&part, "");
         let tag = text.split(['<', '>']).nth(1).unwrap();
         // What stands outside the quotes.
@@ -247,7 +279,7 @@ page = Html(lang: "a\"b", title: "</title> & \"x\"", head: [html.stylesheet("/a 
     assert_eq!(
         text,
         format!(
-            "<!doctype html><html lang=\"a&quot;b\"><head>{HEAD}<title>&lt;/title&gt; &amp; &quot;x&quot;</title><link rel=\"stylesheet\" href=\"/a%20b.css{EMPTY}\"><meta name=\"description\" content=\"1 &lt; 2 &amp; &quot;3&quot;\"></head><body class=\"dark\" lang=\"fr\"> x<main id=\"m\">y </main><hr></body></html>\n"
+            "<!doctype html><html lang=\"a&quot;b\"><head>{HEAD}<title>&lt;/title&gt; &amp; &quot;x&quot;</title><link rel=\"stylesheet\" href=\"/a%20b.css?v={DARK}\"><meta name=\"description\" content=\"1 &lt; 2 &amp; &quot;3&quot;\"></head><body class=\"dark\" lang=\"fr\"> x<main id=\"m\">y </main><hr></body></html>\n"
         )
     );
 }
@@ -378,7 +410,7 @@ fn repair(part: &str, more: &str) -> String {
 }
 
 const HOME: &str = "home = html.fragment(\"\")\n";
-const LINE: &str = "a, br, cite, code, em, img, kbd, mark, q, small, span, strong, sub, sup, text, time";
+const LINE: &str = "a, br, cite, code, em, img, kbd, mark, progress, q, small, span, strong, sub, sup, svg, text, time";
 const BLOCKS: &str = "article, blockquote, div, figure, footer, header, section";
 
 /// A parser would close, move or drop an element in each of these. One element between the
@@ -406,6 +438,10 @@ fn a_part_in_the_wrong_place_gets_the_element_that_it_needs() {
         ("html.dialog(html.p([]), [])", "html.dialog cannot hold html.p. Take html.p out. Here html.dialog takes html.summary."),
         ("html.close(\"a\")", "html.close goes in html.dialog or html.popover only, however deep, and closes the one around it."),
         ("html.section([html.div([html.close(\"a\")])])", "html.close goes in html.dialog or html.popover only, however deep, and closes the one around it."),
+        ("html.p([html.label(\"a\")])", "html.p cannot hold html.label. html.label goes in these elements: a, button, choose, close, sign_out, submit, summary."),
+        ("html.a(\"#a\", [html.pressed(True)])", "html.a cannot hold html.pressed. html.pressed goes in html.button, html.choose or html.submit."),
+        ("html.div(html.shape(\"M1 1\"))", "html.div cannot hold html.shape. html.shape goes in html.g or html.svg."),
+        ("html.svg(1, 1, Decoration, html.p(\"a\"))", "html.svg cannot hold html.p. Take html.p out. Here html.svg takes html.circle, html.g, html.rect or html.shape."),
         ("html.popover(html.summary(\"a\"), [html.name(\"b\")])", "html.popover cannot hold html.name. html.name goes in html.details."),
         ("html.details([html.summary([]), html.p([])])", "html.details(summary, children) takes 2 values, and this call has 1. For summary write html.summary(children)."),
         ("html.img(\"#a\")", "html.img(src, alt, attributes) takes 3 values, and this call has 1. For src write a page of the program, an address in quotes as \"https://example.org\", or html.fragment(id). For alt write Alt(String) or Decoration."),
@@ -426,7 +462,7 @@ fn a_block_inside_a_line_leaves_it_or_the_line_becomes_a_block() {
     let says = |outer: &str, inner: &str| {
         format!("{outer} cannot hold {inner}. Take {inner} out, or replace {outer} with one of these: {BLOCKS}. {outer} takes these parts: {LINE}.")
     };
-    for (outer, inner) in [("p", "ul"), ("p", "hr"), ("h1", "h2"), ("pre", "p"), ("strong", "div")] {
+    for (outer, inner) in [("p", "ul"), ("p", "hr"), ("h1", "h2"), ("pre", "p"), ("strong", "div"), ("h1", "output")] {
         let empty = if inner == "hr" { "" } else { "([])" };
         let part = format!("html.{outer}([html.br, html.{inner}{empty}])");
         assert_eq!(repair(&part, ""), says(&format!("html.{outer}"), &format!("html.{inner}")));
@@ -438,6 +474,7 @@ fn a_block_inside_a_line_leaves_it_or_the_line_becomes_a_block() {
     let inside = format!("html.strong cannot hold html.div. Take html.div out. Here html.strong takes these parts: {LINE}.");
     assert_eq!(repair("html.p([html.strong([html.div([])])])", ""), inside);
     let link = LINE.strip_prefix("a, ").unwrap();
+    let link = link.replace("code, em", "code, current, em").replace("kbd, mark", "kbd, label, mark");
     let link = format!("html.a cannot hold html.div. Take html.div out. Here html.a takes these parts: {link}.");
     assert_eq!(repair("html.p([html.a(home, [html.div([])])])", HOME), link);
 }
@@ -601,7 +638,9 @@ fn one_part_stands_without_a_list() {
         // Several parts without their list.
         ("card = html.section(html.h2(\"a\"), html.br)", "card = [html.h2(\"a\"), html.br] |> html.section"),
     ] {
-        assert_eq!(built(&page("card", &format!("{written}\n"))), page("card", &format!("{left}\n")).replace("[card]", "card"), "{written}");
+        let own = built(&page("card", &format!("{written}\n")));
+        let own = own.replace("look = html.stylesheet(\"/site.css\")\n", "");
+        assert_eq!(own, page("card", &format!("{left}\n")).replace("[card]", "card"), "{written}");
     }
     // The next refusal is about the part itself.
     assert_eq!(repair("html.ul(html.p([]))", ""), "html.ul cannot hold html.p. Put html.p in html.li.");
@@ -734,7 +773,7 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
         kit.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
         let out = kit.wait_with_output().unwrap();
         let text = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
-        for hidden in ["Inside", "InList", "InTerms", "InTable", "InRow", "FlowContent", "PhrasingContent", "WithLinks", "NoLinks", "WithCaption", "NoCaption", "NoContent", "Around", "InForm", "NoForm", "InButton", "InControl", "InSummary", "InCell", "InDetails", "InGroup", "InBox", "NoBox"] {
+        for hidden in ["Inside", "InList", "InTerms", "InTable", "InRow", "FlowContent", "PhrasingContent", "WithLinks", "NoLinks", "WithCaption", "NoCaption", "NoContent", "Around", "InForm", "NoForm", "InButton", "InControl", "InSummary", "InCell", "InDetails", "InGroup", "InBox", "NoBox", "WithName", "InLink", "InPress", "InOpener", "InDrawing"] {
             assert!(!text.contains(hidden), "aivk {args}\n{text}");
         }
         text
@@ -745,8 +784,8 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
             assert!(text.lines().any(|own| own.trim() == *line), "aivk {args}\n{text}");
         }
     };
-    let card = "view.card goes in before, main and after of Html, and in these elements: a, article, aside, blockquote, dd, details, dialog, div, figcaption, figure, footer, header, li, nav, popover, section, td, th";
-    let word = "view.word goes in before, main and after of Html, and in every element except these: dl, img, ol, table, tbody, tfoot, thead, tr, ul";
+    let card = "view.card goes in before, main and after of Html, and in these elements: a, article, aside, blockquote, dd, details, dialog, div, figcaption, figure, footer, group, header, li, nav, popover, section, td, th";
+    let word = "view.word goes in before, main and after of Html, and in every element except these: dl, img, ol, svg, table, tbody, tfoot, thead, tr, ul";
     says("describe view.row", &["public view.row(name String) -> Node", "view.row goes in html.ol or html.ul"]);
     says("describe view.page --signature", &["view.page(rows List(Node))->Html", "view.page takes html.li"]);
     says("describe view.card", &[card]);
@@ -763,6 +802,11 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
         "html.img takes html.lazy or html.size",
         "html.close goes in the list of html.dialog or html.popover",
         "html.name goes in html.details",
+        "html.label goes in these elements: a, button, choose, close, sign_out, submit, summary",
+        "html.disabled pressed go in html.button, html.choose or html.submit",
+        "html.current goes in html.a",
+        "html.circle g rect shape go in html.g or html.svg",
+        "html.class data id lang go in the list of any element",
         "html.summary goes in html.details, html.dialog or html.popover, before its list",
         "html.button(Act,List(Node))->Node",
         "html.number(Field(Int),String,List(Node))->Node",
@@ -871,7 +915,7 @@ fn only_the_kit_builds_a_part() {
         assert_eq!(first.collect::<Vec<_>>().join(" "), format!("T008 · {says}"), "{part}");
     }
     // The module has a private `items` and `line` of its own.
-    for name in ["raw", "items", "line", "element", "script", "style", "onclick", "iframe", "svg"] {
+    for name in ["raw", "items", "line", "element", "script", "style", "onclick", "iframe", "canvas"] {
         let says = format!("aiv/html has no {name}. aivk teach --library=html prints what it has.");
         let text = repair(&format!("html.p([html.{name}(\"a\")])"), "");
         // The compiler can add the name that is nearest.

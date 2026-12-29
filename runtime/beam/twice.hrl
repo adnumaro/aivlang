@@ -101,8 +101,8 @@ twice_open(World, Person, Page) ->
             Offer = walk_offer(World, Person),
             All = twice_nodes([Head, Before, Main, After], <<>>),
             %% The walk has no record inside another one and no agreement of other people.
-            Forms = [twice_form(Act, Place, Open, Label) || {act, Place, Act, Open, Label} <- All, Does <- [element(2, own_act(page_tag_of(Act)))],
-                                                            is_tuple(Does), lists:member(element(1, Does), [change, create, operation]), Offer({offers, Act}) =:= {ok, true}],
+            Forms = [twice_form(Act, Place, Open, Label, Pressed) || {act, Place, Act, Open, Label, Pressed} <- All, Does <- [element(2, own_act(page_tag_of(Act)))],
+                                                                     is_tuple(Does), lists:member(element(1, Does), [change, create, operation]), Offer({offers, Act}) =:= {ok, true}],
             #{what => Html, read => Read, sites => [{What, Url, Place} || {site, Place, What, Url} <- All], forms => twice_count(Forms, #{})};
         Other -> #{what => Other, read => Read, sites => [], forms => []}
     end.
@@ -148,9 +148,14 @@ twice_same([First | Others] = Pages, {_, Key}) ->
              || #{forms := Forms} = Page <- Pages]
     end.
 
-twice_form(Act, Place, Open, Label) ->
+twice_form(Act, Place, Open, Label, Pressed) ->
     {Name, Does, Fields} = own_act(page_tag_of(Act)),
-    Given = #{Field => case element(At, Act) of '$blank' -> hd(walk_values(Shape)); Value -> page_value(Shape, Value) end || {Field, At, Shape} <- Fields},
+    Given = #{Field => case {Pressed, element(At, Act)} of
+        %% A field that can be missing has a control for the value without its Ok.
+        {#{Field := Value}, _} -> page_value(case Shape of {nullable, Own} -> Own; _ -> Shape end, Value);
+        {_, '$blank'} -> hd(walk_values(Shape));
+        {_, Value} -> page_value(Shape, Value)
+    end || {Field, At, Shape} <- Fields},
     #{place => Place, act => Name, does => twice_does(Does), kind => element(2, Does), label => Label, given => Given, value => Act,
       about => case Does of {create, _, _, _} -> new; _ -> {element(2, Does), element(2, element(element(tuple_size(Does), Does), Act))} end,
       open => [{Field, Shape} || {Field, _, Shape} <- Fields, lists:member(Field, Open)], intent => fun(Sent) -> twice_intent(Does, Act, Sent) end}.
@@ -169,10 +174,22 @@ twice_input(Given) when map_size(Given) =:= 0 -> none;
 twice_input(Given) -> Given.
 
 twice_nodes(Nodes, At) when is_list(Nodes) -> lists:append([twice_nodes(Node, At) || Node <- Nodes]);
-twice_nodes({button, {ask, Act, _, _}, Inside}, At) -> [{act, twice_place(Inside, At), Act, [], twice_text(Inside)}];
+%% What somebody can press, with its words. A button that is out of use asks nothing, and what stands
+%% in it is on the page all the same.
+twice_nodes({button, {ask, Act, _, _}, Inside}, At) ->
+    Place = twice_place(Inside, At),
+    [{act, Place, Act, [], twice_words(Inside), #{}} || twice_works(Inside)] ++ twice_nodes(Inside, Place);
+%% Each html.choose is a button of its own, which gives its field one value.
 twice_nodes({form, {ask, Act, _, _}, Inside}, At) ->
     Place = twice_place(Inside, At),
-    [{act, Place, Act, twice_controls(Inside), twice_text([Own || {submit, Own} <- twice_flat(Inside)])} | twice_nodes(Inside, Place)];
+    Flat = twice_flat(Inside),
+    Open = [Field || {control, _, Field, _, _, _} <- Flat],
+    Submits = [Own || {submit, Own} <- Flat],
+    Chooses = [Own || {choose, _, _, _} = Own <- Flat],
+    Works = [Own || Own <- Submits, twice_works(Own)],
+    [{act, Place, Act, Open, iolist_to_binary([twice_words(Own) || Own <- Works]), #{}} || Works =/= [] orelse Submits ++ Chooses =:= []]
+        ++ [{act, twice_place(Own, Place), Act, lists:delete(Field, Open), twice_words(Own), #{Field => Value}} || {choose, Field, Value, Own} <- Chooses, twice_works(Own)]
+        ++ twice_nodes(Inside, Place);
 twice_nodes({anchor, {url, Url}, Inside}, At) -> Place = twice_place(Inside, At), twice_site(link, Url, Place) ++ twice_nodes(Inside, Place);
 twice_nodes({image, {url, Url}, _, Inside}, At) -> twice_site(picture, Url, twice_place(Inside, At));
 twice_nodes({icon, {url, Url}}, At) -> twice_site(icon, Url, At);
@@ -201,7 +218,11 @@ twice_place([], At) -> At.
 twice_flat(Nodes) when is_list(Nodes) -> lists:append([twice_flat(Node) || Node <- Nodes]);
 twice_flat(Node) when is_tuple(Node) -> [Node | lists:append([twice_flat(Own) || Own <- tuple_to_list(Node), is_list(Own)])];
 twice_flat(_) -> [].
-twice_controls(Inside) -> [Field || Node <- twice_flat(Inside), Field <- case Node of {control, _, Name, _, _, _} -> [Name]; {choose, Name, _, _} -> [Name]; _ -> [] end].
+%% The last html.disabled and the last html.label of a list count, as in aiv/html.
+twice_works(Inside) -> lists:last([<<>> | [Text || {own, <<"disabled">>, Text} <- Inside]]) =:= <<>>.
+twice_words(Inside) ->
+    Label = lists:last([<<>> | [Words || {label, Words} <- Inside]]),
+    case string:trim(Label) of <<>> -> twice_text(Inside); _ -> Label end.
 twice_text(Nodes) -> iolist_to_binary([Text || {text, Text} <- twice_flat(Nodes)]).
 
 %% ---- What the host does with a request, and what it gives to whom

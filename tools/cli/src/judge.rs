@@ -255,13 +255,14 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     let mut found = Vec::<Defect>::new();
     let mut known = BTreeMap::new();
     let pages = names.len() - judged.cases();
+    let looks = app.statics.as_ref().map(crate::pages::Files::looks);
     for (at, name) in names.iter().enumerate() {
         let text = judged.tree(at);
         let page = tree::read(&text).ok_or_else(|| unread(name))?;
         if let Some(missing) = judged.missing(at) {
             found.push(failed_case(&functions, name, &missing));
         }
-        for finding in rules::judge(&page, app.pages.as_ref()) {
+        for finding in rules::judge(&page, app.pages.as_ref(), looks.as_ref()) {
             let place = finding
                 .place
                 .map(|(module, offset)| (module.to_owned(), offset));
