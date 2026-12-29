@@ -521,7 +521,7 @@ fn what_an_erasure_leaves_tells_nobody_a_value() {
     let root = dir.path();
     fs::write(root.join("src/bill.aivl"), "main next Bill = next.total > 0 && given(next.address)\ngiven address = case address\n  Ok(text) -> text != \"\"\n  Error(Nil) -> False\n").unwrap();
     fs::write(root.join("src/asks.aivl"), "Act = Raise(key bill.Key, total Int)\n").unwrap();
-    edit(root, SITE, "One(found.key), told(found.value) |> html.a html.li", "html.li([html.a(One(found.key), told(found.value)), html.button(Raise(key: found.key, total: found.value.total + 1), \"Raise it\")])");
+    edit(root, SITE, "One(found.key), f\"Bill $place:d, $rest\" |> html.a html.li", "html.li([html.a(One(found.key), f\"Bill $place:d, $rest\"), html.button(Raise(key: found.key, total: found.value.total + 1), \"Raise it\")])");
     edit(root, SITE, "said(value.address)", "seen(value.address)");
     add(root, SITE, "\ndone _ _ page = html.done(page, \"Raised.\")\nrefused _ _ _ = html.refused(\"You may not do that.\")\nsay trouble _ = case trouble\n  Empty -> \"Fill this in.\"\n  NoNumber -> \"Write a number.\"\n  NoDay -> \"Write a day.\"\n  NoChoice -> \"Choose one.\"\n  Stale -> \"Look again.\"\n  SentBefore -> \"Sent before.\"\n  Unknown -> \"Nobody knows.\"\n");
     fill(root, "modules/asks", &["exports=none", "imports=aiv/store/bill"]);
