@@ -81,6 +81,21 @@ function feature(id) {
 </article>`
 }
 
+const uiResearch = `<article id="ui-research" class="feature">
+  <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="#146858" stroke-width="2" aria-hidden="true">
+    <g fill="#f3faf5"><rect x="5" y="20" width="42" height="58" rx="4"/><rect x="65" y="20" width="42" height="58" rx="4"/></g>
+    <path d="M5 32H47M65 32H107M12 41H34M72 41H94M12 49H40M72 49H100"/>
+    <path d="M27 65H85" stroke="#b44922" stroke-dasharray="4 4"/>
+    <circle cx="22" cy="65" r="5" fill="#b44922" stroke="none"/><circle cx="90" cy="65" r="5" fill="#b44922" stroke="none"/>
+  </svg>
+  <div>
+    <div class="meta"><strong>Research</strong><time datetime="2026-12-29">29 Dec 2026</time><span>0.3.0</span></div>
+    <h3><a href="./ui-research/index.html">From a design to an application ${arrow}</a></h3>
+    <p>How the UI of Aiv was researched: two audits, 59 ideas and two design studies by different models with the same brief. Agents rebuilt two designs in Aiv, and all 54 screenshots matched. The author refused one complete proposal on the way.</p>
+    <p class="interim"><strong>Open</strong> A command that compares a design with a page, the parts of a form field and a style library are planned for 0.3.1.</p>
+  </div>
+</article>`
+
 const options = (values, format = s => s) => values.map(value => `<option value="${value}">${format(value)}</option>`).join('')
 function section(version, date, entries) {
   return `<section class="version" aria-labelledby="${edition(version)}" data-version="${version}" data-date="${date}">
@@ -202,7 +217,7 @@ function research({ pilot }) {
     ${pilot ? '<p>Branching Stories is older than this rule. It is an interim report, and it does not name its models.</p>' : ''}
     <p>The questions that each version answered are in the <a href="version-notes.html">version notes</a>.</p>
   </div>
-  ${pilot ? feature('branching-stories') : ''}
+  ${pilot ? uiResearch + feature('branching-stories') : ''}
 </div>
 </section>`
 }
