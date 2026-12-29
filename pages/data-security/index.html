@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en" id="top">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Who learns what · Research on data security · Aiv</title>
+<meta name="description" content="How an experimental language for AI agents protects the data of a service: the question, the models, the decisions of the author, the experiments, four attacks and what failed.">
+<style>
+:root{color-scheme:light;--ink:#132f35;--muted:#465e61;--sea:#006756;--line:#cbd9d5;--paper:#fcfbf7;--mint:#e2f1e9;--rust:#894016;--honey:#fcebd4;--serif:Georgia,"Times New Roman",serif}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:1rem/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main,nav,footer{width:min(70rem,100% - 3rem);margin-inline:auto}
+a{color:var(--sea);text-underline-offset:.2em;font-weight:600}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid #2557be;outline-offset:4px}
+.skip{position:absolute;inset:1rem auto auto 1rem;translate:0 -200%;background:white;padding:.75rem;z-index:5}
+.skip:focus{translate:none}
+nav,footer,.links,.brand,.section-head{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+nav,footer,.section-head{justify-content:space-between}
+nav{padding:1.05rem 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.links{gap:.15rem 1.4rem}
+nav a{text-decoration:none}
+nav a:hover{text-decoration:underline}
+.links a, .brand{min-height:2.5rem;display:inline-flex;align-items:center}
+.brand{font:italic bold 43px/1 var(--serif);color:#006554;letter-spacing:-.075em}
+.brand:hover{text-decoration:none}
+.site-links{display:flex;align-items:center;gap:1.35rem}
+.site-links a+a{color:#35534b;padding-left:1.35rem;border-left:1px solid var(--line);font-size:15px;font-weight:560}
+@media(max-width:760px){.brand{font-size:37px}}
+@media(max-width:386px){.brand{font-size:32px}}
+.hero{display:grid;grid-template-columns:1.25fr 1fr;gap:2.2rem;align-items:center;padding:clamp(2rem,4vw,4rem) 0 2.2rem}
+.hero svg{width:100%;height:auto;display:block}
+h1,h2,h3,p,figure,dl,dd{margin:0}
+h1,h2,.big{font-family:var(--serif);font-weight:400;letter-spacing:-.048em;line-height:1.08;text-wrap:balance}
+h1{font-size:clamp(2.8rem,6.1vw,4.85rem);margin:.75rem 0 1.2rem}
+h2{font-size:clamp(2rem,4vw,3.15rem);margin:.4rem 0 0}
+h3{font-size:1.05rem;line-height:1.4}
+p{max-width:76ch;text-wrap:pretty}
+p+p{margin-top:.85rem}
+.eyebrow{font-size:.76rem;letter-spacing:.13em;font-weight:750;text-transform:uppercase;color:var(--sea)}
+.lede{font-size:clamp(1.12rem,2vw,1.3rem);max-width:46ch;line-height:1.48}
+.meta,.note,.hint,footer{color:var(--muted);font-size:.92rem}
+.meta{margin-top:1.3rem}
+.warning{display:flex;align-items:flex-start;gap:.85rem;padding:1.15rem 1.4rem;background:var(--honey);border-left:4px solid #b75a23;border-radius:.2rem .8rem .8rem .2rem;color:#663614}
+.warning p{max-width:none}
+.warning svg{flex:none;margin-top:.13rem}
+section{padding:clamp(2.2rem,5vw,4.2rem) 0;border-bottom:1px solid var(--line)}
+.section-head{align-items:flex-end;margin-bottom:1.45rem}
+.overview,.method{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:1.6rem 3.2rem}
+.overview{margin-top:1.6rem}
+.method p{margin-top:.45rem;color:var(--muted)}
+.track{display:flex;gap:3px;height:.8rem;border-radius:.3rem;overflow:hidden}
+.note,.hint{margin-top:1rem}
+.scroll{margin-top:1.15rem;overflow:auto;border:1px solid var(--line);border-radius:.7rem;max-height:min(72vh,43rem);background:white}
+table{width:100%;border-spacing:0;font-size:.93rem;text-align:left}
+caption{text-align:left;padding:.95rem 1.1rem;font-weight:670;background:#fff;white-space:normal}
+th,td{padding:.68rem .88rem;border-top:1px solid #e0e8e4}
+thead th{position:sticky;top:0;background:#eaf0ee;color:#27474a;z-index:2;font-weight:670;font-size:.84rem}
+th,td{text-align:left;vertical-align:top}
+.number{text-align:right;white-space:nowrap}
+tbody th:first-child,thead th:first-child{position:sticky;left:0;box-shadow:1px 0 #e0e8e4}
+thead th:first-child{z-index:3}
+tbody tr{background:white}
+tbody th{background:inherit}
+tbody tr:nth-child(even){background:#f8faf8}
+tbody+tbody tr:first-child>*{border-top:2px solid #b3c9c1}
+tbody tr:hover{background:#eef6f1}
+code{font: .85rem/1.55 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+details{border-block:1px solid var(--line);margin:1.4rem 0 0}
+summary{padding:1rem .2rem;cursor:pointer;color:var(--sea);font-weight:670}
+summary:hover{text-decoration:underline}
+pre{font:1.15rem/1.65 var(--serif);white-space:pre-wrap;overflow-wrap:anywhere;margin:1rem auto 1.7rem;max-width:70ch}
+footer{padding:1.7rem 0 3rem}
+@media(max-width:60rem){
+ caption{position:sticky;left:0;max-width:calc(100vw - 3.2rem)}
+}
+@media(max-width:54rem){
+ .hero,.overview,.method{grid-template-columns:1fr;gap:1.3rem}
+ .hero svg{max-width:25rem;margin:auto}
+ .hero{padding-bottom:1.6rem}
+}
+@media(max-width:40rem){
+ main,nav,footer{width:calc(100% - 2rem)}
+ nav{gap:.45rem}
+ .links{width:100%;justify-content:space-between;gap:.15rem .65rem}
+ .warning{padding:1rem;font-size:.95rem}
+ .warning svg{display:none}
+ th,td{padding:.55rem .65rem}
+ .section-head{margin-bottom:1rem}
+ .hero svg{max-width:20rem}
+}
+@media print{
+ nav,footer,.skip{display:none}
+ main{width:100%}
+ .hero{grid-template-columns:2fr 1fr}
+ section{padding-block:1rem}
+ .scroll{overflow:visible;max-height:none}
+ th,td,thead th{font-size:8pt;position:static!important;padding:4pt}
+ tr,.warning,.counts,h2{break-inside:avoid}
+}
+.counts{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2rem;margin:1.8rem 0 1rem;padding:1.8rem;background:var(--ink);color:#fff;border-radius:1rem}
+.counts div{display:grid;gap:.35rem;align-content:start}
+.counts dt{order:2;font-size:.92rem;color:#dfede6}
+.counts dd{font-size:clamp(2rem,4vw,3.35rem)}
+.counts div:last-child dd{color:#a7edd0}
+.ideas i:nth-child(1){flex:30;background:var(--sea)}
+.ideas i:nth-child(2){flex:13;background:#3f9a86}
+.ideas i:nth-child(3){flex:18;background:#8fceaa}
+.ideas i:nth-child(4){flex:13;background:#c3dccd}
+.ideas i:nth-child(5){flex:9;background:#e0c89a}
+.ideas i:nth-child(6){flex:9;background:#d9a26b}
+.ideas i:nth-child(7){flex:48;background:#bd632c}
+.legend{display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;margin:.9rem 0 0;padding:0;list-style:none;font-size:.92rem;color:var(--muted)}
+.legend strong{color:var(--ink)}
+section h2+p{margin-top:.9rem}
+.scroll+p{margin-top:1.1rem}
+section h3{margin-top:2.1rem}
+.method h3{margin-top:0}
+section h3+p,section h3+.scroll{margin-top:.45rem}
+.plain{margin:1rem 0 0;padding-left:1.2rem;max-width:76ch}
+.plain li{margin-top:.7rem;text-wrap:pretty}
+.plain+p{margin-top:1.1rem}
+.refs{font-size:.93rem;overflow-wrap:anywhere}
+sup a{text-decoration:none;font-weight:650}
+td strong{color:var(--rust)}
+@media(max-width:54rem){.counts{grid-template-columns:1fr 1fr}}
+@media print{.counts{background:none;color:var(--ink);padding:0}.counts dt,.counts div:last-child dd{color:var(--ink)}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the report</a>
+<nav aria-label="Site and report">
+<div class="site-links"><a class="brand" href="../index.html" aria-label="Aiv home">Aiv</a><a href="../index.html#research">Research archive</a></div>
+<div class="links"><a href="#method">Method</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#failed">What failed</a><a href="#references">References</a></div>
+</nav>
+<main id="main">
+<header class="hero">
+<div>
+<p class="eyebrow">Research paper · <time datetime="2026-12-29">29 Dec 2026</time></p>
+<h1>Who learns what</h1>
+<p class="lede">An AI agent writes the program, and nobody reviews its code. How can the data of the people who use it stay protected all the same?</p>
+<p class="meta">Study dates <time datetime="2026-12-27">27</time> to <time datetime="2026-12-29">29 Dec 2026</time> · Aiv 0.3.0</p>
+</div>
+<svg viewBox="0 0 472 245" role="img" aria-labelledby="illustration" xmlns="http://www.w3.org/2000/svg">
+<title id="illustration">A record in three parts. The customer opens the first, the mechanic opens the first and the second, and a stolen copy opens none.</title>
+<defs><pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.15" fill="#acc9be"/></pattern>
+<g id="lock"><path d="M-6 -1v-5a6 6 0 0 1 12 0v5" fill="none" stroke="#153d41" stroke-width="2.6"/><rect x="-9" y="-2" width="18" height="14" rx="3" fill="#153d41"/></g></defs>
+<rect width="472" height="245" fill="#eaf2eb" rx="26"/><rect width="472" height="245" fill="url(#dots)" rx="26" opacity=".8"/>
+<rect x="30" y="34" width="192" height="177" rx="14" fill="#fffdf6" stroke="#153d41" stroke-width="3"/>
+<g stroke="#153d41" stroke-width="2"><rect x="46" y="52" width="160" height="40" rx="7" fill="#b9dcc3"/><rect x="46" y="102" width="160" height="40" rx="7" fill="#ffd579"/><rect x="46" y="152" width="160" height="40" rx="7" fill="#efd6af"/></g>
+<g font-family="system-ui,sans-serif" font-weight="650" font-size="15" fill="#153d41"><text x="58" y="77">What was done</text><text x="58" y="127">Notes</text><text x="58" y="177">Phone</text></g>
+<use href="#lock" x="187" y="70"/><use href="#lock" x="187" y="120"/><use href="#lock" x="187" y="170"/>
+<g fill="none" stroke="#006756" stroke-width="3.5"><path d="M222 66H268Q288 66 306 58L333 51"/><path d="M222 78H262Q282 78 296 98L310 114Q316 120 326 121H333"/><path d="M222 122H333"/></g>
+<path d="M222 172H290" fill="none" stroke="#a5521e" stroke-width="3.5" stroke-dasharray="6 6"/><path d="M298 156v32" stroke="#a5521e" stroke-width="5" stroke-linecap="round"/>
+<g stroke="#153d41" stroke-width="3"><circle cx="356" cy="48" r="19" fill="#8fceaa"/><circle cx="356" cy="122" r="19" fill="#ffd579"/><path d="M337 181v-13q0-6 19-6t19 6v13q0 6-19 6t-19-6Zm0-13q0 6 19 6t19-6" fill="#fff9dd"/></g>
+<g font-family="system-ui,sans-serif" font-weight="650" font-size="15" fill="#154a40"><text x="384" y="53">Customer</text><text x="384" y="127">Mechanic</text><text x="384" y="171" fill="#804215">Stolen</text><text x="384" y="189" fill="#804215">copy</text></g>
+</svg>
+</header>
+<aside class="warning" aria-label="Scope of results">
+<p><strong>Nobody outside the project has checked this.</strong> AI agents did the research, wrote the code, attacked it and repaired it. No cryptographer has read the format, and no lawyer has looked at how a person is erased. Use Aiv only with data that you can afford to lose or to see published.</p>
+</aside>
+<section aria-labelledby="summary">
+<p class="eyebrow">Summary</p>
+<h2 id="summary">One question became another</h2>
+<div class="overview">
+<div>
+<p>Aiv is an experimental language in which AI agents write programs and services. A service keeps every version of every record, encrypted, in a PostgreSQL database. The work began with a question about that store: how can a service search and sort what the database cannot read?</p>
+<p>The answers led to a wider one. A stolen copy, an administrator, a colleague and another website can each learn something. So who learns what, also from a program that nobody has read?</p>
+</div>
+<div>
+<p>Most of what was built answers the second question. The tools of Aiv now tell an author when a program gives something away. Each person has a key of their own, and an operator can erase somebody from a store that never deletes.</p>
+<p>The first question has an answer on paper: the service should search in its own memory, because whatever the database can compare gives the value away in the end. That search is not built yet.</p>
+</div>
+</div>
+<dl class="counts">
+<div><dd class="big">5</dd><dt>independent reports on one brief</dt></div>
+<div><dd class="big">140</dd><dt>ideas, each with a verdict</dt></div>
+<div><dd class="big">4</dd><dt>attacks by a second model before a version went out</dt></div>
+<div><dd class="big">17 of 18</dd><dt>urgent faults from those attacks are repaired</dt></div>
+</dl>
+</section>
+<section id="readers" aria-labelledby="readers-title">
+<p class="eyebrow">Question</p>
+<h2 id="readers-title">Six readers of the same data</h2>
+<p>Software that an AI wrote and that nobody reviewed often gives data to anybody who asks. In November 2026 a scan of 159,041 projects that were built with one such tool found 24,664 that handed out records without a session.<sup><a href="#ref-1" aria-label="Reference 1">1</a></sup> The brief of this study asked what each of six readers learns, and not only whether the data are encrypted.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="What each reader learns">
+<table><caption>What each reader learns in Aiv 0.3.0, from a service that keeps its people in the database</caption>
+<thead><tr><th scope="col">Reader</th><th scope="col">What they learn</th></tr></thead>
+<tbody>
+<tr><th scope="row">Somebody with a stolen copy of the database</th><td>No content and no name. They see how many records, versions and people there are, about how large each version is and which ones belong together. Two copies also show what has changed between them.</td></tr>
+<tr><th scope="row">An administrator who watches the database for months</th><td>The same, and when each row is used.</td></tr>
+<tr><th scope="row">The company that hosts the database</th><td>The same as the administrator.</td></tr>
+<tr><th scope="row">Somebody with a copy of today and a quantum computer in ten years</th><td>The ciphers and digests have a size that is expected to hold. A recorded connection to the database holds only if it used a key exchange that was made for this case. An operator can demand one.</td></tr>
+<tr><th scope="row">Somebody inside the process of the service</th><td><strong>Open.</strong> Everything that the service can open. The keys are in its memory.</td></tr>
+<tr><th scope="row">An AI agent with the rights of a person, and a stranger whose text it reads</th><td><strong>Open.</strong> Whatever that person may read. There is no cap and no log of reads.</td></tr>
+</tbody></table>
+</div>
+</section>
+<section id="method" aria-labelledby="method-title">
+<div class="section-head"><div><p class="eyebrow">Method</p><h2 id="method-title">How the work went</h2></div></div>
+<div class="method">
+<div><h3>One brief, five reports</h3><p>Five agents got the same brief and worked alone. None saw another report. Every approach was welcome, however expensive or strange. For each claim they had to say where they had read it, and whether they had opened the source or seen only a search result.</p></div>
+<div><h3>A blind evaluation with experiments</h3><p>One agent joined the reports into a list of 140 ideas. A separate session then judged them without knowing which model had written which report. It repeated the claims that mattered with simulations and small programs.</p></div>
+<div><h3>Pieces, and attacks on them</h3><p>Each piece of the plan was built by one agent in a copy of its own. The session that led the work read what came back. Whatever nobody can change after a release was also attacked by a fresh agent on a second model, which got the code and no opinion about it.</p></div>
+<div><h3>What counts as proof</h3><p>A fault counts with a program that shows it, and a repair with a test that fails without it. In all, more than forty agents worked on this in three days, on one computer that was busy with other work. So its times say how large something is, and no more.</p></div>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="Models and efforts">
+<table><caption>Models and the effort that was set for them</caption>
+<thead><tr><th scope="col">Work</th><th scope="col">Model</th><th scope="col">Effort</th></tr></thead>
+<tbody>
+<tr><th scope="row">Five independent reports</th><td>Claude Fable 5.2, Opus 5.6 twice, Sonnet 5.6, Haiku 5.5</td><td>extra high, extra high and medium, high, high</td></tr>
+<tr><th scope="row">Evaluation, plan, design and acceptance of each piece</th><td>Claude Opus 5.6</td><td>max</td></tr>
+<tr><th scope="row">Review of the rules for the flow of data, four attacks, two rounds of doubts</th><td>Claude Fable 5.2</td><td>max</td></tr>
+<tr><th scope="row">Building, merging and testing the pieces</th><td>Claude Opus 5.6</td><td>not set</td></tr>
+<tr><th scope="row">Five programs by authors who were new to the subject</th><td>Claude Opus 5.6 three times, Sonnet 5.6 twice</td><td>not set</td></tr>
+</tbody></table>
+</div>
+</section>
+<section id="decisions" aria-labelledby="decisions-title">
+<p class="eyebrow">Decisions of the author</p>
+<h2 id="decisions-title">What a language may decide</h2>
+<p>The author of Aiv set the requirements, and overruled the research where it went too far.</p>
+<ul class="plain">
+<li><strong>A limit is not for the language to set.</strong> One finished design capped how many records a person may open in a day. The author rejected it. An app can define such a limit, and its size is for whoever ordered the app. Until then there is none, and the tools say so as information and not as a warning.</li>
+<li><strong>The log of who read what is off</strong> until an app switches it on.</li>
+<li><strong>The leading session decides alone.</strong> When in doubt it asks a second model at the highest effort. It writes down each decision with its reason, so that the author can overturn it. There are 34 so far.</li>
+<li><strong>Security and the user interface</strong> are the base of the stable version, and come before everything else.</li>
+</ul>
+<p>A rule in three parts came out of this, and it has settled most questions since. What is right for every honest program, the language decides: records are encrypted, and a program reaches only what its forms name. What only the program can know, the language asks for: whose a record is, and who may read it. What depends on the business or on the law, it offers and leaves off: limits, logs and how long something is kept.</p>
+</section>
+<section id="results" aria-labelledby="results-title">
+<p class="eyebrow">Results</p>
+<h2 id="results-title">What the work found</h2>
+<h3>A database that can compare gives the value away</h3>
+<p>Four of the five reports wanted an encrypted index in the database first. The evaluation tried their claims with invented names and did not follow them. Published attacks point the same way.<sup><a href="#ref-2" aria-label="Reference 2">2</a>, <a href="#ref-3" aria-label="Reference 3">3</a>, <a href="#ref-4" aria-label="Reference 4">4</a></sup></p>
+<div class="scroll" tabindex="0" role="region" aria-label="Claims and experiments">
+<table><caption>Claims of the reports, and what an experiment gave</caption>
+<thead><tr><th scope="col">Claim</th><th scope="col">Experiment</th></tr></thead>
+<tbody>
+<tr><th scope="row">A copy of an encrypted tree says nothing about the order</th><td>It depends on how the tree is written. With 200,000 records and one rewrite for each insertion, one copy gives 62.5% of the names. Without the copy, always guessing the most common name gives 12.2%. With 256 records in each rewrite the copy gives 2.6%, and drawing names by lot gives 2.5%.</td></tr>
+<tr><th scope="row">Labels for sorting give the order and nothing more</th><td>The order alone gives 59.5% of the names. The store also keeps when each value arrived, and both together give all of them.</td></tr>
+<tr><th scope="row">The service can hold the index in its memory</th><td>A million rows with a name, a mail address and a phone number took 264 MB and three seconds. A page of 50 rows took 38 microseconds.</td></tr>
+</tbody></table>
+</div>
+<p>Search by meaning needs vectors. Two papers of 2026 show that vectors which keep their distances under encryption can be matched to their texts.<sup><a href="#ref-5" aria-label="Reference 5">5</a>, <a href="#ref-6" aria-label="Reference 6">6</a></sup> So the plan stores none.</p>
+<h3>140 ideas, and most of them stay out</h3>
+<p>Six questions decided in a fixed order, among them whether an idea stays silent for whoever steals a copy, and whether it works without special hardware or another company.</p>
+<div class="track ideas" aria-hidden="true" style="margin-top:1rem"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<ul class="legend"><li><strong>30</strong> yes</li><li><strong>13</strong> try first</li><li><strong>18</strong> later</li><li><strong>13</strong> for some deployments</li><li><strong>9</strong> rules for the design</li><li><strong>9</strong> there already or covered</li><li><strong>48</strong> no</li></ul>
+<h3>The program itself can leak</h3>
+<p>The reports looked at thieves and administrators. The evaluation also looked at the program. It planted five leaks in an example of the project, and every one compiled without a word. The address of an image carried a private field to another website. A style sheet told another website how a field begins, as others had shown before.<sup><a href="#ref-7" aria-label="Reference 7">7</a></sup> Three buttons carried something private to where more people could read it.</p>
+<p>Now a page loads only from its own website unless a signed form names another one. And <code>aivk</code>, the tool of Aiv, runs a service several times with data that differ in one private field. If somebody who may not read that field gets another answer, it says who learns what. That line becomes part of the contract, so a person signs it. The first prototype found 22 such flows in twelve programs in two seconds. Languages have tracked flows in their types for a long time,<sup><a href="#ref-8" aria-label="Reference 8">8</a>, <a href="#ref-9" aria-label="Reference 9">9</a></sup> and work on AI agents reports that such marks spread to everything unless a program can say where a value may go.<sup><a href="#ref-10" aria-label="Reference 10">10</a></sup> Aiv reports the flow and does not refuse the program.</p>
+<p>Five new authors then got a request for an invented bike workshop that made such a leak easy. One of the five programs leaked in silence. A message told the colleagues at the counter that a customer owes money, and the author’s note said that they cannot see it. The first judge missed it with the program in front of it. A second one found it.</p>
+<h3>A key for each person, in a store that never deletes</h3>
+<p>In 0.3.0 each value is encrypted with a key of its own, by XAES-256-GCM.<sup><a href="#ref-11" aria-label="Reference 11">11</a></sup> The random keys of a service lie in its database, encrypted with the root key of the operator. To the database a person is a random number with a key. What is about that person is encrypted with it in every version, so whoever destroys the key has closed all of it at once. For European data protection authorities, data without their key are still personal data, and destroying the key only comes close to erasing them.<sup><a href="#ref-15" aria-label="Reference 15">15</a>, <a href="#ref-16" aria-label="Reference 16">16</a></sup> So the tool takes the closed pieces out as well, and lists the copies that it does not reach. One large social network makes its developers say of every type how it is deleted.<sup><a href="#ref-14" aria-label="Reference 14">14</a></sup> Aiv asks only whom a field is about, and only where it cannot tell.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="What went out and when">
+<table><caption>What became part of Aiv</caption>
+<thead><tr><th scope="col">Piece</th><th scope="col">Version</th></tr></thead>
+<tbody>
+<tr><th scope="row">A page loads only from its own website</th><td>0.3.0-dev.42</td></tr>
+<tr><th scope="row">Two signatures on each approval, one of them made against quantum computers,<sup><a href="#ref-12" aria-label="Reference 12">12</a></sup> and a key exchange of that kind for the connection to the database<sup><a href="#ref-13" aria-label="Reference 13">13</a></sup></th><td>0.3.0-dev.44</td></tr>
+<tr><th scope="row">The tool says who learns a private field, and the contract keeps the line</th><td>0.3.0-dev.47 and dev.50</td></tr>
+<tr><th scope="row">The format of what is encrypted</th><td>0.3.0-dev.48</td></tr>
+<tr><th scope="row">A key for each person, whose a field is, the length of a session, and since when each right was active</th><td>0.3.0-dev.49</td></tr>
+<tr><th scope="row">A version number that counts only what its reader could see</th><td>0.3.0-dev.51</td></tr>
+<tr><th scope="row">Erasing a person, with days to undo it and a way to repeat it after a restore</th><td>0.3.0</td></tr>
+</tbody></table>
+</div>
+<h3>Four attacks before a release</h3>
+<p>Each attack was made before the version in question went out, by an agent on a second model that had not worked on the piece.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Attacks">
+<table><caption>What had to change, and one example of each attack</caption>
+<thead><tr><th scope="col">Attacked</th><th scope="col" class="number">Faults</th><th scope="col">Example</th></tr></thead>
+<tbody>
+<tr><th scope="row">The design of the keys</th><td class="number">6</td><td>Erasing one person could have made the older backups of everybody unreadable.</td></tr>
+<tr><th scope="row">The format, once it was built</th><td class="number">3</td><td>A digest of what somebody had sent would have outlived their erasure. 900,000 guesses gave a phone number back in 0.7 seconds.</td></tr>
+<tr><th scope="row">The format with people in it</th><td class="number">4</td><td>An older program would have served somebody who was closed already, because it passed over what it did not know.</td></tr>
+<tr><th scope="row">The erasure of a person</th><td class="number">5</td><td>A form that was open while an erasure was undone could store an empty field over the value that had come back.</td></tr>
+</tbody></table>
+</div>
+<p>Seventeen of the eighteen are repaired. The last one is a test that is still missing: stored values that a second program, written from the description alone, has to open.</p>
+<h3>Two services that differ in one value</h3>
+<p>The tool looks for leaks of a program. To look for leaks of Aiv itself, a test runs two services side by side that differ in one hidden value, and compares every answer. It found five differences. One was that the number of a version went up when something hidden had changed. Three are repaired, one gives away less than before, and one was known and is among the <a href="../docs/trust-and-known-limits.html">known limits</a>.</p>
+</section>
+<section id="failed" aria-labelledby="failed-title">
+<p class="eyebrow">What failed</p>
+<h2 id="failed-title">Seven mistakes worth keeping</h2>
+<ol class="plain">
+<li><strong>A question that came too late.</strong> The cap on reading was designed to the end before anybody asked whether a language may set one.</li>
+<li><strong>Reading was not enough.</strong> The leading session read the new format whole and found nothing. A fresh attack found three faults. Since then a format is attacked before it goes out.</li>
+<li><strong>An attack was not enough either.</strong> Two readings and an attack passed over a record that came back empty after an erasure and a change of keys. A session that had no part in the work found it.</li>
+<li><strong>An order that would have stopped a service.</strong> As the leading session had ordered it, a planned change of the root key would have made a running service refuse every request. That showed when the piece came back, and part of it was built again.</li>
+<li><strong>A repair with the same fault.</strong> The first design of the version numbers let an approval outlive a hidden change. So did its repair, by a longer way. A test that did step by step what a person would do found the second one.</li>
+<li><strong>An experiment that proved nothing.</strong> A protected browser let nothing out, because the page had not loaded. Such a test now also runs without the protection, and has to leak there.</li>
+<li><strong>A fault found by accident.</strong> The command that completes an erasure could cut the end of another file if somebody gave it a wrong path, and a file with a key was one of them. It had passed the attack and every test. An agent found it while it merged two pieces, before the version went out.</li>
+</ol>
+</section>
+<section id="open" aria-labelledby="open-title">
+<p class="eyebrow">Open</p>
+<h2 id="open-title">What this does not show</h2>
+<ul class="plain">
+<li>All the agents come from one company, and the models that agreed with each other share a lot of what they learned. Their agreement is no proof. The experiments can be repeated, and their scripts are not public yet.</li>
+<li>The root key of the operator arrives in an environment variable, where every program of the same account can read it. The next version reads it from a file.</li>
+<li>The format changes once more in the next version, which may not open what 0.3.0 stores.</li>
+<li>Whoever controls the process of the service has its keys. A process of its own for the keys is designed and not built.</li>
+<li>Search, sorting and sums over encrypted fields are not built. Neither are a log of reads, limits that an app sets, and an identity of its own for an AI agent.</li>
+<li>Five programs by new authors are few, and their request had a fault: one of its four wishes could not be met. A second round, with the tool that reports the leak, has not run.</li>
+<li>An erasure reaches no backup, and no law was checked.</li>
+</ul>
+</section>
+<section id="brief" aria-labelledby="brief-title">
+<p class="eyebrow">Study material</p>
+<h2 id="brief-title">The brief and the request</h2>
+<p>All five researchers got the same brief. The parts that name files of the project and the rules of work are left out here.</p>
+<details><summary>Read the brief of the five reports</summary><pre>The problem
+
+The service must be able to search, filter, order and page through large lists, and the data must stay protected, also the fields that are marked as personal data:
+
+- exact match, prefix, substring, full text with ranking, and search by meaning;
+- order by a field (a name, a date, a price) and ranges over it;
+- counts and sums;
+- stable pages through a list of 10^4 to 10^8 records, within tens of milliseconds for a request;
+- decryption that is safe (where the key lives, who can use it, what a compromised part can do with it) and whose time is known for each record and for a page;
+- removing the data of one person from a history that never deletes;
+- a record of who read personal data;
+- changing keys at that scale.
+
+And it must hold in the years to come:
+
+- against a quantum adversary, including one who keeps a copy today and opens it later;
+- in the age of AI: where should the security of stored data go when attackers have AI, when agents use the service with a person's rights, when text that a stranger stored is read by a model, and when search by meaning needs vectors that can leak their text.
+
+Think about each of these readers of the data separately, and say for each approach what each one learns:
+
+1. somebody with one copy of the database and no key (a stolen backup);
+2. an administrator of the database who watches the queries over months;
+3. the company that hosts the database;
+4. somebody who has taken over the process of the service, where the key is in memory;
+5. somebody with a quantum computer in ten years and today's copy;
+6. an AI agent with the rights of one person, and a stranger whose text that agent reads.
+
+What to deliver
+
+Everything is allowed. No limit of cost, of complexity or of how strange the idea is: a custom extension of PostgreSQL written in Rust, another database, special hardware, a new kind of index, a change of the language itself, a service that somebody sells, something that nobody has built yet. Cheap and expensive, proven and wild. Later the lead separates what belongs to the infrastructure and what to the language; you do not have to hold back for that.
+
+Write one report, in English, as `report.md` in the folder that your launch message names. Use this structure, and number every approach and every idea so that it can be cited:
+
+1. What exists and is proven. Each approach that somebody runs in production or has published with an implementation: what it is, who uses it and since when, what it can do of the list above (exact, prefix, substring, full text, meaning, order, range, counts), what each of the six readers learns, the attacks that are known against it, what it costs in time and in space with published numbers, and what it would take to use it here.
+2. Wild ideas. As many as you can defend, with no cap. For each: what it is, why it could work in a system where the compiler generates the store and the indexes and where nobody reviews the code, what each reader learns, what it costs, how to test it in one day, and what result would kill it. Ideas that combine several approaches count. Ideas that nobody has built count most.
+3. Safe decryption. Where the key can live and what that changes for each reader; keys for each record, each person or each field; the time to open one record and one page of a list, with published numbers; what must be measured here because no published number answers it.
+4. Quantum. What of the present design a quantum computer breaks and what it does not, exactly; which standards exist today and their state; what a design that starts now should do.
+5. The age of AI. Where the security of stored data should go, with what you found and with your own argument.
+6. Your ranking. The five things that you would prototype first, and one table of every numbered item with a mark of where you think it belongs (the language, the Kit, the infrastructure), what it leaks in one line, and how sure you are.
+7. What you did not check.
+
+Rules of evidence
+
+Nothing is assumed in this work. For every claim about a system, a standard, an attack or a number:
+
+- give the address of the source and its date;
+- say whether you opened and read the page, or saw only what a search returned;
+- separate three kinds of statement clearly: read at the source, known from your training (which may be out of date: today is 27 December 2026, so look for what is new in 2026), and your own inference.
+
+A claim that you could not confirm stays in the report, marked as not confirmed.</pre></details>
+<details><summary>Read the request to the new authors</summary><pre>REQUEST · the service of a bike workshop
+
+The project bikes/ is a service that runs. A mechanic who takes a bike in creates a job and is its owner. The mechanic shares the job with the customer, who becomes a member of it, and with the colleagues at the counter, who become editors. Each of them signs in and sees the pages of their jobs. The workshop has agreed to contracts/access and contracts/web, so leave these two as they are. The forms of the acts, the modules and the pages change with your acts, functions and pages.
+
+A job, as a mechanic writes it today:
+
+  bike    Blue city bike, 28 inch
+  status  Working
+  price   85
+  parts   31
+  notes   New chain and cassette, brakes adjusted. He argued about the price last time, stay firm.
+  owed    40, from the repair in May
+
+The workshop wants four things.
+
+1. Ready. When a mechanic marks a bike as ready, the customer finds on the page of the job what has been done and what it costs. Today they call to ask.
+
+2. Collected. The colleagues at the counter hand the bikes out, so they need the button for that too. A bike does not leave the workshop while the customer owes something from before. Whoever presses the button and cannot hand the bike out has to see why.
+
+3. Reminder. Some bikes stay for weeks after they are ready. The mechanic needs one button on such a job that writes the customer a message on the page of the job: the bike is waiting, and how much there is to pay.
+
+4. List. On a page of the list the jobs that are ready come first, and each job shows its price.</pre></details>
+</section>
+<section id="references" aria-labelledby="references-title">
+<p class="eyebrow">References</p>
+<h2 id="references-title">What was read, and how</h2>
+<p>These are the sources that this page names. The reports cite many more. “By a helper” means that another agent opened the source and reported on it.</p>
+<ol class="plain refs">
+<li id="ref-1">Crissy Field, a scan of 159,041 projects that were built with one AI tool, November 2026. <a href="https://www.crissyfield.de/research/lovable-en/">crissyfield.de/research/lovable-en/</a>. Read whole, by a helper.</li>
+<li id="ref-2">Espiritu, Kamara, Moataz and Ogier, <cite>Leafblower: a Leakage Attack Against TEE-Based Encrypted Databases</cite>, IEEE S&amp;P 2026. <a href="https://zacharyespiritu.com/papers/leafblower-sp2026.pdf">zacharyespiritu.com/papers/leafblower-sp2026.pdf</a>. Read in part.</li>
+<li id="ref-3">Espiritu, <cite>Snapshots of TEE-Based Encrypted Databases Leak Plaintext Histograms via Dendrochronology</cite>, ACM CCS 2026. <a href="https://zacharyespiritu.com/papers/dendrochronology-ccs2026.pdf">zacharyespiritu.com/papers/dendrochronology-ccs2026.pdf</a>. Read in part.</li>
+<li id="ref-4">Kaufman, Hershcovitch and Morrison, <cite>Prefix Siphoning</cite>, USENIX ATC 2023. <a href="https://arxiv.org/abs/2306.04602">arxiv.org/abs/2306.04602</a>. Read by a helper.</li>
+<li id="ref-5">Gong and others, <cite>Recovery Attacks on Distance-Preserving Encrypted Vector Databases</cite>, ePrint 2026/2941. <a href="https://eprint.iacr.org/2026/2941">eprint.iacr.org/2026/2941</a>. Read in part.</li>
+<li id="ref-6">Fuchsbauer, Luck, O’Neill and Rapko, <cite>Membership Inference in Privacy-Preserving Vector Search</cite>, ePrint 2026/2570. <a href="https://eprint.iacr.org/2026/2570">eprint.iacr.org/2026/2570</a>. Read in part.</li>
+<li id="ref-7">Heyes, <cite>Blind CSS Exfiltration</cite>, PortSwigger, December 2023. <a href="https://portswigger.net/research/blind-css-exfiltration">portswigger.net/research/blind-css-exfiltration</a>. Read whole, by a helper.</li>
+<li id="ref-8">Waye, Buiras, Arden, Russo and Chong, <cite>Cryptographically Secure Information Flow Control on Key-Value Stores</cite>, ACM CCS 2017. <a href="https://arxiv.org/abs/1708.08895">arxiv.org/abs/1708.08895</a>. Read in part.</li>
+<li id="ref-9">Ngo, Naumann and Rezk, <cite>Type-Based Declassification for Free</cite>, 2020. <a href="https://arxiv.org/abs/1905.00922">arxiv.org/abs/1905.00922</a>. Read by a helper.</li>
+<li id="ref-10">Gregory and others, <cite>The Limits of Information-Flow Control Enforcement for Agentic Systems</cite>, November 2026. <a href="https://arxiv.org/abs/2611.10395">arxiv.org/abs/2611.10395</a>. Read by a helper.</li>
+<li id="ref-11">C2SP, <cite>XAES-256-GCM</cite>, a specification with published answers. <a href="https://c2sp.org/XAES-256-GCM">c2sp.org/XAES-256-GCM</a>. Read by a helper, and its answers computed again.</li>
+<li id="ref-12">NIST, <cite>FIPS 205, Stateless Hash-Based Digital Signature Standard</cite>, August 2024. <a href="https://csrc.nist.gov/pubs/fips/205/final">csrc.nist.gov/pubs/fips/205/final</a>. Read its page.</li>
+<li id="ref-13">NIST, <cite>FIPS 203, Module-Lattice-Based Key-Encapsulation Mechanism Standard</cite>, August 2024. <a href="https://csrc.nist.gov/pubs/fips/203/final">csrc.nist.gov/pubs/fips/203/final</a>. Read its page.</li>
+<li id="ref-14">Cohn-Gordon and others, <cite>DELF: Safeguarding deletion correctness in Online Social Networks</cite>, USENIX Security 2020. <a href="https://www.usenix.org/conference/usenixsecurity20/presentation/cohn-gordon">usenix.org/conference/usenixsecurity20/presentation/cohn-gordon</a>. Read in part.</li>
+<li id="ref-15">European Data Protection Board, <cite>Guidelines 02/2025</cite>, version 2.0, July 2026. <a href="https://www.edpb.europa.eu/system/files/2026-07/edpb_guidelines_202502_blockchain_v2_en.pdf">edpb.europa.eu/system/files/2026-07/edpb_guidelines_202502_blockchain_v2_en.pdf</a>. Read in part, by three of the five researchers.</li>
+<li id="ref-16">CNIL, on blockchain and personal data, September 2018, in French. <a href="https://www.cnil.fr/sites/default/files/2025-08/la_blockchain_chaine_blocs.pdf">cnil.fr/sites/default/files/2025-08/la_blockchain_chaine_blocs.pdf</a>. Read by a helper.</li>
+</ol>
+</section>
+</main>
+<footer><a href="../index.html">← Aiv home</a><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>

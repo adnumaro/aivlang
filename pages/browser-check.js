@@ -139,7 +139,7 @@ async page => {
 
   await visit(RESEARCH)
   await checkHeader(RESEARCH)
-  verify(await page.locator('#ui-research').isVisible() && await page.locator('#branching-stories').isVisible() && !await page.locator('.study, .version').count(), 'The research page lists something else')
+  verify(await page.locator('#ui-research').isVisible() && await page.locator('#data-security').isVisible() && await page.locator('#branching-stories').isVisible() && !await page.locator('.study, .version').count(), 'The research page lists something else')
   await visit(HOME)
   await page.locator('.latest a[href="version-notes.html"]').click()
   await page.waitForURL(home + 'version-notes.html')

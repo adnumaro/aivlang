@@ -96,6 +96,23 @@ const uiResearch = `<article id="ui-research" class="feature">
   </div>
 </article>`
 
+const dataSecurity = `<article id="data-security" class="feature">
+  <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="#146858" stroke-width="2" aria-hidden="true">
+    <rect x="6" y="14" width="46" height="70" rx="6" fill="#f3faf5"/>
+    <path d="M14 30H34M14 49H34M14 68H34"/>
+    <path d="M52 26H100M52 34H66Q74 34 78 40L82 45Q85 49 91 49H100"/>
+    <path d="M52 68H76M82 60V76" stroke="#b44922"/>
+    <g fill="#f3faf5"><circle cx="100" cy="26" r="5"/><circle cx="100" cy="49" r="5"/></g>
+    <circle cx="100" cy="68" r="6" fill="#b44922" stroke="none"/>
+  </svg>
+  <div>
+    <div class="meta"><strong>Paper</strong><time datetime="2026-12-29">29 Dec 2026</time><span>0.3.0</span></div>
+    <h3><a href="./data-security/index.html">Who learns what · Data security ${arrow}</a></h3>
+    <p>An AI agent writes the program, and nobody reviews its code. How can the data of the people who use it stay protected? Five independent reports, 140 ideas, experiments, and four attacks by a second model before a version went out.</p>
+    <p class="interim"><strong>Limits</strong> Nobody outside the project has checked it, and no cryptographer has read the format.</p>
+  </div>
+</article>`
+
 const options = (values, format = s => s) => values.map(value => `<option value="${value}">${format(value)}</option>`).join('')
 function section(version, date, entries) {
   return `<section class="version" aria-labelledby="${edition(version)}" data-version="${version}" data-date="${date}">
@@ -217,7 +234,9 @@ function research({ pilot }) {
     ${pilot ? '<p>Branching Stories is older than this rule. It is an interim report, and it does not name its models.</p>' : ''}
     <p>The questions that each version answered are in the <a href="version-notes.html">version notes</a>.</p>
   </div>
-  ${pilot ? uiResearch + feature('branching-stories') : ''}
+  ${uiResearch}
+  ${dataSecurity}
+  ${pilot ? feature('branching-stories') : ''}
 </div>
 </section>`
 }

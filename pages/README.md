@@ -26,6 +26,7 @@ The following files make up the complete public inventory.
 - `Aiv.html`, `Aiv.sha256`, `Aiv-tour.html`, `Aiv-tour.sha256` generated from the verified documents
 - `branching-stories/index.html`, `branching-stories/meter.csv`, `branching-stories/prompt.txt`
 - `ui-research/index.html`, `ui-research/brief.txt`
+- `data-security/index.html`
 - empty `.nojekyll` and `SHA256SUMS`, which covers every other file including the dotfile
 
 The normal build requires all three approved pilot inputs and verifies the frozen prompt digest. An optional `node pages/build.mjs --preview` omits the pilot and writes to a separate `pages/build/preview/aivlang/`. Use `--preview --check` to verify that temporary view. Only the normal build is eligible for publication.
@@ -44,7 +45,7 @@ The builder checks both input digests before calling `decorate` in `interiors.mj
 
 ## What the research section holds
 
-`research.html` lists research pages only. A research page tells one process of research, development and innovation in the manner of a paper. It states the models, the prompts or requirements and the decisions of the author, the references, the method, the results and what failed. A process gets its page once its decisions are finished, accepted and part of a version. Branching Stories is older than this rule, and the section says so. `ui-research/` tells how the UI of 0.3.0 was researched. To add a page, list its files in `papers` of `build.mjs`, and give it a card in `research()` of `render.mjs` whose ID is the name of its folder. Such a page may link to its references on other sites. What a version asked and measured on the way is a version note.
+`research.html` lists research pages only. A research page tells one process of research, development and innovation in the manner of a paper. It states the models, the prompts or requirements and the decisions of the author, the references, the method, the results and what failed. A process gets its page once its decisions are finished, accepted and part of a version. Branching Stories is older than this rule, and the section says so. `ui-research/` tells how the UI of 0.3.0 was researched, and `data-security/` how its data is protected. To add a page, list its files in `papers` of `build.mjs`, and give it a card in `research()` of `render.mjs` whose ID is the name of its folder. Outside links of such a page belong in its section `references`. If it has a list `sites` in `papers`, they may lead only to those sites. What a version asked and measured on the way is a version note.
 
 ## Navigate the version notes
 
