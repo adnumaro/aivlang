@@ -458,16 +458,16 @@ fn a_form_is_busy_until_its_answer() {
     assert_eq!(tab.js("document.querySelector('[role=alert]')"), Value::Null);
 }
 
-/// The answer to a form is lost. The page shows what the server has now, with the text and with
-/// the words of the program, and sends nothing twice. Without a network it says the same.
+/// A lost answer must leave the original form and its Once in place. Only a deliberate reload
+/// asks the server for a fresh page. Without a network the warning stays on the form too.
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
 fn a_form_without_an_answer_says_that_nobody_knows() {
     let times = AtomicUsize::new(0);
     let site = Site::start(move |request| {
         if request.method == "POST" {
-            times.fetch_add(1, Ordering::Relaxed);
-            return lost();
+            let first = times.fetch_add(1, Ordering::Relaxed) == 0;
+            return if first { lost() } else { see("/list") };
         }
         html(acting(&format!("Done {}", times.load(Ordering::Relaxed)), ""))
     });
@@ -476,16 +476,22 @@ fn a_form_without_an_answer_says_that_nobody_knows() {
     tab.open(&site.at("/list"));
     tab.fill("#field", "a long text");
     tab.click("#send");
-    tab.wait("document.title === 'Done 1' && rename.firstElementChild.role === 'alert'");
+    tab.wait("rename.firstElementChild.role === 'alert' && !rename.hasAttribute('aria-busy')");
+    assert!(tab.same_document());
+    assert_eq!(tab.js("document.title"), "Done 0");
+    assert_eq!(tab.js("new FormData(rename).get('Once')"), "1");
     assert_eq!(tab.js(TOLD), json!(["Nobody knows.", true, true, "a long text", false, 1]));
     assert_eq!(site.count("POST", "/list"), 1);
+    assert_eq!(site.count("GET", "/list"), 1);
     tab.call("Network.enable", json!({}));
     let network = |offline: bool| {
         let speed = json!({"offline":offline, "latency":0, "downloadThroughput":-1, "uploadThroughput":-1});
         tab.call("Network.emulateNetworkConditions", speed);
     };
     tab.js("location.reload()");
-    tab.wait("document.readyState === 'complete' && !document.querySelector('[role=alert]')");
+    tab.wait("document.readyState === 'complete' && document.title === 'Done 1'");
+    assert_eq!(tab.js("document.querySelector('[role=alert]')"), Value::Null);
+    assert_eq!(site.count("GET", "/list"), 2);
     tab.fill("#field", "another text");
     network(true);
     // The words stand there once, however often somebody tries.
@@ -496,11 +502,13 @@ fn a_form_without_an_answer_says_that_nobody_knows() {
         assert_eq!(tab.js(TOLD), json!(["Nobody knows.", true, true, "another text", false, 1]));
     }
     assert_eq!(tab.js("[location.pathname, document.title]"), json!(["/list", "Done 1"]));
-    // The next page takes the words away again.
+    // A confirmed redirect after reconnecting clears the warning.
     network(false);
     tab.click("#send");
     tab.wait("document.title === 'Done 2'");
+    assert_eq!(tab.js("document.querySelector('[role=alert]')"), Value::Null);
     assert_eq!(site.count("POST", "/list"), 2);
+    assert_eq!(site.count("GET", "/list"), 3);
 }
 
 /// Without the script the same mark moves the focus, so with it the words about a form are never

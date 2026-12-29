@@ -22,15 +22,16 @@ jq -n --argjson results "$results" --argjson relations "$relations" '
   def parts($rows): [range(0; 8) | [($rows * . / 8 | floor) + 1, ($rows * (. + 1) / 8 | floor)]];
   def each($n): [range(1; $n + 1) | [., 0]];
   [cases("computed"; parts($results)), cases("ordered"; parts($relations)),
-   cases("divided"; each(5)), cases("held"; each(5)), cases("alike"; each(4)), cases("stops"; [[7, 0]])]' > "$stage/cases.json"
+   cases("divided"; each(5)), cases("held"; each(5)), cases("alike"; each(4)), cases("stops"; [[10, 0]])]' > "$stage/cases.json"
 "$kit" check-rule "$stage/rule" --cases "$stage/cases.json" > "$stage/otp" || { cat "$stage/otp"; exit 1; }
 "$kit" check-targets "$stage/rule" --cases "$stage/cases.json" > "$stage/both" || { cat "$stage/both"; exit 1; }
 test "$(jq .ok "$stage/both")" = true
 
 # A result that is not finite stops both targets.
-jq -n '[{operation: "rule.stops", actor: "order.buyer", cases: [range(1; 7) | {name: "\(.)", actor: "ana", expect: true, given: {order: {first: ., last: 0}}}]}]' > "$stage/stops.json"
+# Each overflowing numerator must stop independently, even with a zero divisor.
+jq -n '[{operation: "rule.stops", actor: "order.buyer", cases: [range(1; 10) | {name: "\(.)", actor: "ana", expect: true, given: {order: {first: ., last: 0}}}]}]' > "$stage/stops.json"
 status=0
 "$kit" check-targets "$stage/rule" --cases "$stage/stops.json" 2> "$stage/stopped" || status=$?
 test "$status" = 1
-test "$(jq -c '[.details.differences[] | [.otp.stopped, .arm64.stopped]] | [length, unique]' "$stage/stopped")" = '[6,[["badarith",123]]]'
-echo "$((results + relations)) generated Float rows agree in every bit. Six results that are not finite stop both targets."
+test "$(jq -c '[.details.differences[] | [.otp.stopped, .arm64.stopped]] | [length, unique]' "$stage/stopped")" = '[9,[["badarith",123]]]'
+echo "$((results + relations)) generated Float rows agree in every bit. Nine results that are not finite stop both targets."
