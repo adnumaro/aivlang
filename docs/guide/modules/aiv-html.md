@@ -865,7 +865,7 @@ foods = [html.option(Food, "Food"), html.option(Bike, "A bike")]
 
 ```output
 OK · 2 modules · 9 functions · types, architecture, and effects
-The page is not judged yet. aivk judge looks at those that need no request, and aivk walk goes through all of them as each person does.
+Judged · 1 page
 ```
 
 `password` stands only in the function of [`sign_in`](#sign-in). [Forms and acts](forms-and-acts.md#the-controls) says which control a field can have by its type.

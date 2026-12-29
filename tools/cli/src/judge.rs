@@ -279,7 +279,11 @@ impl Looked {
             None => "".into(),
             Some(all) => shown![" · ", all, pages(all), " as each person gets them"],
         };
-        shown![count, pages(count), cases, walked, left]
+        // Of a service that shows only records there are none but those of a person.
+        match self.walked {
+            Some(all) if self.names.is_empty() && count == 0 => shown![all, pages(all), " as each person gets them", left],
+            _ => shown![count, pages(count), cases, walked, left],
+        }
     }
 
     fn left(&self) -> Vec<serde_json::Value> {
@@ -458,13 +462,16 @@ pub(crate) struct Verdict {
 fn told(report: &serde_json::Value) -> Option<Vec<Shown>> {
     let many = |n: u64| shown![n as usize, if n == 1 { " page" } else { " pages" }];
     let cases = report["cases"].as_u64()?;
-    let mut line = vec![shown!["Judged · ", many((report["pages"].as_array()?.len() as u64).checked_sub(cases)?)]];
+    let pages = (report["pages"].as_array()?.len() as u64).checked_sub(cases)?;
+    let walked = report["walked"].as_u64();
+    let mut line = vec!["Judged".into()];
+    line.extend((pages > 0 || walked.is_none()).then(|| many(pages)));
     match cases {
         0 => {}
         1 => line.push("1 case".into()),
         n => line.push(shown![n as usize, " cases"]),
     }
-    if let Some(all) = report["walked"].as_u64() {
+    if let Some(all) = walked {
         line.push(shown![many(all), " as each person gets them"]);
     }
     let mut lines = vec![Shown::list(line, " · ")];

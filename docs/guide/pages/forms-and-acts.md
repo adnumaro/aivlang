@@ -178,7 +178,8 @@ aivk check shop
 
 ```output
 OK · 5 modules · 13 functions · types, architecture, and effects
-The 2 pages are not judged yet. aivk judge looks at those that need no request, and aivk walk goes through all of them as each person does.
+Judged · 2 pages · 17 pages as each person gets them
+aivk walk also says who learns a field that they may not read.
 ```
 
 A browser sends a form to the address of its page, with the values that nobody sees. To do the same with curl we take them out of the page:
