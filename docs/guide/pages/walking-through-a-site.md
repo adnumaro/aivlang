@@ -319,6 +319,7 @@ A task of 31 hours has an empty list on its page. The number 62 stands in the so
 **No line about a field proves nothing.** The comparison finds what its values show. It misses these ways to tell somebody a field:
 
 - A decision by a text that no record has. The walk uses the texts and numbers of the source, and does not make up a text that fits a pattern, such as `text.matches(notes, "^PO-[0-9]{6}$")`.
+- The value of an option of `html.select`. If a program makes it from a field that others may not read, and the act stores it where they read it, no line says so. The service itself gives nothing away. If `html.choose` has the same value, the walk says it.
 - A decision that needs two hidden fields at once.
 - A way over two acts gets the name of the act that crosses the line, with the field from there. If a button copies the notes into a memo of the owner and another one the memo into the title, the walk names the memo.
 - A yes or no that others see for more than half of the values. That keeps an honest rule quiet, such as one that wants some notes before a task is finished.
