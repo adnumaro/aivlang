@@ -1,0 +1,21 @@
+pages/browser-check.js
+  s_c48e7c0ad4ec4f::t_df74877c596a51 67-75
+pages/aiv-hero.svg
+  s_c48e7c0ad4ec4f::t_df74877c596a51 1-57,63-66,72-89,91-105,108-115,117-136,150-152,154-167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d963bcf242a95d9c35f72bcb156611829b3a4683",
+  "prompts": {},
+  "sessions": {
+    "s_c48e7c0ad4ec4f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c1ec-3851-7b41-a89a-5f1aacbccc4f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
