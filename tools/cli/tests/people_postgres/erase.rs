@@ -56,6 +56,16 @@ impl Site {
         self.erase(&["--due"], &["--list", self.list().to_str().unwrap()]).map(|out| serde_json::from_str(&out).unwrap())
     }
 
+    /// After a restore: whom the command would erase again, and then that.
+    fn again(&self) -> (String, Result<Value, String>) {
+        let list = self.list();
+        let from = ["--from", list.to_str().unwrap()];
+        let says = self.erase(&from, &[]).unwrap();
+        let digest = says.trim_end().rsplit(' ').next().unwrap();
+        let done = self.erase(&from, &["--expect", digest]).map(|out| serde_json::from_str(&out).unwrap());
+        (says, done)
+    }
+
     /// From now on an erasure can end at once, and nobody undoes it.
     fn at_once(&self) {
         projects::fill(self.app.project(), "people/service", &["erase_days=0"]);
@@ -874,8 +884,9 @@ fn a_change_on_its_way_keeps_what_is_about_somebody_who_is_closed() {
     all.run("DROP TABLE $S_open, $S_closed");
 }
 
-/// The tables come from a backup from before the erasure. With the list everybody is erased again, and
-/// without it only the audit with the list notices that they are back.
+/// The tables come from a backup from before the erasure. With the list everybody is erased again, once the
+/// operator has read who that is. Without it only the audit with the list notices that they are back. A list
+/// that a copy has cut, or that has a day which has not come yet, is no list.
 #[test]
 fn a_restore_brings_nobody_back() {
     let mut all = practice(&["bob"]);
@@ -914,18 +925,115 @@ fn a_restore_brings_nobody_back() {
     };
     compared(&all, "2 holders of this list are not erased in these tables.");
     assert_eq!(all.site.audited(&[]).unwrap()["erasures"]["erased"], 0, "nothing in the tables says it");
-    let again: Value = serde_json::from_str(&all.site.erase(&["--from", &list], &[]).unwrap()).unwrap();
-    assert_eq!((&again["erased"], &again["missing"]), (&json!(2), &json!(0)));
-    assert!(all.site.audited(&["--erased", &list]).is_ok());
+    // A timer that nobody has stopped erases nobody in such tables.
+    let why = all.site.due().unwrap_err();
+    assert!(why.starts_with("P468 · Nobody was erased. 2 holders of this list are not erased in these tables, so they come from a backup"), "{why}");
+    let whole = fs::read_to_string(&list).unwrap();
+    let from = |all: &Practice, more: &[&str]| all.site.erase(&["--from", &list], more);
+    for (text, why) in [
+        (whole[..whole.len() - 20].to_owned(), "ends in the middle of line 2, so lines can be missing."),
+        (whole.replacen(&whole[35..45], "2999-01-01", 1), "has the day 2999-01-01 beside "),
+        (whole.replacen(&whole[35..45], "2026-02-30", 1), "has something else in line 1."),
+    ] {
+        fs::write(&list, text).unwrap();
+        for refused in [from(&all, &[]).unwrap_err(), all.site.audited(&["--erased", &list]).unwrap_err()] {
+            assert!(refused.contains("P467") && refused.contains(why), "{refused}");
+        }
+    }
+    // Somebody who is no longer there in this backup, and a row that does not open. Neither stops anything.
+    fs::write(&list, format!("{whole}02{} 2026-01-01\n", "ab".repeat(16))).unwrap();
+    let editor = "holder = '\\x02' || (SELECT person FROM $S.grants WHERE role = 2)";
+    let turn = format!("UPDATE $S.keys SET sealed = set_byte(sealed, 40, get_byte(sealed, 40) # 1) WHERE {editor}");
+    all.site.app.space.run(&turn);
+    let (says, done) = all.site.again();
+    for line in ["The list has 3 lines, each for somebody who was erased.\n1 of these is in these tables again, and this erases them for good:\n",
+        &format!("  {client}\n0 are erased here too, and 1 is not in these tables, as whoever came after this backup.\n"),
+        "One of the list cannot be erased, because this row does not open. Put it back from a backup first: keys WHERE holder='\\x02"] {
+        assert!(says.contains(line), "{line} {says}");
+    }
+    let why = done.unwrap_err();
+    assert!(why.starts_with("P469 · Not everybody in the list is erased.") && why.contains("keys WHERE holder='\\x02") && why.contains("\"erased\":1") && why.contains("\"ok\":false"), "{why}");
+    let why = all.site.audited(&["--erased", &list]).unwrap_err();
+    assert!(why.contains("\"P404\"") && why.contains("keys WHERE holder="), "{why}");
+    all.site.app.space.run(&turn);
+    let wrong = from(&all, &["--expect", &"0".repeat(64)]).unwrap_err();
+    assert!(wrong.starts_with("P465 · Nothing was changed.") && all.site.ask("editor", "GET", "/practices/main", &GONE).0 == 200, "{wrong}");
+    let (says, done) = all.site.again();
+    let done = done.unwrap();
+    assert!(says.contains(":\n  editor\n1 is erased here too, and 1 is not in these tables"), "{says}");
+    assert_eq!((&done["erased"], &done["listed"], &done["ok"]), (&json!(1), &json!(3), &json!(true)), "{done}");
+    assert_eq!(all.site.audited(&["--erased", &list]).unwrap()["listed"], 3);
     assert_eq!((all.seen("clients"), all.site.read("owner", &all.path("diaries"))), (None, None));
     let parts = all.site.opened(&["parts"]);
     assert!(!parts.contains("erased") && !parts.contains("editor="), "{parts}");
     // The same list again changes nothing, and one that lacks somebody is noticed.
-    assert_eq!(serde_json::from_str::<Value>(&all.site.erase(&["--from", &list], &[]).unwrap()).unwrap()["erased"], 0);
+    assert!(from(&all, &[]).unwrap().ends_with("Nobody has to be erased again.\n"));
     let short: String = fs::read_to_string(&list).unwrap().lines().take(1).map(|line| format!("{line}\n")).collect();
     fs::write(&list, short).unwrap();
     compared(&all, "1 holder is erased, and this list does not have it.");
     all.run("DROP SCHEMA kept_$S CASCADE");
+}
+
+/// Bob was closed when the backup was made, and so was Carol, and the operator has taken both back since then. In
+/// the tables of the backup both are closed again, and the days of Carol are over: the next run of the timer
+/// would erase her. Only the list knows whether somebody is erased, so the list decides.
+#[test]
+fn whoever_was_taken_back_after_a_backup_comes_back_once_more() {
+    let mut all = practice(&["bob", "carol"]);
+    assert_eq!(all.site.ask("owner", "POST", "/practices/main/people", &json!({"person":"carol","role":"member"})).0, 200);
+    let number: String = all.site.app.space.one("SELECT '02' || encode(person, 'hex') FROM $S.grants WHERE role = 1 ORDER BY seq DESC LIMIT 1");
+    all.site.close("bob");
+    all.site.at_once();
+    all.site.close("carol");
+    let path = all.site.list();
+    let list = path.to_str().unwrap();
+    let undo = |more: &[&str]| all.site.undo("carol", more);
+    let why = undo(&[]).unwrap_err();
+    assert!(why.starts_with("P466 · Nothing was changed. carol could be taken back until ") && why.contains("this takes them back: aivk people erase carol --undo --list FILE"), "{why}");
+    // Nobody was erased yet, so there is no list. A name that somebody has typed wrong is none either.
+    for (why, text) in [(undo(&["--list", list]).unwrap_err(), "If nobody was ever erased here, make an empty one first."), (all.site.erase(&["--from", list], &[]).unwrap_err(), "If nobody was erased yet, there is none, and a restore needs neither --from nor --erased.")] {
+        assert!(why.starts_with("P467 · Nothing was changed.") && why.contains(text), "{why}");
+    }
+    fs::write(&path, "").unwrap();
+    let says = all.site.erase(&["--from", list], &[]).unwrap();
+    let until = |name: &str| all.site.people().iter().find(|one| one["person"] == name).unwrap()["closed_until"].as_str().unwrap().to_owned();
+    let minute = |name: &str| until(name)[..16].replace('T', " ");
+    for line in [
+        "2 more are closed here and not in the list. If you took somebody back after this backup, they are closed again, and aivk people erase --due would erase them:\n",
+        &format!("  bob · until {} UTC. To take them back: aivk people erase bob --undo\n", minute("bob")),
+        &format!("  carol · their days are over since {} UTC. To take them back: aivk people erase carol --undo --list {list}\n", minute("carol")),
+        "Nobody has to be erased again.\n",
+    ] {
+        assert!(says.contains(line), "{line} {says}");
+    }
+    // Whoever has the list decides alone. So the timer waits for this, and this for the timer.
+    let held = fs::File::open(&path).unwrap();
+    held.lock().unwrap();
+    for why in [undo(&["--list", list]).unwrap_err(), all.site.due().unwrap_err()] {
+        assert!(why.starts_with("P467 · Nothing was changed.") && why.contains("is in use."), "{why}");
+    }
+    drop(held);
+    assert_eq!(all.site.audited(&[]).unwrap()["erasures"], json!({"closed":1,"overdue":1,"unfinished":0,"erased":0}));
+    // With a line for her she was erased, and a backup has brought her back.
+    fs::write(&path, format!("{number} 2026-01-01
+")).unwrap();
+    let why = undo(&["--list", list]).unwrap_err();
+    assert!(why.starts_with("P466 · Nothing was changed. The list has carol with the day 2026-01-01, so they were erased"), "{why}");
+    let says = all.site.erase(&["--from", list], &[]).unwrap();
+    assert!(says.contains("1 of these is in these tables again, and this erases them for good:
+  carol, who is closed here
+") && says.contains("1 more is closed here and not in the list."), "{says}");
+    fs::write(&path, "").unwrap();
+
+    let over = until("carol");
+    let back = undo(&["--list", list]).unwrap();
+    assert_eq!((&back["back"], &back["over_since"]), (&json!("carol"), &json!(over)), "{back}");
+    assert!(back["note"].as_str().unwrap().starts_with(&format!("Their days were over since {} UTC, and the list does not have them", over[..16].replace('T', " "))), "{back}");
+    all.site.app.add("carol", "carol");
+    assert!(all.site.read("carol", "/practices/main").is_some());
+    // The other one is an ordinary case, and the answer does not speak of days.
+    let back = all.site.undo("bob", &[]).unwrap();
+    assert_eq!((&back["back"], back.get("over_since")), (&json!("bob"), None), "{back}");
 }
 
 /// A version whose head does not open is named and stops nothing. One with a part of somebody who is

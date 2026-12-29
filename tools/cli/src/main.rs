@@ -274,21 +274,23 @@ enum PeopleChange {
         /// The digest of what the command has printed. From then on nobody gets anything of theirs.
         #[arg(long, value_name = "DIGEST")]
         expect: Option<String>,
-        /// Take them back, as long as the days of erase_days are not over.
-        #[arg(long, conflicts_with = "expect")]
+        /// Take them back, as long as the days of erase_days are not over. After that it needs --list, and
+        /// the list must not have them.
+        #[arg(long, group = "lists", conflicts_with = "expect")]
         undo: bool,
         /// The name that they get then, if somebody else has theirs by now.
         #[arg(long = "name", value_name = "NEW", requires = "undo")]
         called: Option<String>,
         /// End every erasure whose days are over. A timer runs this.
-        #[arg(long, requires = "list", conflicts_with_all = ["expect", "undo", "from"])]
+        #[arg(long, group = "lists", requires = "list", conflicts_with_all = ["expect", "from"])]
         due: bool,
-        /// The list of everybody who is erased. It gets a line for each before anything is destroyed,
-        /// and it has to lie beside the backups.
-        #[arg(long, value_name = "FILE", requires = "due")]
+        /// The list of everybody who is erased. With --due it gets a line for each before anything is
+        /// destroyed. It has to be newer than every backup, and no login of the database may write it.
+        #[arg(long, value_name = "FILE", requires = "lists")]
         list: Option<PathBuf>,
-        /// After a restore: erase everybody again who is in this list, before the service starts.
-        #[arg(long, value_name = "FILE", conflicts_with_all = ["expect", "undo"])]
+        /// After a restore: say who of this list is in the tables again. With --expect they are erased
+        /// again, before the service starts.
+        #[arg(long, value_name = "FILE", conflicts_with = "undo")]
         from: Option<PathBuf>,
     },
     /// Print the list of everybody who is erased from the tables, for whoever has lost the file.
@@ -1198,9 +1200,9 @@ fn execute(
         People {
             change: PeopleChange::Erase { name, db, expect, undo, called, list, from, .. },
         } => match (name, list, from) {
+            (Some(name), ..) if *undo => db.undo(&app, name, called.as_deref(), list.as_deref())?,
             (_, Some(list), _) => db.erase_due(&app, list)?,
-            (_, _, Some(list)) => db.erase_again(&app, list)?,
-            (Some(name), ..) if *undo => db.undo(&app, name, called.as_deref())?,
+            (_, _, Some(list)) => db.erase_again(&app, list, expect.as_deref())?,
             (Some(name), ..) => db.erase(&app, name, expect.as_deref())?,
             _ => unreachable!("clap asks for one of them"),
         },

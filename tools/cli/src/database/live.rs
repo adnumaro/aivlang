@@ -651,7 +651,7 @@ fn host_input(
                 "P421",
                 "Nothing has changed. The host could not seal the row of this activation. Run audit, which says what is wrong with the key, the login or the tables.",
             )
-        } else if matches!(args[0], "--people-look" | "--people-close" | "--people-undo" | "--people-end") {
+        } else if matches!(args[0], "--people-look" | "--people-close" | "--people-undo" | "--people-there" | "--people-end") {
             erase::unconfirmed()
         } else if args[0] == "--record-activate" {
             Diagnostic::project(
@@ -694,8 +694,8 @@ fn host_input(
         | ["--people-row", _, _]
         | ["--people-name", _, _, _] => (),
         ["--people-start", _, _, _, _, _]
-        | ["--people-look" | "--people-close", _, _, _, _]
-        | ["--people-undo", _, _, _]
+        | ["--people-look" | "--people-close" | "--people-undo", _, _, _, _]
+        | ["--people-there", _]
         | ["--people-end", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--verify", _] => inputs.push("AIV_DATABASE_URL"),
         ["--import-v1" | "--people-kinds", _] | ["--people-answers" | "--people-told" | "--activation", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),

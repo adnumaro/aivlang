@@ -224,17 +224,25 @@ erase_close(Name, Whom, Number, Days) ->
         end)
     end).
 
-%% Somebody who is closed is again as before, but for the tokens. After the time nobody can be: the list
-%% beside the backups can name them by then, and the next restore would erase them. `roles` is how many
-%% roles on records of others are in force again, also one that an owner took away meanwhile: that owner
-%% could only name somebody else, because the name was free.
-erase_undo(Name, Whom, Called) ->
+%% Somebody who is closed is again as before, but for the tokens. After the time the list beside the backups
+%% can name them, and the next restore would erase them. So then only the list decides: with "listed" the
+%% input has everybody in it. Whoever it does not name was closed in the tables of a backup and taken back
+%% since then, or no command has ended the erasure yet. The Kit keeps the list from any other command
+%% meanwhile. `roles` is how many roles on records of others are in force again, also one that an owner took
+%% away meanwhile: that owner could only name somebody else, because the name was free.
+erase_undo(Name, Whom, Called, How) ->
     erase_told(fun() ->
+        Listed = case How of "listed" -> erase_given(#{}); _ -> none end,
         pg_migrate(pg_namespace(Name), fun(Conn, Ns, Schema) ->
             Seal = erase_opened(Conn, Ns),
             {<<Sort, Person/binary>> = Holder, Keys, Row} = erase_closed(Conn, Schema, Seal, list_to_binary(Whom)),
             {ends, When} = seal_state(Keys),
-            When > erase_now(Conn) orelse throw({aiv_refused, {over, erase_moment(When)}}),
+            Over = When =< erase_now(Conn),
+            case Listed of
+                #{Holder := At} -> throw({aiv_refused, {listed, erase_day(At)}});
+                none when Over -> throw({aiv_refused, {over, erase_moment(When)}});
+                _ -> ok
+            end,
             Back = case {Sort, Called} of
                 {2, [_ | _]} -> seal_called(seal_back(Keys), list_to_binary(Called));
                 _ -> seal_back(Keys)
@@ -247,7 +255,8 @@ erase_undo(Name, Whom, Called) ->
             end,
             erase_store(Conn, Schema, Seal, [{Holder, Row, Back}]),
             #{rows := [[Roles]]} = pg_query(Conn, <<"SELECT pg_catalog.count(*) FROM ", Schema/binary, ".grants WHERE person=$1 AND role<3">>, [Person]),
-            #{back => case Sort of 2 -> seal_says(Back); 3 -> list_to_binary(Whom) end, roles => Roles}
+            #{back => case Sort of 2 -> seal_says(Back); 3 -> list_to_binary(Whom) end, roles => Roles,
+              over => case Over of true -> erase_moment(When); false -> null end}
         end)
     end).
 
@@ -349,6 +358,40 @@ erase_given(All) ->
         eof -> All
     end.
 
+%% Before everybody in the input is erased again, whose list it is: who of them is in these tables, and who
+%% else is closed here. An operator can have taken somebody back after this backup, and nothing in the
+%% tables says it. Nothing changes.
+erase_there(Name) ->
+    erase_told(fun() ->
+        Given = erase_given(#{}),
+        {ok, Told} = activation_open(Name, fun(Conn, Schema, #{people := Own} = Seal) ->
+            Now = erase_now(Conn),
+            {there, All} = people_walk(Conn, 1000, people_rows(Schema, <<"keys">>, <<"keys">>), fun(Rows, {there, All}) ->
+                {there, [{Holder, is_map_key(Holder, Given), State, Keys}
+                         || [Holder, Row, _] <- Rows, Keys <- [seal_kept(Own, Holder, Row)], State <- [case Keys of closed -> lost; _ -> seal_state(Keys) end],
+                            is_map_key(Holder, Given) orelse is_tuple(State) andalso element(1, State) =:= ends] ++ All}
+            end, {there, []}),
+            Names = erase_names(Conn, Schema, Seal, [seal_says(Keys) || {<<3, _/binary>>, _, State, Keys} <- All, State =/= lost]),
+            Called = fun(<<2, _/binary>>, Keys) -> seal_says(Keys); (_, Keys) -> maps:get(seal_says(Keys), Names, null) end,
+            #{today => erase_day(Now),
+              again => [[erase_hex(Holder), Called(Holder, Keys), State =/= open] || {Holder, true, State, Keys} <- All, State =:= open orelse is_tuple(State) andalso element(1, State) =:= ends],
+              left => length([Holder || {Holder, true, {erased, 1, _}, _} <- All]), erased => length([Holder || {Holder, true, {erased, 2, _}, _} <- All]),
+              lost => [people_where(<<"keys">>, [Holder]) || {Holder, true, lost, _} <- All],
+              closed => [[Called(Holder, Keys), erase_moment(When), When =< Now] || {Holder, false, {ends, When}, Keys} <- All]}
+        end),
+        Told
+    end).
+
+%% The records with these digests of their names, each as KIND=KEY.
+erase_names(_, _, _, []) -> #{};
+erase_names(Conn, Schema, Seal, Digests) ->
+    Wanted = maps:from_keys(Digests, true),
+    {names, Names} = people_walk(Conn, 1000, people_rows(Schema, <<"records">>, <<"records">>), fun(Rows, {names, All}) ->
+        {names, maps:merge(All, #{Digest => <<Kind/binary, "=", Key/binary>> || One <- Rows, {Whole, _} <- [people_line(Seal, One)],
+                                  Digest <- [crypto:hash(sha256, Whole)], is_map_key(Digest, Wanted), {Kind, Key} <- [erase_named(Whole)]})}
+    end, {names, #{}}),
+    Names.
+
 %% The erasure. Every request has the table `contract` until it ends. So this waits for each one that
 %% has opened a key, and whoever comes later finds another row of `keys` and stores nothing under it.
 erase_keys(Conn, Ns, Schema, Mode, Given) ->
@@ -365,8 +408,7 @@ erase_keys(Conn, Ns, Schema, Mode, Given) ->
         catch error:_ -> throw({aiv_refused, busy}) end,
         erase_store(Conn, Schema, Seal, Gone)
     end,
-    #{erased => length(Gone), missing => map_size(Given) - length(Rows),
-      lost => [people_where(<<"keys">>, [Holder]) || {Holder, _, closed} <- Opened]}.
+    #{erased => length(Gone), lost => [people_where(<<"keys">>, [Holder]) || {Holder, _, closed} <- Opened]}.
 
 erase_rows(Conn, Schema, Holders) ->
     Ask = fun(Some) -> #{rows := Rows} = pg_query(Conn, <<

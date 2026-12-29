@@ -503,7 +503,8 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                     "{start}{PAST}main([\"--people-check\",Name|People]) -> people_check(Name,People);\nmain([\"--people-kinds\",Name]) -> people_kinds(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\nmain([\"--people-name\",Name,Old,New]) -> people_renamed(Name,Old,New);\nmain([\"--people-start\",Name,Person,Kind,Key,Role]) -> people_start(Name,Person,Kind,Key,Role);\nmain([\"--people-list\",Name]) -> people_list(Name);\nmain([\"--people-told\",Name,Kinds]) -> people_corrected(Name,Kinds);\nmain([\"--people-answers\",Name,Expect]) -> seal_answers(Name,Expect);\n\
                      main([\"--people-look\",Name,Whom,Days,Backups]) -> erase_look(Name,Whom,Days,Backups);\n\
                      main([\"--people-close\",Name,Whom,Number,Days]) -> erase_close(Name,Whom,Number,Days);\n\
-                     main([\"--people-undo\",Name,Whom,Called]) -> erase_undo(Name,Whom,Called);\n\
+                     main([\"--people-undo\",Name,Whom,Called,How]) -> erase_undo(Name,Whom,Called,How);\n\
+                     main([\"--people-there\",Name]) -> erase_there(Name);\n\
                      main([\"--people-gone\",Name,Env]) -> erase_list(Name,Env);\n\
                      main([\"--people-end\",Name,Mode]) -> erase_end(Name,Mode);\n"
                 )

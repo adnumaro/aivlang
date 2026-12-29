@@ -3,7 +3,7 @@
 //! operator, and keeps the list that lies beside the backups.
 use super::*;
 use crate::kinds::Kind;
-use std::io::Write;
+use std::{collections::BTreeSet, io::Write};
 
 /// Whom the operator means: a name, or KIND=KEY for a record that stands for somebody.
 fn whom_named(whom: &str) -> Result<()> {
@@ -99,6 +99,12 @@ impl<'a> List<'a> {
             ))),
             None => Ok(()),
         }
+    }
+
+    /// How many of the list are in these tables and are not erased there. Whoever came after a backup is not in it.
+    fn back(&self, db: &mut Client, plan: &Plan<'_>, erased: impl Fn(&str) -> bool) -> Result<i64> {
+        let open: Vec<_> = self.lines.keys().filter(|holder| !erased(holder)).cloned().collect();
+        Ok(db_policy::holders(db, plan, &open).map_err(|e| Diagnostic::project("P404", e))?.len() as i64)
     }
 
     /// Add whoever is not in it yet. The lines are on the disk when this returns.
@@ -322,14 +328,18 @@ impl Target {
         })
     }
 
-    /// Somebody who is closed has everything again, but for their tokens.
-    pub(crate) fn undo(&self, app: &Checked, whom: &str, called: Option<&str>) -> Result<()> {
+    /// Somebody who is closed has everything again, but for their tokens. After their days it takes the list,
+    /// which must not have them.
+    pub(crate) fn undo(&self, app: &Checked, whom: &str, called: Option<&str>, list: Option<&Path>) -> Result<()> {
         whom_named(whom)?;
         called.map(person_name).transpose()?;
         with_people(app)?;
         self.execute(app, true, |program, plan, own, _| {
             opened(own)?;
-            let done = self.asked(app, program, &["--people-undo", plan.namespace, whom, called.unwrap_or_default()], None)?;
+            // Held until this has ended, so nobody writes a line for them meanwhile.
+            let list = list.map(|path| List::hold(path, false)).transpose()?;
+            let (how, input) = list.as_ref().map_or(("", None), |list| ("listed", Some(list.text.as_str())));
+            let done = self.asked(app, program, &["--people-undo", plan.namespace, whom, called.unwrap_or_default(), how], input)?;
             let done = done.map_err(|(why, more)| {
                 let text = more.as_str().unwrap_or_default();
                 match why.as_str() {
@@ -341,7 +351,10 @@ impl Target {
                     }
                     "taken" => people_needed(format!("Nothing was changed. Somebody else here is called {text} by now. Give {whom} another name: aivk people erase {whom} --undo --name NEW")),
                     "over" => Diagnostic::project("P466", format!(
-                        "Nothing was changed. {whom} could be taken back until {}. From then on the list beside the backups can name them, and the next restore would erase them again.", moment(text)
+                        "Nothing was changed. {whom} could be taken back until {}. From then on the list beside the backups can name them, and the next restore would erase them again. If it does not name them, as when these tables come from a backup and you had taken {whom} back since then, this takes them back: aivk people erase {whom} --undo --list FILE", moment(text)
+                    )),
+                    "listed" => Diagnostic::project("P466", format!(
+                        "Nothing was changed. The list has {whom} with the day {text}, so they were erased, and nobody can undo that. If they are in these tables, a backup brought them back: aivk people erase --from FILE erases them again."
                     )),
                     "erased" => Diagnostic::project("P466", format!("Nothing was changed. {whom} was erased on {text}, and nobody can undo that.")),
                     "lost" => damaged(&[text], "P404", "Nothing was changed. Somebody has changed the table keys, and this row does not open or says somebody else. Take it from a backup:"),
@@ -350,16 +363,24 @@ impl Target {
             })?;
             let name = done["back"].as_str().ok_or_else(unconfirmed)?;
             let mut report = json!({"ok":true,"namespace":plan.namespace,"back":name});
+            let mut note = Vec::new();
+            if let Some(over) = done["over"].as_str() {
+                report["over_since"] = json!(over);
+                note.push(format!("Their days were over since {}, and the list does not have them, so this took them back all the same.", moment(over)));
+            }
             if !whom.contains('=') {
                 let roles = done["roles"].as_i64().unwrap_or_default();
                 report["roles"] = json!(roles);
-                report["note"] = json!(format!(
-                    "Everything of theirs is there again, but for their tokens. Give them a new one with aivk people add {name}.{}",
-                    match roles {
-                        0 => String::new(),
-                        _ => format!(" {} on records of others {} in force again. If an owner took one away meanwhile, it is back too, because nobody could name them. Whoever owns the record takes it away again.", many(roles, "role"), if roles == 1 { "is" } else { "are" }),
-                    }
-                ));
+                note.push(format!("Everything of theirs is there again, but for their tokens. Give them a new one with aivk people add {name}."));
+                if roles > 0 {
+                    note.push(format!(
+                        "{} on records of others {} in force again. If an owner took one away meanwhile, it is back too, because nobody could name them. Whoever owns the record takes it away again.",
+                        many(roles, "role"), if roles == 1 { "is" } else { "are" }
+                    ));
+                }
+            }
+            if !note.is_empty() {
+                report["note"] = json!(note.join(" "));
             }
             show::json(&report);
             Ok(())
@@ -370,32 +391,90 @@ impl Target {
     /// them stands in the list before anything is destroyed.
     pub(crate) fn erase_due(&self, app: &Checked, list: &Path) -> Result<()> {
         with_people(app)?;
-        self.execute(app, true, |program, plan, own, _| {
+        self.execute(app, true, |program, plan, own, db| {
             opened(own)?;
             // Before anybody asks the tables, so nobody else can end an erasure or undo one in between.
             let mut own = List::hold(list, true)?;
             // Everybody who is erased gets a line again if this file lacks them, because it can be another one.
             let all: Vec<_> = gone(app, program, plan.namespace, true)?.1.into_iter().filter(|one| one.state != "closed").collect();
+            // Whoever is due can have a line, from a command that stopped after it. Anybody else says that these
+            // tables come from a backup, in which somebody can be closed whom an operator has taken back since.
+            let known: BTreeSet<_> = all.iter().map(|one| one.holder.as_str()).collect();
+            let back = own.back(db, plan, |holder| known.contains(holder))?;
+            if back > 0 {
+                return Err(Diagnostic::project("P468", format!(
+                    "Nobody was erased. {} of this list {} not erased in these tables, so they come from a backup from before. Somebody whom you have taken back since then can be closed in them again, and this would erase them. aivk people erase --from FILE PROJECT --postgres {} says who that is.",
+                    many(back, "holder"), if back == 1 { "is" } else { "are" }, plan.namespace
+                )));
+            }
             own.add(&all.iter().map(|one| (one.holder.clone(), one.day.clone())).collect::<Vec<_>>())?;
             let ends = all.into_iter().filter(|one| one.state != "erased").map(|one| (own.lines[&one.holder].clone(), one.holder));
-            self.ended(app, program, plan, "due", own.lines.len(), &ends.map(|(day, holder)| (holder, day)).collect::<Vec<_>>())
+            self.ended(app, program, plan, "due", own.lines.len(), &ends.map(|(day, holder)| (holder, day)).collect::<Vec<_>>(), Vec::new())
         })
     }
 
-    /// The same for everybody in the list, whatever the tables say about them. They come from a backup.
-    pub(crate) fn erase_again(&self, app: &Checked, list: &Path) -> Result<()> {
+    /// The same for everybody in the list who is in these tables, which come from a backup. Without `expect`
+    /// this only says who that is, and who is closed here.
+    pub(crate) fn erase_again(&self, app: &Checked, path: &Path, expect: Option<&str>) -> Result<()> {
         with_people(app)?;
-        let all: Vec<_> = List::read(list)?.lines.into_iter().collect();
+        let list = List::read(path)?;
         self.execute(app, true, |program, plan, own, _| {
             opened(own)?;
-            self.ended(app, program, plan, "again", all.len(), &all)
+            let there = self.asked(app, program, &["--people-there", plan.namespace], Some(&list.text))?.map_err(|_| unconfirmed())?;
+            list.past(there["today"].as_str().ok_or_else(unconfirmed)?)?;
+            let lost: Vec<_> = there["lost"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect();
+            // Whoever is erased, and whose command has not ended, is no question any more.
+            let again: BTreeMap<_, _> = there["again"].as_array().into_iter().flatten()
+                .filter_map(|one| Some((one[0].as_str()?, (one[1].as_str().unwrap_or("a record that nobody finds"), one[2] == true)))).collect();
+            let digest = runtime::shape_id(&format!("aiv/erase/again\n{}\n{}", plan.namespace, again.keys().copied().collect::<Vec<_>>().join("\n")));
+            let Some(expect) = expect else {
+                let say = |text: String| show::say((&Message::from(text)).into());
+                let number = |name: &str| there[name].as_i64().unwrap_or_default();
+                say(format!("The list has {}, each for somebody who was erased.", many(list.lines.len() as i64, "line")));
+                if !again.is_empty() {
+                    say(format!("{} of these {} in these tables again, and this erases them for good:", again.len(), if again.len() == 1 { "is" } else { "are" }));
+                    again.values().for_each(|(name, closed)| say(format!("  {name}{}", if *closed { ", who is closed here" } else { "" })));
+                }
+                let missing = list.lines.len() - again.len() - lost.len() - (number("erased") + number("left")) as usize;
+                say(format!("{} here too, and {} not in these tables, as whoever came after this backup.",
+                    match number("erased") + number("left") { 1 => "1 is erased".into(), count => format!("{count} are erased") }, match missing { 1 => "1 is".into(), count => format!("{count} are") }));
+                for row in &lost {
+                    say(format!("One of the list cannot be erased, because this row does not open. Put it back from a backup first: {row}"));
+                }
+                let closed: Vec<_> = there["closed"].as_array().into_iter().flatten().collect();
+                if !closed.is_empty() {
+                    say(format!("{} here and not in the list. If you took somebody back after this backup, they are closed again, and aivk people erase --due would erase them:", match closed.len() {
+                        1 => "1 more is closed".into(), count => format!("{count} more are closed")
+                    }));
+                    for one in closed {
+                        let (name, until) = (one[0].as_str().unwrap_or("a record that nobody finds"), moment(one[1].as_str().unwrap_or_default()));
+                        say(match one[2] == true {
+                            true => format!("  {name} · their days are over since {until}. To take them back: aivk people erase {name} --undo --list {}", path.display()),
+                            false => format!("  {name} · until {until}. To take them back: aivk people erase {name} --undo"),
+                        });
+                    }
+                }
+                if again.is_empty() && lost.is_empty() && number("left") == 0 {
+                    say("Nobody has to be erased again.".into());
+                    return Ok(());
+                }
+                show::whole(shown!["Nothing has changed yet. To begin: aivk people erase --from ", Name(&path.display().to_string()), " PROJECT --postgres ", Name(plan.namespace), " --expect ", Name(&digest)]);
+                return Ok(());
+            };
+            if expect != digest {
+                return Err(Diagnostic::project("P465", "Nothing was changed. The list and these tables name somebody else than you have read. Run the command without --expect and read it again."));
+            }
+            let all: Vec<_> = again.keys().map(|holder| (holder.to_string(), list.lines[*holder].clone())).collect();
+            self.ended(app, program, plan, "again", list.lines.len(), &all, lost)
         })
     }
 
     /// `listed` is how many lines the list has. Only this number says later whether a copy of it is whole.
-    fn ended(&self, app: &Checked, program: &Path, plan: &Plan<'_>, mode: &str, listed: usize, all: &[(String, String)]) -> Result<()> {
+    /// `lost` has the rows of `keys` of whoever stands in the list and cannot be erased.
+    #[allow(clippy::too_many_arguments)]
+    fn ended(&self, app: &Checked, program: &Path, plan: &Plan<'_>, mode: &str, listed: usize, all: &[(String, String)], mut lost: Vec<String>) -> Result<()> {
         let mut report = json!({"ok":true,"namespace":plan.namespace,"listed":listed,"erased":0});
-        if all.is_empty() {
+        if all.is_empty() && mode == "due" {
             show::json(&report);
             return Ok(());
         }
@@ -406,29 +485,38 @@ impl Target {
             "lost" => damaged(&[more.as_str().unwrap_or_default()], "P404", "Nobody was erased. This row does not open. Take it from a backup:"),
             _ => people_needed("Nobody was erased. Something about these people has changed at this moment. Run the command again."),
         })?;
-        for name in ["erased", "versions", "missing"] {
+        for name in ["erased", "versions"] {
             report[name] = done[name].clone();
         }
         let rows = |name: &str| done[name].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect::<Vec<_>>();
         let left = done["left"].as_i64().unwrap_or_default();
-        report["ok"] = json!(left == 0);
+        lost.extend(rows("lost"));
+        report["ok"] = json!(left == 0 && lost.is_empty());
+        if left > 0 {
+            report["left"] = json!(left);
+        }
         if let Some(waited) = done["waited"].as_i64() {
             report["requests_waited_ms"] = json!(waited);
         }
-        report["note"] = json!("Nobody opens anything of theirs any more, with whatever key. The old versions of a record are gone from the files of the database only when PostgreSQL writes their pages again. The log of PostgreSQL, every copy of its files and every backup from before still have them.");
+        if left == 0 {
+            report["note"] = json!("Nobody opens anything of theirs any more, with whatever key. The old versions of a record are gone from the files of the database only when PostgreSQL writes their pages again. The log of PostgreSQL, every copy of its files and every backup from before still have them.");
+        }
         show::json(&report);
-        let (lost, unread) = (rows("lost"), rows("unread"));
-        let named: Vec<_> = lost.iter().chain(&unread).map(String::as_str).collect();
+        let unread = rows("unread");
+        let [lost, unread] = [&lost, &unread].map(|rows| rows.iter().map(String::as_str).collect::<Vec<_>>());
+        if !lost.is_empty() {
+            return Err(damaged(&lost, "P469", "Not everybody in the list is erased. These rows of the table keys belong to somebody in it and do not open, so each one is as it was. With a row from a backup that person is there again. Put each one back, and run the command again:"));
+        }
         if left > 0 && done["waited"] == "busy" {
             return Err(Diagnostic::project("P469", format!(
-                "Their keys are destroyed, and one step is left for {}: the file of the table keys still has the old rows, because somebody reads the database for longer, such as a backup. Run the command again when it has ended.",
+                "Their keys are destroyed, and one step is left for {}: the file of the table keys still has the old rows, because somebody reads the database for longer, such as a backup. Run the command again when it has ended. If nobody does, the log of PostgreSQL says why it did not write that file anew.",
                 many(left, "holder")
             )));
         }
-        match (named.is_empty(), left) {
+        match (unread.is_empty(), left) {
             (true, _) => Ok(()),
-            (_, 0) => Err(damaged(&named, "P469", "Everybody is erased, and no key opens anything of theirs. These rows do not open for anybody, so nobody knows whether they still have a piece of somebody. Take each one from a backup if you need it:")),
-            _ => Err(damaged(&named, "P469", "Their keys are destroyed. These rows still have a piece of somebody who is erased, and cannot be written again, because another piece does not open. Take each one from a backup and run the command again:")),
+            (_, 0) => Err(damaged(&unread, "P469", "Everybody is erased, and no key opens anything of theirs. These rows do not open for anybody, so nobody knows whether they still have a piece of somebody. Take each one from a backup if you need it:")),
+            _ => Err(damaged(&unread, "P469", "Their keys are destroyed. These rows still have a piece of somebody who is erased, and cannot be written again, because another piece does not open. Take each one from a backup and run the command again:")),
         }
     }
 
@@ -458,14 +546,11 @@ pub(super) fn compared(app: &Checked, program: &Path, db: &mut Client, plan: &Pl
     let (today, all) = gone(app, program, plan.namespace, false)?;
     list.past(&today)?;
     let all: BTreeMap<_, _> = all.into_iter().map(|one| (one.holder, one.state)).collect();
-    let erased = |holder: &String| all.get(holder).is_some_and(|state| matches!(state.as_str(), "left" | "erased"));
-    let open: Vec<_> = list.lines.keys().filter(|holder| !erased(holder)).cloned().collect();
-    // Whoever came after the backup is in neither.
-    let back = db_policy::holders(db, plan, &open).map_err(|e| Diagnostic::project("P404", e))?;
-    if !back.is_empty() {
+    let back = list.back(db, plan, |holder| all.get(holder).is_some_and(|state| matches!(state.as_str(), "left" | "erased")))?;
+    if back > 0 {
         return Err(Diagnostic::project("P468", format!(
             "{} of this list {} not erased in these tables. They come from a backup from before, or the command that erases has not ended. Run aivk people erase --from FILE PROJECT --postgres {}, after a restore before the service starts.",
-            many(back.len() as i64, "holder"), if back.len() == 1 { "is" } else { "are" }, plan.namespace
+            many(back, "holder"), if back == 1 { "is" } else { "are" }, plan.namespace
         )));
     }
     let missing = all.iter().filter(|(holder, state)| matches!(state.as_str(), "left" | "erased") && !list.lines.contains_key(*holder)).count();

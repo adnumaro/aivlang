@@ -98,32 +98,52 @@ What is about nobody, or about somebody else, stays as it was. So do these:
 
 A record that belonged to them and is not about them has no owner afterwards. `aivk people own` gives one to a record that an operator has started. No command gives one to a record that people create themselves. If the forms let only the owner change such a record, nobody changes it any more. With `write.by=editor` the editors go on.
 
-The files of the database keep old rows until PostgreSQL writes their pages again, and its log keeps them for as long as you keep the log. Nobody opens what was about the person in these without the old row of `keys`. An old row of a role still says with your key on which record their number had it, and no name. A copy of the files from before the erasure has the old row of `keys` too, so count it as a backup.
+The files of the database keep old rows until PostgreSQL writes their pages again. Its log has them too, and PostgreSQL decides by itself when it uses the files of the log again. Nobody opens what was about the person in these without the old row of `keys`. An old row of a role still says with your key on which record their number had it, and no name. A copy of the files from before the erasure has the old row of `keys` too, so count it as a backup.
 
 ## Backups
 
-A backup from before the erasure has the row with the key, and your key opens it. So the last copy of what was about somebody is gone when the last backup from before is gone. Say in `aiv.toml` how long yours live, as `backup_days = 30` under `[postgres]`, and the command prints that day. Aiv deletes no backup.
+A backup from before the erasure has the row with the key, and your key opens it. So the last copy of what was about somebody is gone when the last backup from before is gone. Say in `aiv.toml` how long yours live, as `backup_days = 30` under `[postgres]`, and the command prints when that is. Aiv deletes no backup.
+
+An archive of the log of PostgreSQL counts like a backup. It has each row as it was written, also the one with the key, and it can bring the database back to a moment from before the erasure.
 
 Somebody with such a row and your key reads the name of the person. They open what was about them in the backup. With the 16 bytes in the row they also find out which versions of today that person has written, in records of others too, because these versions stay.
 
-## After a restore
+## The list
 
-The tables of a backup bring back everybody who was erased after it. Nothing in these tables says so. Only the list does, so keep it beside the backups, where nobody who has a login of the database can write. It is plain text, and whoever can write it can take a line out.
+The tables of a backup bring back everybody who was erased after it. Nothing in these tables says so. Only the list does, so it has to be newer than every backup that may come back:
 
-1. Put the tables back. Do not start the service yet.
-2. Erase everybody in the list again, with the first command below.
-3. Compare the list with the tables, with the second one.
-4. Whoever you have only closed after that backup is open again, and no list has them. Close them again.
-5. Start the service.
-
-```sh
-aivk people erase --from /backups/shop-erased.txt shop --postgres shop
-aivk audit shop --postgres shop --deep --erased /backups/shop-erased.txt
-```
-
-This audit is the one check that notices somebody who is back. It also says if the list lacks somebody who is erased.
+- Give `--due` a file that does not go with the database when its disk is lost. The command writes each line there at once.
+- Never copy the list together with a backup. A copy of that moment lacks whoever is erased after it.
+- Keep it where nobody who has a login of the database can write. It is plain text. Whoever can write it can take a line out, or name somebody whom the next restore erases.
 
 If the list is lost, the next run with `--list` writes a whole one from the tables, and `aivk people erased shop --postgres shop` prints it. Do that before you need it, because after a restore the tables do not have it.
+
+## After a restore
+
+1. Stop the timer that runs `--due`. Somebody can be closed in the tables of the backup whom you have taken back since then, and the timer would erase them. If the list has somebody who is not erased in these tables, the command erases nobody and says why. But a list without such a line does not tell it.
+2. Put the tables back. Do not start the service yet.
+3. Run the first command below. It changes nothing. It says how many lines the list has, who of the list is in these tables again, and who else is closed in them. With the digest from its last line, as `--expect DIGEST`, it erases the first ones again, and nobody can undo that.
+4. Compare the list with the tables, with the second command.
+5. Whoever you had taken back after that backup is closed again. The first command and `aivk people list` name everybody who is closed. Take these people back once more.
+6. Whoever you have only closed after that backup is open again, and no list has them. Close them again.
+7. Start the service and the timer.
+
+```sh
+aivk people erase --from /safe/shop-erased.txt shop --postgres shop
+aivk audit shop --postgres shop --deep --erased /safe/shop-erased.txt
+```
+
+If nobody was erased yet, there may be no list. Then leave out the steps 3 and 4, and look at `aivk people list` for the fifth one.
+
+The days of somebody who is closed in an old backup can be over, and then `--undo` alone is refused, because the list could have them by now. With the list the command looks whether it does. If it does not have them, they were not erased, and the command takes them back and says since when their days were over:
+
+```sh
+aivk people erase bob shop --postgres shop --undo --list /safe/shop-erased.txt
+```
+
+Both commands of the restore print how many lines they have read, and the last run of `--due` has printed how many there have to be. They refuse a list that ends in the middle of a line or has a day that has not come yet. A list that lacks whole lines looks like any other, and only its number of lines tells it.
+
+This audit is the one check that notices somebody who is back. It also says if the list lacks somebody who is erased.
 
 The page about [deployment](deployment.md) says how a service gets to a server.
 
