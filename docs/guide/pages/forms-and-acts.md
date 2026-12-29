@@ -43,8 +43,8 @@ one found task.Found =
   rename = html.form(Rename(key: found.key, title: found.value.title), renaming)
   finish = html.button(Finish(key: found.key, status: Done), "Finish this task")
   found.value.title, [rename, finish] |> frame
-adding title effort _ notes = [html.input(title, "Title", html.hint("At most 80 letters")), html.number(effort, "Hours", []), html.textarea(notes, "Notes", []), html.submit("Add")]
-renaming _ title = [html.input(title, "Title", []), html.submit("Rename")]
+adding title effort _ notes = [ui.input(title, "Title", html.hint("At most 80 letters")), ui.number(effort, "Hours", []), ui.textarea(notes, "Notes", []), html.submit("Add")]
+renaming _ title = [ui.input(title, "Title", []), html.submit("Rename")]
 done act key page = case act
   Rename(..) -> html.done(One(task.key(key)), "Renamed.")
   Finish(..) -> html.done(page, "Finished.")
@@ -61,7 +61,7 @@ say trouble _ = case trouble
   SentBefore -> "You have sent this form before, with something else in it. Look before you send it again."
   Unknown -> "We do not know whether that was saved. Look before you send it again."
 enter _ = frame("Sign in", [])
-signing token = [html.password(token, "Your key", []), html.submit("Sign in")]
+signing token = [ui.password(token, "Your key", []), html.submit("Sign in")]
 frame title parts =
   body = [html.h1(title), html.sign_in("This key is not known.", signing), ..parts]
   leave = "Sign out" |> html.sign_out html.footer
@@ -70,7 +70,7 @@ frame title parts =
 
 `One` [reads the task](pages-of-a-service.md#a-view-reads-a-record) and takes its key and its title from there. A form for a record needs a view that has read it. We see [below](#a-form-that-is-out-of-date) why.
 
-`html.form` takes an act and the name of a function that we write. The function gets the fields of the act in their order, and makes the controls.
+`html.form` takes an act and the name of a function that we write. The function gets the fields of the act in their order, and makes the controls. `ui.input` and the others of [aiv/ui](aiv-ui.md) are whole fields, with a label, a hint and the words about a mistake. They come with `aiv/html`, so no contract names them.
 
 - `renaming` writes `_` for the key, so the key stays as it is and nobody sees it.
 - `title` becomes a control. It starts with the title that stands in the act.
@@ -310,14 +310,14 @@ Which controls a field can have depends on its type:
 
 | Type of the field | Controls |
 |---|---|
-| `String` | `html.input`, `html.textarea` |
-| `Int` | `html.number` |
-| `Bool` | `html.checkbox` |
-| `Day` of [aiv/day](aiv-day.md) | `html.date` |
-| `List(T)` | `html.checkboxes` |
-| any of the first four, or alternatives without fields | `html.select`, `html.radios`, `html.choose` |
+| `String` | `ui.input`, `ui.textarea` |
+| `Int` | `ui.number` |
+| `Bool` | `ui.checkbox` |
+| `Day` of [aiv/day](aiv-day.md) | `ui.date` |
+| `List(T)` | `ui.checkboxes` |
+| any of the first four, or alternatives without fields | `ui.select`, `ui.radios`, `html.choose` |
 
-The choices of a control are what a person sees, and no limit for what arrives. Somebody can send every value that the type has, also one that `html.select` did not show. The rule of the service decides whether it is right.
+The choices of a control are what a person sees, and no limit for what arrives. Somebody can send every value that the type has, also one that `ui.select` did not show. The rule of the service decides whether it is right.
 
 A `Result(T, Nil)` has the controls of `T`. Another control does not compile:
 
@@ -326,15 +326,15 @@ Act = Rename(key task.Key, title String) | Finish(key task.Key, status Status) |
 ```
 
 ```run
-sed '/^adding/s/html.input/html.checkbox/' site.txt > shop/src/site.aivl
+sed '/^adding/s/ui.input/ui.checkbox/' site.txt > shop/src/site.aivl
 aivk check shop
 ```
 
 ```output
-T001 · title is of type String, and html.checkbox gives a Bool. Write html.input, html.textarea, html.select with its choices, as in html.select(title, "...", [html.option(..., "...")], []) or html.radios with its choices, as in html.radios(title, "...", [html.option(..., "...")], []).
-  src/site.aivl:11:37
-  | adding title effort _ notes = [html.checkbox(title, "Title", html.hint("At
-  |                                     ^
+T001 · title is of type String, and ui.checkbox gives a Bool. Write ui.input, ui.textarea, ui.select with its choices, as in ui.select(title, "...", [html.option(..., "...")], []) or ui.radios with its choices, as in ui.radios(title, "...", [html.choice(..., "...")], []).
+  src/site.aivl:11:35
+  | adding title effort _ notes = [ui.checkbox(title, "Title", html.hint("At m
+  |                                   ^
 ```
 
 If only one control takes the same values, the Kit knows which one we meant and `aivk build` writes it.
@@ -386,22 +386,82 @@ H012 · This row also takes Finish and Add, so nobody has said what a person rea
 
 A refused form comes back with the text that the person typed. `html.wrong` puts its words beside the control of that field, and `html.refused` at the start of the form. The first control with something wrong gets the focus, so a screen reader says its label and what is wrong with it.
 
+## The parts of a field
+
+A field of `aiv/ui` has no class and no words of its own. A design that needs another one builds it from the same parts, in a function of the program. Here the label stands behind the control and says if somebody can leave the field empty, and a hint follows:
+
+```text shop/src/look.aivl
+words field label settings =
+  box = html.input(field, label, [html.class("box"), ..settings])
+  free = html.optional(field, "(optional) ")
+  about = [html.hint_for(field, html.class("hint")), html.error_for(field, html.class("error"))]
+  [box, html.label_for(field, free), ..about] |> html.div
+```
+
+- [`html.input`](aiv-html.md#input) and the other controls of `aiv/html` are the control alone. The label, the hint and the settings stand in it.
+- [`html.label_for`](aiv-html.md#label-for), `html.hint_for` and `html.error_for` say where the words of the field show, with a class or an icon before them.
+- [`html.optional`](aiv-html.md#optional) and `html.required` hold parts for a field that can stay empty and for one that cannot. Put controls beside them so that the form always shows what it asks for.
+
+The Kit ties them by the field, so a person who presses the label gets the control, and a screen reader says the hint and the mistake with it. Nobody writes an `id` for that.
+
+```run
+aivk form modules/look --project shop exports=words imports=aiv/html
+aivk form modules/site --project shop imports+=look calls+=look.words
+mkdir -p shop/static
+echo '.box, .hint, .error { display: block }' > shop/static/site.css
+sed '/^adding/s/ui.input/look.words/; /^adding/s/ui.textarea/look.words/; s/head: \[\]/head: html.stylesheet("\/site.css")/' site.txt > shop/src/site.aivl
+aivk judge shop --page / --tree | sed -n '/textbox Title/,/button Add/p'
+```
+
+```output
+modules/look · 5 of 5 filled.
+modules/site · 5 of 5 filled.
+   textbox Title
+    required
+    text At most 80 letters
+   textbox Hours
+    required
+    value 1
+   textbox (optional) Notes
+   button Add
+```
+
+If a control stands alone, a person who hears the page gets its label and nobody sees it. The Kit reports that:
+
+```run
+cp shop/src/look.aivl look.txt
+sed 's/html.label_for(field, free)/free/' look.txt > shop/src/look.aivl
+aivk judge shop --page /
+cp look.txt shop/src/look.aivl
+```
+
+```output
+Y011 · The label "Title" of this control shows nowhere, so whoever sees the page does not know what it asks for. Write the control of aiv/ui, which shows it, or put html.label_for(title, []) beside this one.
+  src/look.aivl:2:35 · look.words · /
+  |   box = html.input(field, label, [html.class("box"), ..settings])
+  |                                   ^
+1 finding in 1 page
+```
+
+A control with a [`placeholder`](aiv-html.md#placeholder) shows its words in the box, so it can go without a label. In the function of a form `aivk build` writes `html.input` as `ui.input` if nothing else there is about the same field.
+
+The words of a mistake show also if no part has a place for them. Then they stand at the start of the form.
+
 ## Styling a form
 
-The Kit writes the labels, the hints and the words about a mistake, and gives them no class. A stylesheet finds them by their elements:
+A class, an `html.id`, an `html.lang` or an [`html.data`](aiv-html.md#data) in the list of a control belongs to the control. In the list of `html.form` it belongs to the form, and in that of `html.button` or `html.submit` to the button. The label, the hint and the mistake have the class that stands in their own part.
+
+The Kit says what state a control and a form are in, and a stylesheet finds it by an attribute:
 
 | What | Selector |
 |---|---|
-| the words of a control and of a group | `label`, `legend` |
-| a hint | `label ~ small`, `legend ~ small` |
-| what is wrong with a field | `label ~ strong`, `legend ~ strong` |
 | a control with something wrong | `[aria-invalid]` |
 | words about the whole form | `form > [role=alert]` |
 | a form that waits for its answer | `form[aria-busy]` |
 
-A class or an `id` in the list of a control belongs to the `div` or the `fieldset` around it. In the list of `html.form` it belongs to the form, and in that of `html.button` or `html.submit` to the button. The script of the Kit marks a form that waits. Without the script the browser shows that it loads a page.
+`html.radios` and `html.checkboxes` write a `fieldset` around their choices, and a browser gives it a border, a padding, a margin and a least width. A design takes them away with `fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0 }`.
 
-The Kit writes these elements, and they can change before Aiv 1.0. A stylesheet that depends on them has to change then, and no check says so.
+The script of the Kit marks a form that waits. Without the script the browser shows that it loads a page.
 
 ## A form for each item of a list
 
@@ -413,7 +473,7 @@ row found task.Found =
   rename = html.form(Rename(key: found.key, title), naming(title))
   finish = html.button(Finish(key: found.key, status: Done), "Finish " <> title)
   [html.id(found.key), rename, finish] |> html.li
-naming _ title name = [html.input(title, "New title of " <> name, []), html.submit("Rename " <> name)]
+naming _ title name = [ui.input(title, "New title of " <> name, []), html.submit("Rename " <> name)]
 sample =
   rows = [row(task("a", "Shelves")), row(task("b", "Boat"))] |> html.ul
   Html(lang: "en", title: "Tasks", head: [], before: [], main: [html.h1("Tasks"), rows], after: [])
@@ -504,7 +564,7 @@ The Kit knows each dialog by the act in it and the key of the task, so the rows 
 
 ## Signing in
 
-Two forms go to the service itself. `html.sign_in` takes the words for a key that nobody has, and a function that gets one field. Only `html.password` takes that field, so no act can carry a key. `html.sign_out` is a button. The service [keeps the person signed in](pages-of-a-service.md#signing-in-with-a-browser) and leads them to the page that they asked for. After a key that nobody has the form comes back with its words and an empty field.
+Two forms go to the service itself. `html.sign_in` takes the words for a key that nobody has, and a function that gets one field. Only `ui.password` takes that field, so no act can carry a key. `html.sign_out` is a button. The service [keeps the person signed in](pages-of-a-service.md#signing-in-with-a-browser) and leads them to the page that they asked for. After a key that nobody has the form comes back with its words and an empty field.
 
 Both can stand in the source of every page, as in `frame`. The service knows who asks, so a visitor gets only `html.sign_in`, and a person only `html.sign_out`. A visitor finds the way in on the first page and is there again after signing in:
 

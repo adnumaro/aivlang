@@ -32,6 +32,8 @@ node --check packages/http/page.mjs
     --test lists --test beam --test target_edges --test guard_behavior \
     --test access_offline --test access_roles --test delivery --test kit_sources \
     --test web --test web_service --test dev_web --test typed_records
+# Compare the values submitted by selects, radio buttons and checkboxes on every PR.
+"${CARGO:-cargo}" test --locked -p aivlang --features javascript --test judge --test twice -- choice
 
 if [ "$#" -ne 0 ]; then
     [ "$branch" = "$(git symbolic-ref --short HEAD)" ] && [ "$parent" = "$(git rev-parse HEAD)" ] &&

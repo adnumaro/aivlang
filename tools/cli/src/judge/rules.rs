@@ -107,6 +107,30 @@ type Buttons<'a> = HashMap<(usize, String), (Vec<(&'a str, &'a str)>, bool)>;
 const EMPTY_SUMMARY: &str =
     "This html.summary has no text, so nobody hears what it opens. Put html.text into it.";
 
+/// A checkbox for a Boolean has its own id, even inside a group.
+fn is_choice(node: &Node<'_>) -> bool {
+    node.role == "radio" || node.role == "checkbox" && node.get("id").is_none()
+}
+
+/// A choice belongs to the nearest fieldset. Walk through wrappers and skip
+/// the whole of each nested group, which gets its own check.
+fn group_choices(page: &Page<'_>, at: usize) -> Vec<usize> {
+    let mut choices = Vec::new();
+    let mut next = at + 1;
+    while next < page.nodes[at].end {
+        let part = &page.nodes[next];
+        if part.tag == "fieldset" {
+            next = part.end;
+            continue;
+        }
+        if is_choice(part) {
+            choices.push(next);
+        }
+        next += 1;
+    }
+    choices
+}
+
 struct Judge<'p, 'a> {
     page: &'p Page<'a>,
     found: Vec<Finding<'a>>,
@@ -406,11 +430,23 @@ impl<'a> Judge<'_, 'a> {
     fn controls(&mut self, form: usize) {
         let page = self.page;
         let (mut names, mut fields) = (HashMap::new(), HashMap::new());
+        let own = page.nodes[form].get("id").unwrap_or_default();
+        let mut places = HashSet::new();
         for at in page.inside(form) {
             let node = &page.nodes[at];
+            let made = node.get("id").and_then(|id| id.strip_prefix(own));
+            let made = made.filter(|id| id.ends_with("-hint") || id.ends_with("-error"));
+            let place = made.or(node.get("for").filter(|_| node.tag == "label"));
+            if place.is_some_and(|place| !places.insert(place)) {
+                let what = match node.tag {
+                    "small" => "hint",
+                    "strong" => "error",
+                    _ => "label",
+                };
+                self.say("Y012", "two-places", at, format!("Two places of this form show the {what} of one field, so a person hears it twice or gets the wrong one. Take one html.{what}_for out. A control of aiv/ui has one already."));
+            }
             let group = node.tag == "fieldset";
-            let choice =
-                matches!(node.role, "radio") || node.role == "checkbox" && node.get("id").is_none();
+            let choice = is_choice(node);
             let control = matches!(
                 node.role,
                 "textbox" | "date" | "combobox" | "checkbox" | "radio"
@@ -418,10 +454,19 @@ impl<'a> Judge<'_, 'a> {
             if !group && !control {
                 continue;
             }
-            let field = match group {
-                true => page
+            let options = match node.tag {
+                "fieldset" => group_choices(page, at),
+                "select" => page
                     .inside(at)
-                    .find_map(|input| page.nodes[input].get("name")),
+                    .filter(|part| {
+                        let option = &page.nodes[*part];
+                        option.tag == "option" && option.get("value") != Some("")
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
+            let field = match group {
+                true => options.first().and_then(|part| page.nodes[*part].get("name")),
                 false => node.get("name").filter(|_| !choice),
             };
             if let Some(field) = field
@@ -432,7 +477,22 @@ impl<'a> Judge<'_, 'a> {
                 continue;
             }
             let name = page.name(at);
-            if blank(&name) {
+            let place = |what: &str| {
+                format!(
+                    "Write the control of aiv/ui, which shows it, or put html.{what}_for({}, []) beside this one.",
+                    field.unwrap_or("title")
+                )
+            };
+            // Only aiv/html writes these two, for the words that have no place in the form.
+            if node.get("aria-label").is_some() && !group && node.get("placeholder").is_none() {
+                self.say("Y011", "unseen-label", at, format!("The label {} of this control shows nowhere, so whoever sees the page does not know what it asks for. {}", named(&name), place("label")));
+            }
+            if let Some(hint) = node.get("aria-description") {
+                self.say("Y011", "unseen-hint", at, format!("The hint {} shows nowhere, so only a person who hears the page gets it. {}", named(hint), place("hint")));
+            }
+            if blank(&name) && group {
+                self.say("Y011", "empty-label", at, format!("Nothing shows the label of these choices, so nobody knows what they are for. Write html.radios and html.checkboxes as ui.radios and ui.checkboxes, or put html.label_for({}, []) in the list. A label from data can be blank too.", field.unwrap_or("title")));
+            } else if blank(&name) {
                 let what = if choice {
                     "One of the choices"
                 } else {
@@ -461,24 +521,14 @@ impl<'a> Judge<'_, 'a> {
                 }
             }
             if group || node.tag == "select" {
-                self.choices(at, &name);
+                let labels = options.into_iter().map(|part| page.name(part)).collect();
+                self.choices(at, &name, labels);
             }
         }
     }
 
-    fn choices(&mut self, at: usize, name: &str) {
+    fn choices(&mut self, at: usize, name: &str, all: Vec<String>) {
         let page = self.page;
-        let own = |part: &usize| match page.nodes[at].tag {
-            "select" => {
-                page.nodes[*part].tag == "option" && page.nodes[*part].get("value") != Some("")
-            }
-            _ => matches!(page.nodes[*part].role, "radio" | "checkbox"),
-        };
-        let all: Vec<_> = page
-            .inside(at)
-            .filter(own)
-            .map(|part| page.name(part))
-            .collect();
         if all.is_empty() {
             self.say("Y011", "no-choices", at, format!("{} has nothing to choose from. When there are no choices, write a sentence in its place, as html.p(\"There is nobody to choose yet\").", named(name)));
         }

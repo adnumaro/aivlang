@@ -66,7 +66,7 @@ impl<'ast> Visit<'ast> for Compared {
             TypedExpr::BinOp { operator, .. } => *operator != BinOp::Concatenate,
             TypedExpr::Call { fun, .. } if !is_constructor(fun) => {
                 // The Kit itself writes the names of the fields into the calls for a form.
-                let writes = |name: String| [html::MODULE, forms::MODULE, MODULE].contains(&name.split('.').next().unwrap_or_default());
+                let writes = |name: String| [html::MODULE, crate::base::MODULE, forms::MODULE, MODULE].contains(&name.split('.').next().unwrap_or_default());
                 !function_name(fun).is_some_and(writes)
             }
             // A value inside another one counts as that one does, as in Ok("paid").

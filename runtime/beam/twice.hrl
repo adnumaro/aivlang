@@ -107,7 +107,7 @@ twice_open(World, Person, Page) ->
             Offer = walk_offer(World, Person),
             All = twice_nodes([Head, Before, Main, After], <<>>),
             %% The walk has no record inside another one and no agreement of other people.
-            Forms = [twice_form(Act, Place, Open, Label, Pressed) || {act, Place, Act, Open, Label, Pressed} <- All, Does <- [element(2, own_act(page_tag_of(Act)))],
+            Forms = [twice_form(Act, Place, Open, Label, Pressed, Options) || {act, Place, Act, Open, Label, Pressed, Options} <- All, Does <- [element(2, own_act(page_tag_of(Act)))],
                                                                      is_tuple(Does), lists:member(element(1, Does), [change, create, operation]), Offer({offers, Act}) =:= {ok, true}],
             #{what => Html, read => Read, sites => [{What, Url, Place} || {site, Place, What, Url} <- All], forms => twice_count(Forms, #{})};
         Other -> #{what => Other, read => Read, sites => [], forms => []}
@@ -154,17 +154,34 @@ twice_same([First | Others] = Pages, {_, Key}) ->
              || #{forms := Forms} = Page <- Pages]
     end.
 
-twice_form(Act, Place, Open, Label, Pressed) ->
+twice_form(Act, Place, Open, Label, Pressed, Options) ->
     {Name, Does, Fields} = own_act(page_tag_of(Act)),
+    %% A field that can be missing has a control for the value without its Ok.
+    Chosen = fun(Shape, Value) -> page_value(case Shape of {nullable, Own} -> Own; _ -> Shape end, Value) end,
     Given = #{Field => case {Pressed, element(At, Act)} of
-        %% A field that can be missing has a control for the value without its Ok.
-        {#{Field := Value}, _} -> page_value(case Shape of {nullable, Own} -> Own; _ -> Shape end, Value);
+        {#{Field := Value}, _} -> Chosen(Shape, Value);
         {_, '$blank'} -> hd(walk_values(Shape));
         {_, Value} -> page_value(Shape, Value)
     end || {Field, At, Shape} <- Fields},
     #{place => Place, act => Name, does => twice_does(Does), kind => element(2, Does), label => Label, given => Given, value => Act,
       about => case Does of {create, _, _, _} -> new; _ -> {element(2, Does), element(2, element(element(tuple_size(Does), Does), Act))} end,
-      open => [{Field, Shape} || {Field, _, Shape} <- Fields, lists:member(Field, Open)], intent => fun(Sent) -> twice_intent(Does, Act, Sent) end}.
+      open => [{Field, Shape} || {Field, _, Shape} <- Fields, lists:member(Field, Open)],
+      options => [{Field, At, Chosen(Shape, Value), Words} || {Field, At, Value, Words} <- Options, {Own, _, Shape} <- Fields, Own =:= Field], intent => fun(Sent) -> twice_intent(Does, Act, Sent) end}.
+
+%% A choice is a button with one value, if that value comes from a record. One that every store offers does
+%% not, so a list in the source costs no run, and one that only gets shorter is no copy of anything.
+twice_chosen(Pages) ->
+    Rows = [{{Place, Nth, Field}, At, Value, Page} || {Page, #{forms := Forms}} <- lists:enumerate(Pages), #{place := Place, nth := Nth} = Form <- Forms,
+                                                      {Field, At, Value, _} <- maps:get(options, Form, [])],
+    Where = maps:groups_from_list(fun({List, _, Value, _}) -> {List, Value} end, fun({_, _, _, Page}) -> Page end, Rows),
+    Some = maps:groups_from_list(fun({Pick, _}) -> Pick end, fun({_, Value}) -> Value end,
+        [{{List, At}, Value} || {List, At, Value, _} <- Rows, length(lists:usort(map_get({List, Value}, Where))) < length(Pages)]),
+    Lists = maps:groups_from_list(fun({List, _}) -> List end, [Pick || Pick := Values <- Some, twice_differ(Values)]),
+    Picks = maps:from_keys(lists:append([lists:sublist(lists:sort(Own), ?TWICE_VALUES) || _ := Own <- Lists]), true),
+    [Page#{forms := Forms ++ [Form#{nth := {Nth, Field, At}, given := Given#{Field := Value}, open := lists:keydelete(Field, 1, Open), choice => Words}
+                              || #{place := Place, nth := Nth, given := Given, open := Open} = Form <- Forms, {Field, At, Value, Words} <- maps:get(options, Form, []),
+                                 is_map_key({{Place, Nth, Field}, At}, Picks)]}
+     || #{forms := Forms} = Page <- Pages].
 
 %% What decides about it: an operation of the program, or the rule.
 twice_does({operation, _, Run, _}) -> Run;
@@ -184,7 +201,7 @@ twice_nodes(Nodes, At) when is_list(Nodes) -> lists:append([twice_nodes(Node, At
 %% in it is on the page all the same.
 twice_nodes({button, {ask, Act, _, _}, Inside}, At) ->
     Place = twice_place(Inside, At),
-    [{act, Place, Act, [], twice_words(Inside), #{}} || twice_works(Inside)] ++ twice_nodes(Inside, Place);
+    [{act, Place, Act, [], twice_words(Inside), #{}, []} || twice_works(Inside)] ++ twice_nodes(Inside, Place);
 %% Each html.choose is a button of its own, which gives its field one value.
 twice_nodes({form, {ask, Act, _, _}, Inside}, At) ->
     Place = twice_place(Inside, At),
@@ -193,9 +210,13 @@ twice_nodes({form, {ask, Act, _, _}, Inside}, At) ->
     Submits = [Own || {submit, Own} <- Flat],
     Chooses = [Own || {choose, _, _, _} = Own <- Flat],
     Works = [Own || Own <- Submits, twice_works(Own)],
-    [{act, Place, Act, Open, iolist_to_binary([twice_words(Own) || Own <- Works]), #{}} || Works =/= [] orelse Submits ++ Chooses =:= []]
-        ++ [{act, twice_place(Own, Place), Act, lists:delete(Field, Open), twice_words(Own), #{Field => Value}} || {choose, Field, Value, Own} <- Chooses, twice_works(Own)]
+    [{act, Place, Act, Open, iolist_to_binary([twice_words(Own) || Own <- Works]), #{}, lists:append([twice_options(Own) || Own <- Flat])} || Works =/= [] orelse Submits ++ Chooses =:= []]
+        ++ [{act, twice_place(Own, Place), Act, lists:delete(Field, Open), twice_words(Own), #{Field => Value}, []} || {choose, Field, Value, Own} <- Chooses, twice_works(Own)]
         ++ twice_nodes(Inside, Place);
+%% What a choice of a group holds, and what stands around the label, the hint or the error of a field.
+%% The value of the choice goes with its form (twice_options).
+twice_nodes({pick, _, Inside}, At) -> twice_nodes(Inside, twice_place(Inside, At));
+twice_nodes({beside, _, _, Inside}, At) -> twice_nodes(Inside, twice_place(Inside, At));
 twice_nodes({anchor, {url, Url}, Inside}, At) -> Place = twice_place(Inside, At), twice_site(link, Url, Place) ++ twice_nodes(Inside, Place);
 twice_nodes({image, {url, Url}, _, Inside}, At) -> twice_site(picture, Url, twice_place(Inside, At));
 twice_nodes({icon, {url, Url}}, At) -> twice_site(icon, Url, At);
@@ -205,6 +226,21 @@ twice_nodes({stylesheet, _}, _) -> [];
 twice_nodes({url, Url}, At) -> twice_site(link, Url, At);
 twice_nodes(Node, At) when is_tuple(Node) -> twice_nodes([Own || Own <- tuple_to_list(Node), is_list(Own) orelse is_tuple(Own)], twice_place(lists:append([Own || Own <- tuple_to_list(Node), is_list(Own)]), At));
 twice_nodes(_, _) -> [].
+
+%% The choices of a list or of a group: the field, which one of them it is, its value and its words. A box
+%% that is alone among those of its list gives a list with one value.
+twice_options({control, select, Field, _, All, _}) -> [{Field, At, Value, Words} || {At, {choice, Value, Words}} <- lists:enumerate(All)];
+twice_options({control, Kind, Field, _, _, Own}) ->
+    [{Field, At, case Kind of ticks -> [Value]; _ -> Value end, twice_words(Inside)} || {At, {pick, Value, Inside}} <- lists:enumerate(twice_picks(Own))];
+twice_options(_) -> [].
+
+%% The form visits every control once. A group can put a choice inside a div, or put another
+%% group between two choices. That other group owns all the choices inside it.
+twice_picks({pick, _, _} = Pick) -> [Pick];
+twice_picks({control, _, _, _, _, _}) -> [];
+twice_picks(Nodes) when is_list(Nodes) -> lists:append([twice_picks(Node) || Node <- Nodes]);
+twice_picks(Node) when is_tuple(Node) -> lists:append([twice_picks(Own) || Own <- tuple_to_list(Node), is_list(Own)]);
+twice_picks(_) -> [].
 
 %% The policy of the page stops every image of a site that the contract does not list, and every
 %% style sheet of another site. So nobody learns anything there, and the walk names it as it is.
@@ -529,7 +565,7 @@ twice_compare(Stores, Person, {Kind, _} = Name, Fields, Values, Typing, First, D
         Field when is_tuple(Page) -> list_to_tuple([case One =:= Own(hd(Stores), Field) of true -> Own(Store, Field); false -> One end || One <- tuple_to_list(Page)]);
         _ -> Page
     end end end,
-    Pages = twice_same([First | [Do(Store, Moves(Store)) || Store <- Others]], Name),
+    Pages = twice_chosen(twice_same([First | [Do(Store, Moves(Store)) || Store <- Others]], Name)),
     Knows = lists:any(fun(Store) -> lists:any(fun(Field) -> twice_reads(Store, Person, Name, Field) end, Fields) end, Stores),
     Source = #{name => Name, field => hd(Fields), fields => Fields, values => Values, from => From, typed => #{}, to => none, run => make_ref()},
     Blind = twice_blind(Stores, Person, Name, Fields),
@@ -537,7 +573,7 @@ twice_compare(Stores, Person, {Kind, _} = Name, Fields, Values, Typing, First, D
     Page = [{page, Source#{by => page, who => Person, what => differs, values => twice_only(Blind, Values), seen => Seen}}
             || Takes(page), Seen <- [[map_get(what, One) || One <- Unread]], twice_differ(Seen)]
         ++ [{page, Source#{by => Form, who => Person, what => shows, values => twice_only(Blind, Values), seen => Seen}}
-            || Takes(page), #{place := Place, nth := Nth} = Form <- twice_asks(Unread),
+            || Takes(page), #{place := Place, nth := Nth} = Form <- twice_asks(Unread), not is_map_key(choice, Form),
                Seen <- [[length([N || #{place := At, nth := N} <- map_get(forms, One), At =:= Place, N =:= Nth]) || One <- Unread]], twice_differ(Seen)],
     %% What a page asks of one other site, all of it together.
     Sites = [{sites, Source#{by => {site, Place}, who => {site, Host}, what => What, seen => Seen}}
@@ -638,7 +674,9 @@ twice_act(Stores, Person, Knows, Blind, #{name := Name, fields := Fields, values
               || Right <- lists:uniq([Right || Which <- Written, Store <- After, is_map_key(Which, Store), Right <- twice_rights(Store, Which)]),
                  not lists:any(fun(Which) -> Right =:= {Which, owner} end, Mine),
                  Shut <- [[A andalso B || {A, B} <- lists:zip(twice_blind(Stores, Right, Name, Fields), twice_blind(After, Right, Name, Fields))]],
-                 {What, Seen, To} <- twice_seen(Right, Name, twice_only(Shut, lists:zip3(Done, Stores, After)), Same, Raw)],
+                 {What, Seen, To} <- twice_seen(Right, Name, twice_only(Shut, lists:zip3(Done, Stores, After)), Same, Raw),
+                 %% Not every list has as many choices.
+                 What =/= offers orelse not is_map_key(choice, Asked)],
     {Answers ++ Replaced ++ Learns ++ twice_copies(Name, Fields, Flow, Carried, lists:zip3(Done, Stores, After)), #{{element(1, Name), hd(Fields), {act, Place, Nth}} => length(Stores) - 1, {stored, map_get(kind, Asked), Act} => length(Written)}}.
 
 %% The records that changed, as somebody with this right reads them in each store. The number that they
@@ -957,6 +995,7 @@ twice_example(Flows, _, By) ->
     Pairs = [{{twice_dull(First) + twice_dull(One), twice_dull(A) + twice_dull(B), iolist_size(json:encode(twice_parts([twice_show(A), twice_show(B), SeenA, SeenB]))), map_size(Typed), A, B},
               ["With ", Field, " ", twice_show(A), ": ", SeenA, ". With ", twice_show(B), ": ", SeenB],
               case {Form, By} of {#{label := <<_, _/binary>> = Label}, {deed, _, _}} -> [" · with the button ", twice_foreign(Label)]; _ -> [] end
+                  ++ [[" · when they choose ", twice_foreign(maps:get(choice, Form))] || is_map_key(choice, Form)]
                   ++ [[" · when they type ", Name, " ", twice_show(Value)] || {Name, Value} <- lists:sort(maps:to_list(Typed))]}
              || #{field := Field, by := Form, typed := Typed, what := What, values := [A | Others], seen := [First | Seen]} <- Flows, {B, One} <- lists:zip(Others, Seen), One =/= First,
                 SeenA <- [twice_result(What, First, One)], SeenB <- [twice_result(What, One, First)]],

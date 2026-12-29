@@ -222,8 +222,8 @@ No browser runs for this. The module aiv/html reads the HTML that it writes and 
 | [`Y008`](diagnostics.md#y008) | An empty list, menu or dialog, a `dt` without a `dd`, or two `figcaption` in one `figure` |
 | [`Y009`](diagnostics.md#y009) | An item of a list that holds what somebody typed or opened, and has no `id` |
 | [`Y010`](diagnostics.md#y010) | A page that nothing judged |
-| [`Y011`](diagnostics.md#y011) | A control, a group, a button, a choice, a `summary` or an `html.progress` without words, an `html.label` that leaves out a word that shows, two controls with the same words in one form, nothing to choose from, or a purpose that no browser knows |
-| [`Y012`](diagnostics.md#y012) | A form without a button, with two controls for one field, or with a field that nothing fills, or a dialog without an `html.close` |
+| [`Y011`](diagnostics.md#y011) | A control, a group, a button, a choice, a `summary` or an `html.progress` without words, an `html.label` that leaves out a word that shows, two controls with the same words in one form, a label or a hint that [nothing shows](forms-and-acts.md#the-parts-of-a-field), nothing to choose from, or a purpose that no browser knows |
+| [`Y012`](diagnostics.md#y012) | A form without a button, with two controls or two labels for one field, or with a field that nothing fills, or a dialog without an `html.close` |
 | [`Y015`](diagnostics.md#y015) | A view that takes more than a second or too much memory |
 | [`H008`](diagnostics.md#h008) | An image or an icon whose address comes from data and leads to a site that [the contract does not list](serving-a-site.md#images-of-another-site) |
 | [`H009`](diagnostics.md#h009) | A class or [a value](icons-and-states.md#a-value-for-the-stylesheet) for which no stylesheet of this page has a rule, although one of another page does |

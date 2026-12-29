@@ -261,7 +261,7 @@ export async function library() {
   const once = ['stage', 'request', 'commit', 'confirm'].map(name => `aiv/once/chapters.${name}`);
   const form = (imports, more = '') => `aivk form modules/main exports=main imports=${imports.split(' ').map(name => 'aiv/' + name)} ${more}`;
   const contexts = await Promise.all([
-    [plain, form('console observe clock person store store/pages text list dict day json html flow protocol tx outbound external/decimal external/gleam_string',
+    [plain, form('console observe clock person store store/pages text list dict day json html ui flow protocol tx outbound external/decimal external/gleam_string',
       "'grants=Print,Trace,Clock,Person,Read,Write,Read<pages>,Write<pages>,External'"), 'main = 1'],
     [plain, form('once/chapters', `calls=${once}`), 'main = 1'],
     [plain + '\n[encryption]\ncipher = "aes-256-gcm"\nkey_id = "v1"\nkey_env = "AIV_CONTACT_SECRET"\n[postgres]\nrole = "aiv_contact_reader"', form('privacy'),

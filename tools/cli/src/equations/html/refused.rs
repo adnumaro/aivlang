@@ -200,7 +200,11 @@ impl Reader<'_> {
                         [] => last,
                         _ => own.start..own.end - 3,
                     };
-                    self.element(name, Some(last), place, seen)
+                    // The settings of a group come last, and its parts before them.
+                    let alone =
+                        |part: &super::Part| part.held() == part.inputs.len().checked_sub(1);
+                    let last = self.module.part(name).is_some_and(alone).then_some(last);
+                    self.element(name, last, place, seen)
                 }
                 _ => None,
             };
@@ -220,7 +224,9 @@ impl Reader<'_> {
                 rest @ ..,
             ] if module == "html" => {
                 let all = arguments(self.tokens, own.start + 3).filter(|_| !rest.is_empty());
-                self.element(name, all.and_then(|mut all| all.pop()), place, seen)
+                let held = self.module.part(name).and_then(super::Part::held);
+                let last = held.zip(all).and_then(|(held, all)| all.get(held).cloned());
+                self.element(name, last, place, seen)
             }
             [(_, Name { .. }, _), (_, LeftParen, _), ..]
                 if let Some(one) = loops::elements(self.tokens, own.start) =>
@@ -711,6 +717,29 @@ pub(in crate::equations) fn explain(
                 "{name} takes parts, and this is a Result. Match it with case, Ok(x) and Error(_)."
             ));
         }
+        if inner.name == "Choice" {
+            // Each option that stands here in the source is a choice.
+            let options = range.clone().filter(|i| {
+                matches!(tokens.get(*i..i + 3), Some([(_, Token::Name { name: from }, _), (_, Token::Dot, _), (_, Token::Name { name }, _)])
+                    if from == "html" && name == "option")
+            });
+            let change = |i: usize| {
+                (
+                    tokens[i + 2].0 as usize..tokens[i + 2].2 as usize,
+                    "choice".to_owned(),
+                )
+            };
+            let change: Vec<_> = options.map(change).collect();
+            let why = format!(
+                "html.option is a row of html.select, and {name} takes html.choice(value, \"...\")."
+            );
+            return match change.is_empty() {
+                true => say(why),
+                false => Some(Ok(
+                    respelled("T001", module, source, at, why, change).known()
+                )),
+            };
+        }
         let start = format!("{name} takes parts, and this is of type {}.", inner.name);
         return say(match page.goes(inner) {
             Some(place) => format!("{start} It goes in {place}."),
@@ -909,7 +938,7 @@ pub(in crate::equations) fn several(
         return None;
     };
     let part = super::module().part(name).filter(|_| from == "html")?;
-    let _ = part.takes()?;
+    part.held().filter(|held| held + 1 == part.inputs.len())?;
     let given = arguments(tokens, place + 3)?;
     if given.len() <= part.inputs.len() {
         return None;
@@ -951,6 +980,9 @@ pub(in crate::equations) fn arity(tokens: &[Spanned], at: usize) -> Option<Strin
         Some(format!(" For {name} write {write}."))
     });
     let made: Vec<_> = made.collect();
+    if name == "hint" && given == 2 {
+        return Some("html.hint takes only the words, in the settings of a control. html.hint_for(title, [...]) says where they show.".into());
+    }
     let list = match part.takes().is_some() && given > part.inputs.len() {
         true => " Several parts stand in one list, as [html.class(\"a\"), html.text(\"b\")].",
         false => "",

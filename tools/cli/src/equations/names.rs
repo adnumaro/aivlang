@@ -226,6 +226,11 @@ impl Index {
             }
         }
         for path in policies.values().flat_map(|p| &p.imports) {
+            // It declares no type.
+            if path == crate::base::MODULE {
+                index.0.entry(path.clone()).or_default();
+                continue;
+            }
             if path.starts_with("aiv/")
                 && !index.0.contains_key(path)
                 && let Some(source) = library(path, destinations, &index.5)
@@ -288,7 +293,7 @@ impl Index {
             *other != name && fields.contains(&(field.clone(), ty.clone()))
         });
         let all: Vec<_> = std::iter::once(name).chain(same.map(|(name, _)| name)).cloned().collect();
-        let control = if all.len() > 1 { " Its control is html.input." } else { "" };
+        let control = if all.len() > 1 { " Its control is ui.input." } else { "" };
         let tokens = scan(home, &sources[home])?;
         let from = tokens.iter().position(|token| matches!(&token.1, Token::UpName { name: own } if own == name));
         let at = tokens[from.unwrap_or(0)..].iter().find(|token| matches!(&token.1, Token::Name { name } if name == field));

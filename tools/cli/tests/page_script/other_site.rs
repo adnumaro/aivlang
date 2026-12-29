@@ -19,7 +19,7 @@ use std::{
 /// image. In a service it would be the private field of a record.
 const VIEW: &str = r#"view page = case page
   Find(words) -> [html.form(Find(words), finding), picture(words)] |> frame
-finding words = [html.input(words, "Words", []), html.submit("Find")]
+finding words = [ui.input(words, "Words", []), html.submit("Find")]
 picture words = case html.url("OTHER/boat.png?words=" <> words)
   Ok(address) -> html.img(address, Decoration, [])
   Error(Nil) -> html.p("No picture")

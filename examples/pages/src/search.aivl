@@ -8,7 +8,7 @@ asking words =
   settings = [html.hint("Leave it empty to see everything."), html.placeholder("Lights on the coast")]
   glass = 16, 16, Decoration, [html.class("icon"), html.circle(7.0, 7.0, 5.0), html.shape("M11 11l3.5 3.5")] |> html.svg
   submit = [html.label("Search"), glass] |> html.submit
-  [html.input(words, "Words", settings), submit]
+  [ui.input(words, "Words", settings), submit]
 has entry Entry words = case json.split(entry.title <> " " <> entry.summary, words)
   [_] -> words == ""
   _ -> True

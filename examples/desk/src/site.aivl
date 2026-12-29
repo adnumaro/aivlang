@@ -49,9 +49,9 @@ open found task.Found = case found.value.status
     [change, finishing(found)]
   Done -> [html.p("This task is done, so nobody can change it.")]
 
-adding title effort _ notes = [html.input(title, "Title", []), html.number(effort, "Hours", []), html.textarea(notes, "Notes", []), html.submit("Add")]
+adding title effort _ notes = [ui.input(title, "Title", []), ui.number(effort, "Hours", []), ui.textarea(notes, "Notes", []), html.submit("Add")]
 
-changing _ title effort = [html.input(title, "Title", []), html.number(effort, "Hours", []), html.submit("Save")]
+changing _ title effort = [ui.input(title, "Title", []), ui.number(effort, "Hours", []), html.submit("Save")]
 
 done act key page = case act
   Add(..) -> html.done(One(task.key(key)), "Added.")
@@ -74,7 +74,7 @@ say trouble _ = case trouble
 
 enter _ = frame("Sign in", [])
 
-signing token = [html.password(token, "Your key", []), html.submit("Sign in")]
+signing token = [ui.password(token, "Your key", []), html.submit("Sign in")]
 
 frame title parts =
   menu = html.nav("Site", html.a(Home, "The start"))

@@ -23,6 +23,7 @@ pub(super) use refused::{arity, explain, header, several, stage};
 pub(crate) const MODULE: &str = "aiv/html";
 /// The function that makes a part of a String.
 pub(crate) const TEXT: &str = "aiv/html.text";
+const HINT_FOR: &str = "aiv/html.hint_for";
 
 /// The types that no source writes, with the words that an author reads for them. The name
 /// itself stays free for a type of the application, so the printer puts the module in front
@@ -372,8 +373,19 @@ impl Part {
     }
 
     fn takes(&self) -> Option<&Term> {
-        let (_, last) = self.inputs.last()?;
-        last.place().map(|(place, _)| place)
+        let (_, own) = &self.inputs[self.held()?];
+        own.place().map(|(place, _)| place)
+    }
+
+    /// Which input has its parts: the last one, or the one before the settings of a group.
+    fn held(&self) -> Option<usize> {
+        let place = |i: usize| self.inputs.get(i)?.1.place().map(|(place, _)| place);
+        let last = self.inputs.len().checked_sub(1)?;
+        place(last)?;
+        let before = last
+            .checked_sub(1)
+            .filter(|i| place(*i).is_some_and(in_form));
+        Some(before.unwrap_or(last))
     }
 
     /// Whether it stands only in a form.
@@ -410,6 +422,12 @@ fn beside(place: &Term) -> Option<&[Term; 2]> {
 
 fn in_form(place: &Term) -> bool {
     beside(place).is_some_and(|[_, form]| form.name == "InForm")
+}
+
+/// Whether only a group of a form takes what stands here, or this is inside of one.
+fn chosen(place: &Term) -> bool {
+    let group = beside(place).and_then(|[_, form]| form.args.first());
+    group.is_some_and(|group| group.name == "InChoices")
 }
 
 /// Whether only one kind of element takes what stands here, such as the size of an image. It is
@@ -541,6 +559,7 @@ impl Module {
             let stands = part.stands().unwrap();
             (asked || !part.asks())
                 && (closed || !part.closes())
+                && (chosen(place) || !chosen(stands))
                 && (!setting(stands) || stands.fits(place))
         })
     }
@@ -580,6 +599,13 @@ impl Module {
         boxes.map(|part| format!("html.{}", part.name)).collect()
     }
 
+    /// The groups of a form, which take choices.
+    fn groups(&self) -> String {
+        let takes = |part: &&Part| part.takes().is_some_and(chosen);
+        let groups: Vec<_> = self.content().filter(takes).collect();
+        named(&groups, "", "")
+    }
+
     /// What a place takes, by the names of its parts or of the ones that it leaves out.
     fn taken(&self, place: &Term) -> String {
         let fitting = self.fitting(place);
@@ -597,6 +623,9 @@ impl Module {
     fn goes_in(&self, stands: &Term) -> String {
         if stands.open() {
             return "the list of any element".to_owned();
+        }
+        if chosen(stands) {
+            return format!("the list of {}", self.groups());
         }
         if in_form(stands) {
             return "html.form, in the list that its function gives".to_owned();
@@ -682,12 +711,16 @@ impl Module {
                             short,
                         );
                     }
-                    (_, Some(place)) if in_form(place) && part.inputs.len() == 2 => add(
-                        takes,
-                        "the name of a function that gives the list, see --acts".into(),
-                        true,
-                        short,
-                    ),
+                    (_, Some(place))
+                        if in_form(place) && !part.asks() && part.inputs.len() == 2 =>
+                    {
+                        add(
+                            takes,
+                            "the name of a function that gives the list, see --acts".into(),
+                            true,
+                            short,
+                        )
+                    }
                     (_, Some(place)) => add(takes, self.taken(place), true, short),
                     (Some(stands), None) if stands.open() => {
                         add(goes, self.goes_in(stands), true, short)
@@ -698,7 +731,7 @@ impl Module {
                 let boxed = |place: &Term| in_box(place) == Some(true);
                 let own = |place: &Term| {
                     let control = matches!(place.name.as_str(), "InControl" | "NoContent");
-                    boxed(place) || setting(place) && !control
+                    boxed(place) || chosen(place) || setting(place) && !control
                 };
                 let stands = part.stands().filter(|stands| !stands.open());
                 if let Some(stands) = stands.filter(|stands| !whole || own(stands)) {
@@ -757,7 +790,12 @@ impl Module {
         // This element has the mark in what it takes, and not where it stands itself.
         let marks = |place: Option<&Term>| {
             let around = place.and_then(beside);
-            around.is_some_and(|around| around[at] == outer[at])
+            // A group inside the form makes no other form.
+            let same = |own: &Term| match own.name.as_str() {
+                "InForm" => own.name == outer[at].name,
+                _ => *own == outer[at],
+            };
+            around.is_some_and(|around| same(&around[at]))
         };
         let whole = |part: &&Part| {
             let around = part.takes().and_then(beside);
@@ -789,7 +827,23 @@ impl Module {
         child: &str,
         gives: &Term,
     ) -> String {
+        if chosen(gives) && !beside(place).is_some_and(|[_, form]| form.open()) {
+            return match chosen(place) {
+                true => {
+                    format!("The values of {child} are of another type than the field of {holder}.")
+                }
+                false => format!("{child} goes in {} only, however deep.", self.groups()),
+            };
+        }
         if in_form(gives) && beside(place).is_some_and(|[_, form]| form.name == "NoForm") {
+            let own = holder
+                .strip_prefix("html.")
+                .and_then(|name| self.part(name));
+            if own.is_some_and(Part::asks) {
+                return format!(
+                    "{child} cannot stand inside {holder}, which a person does not always see. Put it beside that."
+                );
+            }
             let alone = match child {
                 "html.submit" | "html.choose" => {
                     " To ask something by itself, write html.button(act, [...])."
@@ -817,6 +871,11 @@ impl Module {
             return format!(
                 "{inner} cannot stand inside html.{}, however deep. Take one of them out.",
                 outer.name
+            );
+        }
+        if setting(place) && child == "html.hint_for" {
+            return format!(
+                "{child} goes in the list of the form, beside the control, and says where the hint shows. The words of the hint stand in the settings, as in html.hint(\"At most 80 letters\")."
             );
         }
         let start = format!("{holder} cannot hold {child}.");
@@ -925,7 +984,12 @@ impl Module {
         });
         // One that takes such a value first is no way to get one.
         let from = |part: &&Part| part.inputs.iter().all(|(_, input)| input != ty);
-        let calls = self.parts.iter().filter(|part| part.gives == *ty);
+        // A choice has the type of its field. A part has a place, and any other part is no way to it.
+        let gives = |part: &&Part| match ty.name.as_str() {
+            "Choice" => part.gives.name == ty.name,
+            _ => part.gives == *ty,
+        };
+        let calls = self.parts.iter().filter(gives);
         let calls = calls.filter(from).map(Part::call);
         let sure: Vec<_> = own.chain(calls).collect();
         let result =
@@ -966,6 +1030,14 @@ impl<'ast> Visit<'ast> for Blank {
         {
             self.0.get_or_insert((location.start, why));
         }
+        if let TypedExpr::Call { fun, arguments, .. } = expr
+            && crate::effects::function_name(fun).is_some_and(|key| key == HINT_FOR)
+            && let Some(parts) = arguments.get(1)
+            && let TypedExpr::String { location, .. } = alone::inside(&parts.value)
+        {
+            let why = "html.hint_for holds the place of a hint and shows nothing without one. Write the words of the hint in the settings of the control, as in ui.input(title, \"Title\", [html.hint(\"At most 80 signs.\")]).";
+            self.0.get_or_insert((location.start, why.into()));
+        }
         if self.0.is_none() {
             self.0 = unread_lines(expr);
         }
@@ -990,7 +1062,12 @@ fn wordless(fun: &TypedExpr) -> Option<(usize, String)> {
         return Some((0, "Alt needs the words that a person hears in place of the image. Write them, or write Decoration if the image adds nothing to the page.".into()));
     }
     let key = crate::effects::function_name(fun)?;
-    let name = key.strip_prefix(MODULE)?.strip_prefix('.')?;
+    let own = |module: &str| key.strip_prefix(module)?.strip_prefix('.');
+    // A control of aiv/ui has the name of the one that it is made of.
+    let (from, name) = match own(crate::base::MODULE) {
+        Some(name) => ("ui", name),
+        None => ("html", own(MODULE)?),
+    };
     let part = module().part(name)?;
     let label = part.inputs.iter().position(|(input, _)| input == "label");
     let text =
@@ -1000,13 +1077,13 @@ fn wordless(fun: &TypedExpr) -> Option<(usize, String)> {
         (Some(0), _) => (
             0,
             format!(
-                "html.{name} needs the name that a person hears for it, as in html.{name}(\"Contents\", [...])."
+                "{from}.{name} needs the name that a person hears for it, as in {from}.{name}(\"Contents\", [...])."
             ),
         ),
         (Some(at), _) => (
             at,
             format!(
-                "html.{name} needs the words that stand beside it and that a person hears for it, as in html.{name}(title, \"Title\", ...)."
+                "{from}.{name} needs the words that stand beside it and that a person hears for it, as in {from}.{name}(title, \"Title\", ...)."
             ),
         ),
         (None, Some(at)) => (at, format!("html.{name} needs words that a person reads.")),
@@ -1126,6 +1203,17 @@ pub(crate) fn hole(ty: &str) -> Option<String> {
     })
 }
 
+/// Whether an element holds only what stands in a line of text, such as `html.p`.
+pub(super) fn holds_lines(name: &str) -> bool {
+    let takes = module().part(name).and_then(Part::takes);
+    takes.is_some_and(|place| {
+        place
+            .args
+            .first()
+            .is_some_and(|kind| kind.name == "PhrasingContent")
+    })
+}
+
 /// The parts that fit a place, each with the place of its own children there.
 #[cfg(test)]
 pub(crate) fn fitting(place: &str) -> Vec<(&'static str, Option<String>)> {
@@ -1206,6 +1294,8 @@ pub fn var(children: List(Node(Inside(PhrasingContent, NoCaption, around)))) -> 
                         "Around",
                         "InForm",
                         "InControl",
+                        "InChoices",
+                        "NoChoices",
                         "InButton",
                         "InSummary",
                         "InCell",

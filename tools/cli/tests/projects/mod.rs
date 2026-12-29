@@ -637,9 +637,9 @@ one found task.Found =
 noted notes = case notes
   Ok(text) -> text
   Error(Nil) -> "notes hidden"
-renaming _ title = [html.input(title, "Title", []), html.submit("Rename")]
-noting _ notes = [html.textarea(notes, "Notes", []), html.submit("Save")]
-finding name = [html.input(name, "Name", []), html.submit("Go")]
+renaming _ title = [ui.input(title, "Title", []), html.submit("Rename")]
+noting _ notes = [ui.textarea(notes, "Notes", []), html.submit("Save")]
+finding name = [ui.input(name, "Name", []), html.submit("Go")]
 done act key page = case act
   Rename(title:, ..) -> html.done(One(task.key(key)), "Now it is " <> title <> ".")
   Finish(..) -> html.done(page, "Finished.")
@@ -665,7 +665,7 @@ say trouble page = case trouble
   Unknown -> "Nobody knows whether that was saved."
 lost = frame("Nothing here", [])
 enter page = frame(place(page) <> " needs a key", html.sign_in("This key is not known.", signing))
-signing token = [html.password(token, "Your key", []), html.submit("Sign in")]
+signing token = [ui.password(token, "Your key", []), html.submit("Sign in")]
 sorry = frame("Later", [])
 frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1(title), ..parts], after: [])
 "#),
@@ -698,7 +698,7 @@ pub fn adding(root: &Path) {
     acting(root);
     edit(root, "src/asks.aivl", " | Find(", " | Add(title String, status Status, effort Int, notes String) | Find(");
     edit(root, "src/site.aivl", "\"Desk\", html.form(Find(_), finding)", "\"Desk\", [html.form(Find(_), finding), html.form(Add(title: _, status: Open, effort: 3, notes: \"Mine\"), adding)]");
-    edit(root, "src/site.aivl", "finding name =", "adding title _ _ _ = [html.input(title, \"Title\", []), html.submit(\"Add\")]\nfinding name =");
+    edit(root, "src/site.aivl", "finding name =", "adding title _ _ _ = [ui.input(title, \"Title\", []), html.submit(\"Add\")]\nfinding name =");
     edit(root, "src/site.aivl", "  Find(name) ->", "  Add(..) -> html.done(One(task.key(key)), \"Added.\")\n  Find(name) ->");
     fill(root, "web/tasks", &["owned=2"]);
     fill(root, "acts/asks", &["Add.does=task.create"]);

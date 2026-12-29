@@ -28,6 +28,7 @@ const MODULES: &[(&str, &str)] = &[
     ("aiv/store/name", "the same for one kind of data, with its own permissions"),
     ("aiv/text", "measures, trims and matches strings. See --text"),
     ("aiv/tx", "the answer of a service to a change. See --transaction"),
+    ("aiv/ui", "the fields of a form, written in Aiv. aiv/html brings it along"),
 ];
 
 /// One line for each module.
@@ -35,7 +36,8 @@ fn index() -> String {
     let mut text = String::from(
         "The modules of Aiv. An import starts with aiv/, as in aiv/dict. aivk teach --library=dict,text prints what two of them have.\n",
     );
-    for (path, what) in MODULES {
+    // The lesson on acts has the fields of a form, and no contract asks for them.
+    for (path, what) in MODULES.iter().filter(|(path, _)| *path != crate::base::MODULE) {
         writeln!(text, "{} · {what}", &path["aiv/".len()..]).unwrap();
     }
     text.push_str("map, filter, all, any, find and fold need no module, see --lists. Write the rest as equations.\n");
@@ -79,16 +81,19 @@ fn functions(path: &str) -> Result<String, Diagnostic> {
     let mut text = String::new();
     // Most elements have the same signature. What they take tells them apart.
     let mut same = None;
-    for (key, call) in &interface.available {
+    let short = |key| {
         let name = crate::effects::public_name(key);
-        let name = name.rsplit('/').next().unwrap_or(name);
+        name.rsplit('/').next().unwrap_or(name)
+    };
+    for (key, call) in &interface.available {
+        let name = short(key);
         match html::element(key) {
             true => same = Some(call.line("html.ELEMENT", true)),
             false => writeln!(text, "{}", call.line(name, true)).unwrap(),
         }
     }
     let parts = interface.available.iter();
-    let parts = parts.map(|(key, call)| (key.as_str(), String::new(), &call.places));
+    let parts = parts.map(|(key, call)| (key.as_str(), short(key).to_owned(), &call.places));
     if let Some(same) = same {
         writeln!(text, "{same} for each element without a line of its own.").unwrap();
         writeln!(text, "One part, or one text, stands without a list, as in html.p(html.br) and html.p(\"a\").").unwrap();
@@ -136,7 +141,11 @@ pub(crate) fn lesson(names: &[&str]) -> Result<String, Diagnostic> {
         // The arguments were read before. See teach::unknown.
         let (path, what) = line(name).expect("known module");
         write!(text, "{path} · {what}\n{}", functions(&path)?).unwrap();
-        found.push(path);
+        // No contract names the fields of a form.
+        let import = if path == crate::base::MODULE { html::MODULE.to_owned() } else { path };
+        if !found.contains(&import) {
+            found.push(import);
+        }
     }
     let paths: Vec<_> = found.iter().map(String::as_str).collect();
     writeln!(text, "{}{}", project::ALLOW, project::approve("MODULE", &paths)).unwrap();
@@ -147,6 +156,14 @@ pub(crate) fn lesson(names: &[&str]) -> Result<String, Diagnostic> {
 mod tests {
     use super::*;
     use std::collections::BTreeSet;
+
+    #[test]
+    fn both_parts_of_a_form_need_only_one_import() {
+        let lesson = lesson(&["html", "ui"]).unwrap();
+        assert!(lesson.contains("ui.input("), "{lesson}");
+        assert_eq!(lesson.matches("imports+=aiv/html").count(), 1);
+        assert!(!lesson.contains("imports+=aiv/ui"));
+    }
 
     #[test]
     fn every_module_of_the_library_has_a_line_and_its_functions() {

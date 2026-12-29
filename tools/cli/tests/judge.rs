@@ -552,6 +552,45 @@ fn built(types: &str, source: &str, form: &[&str]) -> TempDir {
     dir
 }
 
+/// A choice names its own field and needs distinct words only in its own group.
+/// A Boolean inside the group has a label and a hidden input of its own.
+#[test]
+fn each_group_has_only_its_own_choices() {
+    let types = "Page = Trips(cabin Cabin, extras List(Extra), bus Bool)\nCabin = Small | Large\nExtra = Food | Bike\n";
+    let form = ["view=site.view", "Trips.path=/", "Trips.state=cabin Small, extras none, bus false"];
+    let source = r#"view page = case page
+  Trips(cabin, extras, bus) -> frame(html.form(Trips(cabin, extras, bus), searching))
+frame form = Html(lang: "en", title: "Trips", head: [], before: [], main: [html.h1("Trips"), form], after: [])
+searching cabin extras bus =
+  more = ui.checkboxes(extras, "With", [html.choice(Food, "Small"), html.choice(Bike, "Bike")], [])
+  tick = ui.checkbox(bus, "Large", [])
+  room = html.radios(cabin, "Cabin", [html.label_for(cabin, []), html.div([more, tick]), html.p(html.choice(Small, "Small")), html.choice(Large, "Large")], [])
+  [room, html.submit("Show")]
+towns = [Trips(cabin: Small, extras: [], bus: False)]
+lost = frame(html.p("Lost"))
+"#;
+    let inspect = |source: &str| report(built(types, source, &form).path(), &["--page", "/"]);
+    for correct in [source.to_owned(), source.replace("[more, tick]", "[tick, more]")] {
+        let report = inspect(&correct);
+        assert_eq!(report["ok"], true, "{report:#}");
+    }
+    let outer = r#", html.p(html.choice(Small, "Small")), html.choice(Large, "Large")"#;
+    let inner = r#"html.choice(Food, "Small"), html.choice(Bike, "Bike")"#;
+    for (from, to, rule, group) in [
+        (outer, "", "no-choices", "Cabin"),
+        (inner, "", "no-choices", "With"),
+        (r#"Large, "Large""#, r#"Large, "Small""#, "same-choice", "Cabin"),
+        (r#"Bike, "Bike""#, r#"Bike, "Small""#, "same-choice", "With"),
+    ] {
+        let report = inspect(&source.replace(from, to));
+        let findings = report["findings"].as_array().unwrap();
+        assert_eq!(findings.len(), 1, "{report:#}");
+        assert_eq!(findings[0]["code"], "Y011", "{report:#}");
+        assert_eq!(findings[0]["rule"], rule, "{report:#}");
+        assert!(findings[0]["message"].as_str().unwrap().contains(&format!("\"{group}\"")), "{report:#}");
+    }
+}
+
 /// A site with a page of each kind: one that reads the clock, one without fields, one with a
 /// state, and two with a field in the path, of which only one has values.
 fn site(form: &[&str]) -> TempDir {

@@ -115,7 +115,7 @@ fn two_pages_together_show_what_one_does_not() {
 /// A link to a page that the view does not have, found on the way.
 #[test]
 fn a_link_that_leads_nowhere_is_a_finding() {
-    let view = "  Home -> Ok(frame(\"Home\", html.form(Find(\"\"), finding)))\n  Find(\"\") -> Error(Nil)\n  Find(words) -> Ok(frame(words, []))\nfinding words = [html.input(words, \"Words\", []), html.submit(\"Find\")]\n";
+    let view = "  Home -> Ok(frame(\"Home\", html.form(Find(\"\"), finding)))\n  Find(\"\") -> Error(Nil)\n  Find(words) -> Ok(frame(words, []))\nfinding words = [ui.input(words, \"Words\", []), html.submit(\"Find\")]\n";
     let dir = site("Page = Home | Find(words String)\n", view, &["Home.path=/", "Find.path=/find/", "Find.state=words \"all\""]);
     let found = findings(&walked(dir.path(), &[]));
     assert!(found.len() == 1 && found[0].0 == "Y014" && found[0].1.starts_with("/ leads to /find/?words=, and somebody who has not signed in gets no page there"), "{found:?}");
@@ -151,6 +151,17 @@ fn a_private_field_in_the_address_of_an_image_is_a_finding() {
     finds(&report, "H008", &["\"https://other.example/p.png?n=", "is an image of another site", "aivk form pages/sitemap img+=https://other.example"]);
     // Once, however many tasks have such a page.
     assert_eq!(report["findings"].as_array().unwrap().len(), 1, "{report:#}");
+}
+
+/// The same in the parts of a field, which the contract does not allow either.
+#[test]
+fn a_picture_of_another_site_in_a_field_is_a_finding() {
+    for (label, choice) in [("pixel(1)", "html.text(\"-\")"), ("[]", "pixel(1)")] {
+        let view = &format!("  Home -> frame(\"Home\", html.form(Trips(sort: Date), choosing))\n  Trips(sort) -> frame(shown(sort), [])\nchoosing sort = [html.radios(sort, \"Sort\", [html.label_for(sort, {label}), html.choice(Date, [{choice}, html.text(\"Date\")]), html.choice(Price, \"Price\")], []), html.submit(\"Show\")]\npixel number = case html.url(f\"https://other.example/$number:d.png\")\n  Ok(address) -> html.img(address, Decoration, [])\n  Error(Nil) -> html.text(\"-\")\nshown sort = case sort\n  Date -> \"Date\"\n  Price -> \"Price\"\n");
+        let dir = site("Page = Home | Trips(sort Sort)\nSort = Date | Price\n", view, &["Home.path=/", "Trips.path=/trips/", "Trips.state=sort Date"]);
+        let found = findings(&walked(dir.path(), &[]));
+        assert!(found.len() == 1 && found[0].0 == "H008" && found[0].1.contains("\"https://other.example/1.png\" is an image of another site"), "{found:?}");
+    }
 }
 
 /// Somebody who comes to such a page can only go back. It can depend on the person.
@@ -193,7 +204,7 @@ fn a_limit_is_said_and_never_a_pass() {
 /// The form of a search goes out once as it stands and once for each other choice.
 #[test]
 fn a_search_shows_each_of_its_choices() {
-    let view = "  Home -> frame(\"Home\", html.form(Trips(sort: Date, open: False), choosing))\n  Trips(sort, open) -> frame(title(sort, open), [])\nchoosing sort open = [html.select(sort, \"Sort\", [html.option(Date, \"Date\"), html.option(Price, \"Price\"), html.option(Name, \"Name\")], []), html.checkbox(open, \"Open\", []), html.submit(\"Show\")]\ntitle sort open = case sort, open\n  Date, False -> \"By date\"\n  Date, True -> panic as \"open by date\"\n  Price, _ -> \"By price\"\n  Name, _ -> \"By name\"\n";
+    let view = "  Home -> frame(\"Home\", html.form(Trips(sort: Date, open: False), choosing))\n  Trips(sort, open) -> frame(title(sort, open), [])\nchoosing sort open = [ui.select(sort, \"Sort\", [html.option(Date, \"Date\"), html.option(Price, \"Price\"), html.option(Name, \"Name\")], []), ui.checkbox(open, \"Open\", []), html.submit(\"Show\")]\ntitle sort open = case sort, open\n  Date, False -> \"By date\"\n  Date, True -> panic as \"open by date\"\n  Price, _ -> \"By price\"\n  Name, _ -> \"By name\"\n";
     let dir = site("Page = Home | Trips(sort Sort, open Bool)\nSort = Date | Price | Name\n", view, &["Home.path=/", "Trips.path=/trips/", "Trips.state=sort Date, open false"]);
     let report = walked(dir.path(), &[]);
     assert_eq!(report["pages"], 5, "{report:#}");
@@ -295,7 +306,7 @@ fn a_condition_that_stands_only_in_the_view_is_a_finding() {
 /// A control shows some choices, and somebody can send any of the type.
 #[test]
 fn a_choice_that_a_control_does_not_show_is_no_limit() {
-    let form = |more: &str| format!("offer key status _ = case status\n  Open -> html.form(Move(key, status: Open), moving)\n  Done -> html.p(\"This is done.\")\nmoving _ status = [html.select(status, \"Status\", [html.option(Open, \"Open\"){more}], []), html.submit(\"Move\")]\n");
+    let form = |more: &str| format!("offer key status _ = case status\n  Open -> html.form(Move(key, status: Open), moving)\n  Done -> html.p(\"This is done.\")\nmoving _ status = [ui.select(status, \"Status\", [html.option(Open, \"Open\"){more}], []), html.submit(\"Move\")]\n");
     let act = "Move(key task.Key, status Status)";
     let dir = acting(act, &form(""));
     let report = walked(&dir.path().join("shop"), &[]);
@@ -314,7 +325,7 @@ fn an_act_that_the_walk_cannot_ask_about_is_named() {
     let dir = tempfile::tempdir().unwrap();
     let root = &dir.path().join("shop");
     assert!(asked(dir.path(), &["new", "shop", "--records"]).0);
-    let site = |form: &str| format!("view page!Read<project> = case page\n  Home -> Ok(frame(\"Projects\", html.p(html.a(Site, \"About\"))))\n  Site -> Ok(frame(\"About\", []))\n  One(key) -> case project.get(key)\n    Ok(found) -> Ok(numbered(found.value.quota, offer(found.key, found.value.quota)))\n    Error(Nil) -> Error(Nil)\noffer key quota = {form}\nadding _ title = [html.input(title, \"Title\", []), html.submit(\"Add\")]\ndone _ key _ = html.done(One(project.key(key)), \"Added.\")\nrefused _ _ _ = html.refused(\"No.\")\nenter _ = frame(\"Sign in\", [])\nnumbered quota part = frame(f\"Up to $quota:d\", [part])\n{SAY}frame title parts = Html(lang: \"en\", title, head: [], before: [], main: [html.h1(title), html.p(html.a(Home, \"The start\")), ..parts], after: [])\n");
+    let site = |form: &str| format!("view page!Read<project> = case page\n  Home -> Ok(frame(\"Projects\", html.p(html.a(Site, \"About\"))))\n  Site -> Ok(frame(\"About\", []))\n  One(key) -> case project.get(key)\n    Ok(found) -> Ok(numbered(found.value.quota, offer(found.key, found.value.quota)))\n    Error(Nil) -> Error(Nil)\noffer key quota = {form}\nadding _ title = [ui.input(title, \"Title\", []), html.submit(\"Add\")]\ndone _ key _ = html.done(One(project.key(key)), \"Added.\")\nrefused _ _ _ = html.refused(\"No.\")\nenter _ = frame(\"Sign in\", [])\nnumbered quota part = frame(f\"Up to $quota:d\", [part])\n{SAY}frame title parts = Html(lang: \"en\", title, head: [], before: [], main: [html.h1(title), html.p(html.a(Home, \"The start\")), ..parts], after: [])\n");
     let always = "html.form(AddTask(project: key, title: _), adding)";
     fs::write(root.join("src/asks.aivl"), "Act = AddTask(project project.Key, title String)\n").unwrap();
     fs::write(root.join("src/sitemap.aivl"), "Page = Home | Site | One(key project.Key)\n").unwrap();
@@ -533,7 +544,7 @@ fn a_page_that_nobody_gets_is_never_shown() {
 /// Nobody types a word when a form goes out as it stands.
 #[test]
 fn a_search_gets_a_word_that_something_has_and_one_that_nothing_has() {
-    let view = "  Home -> frame(\"Home\", html.p(html.a(Search(\"\"), \"Search\")))\n  Search(words) -> \"Towns\", [html.form(Search(words), searching), html.ul(map(filter([\"Lima\", \"Cusco\"], fits(words)), item))] |> frame\nfits name words = words == \"\" || name == words\nitem name = html.li(name)\nsearching words = [html.input(words, \"Town\", []), html.submit(\"Look\")]\n";
+    let view = "  Home -> frame(\"Home\", html.p(html.a(Search(\"\"), \"Search\")))\n  Search(words) -> \"Towns\", [html.form(Search(words), searching), html.ul(map(filter([\"Lima\", \"Cusco\"], fits(words)), item))] |> frame\nfits name words = words == \"\" || name == words\nitem name = html.li(name)\nsearching words = [ui.input(words, \"Town\", []), html.submit(\"Look\")]\n";
     let dir = site("Page = Home | Search(words String)\n", view, &["Home.path=/", "Search.path=/search/", "Search.state=words \"\""]);
     let report = walked(dir.path(), &[]);
     finds(&report, "Y008", &["html.ul is empty"]);
@@ -634,7 +645,7 @@ fn an_offer_is_what_it_would_change() {
     let edits = [
         ("src/site.aivl", "html.p(noted(found.value.notes))", "html.p(\"Notes: \" <> found.value.notes)"),
         ("src/site.aivl", "[rows(page.items), more(page.next)]", "[rows(page.items), more(page.next), adds(page.items)]"),
-        ("src/site.aivl", "done _ _ _ = html.done(Desk(Error(Nil)), \"Done.\")", "adds items = case items\n  [] -> html.form(Add(title: _, effort: _, status: Open, notes: \"-\"), adding)\n  _ -> html.p(\"One at a time.\")\nadding title effort _ _ = [html.input(title, \"Title\", []), html.number(effort, \"Hours\", []), html.submit(\"Add\")]\ndone act _ _ = case act\n  Finish(..) -> html.done(Desk(Error(Nil)), \"Done.\")\n  Add(..) -> html.done(Desk(Error(Nil)), \"Added.\")"),
+        ("src/site.aivl", "done _ _ _ = html.done(Desk(Error(Nil)), \"Done.\")", "adds items = case items\n  [] -> html.form(Add(title: _, effort: _, status: Open, notes: \"-\"), adding)\n  _ -> html.p(\"One at a time.\")\nadding title effort _ _ = [ui.input(title, \"Title\", []), ui.number(effort, \"Hours\", []), html.submit(\"Add\")]\ndone act _ _ = case act\n  Finish(..) -> html.done(Desk(Error(Nil)), \"Done.\")\n  Add(..) -> html.done(Desk(Error(Nil)), \"Added.\")"),
     ];
     finds(&changed(root, &edits, &[]), "Y018", &["No page offers the owner Add. The service does it for the owner who asks."]);
 }
@@ -642,7 +653,7 @@ fn an_offer_is_what_it_would_change() {
 /// The rule can ask more of the other fields than a plain value.
 #[test]
 fn a_choice_is_asked_with_the_values_of_a_real_record() {
-    let form = "offer key status effort = case status\n  Open -> html.form(Move(key, status: Open, effort:), moving)\n  Done -> html.p(\"This is done.\")\nmoving _ status effort = [html.select(status, \"Status\", [html.option(Open, \"Open\")], []), html.number(effort, \"Hours\", []), html.submit(\"Move\")]\n";
+    let form = "offer key status effort = case status\n  Open -> html.form(Move(key, status: Open, effort:), moving)\n  Done -> html.p(\"This is done.\")\nmoving _ status effort = [ui.select(status, \"Status\", [html.option(Open, \"Open\")], []), ui.number(effort, \"Hours\", []), html.submit(\"Move\")]\n";
     let dir = acting("Move(key task.Key, status Status, effort Int)", form);
     let root = &dir.path().join("shop");
     let rule = |text: &str| ("src/task.aivl".to_owned(), "Ok(old) -> old.status == Open && next == Task(..old, status: Done)".to_owned(), text.to_owned());

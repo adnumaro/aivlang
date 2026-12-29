@@ -8,7 +8,7 @@ use super::{
     loops::named,
     names::{Index, Parameter, arguments},
 };
-use std::{collections::BTreeMap, ops::Range};
+use std::{cell::RefCell, collections::BTreeMap, ops::Range};
 
 /// No source can write this name. See packages/core/form.gleam.
 pub(crate) const MODULE: &str = "aiv/$form";
@@ -16,9 +16,15 @@ pub(crate) const SOURCE: &str = aiv_standard::FORM;
 /// The function for a value that a person still has to give.
 pub(crate) const BLANK: &str = "blank";
 
-const SHAPE: &str = "html.form takes what it asks and the name of a function, as in html.form(Rename(key: task.key, title: task.title), renaming). The function gets the fields: renaming _ title = [html.input(title, \"Title\", []), html.submit(\"Rename\")].";
-const SIGN_IN: &str = "html.sign_in takes the words for a key that is not known and the name of a function, as in html.sign_in(\"This key is not known.\", signing). The function gets one field: signing token = [html.password(token, \"Your key\", []), html.submit(\"Sign in\")].";
+const SHAPE: &str = "html.form takes what it asks and the name of a function, as in html.form(Rename(key: task.key, title: task.title), renaming). The function gets the fields: renaming _ title = [ui.input(title, \"Title\", []), html.submit(\"Rename\")].";
+const SIGN_IN: &str = "html.sign_in takes the words for a key that is not known and the name of a function, as in html.sign_in(\"This key is not known.\", signing). The function gets one field: signing token = [ui.password(token, \"Your key\", []), html.submit(\"Sign in\")].";
 const WRITTEN: &str = "html.form needs its act or its page written out here, as in html.form(Rename(key: task.key, title: task.title), renaming), because the function gets its fields. A button takes any act, as in html.button(act, \"Delete\").";
+
+const WHOLE: &str = "A control of aiv/html is the control alone, and nothing shows its label. The one of aiv/ui has its label, its hint and its error with it.";
+
+/// The controls that aiv/ui has too, and the two of them that hold choices.
+const CONTROLS: &[&str] = crate::base::EXPORTS;
+const GROUPS: [&str; 2] = ["radios", "checkboxes"];
 
 fn hidden() -> &'static str {
     MODULE.rsplit('/').next().unwrap_or_default()
@@ -134,6 +140,7 @@ pub(super) fn lower(
     };
     let mut out = Vec::with_capacity(tokens.len() + 64);
     let pass = Lower {
+        whole: Default::default(),
         module,
         source,
         tokens: &tokens,
@@ -142,6 +149,10 @@ pub(super) fn lower(
         aliases,
     };
     pass.copy(0..tokens.len(), &mut out)?;
+    let whole = pass.whole.into_inner();
+    if let Some(at) = whole.iter().map(|(place, _)| place.start).min() {
+        return Err(super::words::respelled("H012", module, source, at, WHOLE, whole).known());
+    }
     Ok((out, Some(tokens[first].0)))
 }
 
@@ -155,6 +166,8 @@ struct Field {
 }
 
 struct Lower<'a> {
+    /// The controls of the forms that become a field of aiv/ui.
+    whole: RefCell<Vec<(Range<usize>, String)>>,
     module: &'a str,
     source: &'a str,
     tokens: &'a [Spanned],
@@ -421,6 +434,63 @@ impl Lower<'_> {
         refuse(home, own_name.span.start as u32, why)
     }
 
+    /// A control that stands in the function of its form and has no other part of its field
+    /// becomes the whole field. One with a placeholder shows its words without a label.
+    fn complete(&self, own: &super::loops::Named, count: usize) {
+        use Token::*;
+        let [(_, Name { name: function }, _)] = &self.tokens[own.name.clone()] else {
+            return;
+        };
+        let found = self
+            .names
+            .parameters(self.module, self.policy, None, function);
+        let Some((_, all)) = found else {
+            return;
+        };
+        let lines = super::declarations(self.source, self.tokens);
+        let line = lines
+            .iter()
+            .find(|line| matches!(&line[0].1, Name { name } if name == function));
+        let Some(line) = line else {
+            return;
+        };
+        for field in all.iter().take(count).filter_map(|own| own.name.as_deref()) {
+            // Count the parameter and its one use. In html.number(number, ...),
+            // the name after the dot belongs to the module.
+            let same = |pair: &&[Spanned]| {
+                pair[0].1 != Dot && matches!(&pair[1].1, Name { name } if name == field)
+            };
+            if line.windows(2).filter(same).count() != 2 {
+                continue;
+            }
+            let control = (0..line.len()).find(|i| {
+                matches!(line.get(*i..i + 6), Some([(_, Name { name: from }, _), (_, Dot, _), (_, Name { name }, _), (_, LeftParen, _), (_, Name { name: own }, _), (_, Comma, _)])
+                    if from == "html" && own == field && CONTROLS.contains(&name.as_str()))
+            });
+            let Some(i) = control.filter(|i| !in_a_line(line, *i)) else {
+                continue;
+            };
+            let Some(end) = arguments(line, i + 3).and_then(|all| Some(all.last()?.end)) else {
+                continue;
+            };
+            let calls = |at: &usize, what: &str| calls(line, *at, what);
+            if (i..end).any(|at| calls(&at, "placeholder")) {
+                continue;
+            }
+            let mut whole = self.whole.borrow_mut();
+            let place = |i: usize| line[i].0 as usize..line[i].2 as usize;
+            // Two forms can have the same function.
+            if whole.iter().any(|(own, _)| *own == place(i)) {
+                continue;
+            }
+            whole.push((place(i), "ui".to_owned()));
+            if matches!(&line[i + 2].1, Name { name } if GROUPS.contains(&name.as_str())) {
+                let options = (i..end).filter(|at| calls(at, "option"));
+                whole.extend(options.map(|at| (place(at + 2), "choice".to_owned())));
+            }
+        }
+    }
+
     /// Call the function with the fields and then with its further values.
     fn function(
         &self,
@@ -515,6 +585,7 @@ impl Lower<'_> {
         };
         let fields = [field];
         self.fits("a sign-in", &own, &fields)?;
+        self.complete(&own, 1);
         self.function(function, own, &fields, out)?;
         out.push(self.tokens[function.end].clone());
         Ok(function.end + 1)
@@ -585,6 +656,7 @@ impl Lower<'_> {
             Some(own) => {
                 let name = self.constructor(asks).map_or("", |(_, name, _)| name);
                 self.fits(name, &own, &fields)?;
+                self.complete(&own, fields.len());
                 self.function(function, own, &fields, out)?;
             }
         }
@@ -595,6 +667,24 @@ impl Lower<'_> {
         }
         Ok(function.end + 1)
     }
+}
+
+/// Whether an element that holds only a line of text is around this token.
+fn in_a_line(tokens: &[Spanned], at: usize) -> bool {
+    use Token::*;
+    let mut depth = 0usize;
+    for i in (0..at).rev() {
+        match tokens[i].1 {
+            RightParen | RightSquare | RightBrace | GtGt => depth += 1,
+            LeftParen | LeftSquare | LeftBrace | LtLt if depth > 0 => depth -= 1,
+            LeftParen => {
+                return matches!(&tokens[..i], [.., (_, Name { name: from }, _), (_, Dot, _), (_, Name { name }, _)]
+                    if from == "html" && html::holds_lines(name));
+            }
+            _ => {}
+        }
+    }
+    false
 }
 
 /// The controls that give a value of this type and take only a label and their settings, and
@@ -662,47 +752,55 @@ pub(super) fn explain(
                 (_, LeftParen, _),
                 (_, Name { name: own }, _),
                 (_, Comma, _),
-            ] if from == "html" && field.is_none_or(|field| own == field) => {
-                Some((*start as usize..*end as usize, name.as_str(), own.as_str()))
+            ] if ["html", "ui"].contains(&from.as_str())
+                && CONTROLS.contains(&name.as_str())
+                && field.is_none_or(|field| own == field) =>
+            {
+                let place = *start as usize..*end as usize;
+                Some((from.as_str(), place, name.as_str(), own.as_str()))
             }
             _ => None,
         });
         uses.next()
     });
     let (plain, chosen) = controls(&given);
+    let from = used.as_ref().map_or("ui", |(from, ..)| *from);
     let name = used
         .as_ref()
         .map(|(.., own)| *own)
         .or(field)
         .unwrap_or("This field");
-    if let Some((place, control, _)) = &used
+    if let Some((_, place, control, _)) = &used
         && let [only] = plain
         && ["input", "textarea", "number", "date", "checkbox"].contains(control)
     {
         let why = format!(
-            "{name} is of type {given}, and html.{control} gives a {wanted}. html.{only} gives this one."
+            "{name} is of type {given}, and {from}.{control} gives a {wanted}. {from}.{only} gives this one."
         );
         let change = vec![(place.clone(), (*only).to_owned())];
         return Some(
             super::words::respelled("T001", module, source, place.start, why, change).known(),
         );
     }
-    let mut fits: Vec<_> = plain.iter().map(|own| format!("html.{own}")).collect();
-    fits.extend(chosen.iter().map(|own| format!("html.{own} with its choices, as in html.{own}({name}, \"...\", [html.option(..., \"...\")], [])")));
+    let mut fits: Vec<_> = plain.iter().map(|own| format!("{from}.{own}")).collect();
+    fits.extend(chosen.iter().map(|own| {
+        let row = if GROUPS.contains(own) { "choice" } else { "option" };
+        format!("{from}.{own} with its choices, as in {from}.{own}({name}, \"...\", [html.{row}(..., \"...\")], [])")
+    }));
     let (last, others) = fits.split_last()?;
     let fits = match others.is_empty() {
         true => last.clone(),
         false => format!("{} or {last}", others.join(", ")),
     };
     let start = match &used {
-        Some((_, control, _)) => {
-            format!("{name} is of type {given}, and html.{control} gives a {wanted}.")
+        Some((_, _, control, _)) => {
+            format!("{name} is of type {given}, and {from}.{control} gives a {wanted}.")
         }
         None => {
             format!("{name} is of type {given}, and {function} takes a field of type {wanted}.")
         }
     };
-    let place = used.as_ref().map_or(at, |(place, ..)| place.start);
+    let place = used.as_ref().map_or(at, |(_, place, ..)| place.start);
     Some(Diagnostic::at(
         "T001",
         module,
@@ -730,14 +828,14 @@ pub(super) fn settings(
         return None;
     };
     let takes = match name.as_str() {
-        "input" | "textarea" | "number" | "date" | "checkbox" => 3,
+        "input" | "textarea" | "number" | "date" | "checkbox" | "password" => 3,
         "select" | "radios" | "checkboxes" => 4,
         _ => return None,
     };
-    let found =
-        arguments(tokens, i + 3).filter(|found| from == "html" && found.len() + 1 == takes)?;
+    let found = arguments(tokens, i + 3).filter(|found| found.len() + 1 == takes)?;
+    ["html", "ui"].contains(&from.as_str()).then_some(())?;
     let end = tokens[found.last()?.end - 1].2 as usize;
-    let why = format!("html.{name} ends with the list of its settings, which can be empty.");
+    let why = format!("{from}.{name} ends with the list of its settings, which can be empty.");
     let change = vec![(end..end, ", []".to_owned())];
     Some(super::words::respelled("T001", module, source, at, why, change).known())
 }

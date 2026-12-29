@@ -1,0 +1,25 @@
+input field label settings = field, label, settings |> html.input framed(field)
+
+textarea field label settings = field, label, settings |> html.textarea framed(field)
+
+number field label settings = field, label, settings |> html.number framed(field)
+
+date field label settings = field, label, settings |> html.date framed(field)
+
+password field label settings = field, label, settings |> html.password framed(field)
+
+select field label options settings = field, label, options, settings |> html.select framed(field)
+
+checkbox field label settings =
+  tick = html.checkbox(field, label, settings)
+  [tick, ..beside(field)] |> html.div
+
+radios field label choices settings = html.radios(field, label, [..beside(field), ..map(choices, row)], settings)
+
+checkboxes field label choices settings = html.checkboxes(field, label, [..beside(field), ..map(choices, row)], settings)
+
+framed control field = [..beside(field), control] |> html.div
+
+beside field = [html.label_for(field, []), html.hint_for(field, []), html.error_for(field, [])]
+
+row choice = html.div([choice])

@@ -22,9 +22,9 @@ one found article.Found see others article.Listed =
   form = html.form(Edit(key: found.key, text: found.value.text, see: found.value.see), editing(others.items))
   found.value.name, [html.p(found.value.text), html.h2("See also"), listed(map(see, entry)), form] |> frame
 
-writing _ name text _ = [html.input(name, "Its word in the address", []), html.textarea(text, "Text", []), html.submit("Write the page")]
-editing _ text see others = [html.textarea(text, "Text", []), html.checkboxes(see, "See also", map(others, choice), []), html.submit("Save the page")]
-choice other article.Found = html.option(other.key, other.value.name)
+writing _ name text _ = [ui.input(name, "Its word in the address", []), ui.textarea(text, "Text", []), html.submit("Write the page")]
+editing _ text see others = [ui.textarea(text, "Text", []), ui.checkboxes(see, "See also", map(others, choice), []), html.submit("Save the page")]
+choice other article.Found = html.choice(other.key, other.value.name)
 
 done act key page = case act
   Write(name, ..) -> html.done(One(name), "Written.")
@@ -42,7 +42,7 @@ say trouble _ = case trouble
   Unknown -> "We do not know whether that was saved. Look before you send it again."
 lost = frame("Nothing here", html.p("There is no page here for you."))
 enter _ = frame("Sign in", [])
-signing token = [html.password(token, "Your key", []), html.submit("Sign in")]
+signing token = [ui.password(token, "Your key", []), html.submit("Sign in")]
 frame title parts =
   pages = Nil |> Error Index html.a("Every page")
   nav = "Wiki", [pages, html.a(About, "About")] |> html.nav

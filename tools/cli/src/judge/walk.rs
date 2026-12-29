@@ -84,7 +84,7 @@ impl<'ast> Visit<'ast> for Literals {
             TypedExpr::Call { fun, arguments, .. }
                 if self.view
                     && crate::effects::function_name(fun)
-                        .is_some_and(|name| name.starts_with("aiv/html.")) =>
+                        .is_some_and(|name| name.starts_with("aiv/html.") || name.starts_with("aiv/ui.")) =>
             {
                 let written = |arg: &&_| !matches!(arg, TypedExpr::Int { .. });
                 for value in arguments.iter().map(|arg| &arg.value).filter(written) {

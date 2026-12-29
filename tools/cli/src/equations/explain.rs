@@ -462,8 +462,11 @@ fn beyond(
     name: &str,
     member: &str,
 ) -> Option<(Text, Vec<String>)> {
-    let library =
-        project::library().map(|(path, source)| (path, source.contains(&format!("fn {member}("))));
+    let has = |path: &str, source: &str| match path == crate::base::MODULE {
+        true => crate::base::EXPORTS.contains(&member),
+        false => source.contains(&format!("fn {member}(")),
+    };
+    let library = project::library().map(|(path, source)| (path, has(path, source)));
     let own = policies
         .iter()
         .filter(|(path, _)| *path != module && !path.starts_with("aiv/"));

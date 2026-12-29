@@ -147,6 +147,9 @@ pub const PLACE: &str = "aiv-part:";
 /// The module whose functions and whose `Html` take the parts of a page in lists.
 const PAGES: &str = "aiv/html";
 
+/// The module of the Kit whose functions take them too, and build their parts with the first one.
+const FIELDS: &str = "aiv/ui";
+
 fn is_list_of_parts(type_: Arc<Type>) -> bool {
     let part = type_::collapse_links(type_).list_type();
     part.is_some_and(|part| {
@@ -2349,16 +2352,17 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
         }
     }
 
-    /// Whether this is a function or the document of aiv/html, in a build that wants places.
+    /// Whether this is a function or the document of aiv/html, or a function of aiv/ui, in a
+    /// build that wants places.
     /// A list that the application itself reads never gets one.
     fn takes_parts(&self, fun: &TypedExpr) -> bool {
         use ValueConstructorVariant::{ModuleFn, Record};
         self.module_generator.placed
             && match fun {
-                TypedExpr::ModuleSelect { module_name, .. } => module_name == PAGES,
+                TypedExpr::ModuleSelect { module_name, .. } => module_name == PAGES || module_name == FIELDS,
                 TypedExpr::Var { constructor, .. } => matches!(
                     &constructor.variant,
-                    ModuleFn { module, .. } | Record { module, .. } if module == PAGES
+                    ModuleFn { module, .. } | Record { module, .. } if module == PAGES || module == FIELDS
                 ),
                 _ => false,
             }
