@@ -1,0 +1,31 @@
+pages/aiv-hero.svg
+  s_b0fbdbc780db53::t_5e9601617d49da 109,125,131,149,180,193,201,203-204,213,218-219,224
+pages/aiv-integrated.svg
+  s_b0fbdbc780db53::t_d03cd5b34ab06e 17,24,42,60,91
+pages/aiv-sloth.svg
+  s_b0fbdbc780db53::t_6bc69762edb652 14,32,50,81
+pages/aiv-wordmark.svg
+  s_b0fbdbc780db53::t_c8ab387a259f4c 16
+pages/guide-theme.css
+  s_b0fbdbc780db53::t_028421a14fd847 12
+pages/shell.mjs
+  s_b0fbdbc780db53::t_0b99814f485f43 33-40
+pages/site.css
+  s_b0fbdbc780db53::t_67879d9201898e 2,54,73,84,89,192,215,238
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e8cf4e7ad09df4551c03a709b4df6aea784f7d04",
+  "prompts": {},
+  "sessions": {
+    "s_b0fbdbc780db53": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2dc3cf55-f233-4cc8-8694-dde8817693a5",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
