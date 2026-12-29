@@ -342,14 +342,19 @@ fn nobody_changes_a_field_that_they_do_not_read() {
         projects::edit(root, "src/domain.aivl", "Shop(name String, open Bool)", "Shop(name String, open Bool, safe String)");
         projects::fill(root, "access/shop", &["safe=owner", "write.by=editor"]);
     });
-    let put = |name: &str, version: u32, value: Value| {
+    let (code, record) = site.ask("editor", "GET", "/shops/main", &NONE);
+    assert_eq!(code, 200);
+    let editor = record["version"].as_u64().unwrap();
+    assert_eq!(editor, 500_000_001);
+    let put = |name: &str, version: u64, value: Value| {
         site.ask(name, "PUT", "/shops/main", &json!({"id":format!("{name}{version}"),"version":version,"value":value})).0
     };
-    // Neither a guess nor another text says anything.
+    // Use the current version so it is the hidden field that rules out both guesses.
     for safe in ["under the desk", "on the roof"] {
-        assert_eq!(put("editor", 1, json!({"name":"Tea","open":true,"safe":safe})), 403);
+        assert_eq!(put("editor", editor, json!({"name":"Tea","open":true,"safe":safe})), 403);
     }
-    assert_eq!(put("editor", 1, json!({"name":"Coffee","open":true})), 200);
+    assert_eq!(put("editor", 1, json!({"name":"Coffee","open":true})), 403);
+    assert_eq!(put("editor", editor, json!({"name":"Coffee","open":true})), 200);
     assert_eq!(site.act("editor", "/desk/", "rename", &[("name", "Both")]).0, 303);
     let all = json!({"name":"Both","open":true,"safe":"under the desk"});
     assert_eq!(site.read("owner", "/shops/main"), Some(all.clone()));

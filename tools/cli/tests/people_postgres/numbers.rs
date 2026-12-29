@@ -9,6 +9,12 @@ const MAIN: &str = "/shops/main";
 /// Nobody, and whoever has these roles in the shop, from the lowest reader to the owner.
 const READERS: [&str; 4] = ["", "member", "editor", "owner"];
 
+/// This operator-created shop lets editors write. Its editor versions have
+/// their own range even when the owner and editor saw the same changes.
+fn shop_versions([public, member, editor, owner]: [i64; 4]) -> [i64; 4] {
+    [public, member, 500_000_000 + editor, owner]
+}
+
 /// A shop with a field for each reader. The name is public, as before.
 fn fields(root: &Path) {
     projects::edit(root, "src/domain.aivl", "Shop(name String, open Bool)", "Shop(name String, open Bool, hours String, staff String, safe String)");
@@ -52,7 +58,7 @@ impl Site {
 #[test]
 fn a_number_counts_what_its_reader_could_see() {
     let mut site = shop(|_| {});
-    assert_eq!(site.numbers(MAIN), [1, 1, 1, 1]);
+    assert_eq!(site.numbers(MAIN), [1, 1, 500_000_001, 1]);
     let steps = [
         ("safe", "box", [1, 1, 1, 2]), ("staff", "Bob", [1, 1, 2, 3]), ("safe", "tin", [1, 1, 2, 4]), ("hours", "10", [1, 2, 3, 5]),
         ("staff", "Ann", [1, 2, 4, 6]), ("name", "Teas", [2, 3, 5, 7]), ("safe", "jar", [2, 3, 5, 8]), ("name", "Tea", [3, 4, 6, 9]),
@@ -60,14 +66,15 @@ fn a_number_counts_what_its_reader_could_see() {
     for (at, (field, text, numbers)) in steps.into_iter().enumerate() {
         let (code, receipt) = site.sets("owner", &format!("step{at}"), field, text);
         assert_eq!((code, &receipt["version"]), (200, &json!(numbers[3])), "{field} {text}");
-        assert_eq!(site.numbers(MAIN), numbers, "{field} {text}");
+        assert_eq!(site.numbers(MAIN), shop_versions(numbers), "{field} {text}");
     }
     // The same value once more is a version for the table, and a change for nobody.
     assert_eq!(site.sets("owner", "same", "name", "Tea").1["version"], 9);
-    assert_eq!(site.numbers(MAIN), [3, 4, 6, 9]);
+    let last = shop_versions([3, 4, 6, 9]);
+    assert_eq!(site.numbers(MAIN), last);
     assert_eq!(site.rows(), 10);
     // A list says the same as the record, and so does a page.
-    for (name, number) in READERS.iter().zip([3, 4, 6, 9]).skip(1) {
+    for (name, number) in READERS.iter().zip(last).skip(1) {
         let (_, list) = site.ask(name, "GET", "/shops", &Value::Null);
         assert_eq!(list["items"], json!([{"key":"main","version":number}]), "{name}");
     }
@@ -77,12 +84,12 @@ fn a_number_counts_what_its_reader_could_see() {
     projects::fill(site.app.project(), "access/shop", &["staff=member", "hours=owner"]);
     site.app.activate(1);
     site.host = site.app.serve();
-    assert_eq!(site.numbers(MAIN), [3, 4, 6, 9]);
+    assert_eq!(site.numbers(MAIN), last);
     assert_eq!(site.gets("member", MAIN).1, json!({"name":"Tea","open":true,"staff":"Ann"}));
     assert_eq!(site.sets("owner", "opened", "staff", "Eve").0, 200);
-    assert_eq!(site.numbers(MAIN), [3, 5, 7, 10]);
+    assert_eq!(site.numbers(MAIN), shop_versions([3, 5, 7, 10]));
     assert_eq!(site.sets("owner", "closed", "hours", "11").0, 200);
-    assert_eq!(site.numbers(MAIN), [3, 5, 7, 11]);
+    assert_eq!(site.numbers(MAIN), shop_versions([3, 5, 7, 11]));
 }
 
 /// Whoever changes a record is refused if somebody has changed something that they read. If it was
@@ -91,7 +98,7 @@ fn a_number_counts_what_its_reader_could_see() {
 fn only_a_change_that_somebody_could_see_is_in_the_way() {
     let site = shop(|_| {});
     let (number, mut value) = site.gets("editor", MAIN);
-    assert_eq!((number, value.get("safe")), (1, None));
+    assert_eq!((number, value.get("safe")), (500_000_001, None));
     let mut put = |id: &str, number: i64, hours: &str| {
         value["hours"] = json!(hours);
         site.ask("editor", "PUT", MAIN, &json!({"id":id,"version":number,"value":value}))
@@ -100,7 +107,8 @@ fn only_a_change_that_somebody_could_see_is_in_the_way() {
     for text in ["box", "tin"] {
         assert_eq!(site.sets("owner", text, "safe", text).0, 200);
     }
-    assert_eq!(put("mine", 1, "10"), (200, json!({"commit":true,"id":"mine","key":"main","version":2})));
+    let first = put("mine", number, "10");
+    assert_eq!(first, (200, json!({"commit":true,"id":"mine","key":"main","version":500_000_002})));
     let whole = json!({"name":"Tea","open":true,"hours":"10","staff":"Eve","safe":"tin"});
     assert_eq!(site.gets("owner", MAIN), (4, whole.clone()));
     // The owner wrote over what they had seen before the editor did.
@@ -108,12 +116,13 @@ fn only_a_change_that_somebody_could_see_is_in_the_way() {
     site.denied("owner", "PUT", MAIN, late);
     // A change that the editor could see stays in the way, and so does a number of nobody.
     assert_eq!(site.sets("owner", "staff", "staff", "Bob").0, 200);
-    for number in [1, 2, 4, 5, 99] {
+    assert_eq!(put("mine", number, "10"), first);
+    for number in [1, 2, 3, 4, 5, 99, 500_000_001, 500_000_002, 500_000_004] {
         assert_eq!(put(&format!("old{number}"), number, "11").0, 403, "{number}");
     }
     assert_eq!(site.gets("owner", MAIN).1["hours"], "10");
     // Their own number says nothing to anybody else.
-    assert_eq!(site.numbers(MAIN), [1, 2, 3, 5]);
+    assert_eq!(site.numbers(MAIN), [1, 2, 500_000_003, 5]);
 }
 
 /// A request that comes again has one effect and one answer, also when its number is still the one of
