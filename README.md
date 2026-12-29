@@ -1,5 +1,11 @@
 # Aiv
 
+[![Latest stable release](https://img.shields.io/github/v/release/adnumaro/aivlang?label=stable)](https://github.com/adnumaro/aivlang/releases/latest)
+[![Pull request checks](https://github.com/adnumaro/aivlang/actions/workflows/round.yml/badge.svg?event=pull_request)](https://github.com/adnumaro/aivlang/actions/workflows/round.yml)
+[![Apache License 2.0](https://img.shields.io/github/license/adnumaro/aivlang)](LICENSE)
+[![Documentation](https://img.shields.io/badge/docs-guide-006b7a)](https://adnumaro.github.io/aivlang/)
+[![Pull requests welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
+
 Aiv is an experimental programming language for software that an AI agent writes from the requirements of a person. It has static types and runs on the Erlang virtual machine. Its compiler checks which modules may call each other, and what each function may do besides computing a value, such as printing or writing to a database.
 
 **Aiv 0.3.0** is the stable release of 29 December 2026. The language is still an experiment. A later version can refuse a program that this one accepts, and it may not open the data that this one stores. The [changelog](CHANGELOG.md) says what is new since 0.2.0.
@@ -103,12 +109,11 @@ To install a service on a database of your own, use a dedicated PostgreSQL 19 da
 
 The file [aiv.toml](examples/booking/aiv.toml) of the booking example names the variable `AIV_SECRET`, which holds the key that encrypts the records. The key is **32 random bytes written as 64 hexadecimal digits**. For a test, `export AIV_SECRET="$(openssl rand -hex 32)"` is enough. For anything else, keep a copy outside the database, because without the key nobody can read the records. No secret goes into `aiv.toml`, the repository or the arguments of a command.
 
-The deployer reads `AIV_ADMIN_DATABASE_URL` and the service reads `AIV_DATABASE_URL`, both in the form `postgresql://user:password@127.0.0.1:port/database`.
+The deployer reads `AIV_ADMIN_DATABASE_URL` and the service reads `AIV_DATABASE_URL`, both in the form `postgresql://user:password@127.0.0.1:port/database`. For both deploy commands, including the dry run, the operator supplies `AIV_PRIVATE_TERMS` with the path to their own [list of private terms](docs/research/terms.md).
 
 ```sh
-# The example holds no private name. For your own project see docs/research/terms.md
-AIV_PRIVATE_TERMS=none ./bin/aivk deploy examples/booking --postgres reservations --dry-run
-AIV_PRIVATE_TERMS=none ./bin/aivk deploy examples/booking --postgres reservations
+./bin/aivk deploy examples/booking --postgres reservations --dry-run
+./bin/aivk deploy examples/booking --postgres reservations
 unset AIV_ADMIN_DATABASE_URL
 ./bin/aivk audit examples/booking --postgres reservations --deep --json
 ./bin/aivk serve examples/booking --postgres reservations --port 9186
@@ -116,15 +121,19 @@ unset AIV_ADMIN_DATABASE_URL
 
 The guides on [storage, keys and audit](docs/guide/pages/storage-keys-and-audit.md) and [deployment](docs/guide/pages/deployment.md) explain these commands. A database on another machine also needs [TLS](docs/guide/pages/deployment.md#the-connection-to-the-database).
 
+## Contributing
+
+Anyone can [open an issue](https://github.com/adnumaro/aivlang/issues) or propose a change from a fork. A small program that shows a compiler error, a clearer example and a regression test are useful contributions. The [contribution guide](CONTRIBUTING.md) explains how to run the same checks as GitHub and open a pull request. You need no access to the project's private terms or publishing credentials.
+
 ## Inspect and test
 
 `just --list` shows every task. These are the usual ones.
 
 - `just round-check` runs the unit and integration checks for a pull request. It needs Git, Rust, Node.js, Erlang/OTP 29 and loopback sockets. GitHub runs the same checks for proposed changes to `main`.
-- `just round-commit MESSAGE_FILE` checks the staged work on a branch and commits it if the inputs stayed unchanged. Keep the message file outside the checkout. Follow [the publication checks](AGENTS.md#finishing-a-round) before pushing and opening a PR.
+- `just round-commit MESSAGE_FILE` checks the staged work on a branch and commits it if the inputs stayed unchanged. Keep the message file outside the checkout.
 - `just rounds` uses the GitHub CLI and the local history of `origin/main`. Fetch the branch and tags first. Four merged PRs since the latest release tag call for a development release. The count alone never publishes anything.
 - `just acceptance` runs focused checks with local OTP and cached crates.
-- `just offline` runs the compiler and Kit suites that need no sockets.
+- `just offline` uses cached crates and local OTP. The delivery tests need a loopback socket.
 - `just test` checks the book and runs the workspace tests. Set `AIV_TEST_DATABASE_URL` to a disposable database, or let Docker start a temporary PostgreSQL 19. The tests with two databases come last, and they always need Docker.
 - `just guide` runs the new or changed examples of the documentation and writes its pages. `just guide-check` runs all that need no service, and `just guide-live` runs the ones that need Docker or another Kit.
 - `just guard-check` tests how Aiv compiles [decisions about strings](docs/research/evidence.md#literal-emission-and-string-guards). It adds an error to six programs and passes only if it notices all six.
