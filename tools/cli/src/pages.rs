@@ -278,7 +278,7 @@ impl Kind {
 }
 
 /// The day that a text such as 2026-12-31 says, if the calendar has it.
-fn day(text: &str) -> Option<(u32, u32, u32)> {
+pub(crate) fn day(text: &str) -> Option<(u32, u32, u32)> {
     let parts: Vec<_> = text.split('-').collect();
     let [year, month, day] = parts[..] else {
         return None;

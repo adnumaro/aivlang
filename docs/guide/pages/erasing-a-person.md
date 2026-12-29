@@ -61,18 +61,20 @@ With 0 nobody can be taken back. Whoever is closed already keeps the moment that
 A timer of yours runs the next command, for example every night:
 
 ```sh
-aivk people erase --due shop --postgres shop --list /backups/shop-erased.txt
+aivk people erase --due shop --postgres shop --list /safe/shop-erased.txt
 ```
 
 It does this for everybody whose days are over, in this order:
 
-1. It writes a line into the list, with a number and the day and without a name, and waits until the line is on the disk.
+1. It writes a line into the list, with a number and the day and without a name, and waits until the line is on the disk. It prints as `listed` how many lines the list has.
 2. It destroys the key, the name and the 16 bytes that stand for the person in [references](storage-keys-and-audit.md#the-key). This is one step, and nobody opens anything of theirs after it. It waits for each request that runs, for a second at most.
 3. It reads the first piece of every version. If a version has a piece of theirs, it is encrypted again without it, so that not even the size of the piece stays.
 4. It takes their number out of the other tables. In the history of the roles one mark stands in its place, which everybody who was erased shares, because what happened stays.
 5. It lets PostgreSQL write the table `keys` anew, because the file of the table still has the row from before.
 
-If somebody stops the command, run it again. It goes on where the tables say, and nobody notices a difference meanwhile, because nobody opens what is left.
+If somebody stops the command, run it again. It goes on where the tables say, and nobody notices a difference meanwhile, because nobody opens what is left. If the list ends in the middle of a line, the next run repairs that.
+
+One command at a time has the list. If another one has it at that moment, or if the disk cannot lock a file, as some folders of a network cannot, the command says so and erases nobody.
 
 The service goes on meanwhile. Every request waits while PostgreSQL writes `keys` anew, and the command prints for how long that was. On the same computer it was 45 milliseconds with 20,000 people and 170 with 100,000. With a million versions the whole command took about 20 seconds, and 51 for somebody who was in 100,000 of them. No request failed in these runs, and the longest one took 0.17 seconds.
 

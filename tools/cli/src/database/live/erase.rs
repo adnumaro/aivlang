@@ -32,6 +32,8 @@ struct List<'a> {
     path: &'a Path,
     text: String,
     lines: BTreeMap<String, String>,
+    /// Whoever writes the list, or decides by it that somebody comes back, has it alone until the command ends.
+    file: Option<fs::File>,
 }
 
 impl<'a> List<'a> {
@@ -39,42 +41,76 @@ impl<'a> List<'a> {
         let (holder, day) = line.split_once(' ')?;
         let hex = |b: u8| b.is_ascii_digit() || (b'a'..=b'f').contains(&b);
         let sort = holder.starts_with("02") || holder.starts_with("03");
-        let digits = |b: (usize, u8)| if matches!(b.0, 4 | 7) { b.1 == b'-' } else { b.1.is_ascii_digit() };
-        (holder.len() == 34 && sort && holder.bytes().all(hex) && day.len() == 10 && day.bytes().enumerate().all(digits)).then_some((holder, day))
+        (holder.len() == 34 && sort && holder.bytes().all(hex) && crate::pages::day(day).is_some()).then_some((holder, day))
     }
 
+    fn refuse(path: &Path, why: impl std::fmt::Display) -> Diagnostic {
+        Diagnostic::project("P467", shown!["Nothing was changed. The list ", Name(&path.display().to_string()), " ", Name(&why.to_string())])
+    }
+
+    /// After a restore. Whoever is not in it is not erased again, so a list that a copy has cut is no list.
     fn read(path: &'a Path) -> Result<Self> {
-        let refuse = |why: String| Diagnostic::project("P467", shown!["Nothing was changed. The list ", Name(&path.display().to_string()), " ", Name(&why)]);
-        let mut text = fs::read_to_string(path).map_err(|e| refuse(format!("cannot be read: {e}.")))?;
+        let text = fs::read_to_string(path).map_err(|e| {
+            Self::refuse(path, format!("cannot be read: {e}. If nobody was erased yet, there is none, and a restore needs neither --from nor --erased."))
+        })?;
+        Self::of(path, text, None)
+    }
+
+    /// For whoever writes it, or takes somebody back by it. Two of them at once could lose a line, or take
+    /// somebody back whose line the other one has just written.
+    fn hold(path: &'a Path, writes: bool) -> Result<Self> {
+        let mut file = fs::OpenOptions::new().read(true).write(true).create(writes).truncate(false).open(path).map_err(|e| {
+            Self::refuse(path, format!("cannot be opened: {e}.{}", if writes { "" } else { " If nobody was ever erased here, make an empty one first." }))
+        })?;
+        file.try_lock().map_err(|e| match e {
+            fs::TryLockError::WouldBlock => Self::refuse(path, "is in use. Another aivk people erase writes it or trusts it at this moment. Run this again when that one has ended."),
+            fs::TryLockError::Error(e) => Self::refuse(path, format!("cannot be locked: {e}. Without that two commands at once can lose a line of it. Put it on a disk that can lock a file.")),
+        })?;
+        let mut text = String::new();
+        std::io::Read::read_to_string(&mut file, &mut text).map_err(|e| Self::refuse(path, format!("cannot be read: {e}.")))?;
         // A command that somebody stopped can have left the beginning of a line. It destroys nothing before
-        // the whole line is there.
+        // the whole line is there, so the next one that writes takes this away.
         let whole = text.rfind('\n').map_or(0, |at| at + 1);
-        if Self::line(&text[whole..]).is_none() {
+        if writes && Self::line(&text[whole..]).is_none() {
             text.truncate(whole);
         }
+        Self::of(path, text, Some(file))
+    }
+
+    fn of(path: &'a Path, text: String, file: Option<fs::File>) -> Result<Self> {
         let mut lines = BTreeMap::new();
         for (at, line) in text.lines().enumerate().filter(|(_, line)| !line.is_empty()) {
             let (holder, day) = Self::line(line).ok_or_else(|| {
-                refuse(format!("has something else in line {}. Every line has 34 hexadecimal digits, a blank and a day, as aivk people erased prints them.", at + 1))
+                Self::refuse(path, match text.ends_with('\n') || at + 1 < text.lines().count() {
+                    true => format!("has something else in line {}. Every line has 34 hexadecimal digits, a blank and a day, as aivk people erased prints them.", at + 1),
+                    false => format!("ends in the middle of line {}, so lines can be missing. Take a whole copy. If this is the file that aivk people erase --due writes, its next run repairs it.", at + 1),
+                })
             })?;
             lines.insert(holder.to_owned(), day.to_owned());
         }
-        Ok(Self { path, text, lines })
+        Ok(Self { path, text, lines, file })
+    }
+
+    /// Nobody was erased on a day that has not come yet. Whoever can write this file could name anybody.
+    fn past(&self, today: &str) -> Result<()> {
+        match self.lines.iter().find(|(_, day)| day.as_str() > today) {
+            Some((holder, day)) => Err(Self::refuse(self.path, format!(
+                "has the day {day} beside {holder}, and by the clock of PostgreSQL it is {today}. Nobody was erased on that day. Look at who can write this list, and take it from another copy."
+            ))),
+            None => Ok(()),
+        }
     }
 
     /// Add whoever is not in it yet. The lines are on the disk when this returns.
     fn add(&mut self, all: &[(String, String)]) -> Result<()> {
         let new: Vec<_> = all.iter().filter(|(holder, _)| !self.lines.contains_key(holder)).cloned().collect();
         let end = if self.text.is_empty() || self.text.ends_with('\n') { "" } else { "\n" };
-        if new.is_empty() && end.is_empty() {
-            return Ok(());
-        }
         let more = end.to_owned() + &new.iter().map(|(holder, day)| format!("{holder} {day}\n")).collect::<String>();
-        let write = || {
-            let mut file = fs::OpenOptions::new().create(true).write(true).truncate(false).open(self.path)?;
+        let mut write = || {
+            let file = self.file.as_mut().expect("a list that this command holds");
             // What a stopped command has left behind the last whole line goes.
             file.set_len(self.text.len() as u64)?;
-            std::io::Seek::seek(&mut file, std::io::SeekFrom::End(0))?;
+            std::io::Seek::seek(file, std::io::SeekFrom::End(0))?;
             file.write_all(more.as_bytes())?;
             file.sync_all()?;
             let folder = self.path.parent().filter(|own| !own.as_os_str().is_empty()).unwrap_or(Path::new("."));
@@ -96,19 +132,23 @@ struct Gone {
     day: String,
 }
 
-fn gone(app: &Checked, program: &Path, ns: &str, admin: bool) -> Result<Vec<Gone>> {
-    let mut all = Vec::new();
+/// Which day it is by the clock of PostgreSQL comes first.
+fn gone(app: &Checked, program: &Path, ns: &str, admin: bool) -> Result<(String, Vec<Gone>)> {
+    let (mut today, mut all) = (String::new(), Vec::new());
     let failed = || Diagnostic::project("P404", "Nobody knows who is closed or erased, because the table keys did not open as a whole. Check the key and the login.");
     each(app, program, &["--people-gone", ns, url_name(admin)], admin, failed, |row| {
         let text = |name: &str| row[name].as_str().unwrap_or_default().to_owned();
-        all.push(Gone { holder: text("holder"), state: text("state"), day: text("day") });
+        match row["today"].as_str() {
+            Some(day) => today = day.to_owned(),
+            None => all.push(Gone { holder: text("holder"), state: text("state"), day: text("day") }),
+        }
     })?;
-    Ok(all)
+    Ok((today, all))
 }
 
 /// What the audit says about erasures, without a name.
 pub(super) fn counted(app: &Checked, program: &Path, ns: &str) -> Result<Erasures> {
-    let all = gone(app, program, ns, false)?;
+    let (_, all) = gone(app, program, ns, false)?;
     let of = |state: &str| all.iter().filter(|one| one.state == state).count();
     Ok(Erasures { closed: of("closed"), overdue: of("due"), unfinished: of("left"), erased: of("erased") })
 }
@@ -332,12 +372,13 @@ impl Target {
         with_people(app)?;
         self.execute(app, true, |program, plan, own, _| {
             opened(own)?;
+            // Before anybody asks the tables, so nobody else can end an erasure or undo one in between.
+            let mut own = List::hold(list, true)?;
             // Everybody who is erased gets a line again if this file lacks them, because it can be another one.
-            let all: Vec<_> = gone(app, program, plan.namespace, true)?.into_iter().filter(|one| one.state != "closed").collect();
-            let mut own = if list.exists() { List::read(list)? } else { List { path: list, text: String::new(), lines: BTreeMap::new() } };
+            let all: Vec<_> = gone(app, program, plan.namespace, true)?.1.into_iter().filter(|one| one.state != "closed").collect();
             own.add(&all.iter().map(|one| (one.holder.clone(), one.day.clone())).collect::<Vec<_>>())?;
             let ends = all.into_iter().filter(|one| one.state != "erased").map(|one| (own.lines[&one.holder].clone(), one.holder));
-            self.ended(app, program, plan, "due", &ends.map(|(day, holder)| (holder, day)).collect::<Vec<_>>())
+            self.ended(app, program, plan, "due", own.lines.len(), &ends.map(|(day, holder)| (holder, day)).collect::<Vec<_>>())
         })
     }
 
@@ -347,12 +388,13 @@ impl Target {
         let all: Vec<_> = List::read(list)?.lines.into_iter().collect();
         self.execute(app, true, |program, plan, own, _| {
             opened(own)?;
-            self.ended(app, program, plan, "again", &all)
+            self.ended(app, program, plan, "again", all.len(), &all)
         })
     }
 
-    fn ended(&self, app: &Checked, program: &Path, plan: &Plan<'_>, mode: &str, all: &[(String, String)]) -> Result<()> {
-        let mut report = json!({"ok":true,"namespace":plan.namespace,"erased":0});
+    /// `listed` is how many lines the list has. Only this number says later whether a copy of it is whole.
+    fn ended(&self, app: &Checked, program: &Path, plan: &Plan<'_>, mode: &str, listed: usize, all: &[(String, String)]) -> Result<()> {
+        let mut report = json!({"ok":true,"namespace":plan.namespace,"listed":listed,"erased":0});
         if all.is_empty() {
             show::json(&report);
             return Ok(());
@@ -395,7 +437,7 @@ impl Target {
         with_people(app)?;
         self.execute(app, true, |program, plan, own, _| {
             opened(own)?;
-            for one in gone(app, program, plan.namespace, true)?.iter().filter(|one| matches!(one.state.as_str(), "left" | "erased")) {
+            for one in gone(app, program, plan.namespace, true)?.1.iter().filter(|one| matches!(one.state.as_str(), "left" | "erased")) {
                 show::say(shown![Name(&one.holder), " ", Name(&one.day)]);
             }
             Ok(())
@@ -409,10 +451,13 @@ fn changed(whom: &str) -> Diagnostic {
     ))
 }
 
-/// What the list beside the backups says that the tables do not, and the other way round.
-pub(super) fn compared(app: &Checked, program: &Path, db: &mut Client, plan: &Plan<'_>, list: &Path) -> Result<()> {
+/// What the list beside the backups says that the tables do not, and the other way round. The answer is how
+/// many lines it has.
+pub(super) fn compared(app: &Checked, program: &Path, db: &mut Client, plan: &Plan<'_>, list: &Path) -> Result<usize> {
     let list = List::read(list)?;
-    let all: BTreeMap<_, _> = gone(app, program, plan.namespace, false)?.into_iter().map(|one| (one.holder, one.state)).collect();
+    let (today, all) = gone(app, program, plan.namespace, false)?;
+    list.past(&today)?;
+    let all: BTreeMap<_, _> = all.into_iter().map(|one| (one.holder, one.state)).collect();
     let erased = |holder: &String| all.get(holder).is_some_and(|state| matches!(state.as_str(), "left" | "erased"));
     let open: Vec<_> = list.lines.keys().filter(|holder| !erased(holder)).cloned().collect();
     // Whoever came after the backup is in neither.
@@ -430,7 +475,7 @@ pub(super) fn compared(app: &Checked, program: &Path, db: &mut Client, plan: &Pl
             if missing == 1 { "1 holder is".into() } else { format!("{missing} holders are") }, if missing == 1 { "it" } else { "them" }, plan.namespace
         )));
     }
-    Ok(())
+    Ok(list.lines.len())
 }
 
 #[cfg(test)]
@@ -441,7 +486,14 @@ mod tests {
     const ANA: &str = "02000102030405060708090a0b0c0d0e0f";
     const BOB: &str = "03000102030405060708090a0b0c0d0e0f";
 
-    /// A command can stop at any byte of the list. The next one finds whole lines only, and adds nobody twice.
+    fn why(list: super::Result<List<'_>>) -> String {
+        let why = list.err().expect("a refusal");
+        assert_eq!(why.code, "P467");
+        why.message.to_string()
+    }
+
+    /// A command can stop at any byte of the list. The next one that writes finds whole lines only, and adds
+    /// nobody twice. For a restore a list that ends in the middle of a line is no list.
     #[test]
     fn a_list_that_was_cut_goes_on_with_whole_lines() {
         let dir = tempfile::tempdir().unwrap();
@@ -450,9 +502,13 @@ mod tests {
         let whole = line(ANA, "2027-01-04") + &line(BOB, "2027-01-05");
         for cut in 0..=whole.len() {
             fs::write(&path, &whole[..cut]).unwrap();
-            let mut list = List::read(&path).ok().unwrap();
             // Without its end a line can still be whole.
             let had = [ANA, BOB].iter().enumerate().filter(|(at, _)| cut + 1 >= 46 * (at + 1)).count();
+            match cut % 46 {
+                0 | 45 => assert_eq!(List::read(&path).ok().unwrap().lines.len(), had, "{cut}"),
+                _ => assert!(why(List::read(&path)).contains(&format!("ends in the middle of line {}", had + 1)), "{cut}"),
+            }
+            let mut list = List::hold(&path, true).ok().unwrap();
             assert_eq!(list.lines.len(), had, "{cut}");
             let all = [(ANA.to_owned(), "2027-01-04".to_owned()), (BOB.to_owned(), "2027-01-05".to_owned())];
             list.add(&all).ok().unwrap();
@@ -461,10 +517,39 @@ mod tests {
             assert_eq!(fs::read_to_string(&path).unwrap(), whole, "{cut}");
         }
         // Anything else is no line of it, wherever it stands.
-        for odd in ["ana 2027-01-04", &ANA[1..], &format!("{ANA} 2027-1-4"), &format!("{ANA}  2027-01-04"), &format!("01{} 2027-01-04", &ANA[2..]), &format!("{} 2027-01-04", ANA.to_uppercase())] {
+        for odd in ["ana 2027-01-04", &ANA[1..], &format!("{ANA} 2027-1-4"), &format!("{ANA} 2027-02-30"), &format!("{ANA} 9999-99-99"), &format!("{ANA}  2027-01-04"), &format!("01{} 2027-01-04", &ANA[2..]), &format!("{} 2027-01-04", ANA.to_uppercase())] {
             fs::write(&path, format!("{}{odd}\n{}", line(BOB, "2027-01-04"), line(ANA, "2027-01-04"))).unwrap();
-            assert!(List::read(&path).is_err_and(|e| e.code == "P467"), "{odd}");
+            assert!(why(List::read(&path)).contains("something else in line 2") && List::hold(&path, true).is_err(), "{odd}");
         }
-        assert!(List::read(&dir.path().join("none")).is_err_and(|e| e.code == "P467"));
+        assert!(why(List::read(&dir.path().join("none"))).contains("If nobody was erased yet, there is none"));
+        // A day that has not come yet is one on which nobody was erased.
+        fs::write(&path, line(ANA, "2027-01-04") + &line(BOB, "2027-01-05")).unwrap();
+        let list = List::read(&path).ok().unwrap();
+        assert!(list.past("2027-01-05").is_ok() && list.past("2027-01-04").is_err());
+    }
+
+    /// Whoever writes the list has it alone. Only `--due` makes one that is not there, and reading one needs
+    /// no lock, because a restore can have it on a disk that has none.
+    #[test]
+    fn one_command_at_a_time_has_the_list() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("erased.txt");
+        assert!(why(List::hold(&path, false)).contains("make an empty one first") && !path.exists());
+        let list = List::hold(&path, true).ok().unwrap();
+        for writes in [true, false] {
+            assert!(why(List::hold(&path, writes)).contains("is in use"));
+        }
+        assert_eq!(List::read(&path).ok().unwrap().lines.len(), 0);
+        drop(list);
+        assert!(List::hold(&path, false).is_ok());
+        // A folder of the network can have no lock, and neither has a pipe on macOS.
+        #[cfg(target_os = "macos")]
+        {
+            let pipe = dir.path().join("pipe");
+            assert!(std::process::Command::new("mkfifo").arg(&pipe).status().unwrap().success());
+            for writes in [true, false] {
+                assert!(why(List::hold(&pipe, writes)).contains("cannot be locked"));
+            }
+        }
     }
 }

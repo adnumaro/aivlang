@@ -198,8 +198,9 @@ fn whoever_is_closed_is_nobody_until_somebody_takes_them_back() {
     assert_eq!(audit["erasures"], json!({"closed":1,"overdue":0,"unfinished":0,"erased":0}));
     // A second time there is nobody with this name, and nothing is due.
     assert!(all.site.erase(&["editor"], &[]).unwrap_err().starts_with("P430 · Nothing was changed. Nobody here is called editor."));
-    assert_eq!(all.site.due().unwrap()["erased"], 0);
-    assert!(!all.site.list().exists());
+    let due = all.site.due().unwrap();
+    assert_eq!((&due["erased"], &due["listed"]), (&json!(0), &json!(0)));
+    assert_eq!(fs::read_to_string(all.site.list()).unwrap(), "");
 
     // Back again: everything is as before, but for the token.
     let back = all.site.undo("editor", &[]).unwrap();
@@ -528,7 +529,7 @@ fn the_end_leaves_nothing_of_somebody() {
         assert!(why.starts_with("P466 · Nothing was changed."), "{why}");
     }
     let done = all.site.due().unwrap();
-    assert_eq!((&done["ok"], &done["erased"], &done["missing"]), (&json!(true), &json!(2), &json!(0)), "{done}");
+    assert_eq!((&done["ok"], &done["erased"], &done["listed"]), (&json!(true), &json!(2), &json!(2)), "{done}");
     assert!(done["requests_waited_ms"].is_i64() && done["versions"].as_i64().unwrap() >= 4, "{done}");
 
     assert_eq!(found(&all.site), [false; 5]);
@@ -557,7 +558,7 @@ fn the_end_leaves_nothing_of_somebody() {
     let sorted = |text: &str| { let mut lines: Vec<_> = text.lines().map(str::to_owned).collect(); lines.sort(); lines };
     assert!(ok && sorted(&out) == sorted(&list), "{out} {err}");
     let audit = all.site.audited(&["--erased", all.site.list().to_str().unwrap()]).unwrap();
-    assert_eq!(audit["erasures"], json!({"closed":0,"overdue":0,"unfinished":0,"erased":2}));
+    assert_eq!((&audit["erasures"], &audit["listed"]), (&json!({"closed":0,"overdue":0,"unfinished":0,"erased":2}), &json!(2)));
     // Nothing is due any more, nobody comes back, and somebody new with the name has nothing.
     assert_eq!(all.site.due().unwrap()["erased"], 0);
     assert!(all.site.undo(name, &[]).unwrap_err().starts_with("P430 · ") && all.site.undo(&client, &[]).unwrap_err().starts_with("P466 · "));

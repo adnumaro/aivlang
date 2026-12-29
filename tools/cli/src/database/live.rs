@@ -124,6 +124,8 @@ pub(crate) struct Observation {
     pub grants: Option<(i64, bool)>,
     /// Who is closed or erased, in numbers, if the people are rows.
     pub erasures: Option<erase::Erasures>,
+    /// How many lines the list of everybody who is erased has.
+    pub listed: Option<usize>,
 }
 
 fn url_name(admin: bool) -> &'static str {
@@ -1568,7 +1570,7 @@ impl Target {
                         .transpose()
                 },
             )?;
-            erased.map(|list| erase::compared(app, program, db, plan, list)).transpose()?;
+            let listed = erased.map(|list| erase::compared(app, program, db, plan, list)).transpose()?;
             Ok(Observation {
                 people,
                 history_rows,
@@ -1576,6 +1578,7 @@ impl Target {
                 split_fenced: grants.as_ref().is_some_and(|state| state.split_fenced),
                 grants: grants.map(|state| (state.epoch, state.enabled())),
                 erasures: people.then(|| erase::counted(app, program, plan.namespace)).transpose()?,
+                listed,
             })
         })
     }
@@ -1724,6 +1727,7 @@ impl Target {
             split_fenced,
             grants,
             erasures,
+            listed,
         } = self.observe(app, deep, active, erased)?;
         let (seal, role) = contract(app)?;
         if machine {
@@ -1742,6 +1746,9 @@ impl Target {
             }
             if let Some(all) = erasures {
                 report["erasures"] = json!({"closed":all.closed,"overdue":all.overdue,"unfinished":all.unfinished,"erased":all.erased});
+            }
+            if let Some(lines) = listed {
+                report["listed"] = json!(lines);
             }
             if split_fenced {
                 report["split_fenced"] = json!(true);
@@ -1800,8 +1807,8 @@ impl Target {
                     show::say("Nobody gets anything of theirs. aivk people erase --due ends whatever is overdue or unfinished.".into());
                 }
             }
-            if erased.is_some() {
-                show::say("The list and the tables have the same people who are erased.".into());
+            if let Some(lines) = listed {
+                show::say(shown!["The list has ", lines, if lines == 1 { " line" } else { " lines" }, ", and everybody in it who is in these tables is erased."]);
             }
             if let Some(n) = history_rows {
                 show::say(shown!["Verified ", n, " authenticated frames and revision continuity."]);

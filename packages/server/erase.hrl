@@ -300,8 +300,9 @@ erase_somebody(Conn, Schema, #{people := Own}) ->
 
 %% ---- the end ----
 
-%% A line for everybody who is closed or erased: the holder, where it stands and the day for the list
-%% beside the backups. That is today for somebody who is due. The audit asks with the login of the service.
+%% A line with the day of today, and one for everybody who is closed or erased: the holder, where it stands
+%% and the day for the list beside the backups. That is today for somebody who is due. The audit asks with
+%% the login of the service.
 erase_list(Name, Env) ->
     seal_admin(fun() ->
         {ok, ok} = activation_open(Name, Env, fun(Conn, Schema, #{people := Own}) ->
@@ -319,6 +320,7 @@ erase_list(Name, Env) ->
                         end
                 end
             end,
+            ok = file:write(standard_io, [json:encode(#{today => erase_day(Now)}), $\n]),
             people_walk(Conn, 1000, people_rows(Schema, <<"keys">>, <<"keys">>), fun(Rows, ok) ->
                 file:write(standard_io, [[json:encode(#{holder => erase_hex(Holder), state => State, day => erase_day(At)}), $\n]
                                          || [Holder, Row, _] <- Rows, {State, At} <- [Stands(Holder, Row)]])
