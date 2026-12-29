@@ -2034,7 +2034,7 @@ Where nobody could notice the copy, the walk said nothing. A comparison that nam
 
 For the last program a profile showed where 124 seconds went. The question what the service would do although no page offers it took 67 of them on one core, the pages took 39, and the search for records took 8 on one core. The comparison of the stores took 3 and used eight cores. Now the pages, the questions and the search go side by side too. The memory of that walk fell from 815 MB to between 413 and 471.
 
-The look at [what an erasure leaves](../guide/pages/walking-through-a-site.md#what-an-erasure-leaves) came later. In a program with twenty kinds, 28 fields each and an operation behind each form for a new record, two walks without it took 100 and 102 seconds of all processors, and two with it 104 and 107. If each of these operations refuses every word, they took 119 and 123 without it, and 123 and 125 with it.
+The look at [what an erasure leaves](../guide/pages/walking-through-a-site.md#what-an-erasure-leaves) came later. In a program with twenty kinds, 28 fields each and an operation behind each form for a new record, two walks without it took 98 and 99 seconds of all processors, and two with it 102 and 103. If each of these operations refuses every word, they took 117 and 118 without it, and 119 twice with it.
 
 For the 30 programs above, seven examples and the two large programs, both Kits gave the same answers and wrote the same files, byte for byte. Eight of them also did in six walks at once.
 

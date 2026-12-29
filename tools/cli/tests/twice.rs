@@ -105,6 +105,8 @@ fn a_page_that_hands_a_field_on_is_told_with_everybody_who_learns_it() {
         "Y041 · Members and editors of a task learn memo, which only its owner may read: the button \"Publish the memo\" writes it into title.".into(),
         "Y041 · Members and editors of a task, and members and editors of another task without a role on this one, learn notes, which only its owner may read: it decides which task the button \"Pick one\" changes.".into(),
         "Y041 · Members and editors of another task without a role on this one learn title of a task, which only its members, editors and owner may read: the button \"Tidy up\" writes it into title of another task.".into(),
+        // A member of the first task who owns the second one can press it.
+        "Y043 · An erasure leaves title of a task, which is about its owner: the button \"Tidy up\" writes it into title of another task.".into(),
     ];
     wanted.sort();
     let mut found = told(root);
@@ -684,7 +686,8 @@ fn a_memo_that_keeps_nothing_of_anybody_gets_no_line() {
 
 /// An operation copies three fields of a bill into a diary, which is about whoever writes it. Each of the three
 /// is about somebody else, so an erasure of any of them leaves its copy. If everybody reads the bill nobody learns
-/// anything by that, and the copies stay all the same.
+/// anything by that, and the copies stay all the same. Then only its owner writes a diary, who can copy a bill of
+/// somebody else into it, although whoever walks as an owner owns both.
 #[test]
 fn a_copy_of_a_stored_field_stays_after_an_erasure() {
     let dir = projects::example("practice");
@@ -704,7 +707,21 @@ fn a_copy_of_a_stored_field_stays_after_an_erasure() {
     fill(root, "access/practice", &["name=public"]);
     edit(root, SITE, "seen(value.phone)", "said(value.phone)");
     edit(root, SITE, "seen(value.remark)", "said(value.remark)");
+    fill(root, "access/diary", &["write.by=owner"]);
     assert_eq!(copies(root), wanted);
+}
+
+/// Nobody but its owner sees a cart, and whoever orders owns the order. So an order about its owner goes with the
+/// same person. If others may order from a cart, the two can be different people.
+#[test]
+fn a_copy_about_the_same_person_goes_with_them() {
+    let dir = projects::example("shop");
+    let root = dir.path();
+    let kept = |root: &Path| told(root).into_iter().filter(|said| said.starts_with("Y043")).collect::<Vec<_>>();
+    fill(root, "access/order", &["about.whom=owner"]);
+    assert_eq!(kept(root), [""; 0]);
+    fill(root, "access/cart", &["share.by=owner", "lines=member", "shop=member", "about.whom=owner"]);
+    assert_eq!(kept(root), [ORDER]);
 }
 
 /// A button stores what the page has read, without an operation. Then the button is named.

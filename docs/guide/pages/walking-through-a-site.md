@@ -228,7 +228,7 @@ Y043 · An erasure leaves lines of a cart, which is about its owner: order.place
 ...
 ```
 
-An order is about nobody, so it stays in the books of the shop. If that is not meant, leave the field out of what the act writes, or say in the form of access that the copy is about the same person.
+An order is about nobody, so it stays in the books of the shop. If that is not meant, leave the field out of what the act writes, or say in the form of access that the copy is about the same person. With `about.whom=owner` an order goes with whoever ordered, and the walk says nothing, because only its owner sees a cart. If a cart is shared, somebody else can order from it, and the sentence is there again.
 
 The walk looks at the same runs for this. It also types two words into each input of an operation, one after the other. If the operation stores them in a field about a person and in another one too, the sentence says `what somebody types as`. Here it does not matter who may read the field, so a copy of what everybody may read counts as well. A copy that only says yes or no, as whether there is a phone, gets no line.
 
