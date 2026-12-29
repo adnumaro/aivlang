@@ -1,0 +1,19 @@
+tools/cli/src/database/live/erase.rs
+  s_8cb8089c33d357::t_a51ebe642d95cb 594,605-615,632,649,671
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f79e6162ce29dca5444f95e76162d24cf6033520",
+  "prompts": {},
+  "sessions": {
+    "s_8cb8089c33d357": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_8cb8089c33d357",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
