@@ -47,9 +47,9 @@ None of this says that a program does what you wanted. A rule can have the right
 
 ### Pages
 
-- [aiv/html](aiv-html.md) has the elements and attributes that its page describes and no others: no `svg`, `picture`, `video` or `iframe`, no `target` for a link that opens in another tab, and no `disabled` for a control or a button.
-- The Kit tells a [menu or a dialog](menus-and-dialogs.md) without a form from the others by its links and by a number made of its texts. Somebody who writes a text into a record can look for one with the same number. Then the button of another row opens their text, and never another act or another link.
-- Two menus that do the same and say something different have one `id`, and the button of the second opens the first. `aivk walk` names them.
+- [aiv/html](aiv-html.md) has the elements and attributes that its page describes and no others: no `picture`, `video` or `iframe`, no `target` for a link that opens in another tab, and no `disabled` for a field. A [drawing](icons-and-states.md#an-icon) has paths, circles and rectangles, and no text. Nothing hides a text only from a person who hears the page.
+- In a service with several kinds of record a button with `html.disabled` is not in the page if its operation refuses now, because the service leaves out every such button. So it cannot show as out of use there.
+- The Kit tells two [menus or dialogs](menus-and-dialogs.md) that do the same from each other by a number made of their texts. Somebody who writes a text into a record can look for one with the same number. Then the button of another row opens their text, and never another act or another link.
 - Nobody has opened a [menu or a dialog](menus-and-dialogs.md) in Firefox or Safari. The Kit goes by the data of MDN there. Safari before 26.2 and Firefox before 144 open a dialog, but the page behind it can still be pressed.
 - A visitor who has not signed in cannot send [an act](forms-and-acts.md) that changes something, because every operation of a service belongs to a person.
 - A service has either [several kinds of record](several-kinds.md) or lists, documents, a queue or a publication around one kind, and not both. [What this cannot do](several-kinds.md#what-this-cannot-do) has the limits of several kinds.
@@ -82,7 +82,7 @@ None of this says that a program does what you wanted. A rule can have the right
 - The roles and names of a page are compared with Chromium. Nobody has compared them with Firefox, with Safari or with what a screen reader says.
 - `aivk judge` does not notice every rule of the HTML standard that a page breaks. It leaves out the ones that change nothing for a person, such as a `figcaption` in the middle of a `figure`.
 - A link to a page of the program leads to a page, and an address of a file to a file. Whether another site still has a page, Aiv does not know. An address from data can lead nowhere. `aivk build` finds those that lead to nothing in the site itself, but only in [the pages that it writes as files](a-site.md#a-page-that-does-not-exist).
-- Aiv finds a class in the text of a stylesheet. It does not know whether the rule applies to the element, or whether the page loads that stylesheet.
+- Aiv finds a class in the text of a stylesheet. It does not know whether the rule applies to the element. `aivk check` asks whether the program names that stylesheet for some page. `aivk judge` and `aivk walk` ask whether this page loads it, for the pages that they compute.
 - [A site](serving-a-site.md) speaks HTTP/1.1. It does not listen on port 80 for addresses that begin with `http://`, and browsers load at most six files at a time from it. A proxy in front of it can do both.
 - [A page of a service](pages-of-a-service.md) reads the main record alone. It cannot read the items of a list with documents of their own or the records of a family, and a service with several databases has no pages.
 - Each question of a view to the service is a transaction of its own, so two of them can see two moments. A page may ask 32 questions.

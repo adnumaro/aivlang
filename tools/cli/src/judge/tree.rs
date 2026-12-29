@@ -24,6 +24,8 @@ pub(crate) struct Node<'a> {
     #[cfg_attr(not(test), expect(dead_code))]
     pub required: bool,
     attributes: Vec<(&'a str, &'a str)>,
+    /// Its classes, with the places that the build of the judge puts among them.
+    look: &'a str,
     pub parent: usize,
     /// The first node after this one and everything in it.
     pub end: usize,
@@ -36,6 +38,19 @@ impl<'a> Node<'a> {
     pub fn get(&self, name: &str) -> Option<&'a str> {
         let found = self.attributes.iter().find(|(key, _)| *key == name);
         found.map(|(_, value)| *value)
+    }
+
+    pub fn classes(&self) -> impl Iterator<Item = &'a str> + use<'a> {
+        self.look
+            .split_ascii_whitespace()
+            .filter(|class| !class.starts_with(PLACE))
+    }
+
+    /// The names of its values for the stylesheet.
+    pub fn values(&self) -> impl Iterator<Item = &'a str> + '_ {
+        self.attributes
+            .iter()
+            .filter_map(|(name, _)| name.strip_prefix("data-"))
     }
 
     /// Whether it is a popover or a dialog. Nobody meets what it holds before opening it.
@@ -75,11 +90,11 @@ pub(crate) fn read(text: &str) -> Option<Page<'_>> {
         let (notes, required) = (next()?, !next()?.is_empty());
         let count: usize = next()?.parse().ok()?;
         let mut attributes = Vec::with_capacity(count);
-        let mut place = None;
+        let (mut place, mut look) = (None, "");
         for _ in 0..count {
             let (name, value) = (next()?, next()?);
             if name == "class" {
-                // Nothing here depends on the look of a part.
+                look = value;
                 let mut marks = value.split(' ').filter_map(|word| word.strip_prefix(PLACE));
                 if let Some((module, offset)) = marks.next().and_then(|mark| mark.rsplit_once(':'))
                 {
@@ -98,6 +113,7 @@ pub(crate) fn read(text: &str) -> Option<Page<'_>> {
             notes,
             required,
             attributes,
+            look,
             parent,
             end: at + 1,
             depth: open.len(),
@@ -164,7 +180,7 @@ impl<'a> Page<'a> {
         let node = &self.nodes[at];
         debug_assert!(matches!(
             node.tag,
-            "title" | "a" | "summary" | "figcaption" | "dt" | "dd" | "li" | "td" | "h2"
+            "title" | "a" | "button" | "summary" | "figcaption" | "dt" | "dd" | "li" | "td" | "h2"
         ));
         node.text.to_owned()
     }

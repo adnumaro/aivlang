@@ -167,7 +167,7 @@ fn a_form_writes_what_its_act_has() {
 /// Two fields whose types only their values say. On Erlang each needs a variable of its own.
 #[test]
 fn each_control_gets_its_own_field() {
-    let booking = "booking size seats on insured note tags = [html.select(size, \"Cabin\", [html.option(Small, \"Small\"), html.option(ExtraLarge, \"Large\")], []), html.number(seats, \"Seats\", html.hint(\"At most 8\")), html.date(on, \"Day\", []), html.checkbox(insured, \"With insurance\", []), html.textarea(note, \"Note\", []), html.checkboxes(tags, \"Tags\", [html.option(Red, \"Red\"), html.option(Blue, \"Blue\")], []), html.submit(\"Book\")]\n";
+    let booking = "booking size seats on insured note tags = [html.select(size, \"Cabin\", [html.option(Small, \"Small\"), html.option(ExtraLarge, \"Large\")], []), html.number(seats, \"Seats\", html.hint(\"At most 8\")), html.date(on, \"Day\", []), html.checkbox(insured, \"With insurance\", []), html.textarea(note, \"Note\", html.placeholder(\"No \\\"nuts\\\"\")), html.checkboxes(tags, \"Tags\", [html.option(Red, \"Red\"), html.option(Blue, \"Blue\")], []), html.submit(\"Book\")]\n";
     let act = "html.form(Book(size: ExtraLarge, seats: 3, on: Day(year: 2026, month: 3, day: 4), insured: True, note: Error(Nil), tags: [Blue]), booking)";
     let text = rendered(act, booking);
     for part in [
@@ -175,7 +175,7 @@ fn each_control_gets_its_own_field() {
         "<small id=\"book-seats-hint\">At most 8</small><input type=\"text\" id=\"book-seats\" name=\"seats\" aria-required=\"true\" aria-describedby=\"book-seats-hint\" value=\"3\" inputmode=\"numeric\">",
         "<input type=\"date\" id=\"book-on\" name=\"on\" aria-required=\"true\" value=\"2026-03-04\">",
         "<input type=\"checkbox\" id=\"book-insured\" name=\"insured\" value=\"true\" checked=\"\"><label for=\"book-insured\">With insurance</label>",
-        "<textarea id=\"book-note\" name=\"note\">\n</textarea>",
+        "<textarea id=\"book-note\" name=\"note\" placeholder=\"No &quot;nuts&quot;\">\n</textarea>",
         "<fieldset id=\"book-tags\"><legend>Tags</legend><div><label><input type=\"checkbox\" name=\"tags\" value=\"red\"> Red</label></div><div><label><input type=\"checkbox\" name=\"tags\" value=\"blue\" checked=\"\"> Blue</label></div></fieldset>",
     ] {
         assert!(text.contains(part), "{part}\n{text}");
@@ -195,12 +195,12 @@ fn each_control_gets_its_own_field() {
 
 #[test]
 fn a_search_is_a_form_of_a_page() {
-    let search = "finding _ words _ = [html.input(words, \"Search\", []), html.submit(\"Go\")]\n";
+    let search = "finding _ words _ = [html.input(words, \"Search\", html.placeholder(\"A word\")), html.submit([html.label(\"Go and find\"), html.disabled(False), html.text(\"Go\")])]\n";
     let text = rendered("html.form(Tasks(sort: Name, words: \"a b\", team: Ok(\"x\")), finding)", search);
     assert_eq!(
         text,
         format!(
-            "<form action=\"/tasks/\" id=\"tasks\">{}{}<div><label for=\"tasks-words\">Search</label><input type=\"text\" id=\"tasks-words\" name=\"words\" value=\"a b\"></div><button>Go</button></form>",
+            "<form action=\"/tasks/\" id=\"tasks\">{}{}<div><label for=\"tasks-words\">Search</label><input type=\"text\" id=\"tasks-words\" name=\"words\" value=\"a b\" placeholder=\"A word\"></div><button aria-label=\"Go and find\">Go</button></form>",
             hidden("sort", "name"),
             hidden("team", "x"),
         )
@@ -224,6 +224,35 @@ fn only_an_act_stands_in_a_button() {
         let says = refused(body, more);
         assert!(says.starts_with("H012 · Close changes nothing") && says.contains("html.a("), "{says}");
     }
+}
+
+/// What a button says of itself. Of an act that nobody can ask now, the page has only the words.
+#[test]
+fn a_button_is_on_or_off_or_out_of_use() {
+    let add = |state: &str| format!("html.button(Add(title: \"One\", status: Open, effort: 1, notes: \"-\"), [{state}, html.text(\"Add\")])");
+    let shown = |state: &str| {
+        let page = |name: &str, main: &str| format!("{name} = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.h1(\"T\"), {main}], after: [])\n");
+        let more = page("sample", &add(state)) + &page("printed", "html.p(html.render(sample))");
+        let dir = service("html.p(\"-\")", &more);
+        let ask = |page: &str| asked(&["judge", "--tree", "--page", page], &dir.path().join("shop")).1;
+        let text = ask("site.printed");
+        let html = text.lines().find_map(|line| line.trim_start().strip_prefix("text ")).unwrap_or_else(|| panic!("{text}"));
+        let form = html.split_once("</h1>").unwrap().1.split_once("</main>").unwrap().0;
+        // The place that only the judge writes.
+        let (before, place) = form.split_once(" class=\"aiv-part:").unwrap();
+        let form = before.to_owned() + place.split_once('"').unwrap().1;
+        let tree = ask("site.sample");
+        let lines = tree.split_once("  form\n").unwrap().1.lines().take_while(|line| line.starts_with("   "));
+        (form, lines.map(str::trim).collect::<Vec<_>>().join(", "))
+    };
+    let (form, lines) = shown("html.pressed(True), html.disabled(False)");
+    assert!(form.contains("name=\"title\" value=\"One\"") && form.ends_with("<button aria-pressed=\"true\">Add</button></form>"), "{form}");
+    assert_eq!(lines, "button Add, pressed");
+    let (form, lines) = shown("html.pressed(False)");
+    assert!(form.ends_with("<button aria-pressed=\"false\">Add</button></form>"), "{form}");
+    assert_eq!(lines, "button Add");
+    let (form, lines) = shown("html.disabled(True)");
+    assert_eq!((&*form, &*lines), ("<form method=\"post\"><button disabled=\"\">Add</button></form>", "button Add, disabled"));
 }
 
 #[test]

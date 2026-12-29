@@ -493,6 +493,7 @@ pub(crate) fn whole(mut app: Checked, beside: &Beside) -> Result<Checked, Diagno
     if let Some(files) = beside.statics.as_ref().filter(|_| app.holes.is_empty()) {
         app.addresses = crate::pages::addresses(&app, files)?;
         crate::pages::classes(&app, files)?;
+        crate::pages::shapes(&app)?;
         app.statics = Some(files.clone());
     }
     Ok(app)

@@ -481,9 +481,10 @@ walk_shown(failed, Person, Record, get, _) -> put({walk_failed, get(walk_world),
 walk_shown(_, _, _, _, _) -> ok.
 
 %% The comparison of two stores (twice.hrl) goes to a few pages of each shape. The same parts and the
-%% same acts in the same order come from the same code.
+%% same acts in the same order come from the same code. A form stays there while its button is out of
+%% use, so that counts too.
 walk_shaped({page, _, Name, <<_, _/binary>> = Text}, Person, Page) ->
-    Found = case re:run(Text, <<"aiv-part:[^\" ]+|name=\"Act\" value=\"[^ \"]+">>, [global, {capture, first, binary}]) of {match, All} -> lists:append(All); nomatch -> [] end,
+    Found = case re:run(Text, <<"aiv-part:[^\" ]+|name=\"Act\" value=\"[^ \"]+| disabled=\"\"">>, [global, {capture, first, binary}]) of {match, All} -> lists:append(All); nomatch -> [] end,
     {Parts, Acts} = lists:partition(fun(<<"aiv-part:", _/binary>>) -> true; (_) -> false end, Found),
     Shape = {walk_shape, Person, erlang:phash2({Name, lists:usort(Parts), Acts})},
     length(walk_list(Shape)) < ?TWICE_PAGES andalso put(Shape, [Page | walk_list(Shape)]);

@@ -12,6 +12,26 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - `aivk bundle` and `aivk deploy` print the first finding of each kind on the pages that they walk through and how many there are. Their report has all of them in `findings`, and `aivk bundle` has `--json` for it. Only `Y042` stops them: the service itself gives somebody a field that the contracts keep from them. An approval says how many findings there are and their codes, and never stops.
 
+- A page can say what a design shows without words. The new [guide](docs/guide/pages/icons-and-states.md) has an example of each, `examples/pages` uses them, and `aivk teach --design` says how to write them.
+
+  - `html.svg(16, 16, Alt("Search"), [...])` draws an icon in the page itself, from `html.shape` with the path of a drawing tool, `html.circle`, `html.rect` and `html.g`. It holds no text, no address and no script, and takes its colors and lines from the stylesheet.
+
+  - `html.label("Rename Boat")` gives a link or a button other words for a person who hears the page. `html.current(on)` marks the chosen link of several, and `html.pressed(on)` and `html.disabled(full)` say the state of a button. The page has nothing of the act of a button that is out of use.
+
+  - `html.group("Days", [...])` names parts that belong together. `html.output` is a text that a screen reader says when it changes. `html.progress("Berths taken", 62, 100)` is an amount. `html.placeholder` is an example in an empty field.
+
+  - `html.data("part", taken)` gives a stylesheet a value, which a rule reads with `attr(data-part type(<number>), 0)` or finds with `[data-part]`. The name stands in the source, and names that begin with `aiv` belong to the Kit.
+
+  - `aivk check` refuses a path of `html.shape` with a character that no path has, and points at it. A browser would leave out the rest of the drawing without a word. A path from data with such a character draws nothing.
+
+  - `aivk judge` and `aivk walk` read all of these as Chromium does. They refuse an icon alone without words, and a label that leaves out a word that shows.
+
+- A button opens the menu or the dialog of its own row, also if two rows do the same and say something different. In 0.3.0-dev.45 the second button opened the first one then, and showed its text. The same happened to a record whose name is that of another one with the name of an act behind it, such as `Boat-change` beside `Boat`: its button opened nothing.
+
+- `H009` refuses a class whose stylesheet no page loads. Until now the rule could stand in any stylesheet of `static/`. A program that names no stylesheet in `head` is refused if it has a class. `aivk judge` and `aivk walk` ask the same for each page, so they find a class of one design on a page of another. A stylesheet counts with those that it imports.
+
+- Where `aivk walk` compares who learns a field, it looks into the button of an act too. It reports a picture or an icon of another site there, which 0.3.0-dev.47 passed over. A button that is out of use counts as none, each `html.choose` is a button with one value, and the walk names a button by its `html.label`.
+
 ## 0.3.0-dev.49
 
 - **A namespace that an earlier version deployed does not open any more, and no command brings its records over.** The notes say how to begin again.

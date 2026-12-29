@@ -2,8 +2,8 @@
 //! certain from the page alone and names its repair in the words of aiv/html. What a style
 //! can change, such as contrast or whether a part shows, is not here.
 use super::tree::{DEPTH, Node, Page, collapsed, quoted};
-use crate::pages::Site;
-use std::collections::{HashMap, HashSet, hash_map::Entry};
+use crate::pages::{Looks, Site, Word};
+use std::collections::{BTreeSet, HashMap, HashSet, hash_map::Entry};
 
 pub(crate) struct Finding<'a> {
     pub code: &'static str,
@@ -73,8 +73,13 @@ pub(crate) fn decoded(text: &str) -> String {
     String::from_utf8(out).unwrap_or_else(|_| text.to_owned())
 }
 
-/// `site` is the one of the page, whose contract lists the other sites with images for it.
-pub(crate) fn judge<'a>(page: &Page<'a>, site: Option<&Site>) -> Vec<Finding<'a>> {
+/// `site` is the one of the page, whose contract lists the other sites with images for it, and
+/// `looks` says what each stylesheet of the project has a rule for.
+pub(crate) fn judge<'a>(
+    page: &Page<'a>,
+    site: Option<&Site>,
+    looks: Option<&Looks>,
+) -> Vec<Finding<'a>> {
     let mut judge = Judge {
         page,
         found: Vec::new(),
@@ -89,6 +94,8 @@ pub(crate) fn judge<'a>(page: &Page<'a>, site: Option<&Site>) -> Vec<Finding<'a>
         judge.landmarks();
         judge.kept(STATE);
         judge.images(site);
+        judge.labels();
+        looks.into_iter().for_each(|looks| judge.looks(looks));
     }
     judge.found
 }
@@ -549,6 +556,12 @@ impl<'a> Judge<'_, 'a> {
                 {
                     self.say("Y004", "blank-alt", at, format!("The Alt of the image {} is blank. Say what the image shows, or write Decoration if it adds nothing.", named(node.get("src").unwrap_or_default())));
                 }
+                "svg" if node.role == "image" && blank(&page.name(at)) => {
+                    self.say("Y004", "blank-alt", at, "The Alt of this html.svg is blank. Say what the drawing shows, or write Decoration if it adds nothing.".into());
+                }
+                "progress" if blank(&page.name(at)) => {
+                    self.say("Y011", "empty-label", at, "This html.progress has no words, so nobody knows what it is so much of. Give it a name, as in html.progress(\"Berths taken\", 62, 100).".into());
+                }
                 "ul" | "ol" | "dl" if page.children(at).next().is_none() => {
                     self.say("Y008", "empty-list", at, format!("html.{} is empty, so nobody can tell whether there is nothing or something is missing. When the list has no items, write a sentence in its place, as html.p(\"No results\").", node.tag));
                 }
@@ -562,7 +575,7 @@ impl<'a> Judge<'_, 'a> {
                     }
                 }
                 "table" => self.table(at),
-                "summary" if blank(&page.words(at)) => {
+                "summary" if blank(&page.name(at)) => {
                     self.say("Y011", "empty-summary", at, EMPTY_SUMMARY.into());
                 }
                 _ => {}
@@ -583,6 +596,51 @@ impl<'a> Judge<'_, 'a> {
             };
             if let Some(why) = site.zip(address).and_then(|(site, to)| site.unlisted(to)) {
                 self.say("H008", "other-site", at, why);
+            }
+        }
+    }
+
+    /// Whoever hears a button or a link gets at least the words that it shows.
+    fn labels(&mut self) {
+        for at in self.each("a button summary") {
+            let (page, node) = (self.page, &self.page.nodes[at]);
+            let Some(label) = node.get("aria-label") else {
+                continue;
+            };
+            let shown = page.words(at);
+            let (heard, seen) = (label.to_lowercase(), shown.to_lowercase());
+            let mut words = seen
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|word| !word.is_empty());
+            if words.all(|word| heard.contains(word)) {
+                continue;
+            }
+            let what = if node.tag == "a" { "link" } else { "button" };
+            self.say("Y011", "other-words", at, format!("This {what} shows {} and a person who hears it gets {}. Put every word that it shows into html.label, and add what is missing, as in html.label(\"Rename Boat\") for \"Rename\".", named(&shown), named(label)));
+        }
+    }
+
+    /// A class or a value that no stylesheet of this page knows, once for each.
+    fn looks(&mut self, looks: &Looks) {
+        let page = self.page;
+        let sheet = |node: &&Node| node.get("rel") == Some("stylesheet");
+        let sheets = page.nodes.iter().filter(sheet);
+        let loaded: BTreeSet<_> = sheets
+            .filter_map(|node| looks.named(node.get("href")?))
+            .collect();
+        let mut seen = HashSet::new();
+        for (at, node) in page.nodes.iter().enumerate() {
+            for name in node.classes().filter(|name| seen.insert(*name)) {
+                if let Some(why) = looks.missing(&Word::Class(name), &loaded, true) {
+                    self.say("H009", "no-rule", at, why);
+                }
+            }
+            for name in node.values() {
+                if let Some(why) = looks.missing(&Word::Data(name), &loaded, true)
+                    && seen.insert(name)
+                {
+                    self.say("H009", "no-rule", at, why);
+                }
             }
         }
     }
@@ -689,8 +747,11 @@ impl<'a> Judge<'_, 'a> {
     fn landmarks(&mut self) {
         let page = self.page;
         let mut seen: HashMap<(&str, String), usize> = HashMap::new();
-        for at in self.each("header footer nav aside") {
+        for at in self.each("header footer nav aside section") {
             let node = &page.nodes[at];
+            if node.role == "group" && blank(&page.name(at)) {
+                self.say("Y007", "blank-name", at, "The name of this html.group is blank, so nobody hears what belongs together. Give it a name, as in html.group(\"Days\", [...]).".into());
+            }
             if matches!(node.tag, "nav" | "aside") && blank(&page.name(at)) {
                 self.say("Y007", "blank-name", at, format!("The name of this html.{} is blank, so a person who jumps to it does not hear what it is. Give it a name, as in html.{}(\"Contents\", [...]).", node.tag, node.tag));
                 continue;

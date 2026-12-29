@@ -77,7 +77,8 @@ impl Desk {
     fn sign(&self, name: &str) -> String {
         let key = self.key(name);
         let review = self.good(&["contract", "seal", "--key", &key]);
-        let expect = review.trim_end().rsplit(' ').next().unwrap();
+        let (_, expect) = review.rsplit_once("--expect ").unwrap();
+        let expect = expect.split_whitespace().next().unwrap();
         let said = self.good(&["contract", "seal", "--key", &key, "--expect", expect]);
         assert!(said.starts_with(&format!("Signed {SEAL} · {name} ")), "{said}");
         review
@@ -177,6 +178,9 @@ fn the_review_says_what_an_erasure_leaves() {
     ] {
         assert!(review.contains(&format!("\n  + {line}\n")), "{line}\n{review}");
     }
+    // Its pages have findings. The codes stand there and nothing that an author has written.
+    let line = review.lines().find(|line| line.contains(" on the pages of this program · ")).unwrap_or_else(|| panic!("{review}"));
+    assert!(line.contains("Y008 1") && line.ends_with(" · aivk walk shows all of them.") && !review.contains("html.ul"), "{review}");
     desk.good(&["build"]);
     // No form changes. The email stays with every bill, and nobody has agreed to that.
     projects::edit(desk.root(), "src/domain.aivl", "total Int, ", "total Int, email String, ");
