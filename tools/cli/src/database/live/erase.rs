@@ -239,6 +239,19 @@ fn told(app: &Checked, whom: &str, all: &Value) -> (Vec<String>, String) {
     }
     lines.push("No erasure reaches:".into());
     lines.push(format!("  what others wrote about {whom} in a field that is about nobody or about somebody else"));
+    // What the walk has seen an act copy into a field that is not about the same person (contracts/learns/).
+    for row in all["kinds"].as_array().into_iter().flatten() {
+        let Some(own) = kind(row["kind"].as_str().unwrap_or_default()).filter(|_| row["known"] == true) else { continue };
+        for (way, who) in &own.learns {
+            let (field, by) = way.split_once('.').unwrap_or((way, ""));
+            let into: Vec<_> = who.split(", ").filter_map(|who| who.strip_suffix(LEFT)).collect();
+            let goes = number(&row["whole"][0]) > 0 && own.goes(&[field]) || row["fields"][0].as_array().is_some_and(|all| all.iter().any(|one| one == field));
+            if !into.is_empty() && goes {
+                lines.push(format!("  the copy of {field} of a {} in {}, which {by} writes", own.name, into.join(" and ")));
+                stands.push(lines[lines.len() - 1].clone());
+            }
+        }
+    }
     lines.push(format!("  what somebody typed about {whom} into a request that did not store it, if the record is not about {whom}"));
     if person {
         lines.push(format!("  what was about {whom} in a record that has another owner by now, because it is about that one since then"));

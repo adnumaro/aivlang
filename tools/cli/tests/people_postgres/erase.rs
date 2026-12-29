@@ -165,6 +165,8 @@ fn whoever_is_closed_is_nobody_until_somebody_takes_them_back() {
         "  opinion · 1 whole record, in 1 version\n",
         "  their name, 1 token and 1 role on records of others\n",
         "  bill · 2 records. Nobody can change them any more, because only their owner does, and no command gives them another one\n",
+        "No erasure reaches:\n",
+        "  the copy of phone of a bill in diary.text, which diary.copy writes\n",
         "Nobody has said how long the backups live: write backup_days under [postgres] in aiv.toml",
         "Nothing has changed yet. To begin: aivk people erase editor PROJECT --postgres ",
     ] {

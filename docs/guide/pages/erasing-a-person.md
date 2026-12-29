@@ -89,7 +89,7 @@ A version that does not open for anybody is named and stops nothing.
 What is about nobody, or about somebody else, stays as it was. So do these:
 
 - what others wrote about the person in a field that is about nobody or about somebody else. The forms name fields, and nobody reads what stands in them
-- what an act of the program has copied into such a field. [`aivk walk`](walking-through-a-site.md#what-an-erasure-leaves) names the copies that it finds, and `contracts/learns/` has a line for each
+- what an act of the program has copied into such a field. [`aivk walk`](walking-through-a-site.md#what-an-erasure-leaves) names the copies that it finds, `contracts/learns/` has a line for each, and `aivk people erase` says them again before it begins
 - what somebody typed about the person into a request, if the program did not store it and the record is not about them. A version has [a digest of that request](storage-keys-and-audit.md#the-key), with which somebody with all its keys can test a guess
 - what was about them in a record that has got another owner. `aivk people own` hands it over, and it is about the new owner from then on
 - that their records were there: the kind, the key, how many versions there are, about how large each one is and when it was written. If an operator has chosen a key such as `client=ana`, the name stays in it
