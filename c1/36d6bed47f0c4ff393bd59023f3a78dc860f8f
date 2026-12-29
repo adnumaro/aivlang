@@ -1,0 +1,25 @@
+README.md
+  s_4ac54d2fd87c27::t_87517470382ec7 9,12-13,16-18
+pages/build.mjs
+  s_4ac54d2fd87c27::t_36759a5f0005bf 97-103
+pages/render.mjs
+  s_4ac54d2fd87c27::t_ce8d50da02f273 112-113
+pages/site.css
+  s_4ac54d2fd87c27::t_0f1188849d14dc 198
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c136d6bed47f0c4ff393bd59023f3a78dc860f8f",
+  "prompts": {},
+  "sessions": {
+    "s_4ac54d2fd87c27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f268a98-4ec6-4c81-a5bf-4f3b0388b9a8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
