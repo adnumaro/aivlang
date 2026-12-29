@@ -1,0 +1,161 @@
+docs/guide/pages/forms-and-acts.md
+  s_1f216073481f8a::t_9286700a6d0c7e 46-47,64,73,313-318,320,329,334-337,389-402,404-449,452-454,462,464,476,567
+  s_1f216073481f8a::t_23f89e2f581a93 403
+examples/blog/src/site.aivl
+  s_1f216073481f8a::t_9286700a6d0c7e 54-57,80
+tools/cli/src/base.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 1-115
+tools/cli/tests/judge.rs
+  s_1f216073481f8a::t_d408fe4f8a2852 555-593
+tools/cli/tests/refusals.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 317
+tools/cli/src/equations/html/refused.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 203-207,227-229,720-742,941,983-985
+tools/cli/tests/people_postgres/kinds.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 1062
+tools/cli/tests/lessons.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 135-143
+docs/guide/menu.json
+  s_1f216073481f8a::t_9286700a6d0c7e 80
+tools/cli/src/equations/names.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 229-233,296
+docs/guide/modules/aiv-day.md
+  s_1f216073481f8a::t_9286700a6d0c7e 5
+docs/guide/run.mjs
+  s_1f216073481f8a::t_9286700a6d0c7e 264
+tools/cli/tests/pages.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 444-448
+docs/guide/modules/aiv-ui.md
+  s_1f216073481f8a::t_9286700a6d0c7e 1-135
+docs/guide/pages/judging-a-page.md
+  s_1f216073481f8a::t_9286700a6d0c7e 225-226
+examples/pages/src/search.aivl
+  s_1f216073481f8a::t_9286700a6d0c7e 11
+tools/cli/src/equations/forms.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 11,19-20,23-28,143,152-155,169-170,437-457,464-493,588,659,672-689,755-760,767,773,778,785-789,796-797,803,831,835-836,838
+  s_1f216073481f8a::t_a357fb87a55aa4 458-463
+tools/cli/src/acts.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 1199
+tools/cli/tests/leaks/mod.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 109,115
+tools/cli/tests/access_postgres/records.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 74
+examples/desk/src/site.aivl
+  s_1f216073481f8a::t_9286700a6d0c7e 52,54,77
+tools/cli/tests/page_cases.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 569
+docs/guide/pages/walking-through-a-site.md
+  s_1f216073481f8a::t_ffcc33ca5b4f95 179
+  s_1f216073481f8a::t_0da3f66153fb7b 177-178
+  s_1f216073481f8a::t_9286700a6d0c7e 54,175,350
+  s_1f216073481f8a::t_01faf906c0150c 176
+docs/guide/live.json
+  s_1f216073481f8a::t_073670c138f224 7
+examples/shop/src/site.aivl
+  s_1f216073481f8a::t_9286700a6d0c7e 48,50-51,88-89,115
+tools/cli/src/teach.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 457-460,466-468,482,1301,1304
+tools/cli/src/equations/explain.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 465-469
+tools/cli/src/pages/tests.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 95
+packages/core/src/lib.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 6-7
+examples/wiki/src/site.aivl
+  s_1f216073481f8a::t_9286700a6d0c7e 25-27,45
+packages/core/ui.aivl
+  s_1f216073481f8a::t_9286700a6d0c7e 1-25
+tools/cli/src/judge/walk.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 87
+docs/research/tour/evidence.json
+  s_1f216073481f8a::t_e7f89ee96540ba 3
+tools/cli/tests/serve_site.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 523
+tools/cli/tests/fixtures/practice/src/site.aivl
+  s_1f216073481f8a::t_9286700a6d0c7e 29
+tools/cli/src/judge/tests.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 299,301,338,365-368,388-389,522-524,528,540,542-543,571-572,575,577,755,775,931-941,949-954
+  s_1f216073481f8a::t_5fc10ddac65986 955
+tools/cli/tests/projects/mod.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 640-642,668,701
+packages/core/html.gleam
+  s_1f216073481f8a::t_9286700a6d0c7e 63-64,68-76,198-199,201-204,221-229,850,863-864,871-872,876-877,882,890,898,906,914,923,930,932-933,939,941-942,949,953-988,990-996,998-1001,1005,1265,1361,1366-1386,1389-1390,1397,1529,1531-1535,1538-1550,1698,1739,1753-1754,1756,1781,1842,1879,1890,1925,1940,1944,1948-1949,1951,1985,1999,2009,2040,2071-2072,2076,2078-2081,2088-2165,2414-2498,2502,2505-2506,2509-2512,2514-2515,2517,2523-2527,2533-2536,2540-2545,2547-2550,2555,2558-2560,2562-2565,2568,2570,2573-2574,2577,2583,2586-2602,2604-2606,2608-2621,2623-2626,2628,2632-2637,3184,3297,3349,3354,3616-3617
+  s_1f216073481f8a::t_65299032298d07 989,997,1798-1799,1803,1809-1810,1816-1819,1822,1825,1827-1829,1831-1832,1837-1841
+tools/cli/src/main.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 9
+CHANGELOG.md
+  s_1f216073481f8a::t_285ccd86e83124 10
+  s_1f216073481f8a::t_3551924b815bdc 5-9,11
+tools/cli/tests/html.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 137
+docs/guide/pages/a-site.md
+  s_1f216073481f8a::t_9286700a6d0c7e 205
+tools/cli/tests/twice.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 70,311-339,393-413,437-487,629,636
+  s_1f216073481f8a::t_417d9d58a47a34 378-379,384,387,389,391-392
+  s_1f216073481f8a::t_86512b22066490 381-383,385,390
+  s_1f216073481f8a::t_e8fe71ab70b5c8 355-357,359-363,367-376
+  s_1f216073481f8a::t_951a0f3ce44693 340-354,364-365,377,380,386,388
+  s_1f216073481f8a::t_0da3f66153fb7b 358,366
+tools/cli/tests/walk.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 118,156-166,207,309,328,547,648,656
+tools/round-check.sh
+  s_1f216073481f8a::t_0da3f66153fb7b 35
+  s_1f216073481f8a::t_ffcc33ca5b4f95 36
+bench/pages/host.mjs
+  s_1f216073481f8a::t_9286700a6d0c7e 53-54
+tools/cli/tests/page_script/other_site.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 22
+docs/guide/modules/aiv-html.md
+  s_1f216073481f8a::t_9286700a6d0c7e 226,228,232-240,262,310-312,384-389,500-506,541,543,557-562,615,623-629,645,659,737-739,755-758,773,775,891,961,964,966,970,976,978-984,988,992
+tools/cli/src/effects.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 38
+tools/cli/src/equations/html.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 26,376-388,427-432,562,602-608,627-629,714-723,734,793-798,830-837,839-846,876-880,987-992,1033-1040,1065-1070,1080,1086,1206-1216,1297-1298
+tools/cli/src/judge/rules.rs
+  s_1f216073481f8a::t_9057c3aba96b47 110-133,449,457-459,461-469,524-525,530
+  s_1f216073481f8a::t_9286700a6d0c7e 433-434,437-447,480-495
+tools/cli/src/library.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 31,39-40,84,86-89,96,144
+  s_1f216073481f8a::t_e2111e914b2af9 145-148,160-167
+tools/cli/src/backend.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 213-214
+tools/cli/src/judge/twice.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 69
+tools/cli/src/pages/texts.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 739-742,745
+tools/cli/tests/acts.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 22,144,146,170,179,190,198,261,263,266-270,277,307,309,317-318,338,437-438,459,468,498,621,648-649,706,723-724,746-748,750,761-932
+tools/cli/src/project.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 7-8,195,276-278,1887-1889,1894,1964-1968,2012,2014,2248,2270-2271
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_4754ec54c88061 1
+runtime/beam/twice.hrl
+  s_1f216073481f8a::t_9286700a6d0c7e 110,157,159-160,162,168-184,204,213-214,216-219,230-233,235,244,568,576,677-679,998
+  s_1f216073481f8a::t_169c32d2eb48ca 234,236-243
+docs/research/current.md
+  s_1f216073481f8a::t_a4bdb4af97de31 5
+  s_1f216073481f8a::t_444dd93a4272de 6
+compiler/core/src/erlang.rs
+  s_1f216073481f8a::t_9286700a6d0c7e 150-152,2355-2356,2362,2365
+docs/research/tour/adapter-evidence.json
+  s_1f216073481f8a::t_b883925a51dc3c 3
+tools/cli/tests/kit_sources.rs
+  s_1f216073481f8a::t_a8ee327e90c7a8 36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f4d906a15917a50a53cbd06b967df1a9c09e03ea",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
