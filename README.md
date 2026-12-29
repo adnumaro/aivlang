@@ -135,6 +135,7 @@ Anyone can [open an issue](https://github.com/adnumaro/aivlang/issues) or propos
 - `just acceptance` runs focused checks with local OTP and cached crates.
 - `just offline` uses cached crates and local OTP. The delivery tests need a loopback socket.
 - `just test` checks the book and runs the workspace tests. Set `AIV_TEST_DATABASE_URL` to a disposable database, or let Docker start a temporary PostgreSQL 19. The tests with two databases come last, and they always need Docker.
+- Before each release, `just release-check` checks the book, compares OTP with Linux ARM64, runs the page tests in Chromium and runs `just test`. It also needs `jq`, cached crates, loopback sockets and an ARM64 runtime. Outside Linux ARM64, cache the [pinned image](bench/arm64/check.sh) in Docker with Linux ARM64 support. Leave `AIVK` unset to use the Kit built from the candidate. A fork needs only `just round-check` for the PR checks.
 - `just guide` runs the new or changed examples of the documentation and writes its pages. `just guide-check` runs all that need no service, and `just guide-live` runs the ones that need Docker or another Kit.
 - `just guard-check` tests how Aiv compiles [decisions about strings](docs/research/evidence.md#literal-emission-and-string-guards). It adds an error to six programs and passes only if it notices all six.
 - `just postgres-restore` rehearses a recovery from an encrypted backup in a temporary cluster.

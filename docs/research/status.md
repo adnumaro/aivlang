@@ -68,7 +68,13 @@ A page has [icons, states and values](../guide/pages/icons-and-states.md): `html
 
 The number of a version [counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version), in JSON, in lists, on pages, in forms and in receipts. A change of something hidden moves nobody else's number and is no reason to refuse another change. Where a form asks for approvals, editors have the number of the owner. Somebody whose token was removed, and whose browser still has the cookie, gets the pages of a visitor and 401 for every form. `just two-check` runs two services whose databases differ in one hidden datum and compares every answer.
 
-## New in 0.3.0
+## New in 0.3.1-dev.1
+
+Division and remainder [evaluate the left operand first](../guide/pages/operators.md), even when the divisor is zero. An overflow in a guard rules out that row. The Kit keeps the original list recursion when a rewrite would change which calls run or which values they read.
+
+An owner and an editor can see different version numbers for the same record. After upgrading, reopen forms that carry a version and read the record again before editing. If a submission loses its confirmation, the browser keeps the original form and warns the person. The queue checks for withdrawal before sending and reads pending work in batches. After a failed reload, `aivk dev` verifies the previous policy and address before reporting a recovery.
+
+## Stable release 0.3.0
 
 An operator can [erase a person](../guide/pages/erasing-a-person.md), or a record that stands for one. `aivk people erase` says who it is, what goes, what stays and which copies no erasure reaches, and with `--expect` it begins: whoever is being erased is closed for the days of `erase_days`, 7 without one, and `--undo` takes them back. `--due` destroys the key of everybody whose days are over and writes a line into a list, which lies outside the database. After a restore `--from` says who of the list is there again, and `aivk audit --erased` compares the list with the tables. `aivk walk` names with `Y043` an act that copies a field about somebody into one that an erasure leaves. A namespace with its people in the database that an earlier version deployed does not open any more, and no command brings its records over. One with its people in a file goes on.
 

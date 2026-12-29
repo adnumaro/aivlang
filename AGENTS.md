@@ -28,6 +28,8 @@ Run `just aiv-check` for the language, `just offline` for cached local checks an
 
 ## Official publication checks
 
-Run `just docs`, `just docs-check`, `just guide-check`, `just guide-live` and `just test` before publishing. The generator of the book is `docs/research/portal/pack.mjs`, and the one of the documentation is `docs/guide/build.mjs`. Track the digest and source files. Attach the self-contained HTML and its checksum to the corresponding GitHub preview.
+Before every development or stable release, run `just guide-live`, `just guide-check` and `just docs`. Then run `just release-check` without the operator's list or an `AIVK` override. It runs `just docs-check`, `just targets-check` (OTP and Linux ARM64), `just page-check` (Chromium) and `just test` (workspace and PostgreSQL) in sequence. A failed or missing check blocks publication. Record the results, skipped cases and limits in the PR before integration.
+
+The generator of the book is `docs/research/portal/pack.mjs`, and the one of the documentation is `docs/guide/build.mjs`. Track the digest and source files. Attach the self-contained HTML and its checksum to the corresponding GitHub preview.
 
 Publish only with the operator's list of [private terms](docs/research/terms.md). `just docs` and `node pages/build.mjs`, which builds the site with the documentation, need `just build` and `AIV_PRIVATE_TERMS`. On P429 stop and ask the lead. Never set the variable yourself. On P428 remove the text. Never edit the list, and never publish the text by another way. Run `just push-check UPSTREAM` before a push, and never push with `--no-verify`. Write the text of a release or a pull request to a file and search it with `bin/aivk check-private -- FILE` before you send it. The list finds only names that somebody listed. So also read the source inventory for private data before publishing.

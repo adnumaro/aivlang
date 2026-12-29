@@ -1,6 +1,15 @@
 #!/bin/sh
 # Exercise the release boundary without a remote, a token or a real release.
 set -eu
+# Check the release dependencies on every PR, even on runners without Docker or Chromium.
+for recipe in targets-check page-check test; do
+    awk -v recipe="$recipe" '
+        $1 == "release-check:" {
+            for (i = 2; i <= NF && $i !~ /^#/; i++) if ($i == recipe) found = 1
+        }
+        END { exit !found }
+    ' justfile || { echo "release-check must depend on $recipe" >&2; exit 1; }
+done
 script="$PWD/tools/rounds.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -19,7 +28,7 @@ expect() {
     result=$(sh "$script" HEAD)
     printf '%s\n' "$result" | grep -F "· $1/4" >/dev/null || { echo "$result" >&2; exit 1; }
     if [ "$1" -ge 4 ]; then
-        printf '%s\n' "$result" | grep -F 'Development release due.' >/dev/null
+        printf '%s\n' "$result" | grep -F 'Development release due. Run just release-check' >/dev/null
     else
         printf '%s\n' "$result" | grep -F "$((4 - $1)) more merged PR" >/dev/null
     fi

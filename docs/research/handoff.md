@@ -25,7 +25,7 @@ For foreign calls, use `aivk teach --beam` and inspect the [release policy](exte
 ```sh
 just brief
 just chapters
-just chapter changelog 0.3.0
+just chapter changelog 0.3.1-dev.1
 just chapter roadmap 0.2
 just chapter language
 ```
@@ -60,7 +60,7 @@ For service manifest changes, use `aiv_transition::manifest`. It normalizes the 
 | HTTP applications | [Service](web.md), [compiler](../../tools/cli/src/web.rs), [transport](../../packages/http/web.hrl) | `just tasks-check` and the live [query tests](../../tools/cli/tests/access_postgres/query.rs) |
 | Data or delivery | [PostgreSQL](../../tools/cli/src/database.rs), [catalog](../../packages/postgres/src/policy/catalog.rs), [worker](../../packages/server/dispatch_pool.hrl) | `just test` with disposable PostgreSQL, then targeted recovery trials |
 | Product intent | [Example requirement](../../examples/review/product.toml), [advisor](../../tools/cli/src/advice.rs), [generator](../../tools/cli/src/derive.rs) | Run `just acceptance` for public controls. Verify the approved revision separately and run independent behavior cases |
-| Release | [Changelog](../../CHANGELOG.md), [sources](changelog.md), [generator](portal/pack.mjs) | `just docs` and `just docs-check` from a clean checkout |
+| Release | [Changelog](../../CHANGELOG.md), [sources](changelog.md), [generator](portal/pack.mjs) | Follow the [publication checks](../../AGENTS.md#official-publication-checks), including `just release-check` |
 
 ## Next assignment
 

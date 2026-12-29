@@ -28,16 +28,19 @@ Before the repository layout changed, `b4d4294` passed 4,419 tests with 38 ignor
 just build console-kit native-kit javascript-kit
 just workspace-check console-test
 just aiv-check acceptance offline
-just targets-check javascript-check
+just javascript-check
 just cold-check escapes
-just guide-check guide-live
-just docs docs-check test
+just guide-live guide-check
+just docs
+just release-check
 just delivery-check publication-check external-check
 just observe
 just push-check UPSTREAM
 ```
 
-`targets-check` runs the tests of the native Kit and compares both targets, and `javascript-check` selects a browser client. `offline` compiles neither the native Kit nor its tests. `escapes` prints one line for each Kit, as `133 closed, 4 open, 1 groups skipped`, and passes with open cases. Compare both lines with those of the version before: a release closes cases or adds new ones, and an old case that opens again stops it. `guide-live` is for a new version, and `push-check` for the push itself.
+`release-check` runs `docs-check`, `targets-check`, `page-check` and `test` in order. It stops at the first failure. The target comparison runs on OTP and Linux ARM64. The page tests need Chromium and loopback sockets. Run this check without the publication list and leave `AIVK` unset to use the candidate's native Kit.
+
+`javascript-check` selects a browser client. `offline` compiles neither the native Kit nor its tests. `escapes` prints one line for each Kit, as `133 closed, 4 open, 1 groups skipped`, and passes with open cases. Compare both lines with those of the version before: a release closes cases or adds new ones, and an old case that opens again stops it. `guide-live` is for a new version, and `push-check` for the push itself.
 
 `cold-check` compares two decisions with independent references. The old author trials [replay from their tag](../../bench/README.md#replay-an-old-trial). The [PostgreSQL runner](../../packages/postgres/test.sh) needs a disposable database for the workspace suite. The separate public calibration uses Docker. Follow the [observer protocol](../../bench/observer/README.md) to freeze the artifact before revealing independently held cases. Keep release authority separate from the author. Check the [book inventory](README.md) for private data and attach the generated HTML and matching checksum to the GitHub release.
 
