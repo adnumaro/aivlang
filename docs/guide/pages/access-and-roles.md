@@ -455,6 +455,8 @@ The first one encrypts these versions again for the people whom the forms name n
 
 A field whose answer is the same stays with the person whom it was about in each version. The others go to whoever has the new answer in that version, or else to whoever has it now. Somebody who sends again a request from before the change is refused, and nothing happens twice.
 
+That can be somebody who is [closed or erased](erasing-a-person.md). Then nobody would get these values any more, although they were never about that person. So the first command changes nothing and says how many values of which fields it would take. `aivk grants` says the same. If an operator can give the record another owner, the message has that command, and the values are about the new owner afterwards. If the values may go, run the command again with their number, as `--about --expect 3`.
+
 ### Who a person is
 
 Aiv does not check passwords, and it does not offer a page to sign up. Who a person is, and how they get their token, is up to you.

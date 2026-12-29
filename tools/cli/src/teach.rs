@@ -1445,7 +1445,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "The people of a service are in one place, the file of the operator or the database, and the forms say in which. Several kinds of record, owned, share.by, within.field, write.by and public.when need the database. See aivk teach --people."
         }
         "P460" => {
-            "Records are there already under another answer to whom they are about, and no key changes by itself. Look first whether you mean the new answer: aivk form access/KIND about.whom lists what each one takes. If you do, make a backup, run the command of the message, which closes the service, and then aivk grants. If not, give the former answer again. Never write nobody to get past this."
+            "Records are there already under another answer to whom they are about, and no key changes by itself. Look first whether you mean the new answer: aivk form access/KIND about.whom lists what each one takes. If you do, make a backup, run the command of the message, which closes the service, and then aivk grants. If not, give the former answer again. Never write nobody to get past this. If the message says that values would go, they are about nobody now and would be about somebody who is closed or erased. Name another owner where the message says how. Pass the number on with --expect only if the operator wants these values to go, because nothing brings them back."
         }
         "P461" => {
             "The person whom the whole record is about is closed or erased, and it goes with them. If they are erased, nothing is left to hand over: start another record with a key that nobody has used. If they are closed, take them back first, as the message says, or start another one."

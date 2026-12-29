@@ -617,7 +617,6 @@ pg_migrate(Ns, Operation) ->
         N = case Operation of
             {wrap, Former} -> pg_wrap(Conn, Ns, Schema, Former);
             {renew, Former} -> pg_count(Conn, Schema, pg_renew(Conn, Ns, Schema, Former));
-            answers -> people_answers(Conn, Ns, Schema);
             import -> pg_count(Conn, Schema, pg_import(Conn, Ns, Schema));
             _ when is_function(Operation) -> Operation(Conn, Ns, Schema)
         end,
@@ -800,17 +799,22 @@ pg_sized_cursor(Conn, Columns, Size, From, Params) ->
 %% `With` says for the rows of a batch what opens them, what seals them again, and what becomes of the
 %% texts of each.
 pg_convert(Conn, Schema, With) ->
-    Count = pg_convert(Conn, Schema, With, [], {none, 0, 0}),
-    pg_query(Conn, <<"CLOSE aiv_history">>, []),
-    pg_query(Conn, <<"CLOSE aiv_sizes">>, []),
+    {Count, ok} = pg_sized(Conn, fun(Rows, ok) -> pg_again(Conn, Schema, With(Rows), Rows) end, ok),
     Count.
 
-pg_convert(Conn, Schema, With, [], {_, _, Count} = State) ->
+%% Every row of the two cursors, in the same batches. The answer has how many there were.
+pg_sized(Conn, Visit, Acc) ->
+    Done = pg_sized(Conn, Visit, Acc, [], {none, 0, 0}),
+    pg_query(Conn, <<"CLOSE aiv_history">>, []),
+    pg_query(Conn, <<"CLOSE aiv_sizes">>, []),
+    Done.
+
+pg_sized(Conn, Visit, Acc, [], {_, _, Count} = State) ->
     case pg_forward(Conn, <<"aiv_sizes">>, ?AIV_CONVERT_ROWS) of
-        [] -> [] = pg_forward(Conn, <<"aiv_history">>, 1), Count;
-        Rows -> pg_convert(Conn, Schema, With, [Size || [Size] <- Rows], State)
+        [] -> [] = pg_forward(Conn, <<"aiv_history">>, 1), {Count, Acc};
+        Rows -> pg_sized(Conn, Visit, Acc, [Size || [Size] <- Rows], State)
     end;
-pg_convert(Conn, Schema, With, Sizes, State) ->
+pg_sized(Conn, Visit, Acc, Sizes, State) ->
     {Many, Rest} = pg_fitting(Sizes, 0, 0),
     Rows = pg_forward(Conn, <<"aiv_history">>, Many),
     Many = length(Rows),
@@ -818,8 +822,7 @@ pg_convert(Conn, Schema, With, Sizes, State) ->
         V = case Key of LastKey -> LastV + 1; _ -> 1 end,
         {Key, V, N + 1}
     end, State, Rows),
-    pg_again(Conn, Schema, With(Rows), Rows),
-    pg_convert(Conn, Schema, With, Rest, Next).
+    pg_sized(Conn, Visit, Visit(Rows, Acc), Rest, Next).
 
 %% Seal these versions again, and look at what PostgreSQL has stored.
 pg_again(Conn, Schema, {Old, New, Change}, Rows) ->

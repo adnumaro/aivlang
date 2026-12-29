@@ -710,6 +710,10 @@ enum Action {
         /// service is closed until aivk grants activates the forms.
         #[arg(long, conflicts_with_all = ["import_v1", "leaked"])]
         about: bool,
+        /// How many values may go with that, because they would be about somebody who is closed or
+        /// erased. The command says the number, and changes nothing without it.
+        #[arg(long, value_name = "VALUES", requires = "about")]
+        expect: Option<u32>,
         /// Import and retire the selected dev.12 plaintext ledger after stopping its processes.
         #[arg(long)]
         import_v1: bool,
@@ -1242,7 +1246,7 @@ fn execute(
             json,
         } => db.audit(&app, *deep, *active, *json, erased.as_deref())?,
         #[cfg(feature = "server")]
-        Migrate { db, about: true, .. } => db.answers(&app)?,
+        Migrate { db, about: true, expect, .. } => db.answers(&app, *expect)?,
         #[cfg(feature = "server")]
         Migrate { db, from, leaked, .. } => db.migrate(&app, from.as_deref(), *leaked)?,
         Discover {

@@ -41,12 +41,13 @@ seal_migrate(Name, Env, What) ->
         end
     end).
 
-%% Other answers about whom the records are.
-seal_answers(Name) ->
+%% Other answers about whom the records are. `Expect` is how many values may go with that, or nothing.
+seal_answers(Name, Expect) ->
     seal_admin(fun() ->
-        json:encode(try {Count, Epoch} = pg_migrate(pg_namespace(Name), answers), #{rows => Count, epoch => Epoch}
-                    catch throw:{aiv_unreadable, Rows} -> #{unreadable => lists:sublist(Rows, 100)};
-                          throw:{aiv_refused, Why} -> #{refused => Why} end)
+        seal_rows(fun() ->
+            Most = case Expect of [] -> none; _ -> list_to_integer(Expect) end,
+            pg_migrate(pg_namespace(Name), fun(Conn, Ns, Schema) -> people_answers(Conn, Ns, Schema, Most) end)
+        end)
     end).
 
 seal_import(Name) ->
@@ -59,6 +60,7 @@ seal_import(Name) ->
 seal_rows(Fun) ->
     json:encode(try Fun()
                 catch throw:{aiv_unreadable, Rows} -> #{unreadable => lists:sublist(Rows, 100)};
+                      throw:{aiv_refused, {Why, More}} -> #{refused => Why, more => More};
                       throw:{aiv_refused, Why} -> #{refused => Why} end).
 
 seal_admin(Fun) ->

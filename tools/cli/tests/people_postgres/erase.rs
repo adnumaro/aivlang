@@ -563,9 +563,55 @@ fn a_record_that_went_with_somebody_stays_away() {
     }
 }
 
+/// Whose the addresses are is another question by now, and the answer is somebody who is closed or erased. Nobody
+/// has read in a review that these values go, and one was written after that. So nothing changes before the operator
+/// has read how many go. With another owner, or if the one who is closed is back, all of them stay.
+#[test]
+fn no_value_goes_with_another_answer_without_a_word() {
+    for closed in [true, false] {
+        let mut all = practice_with(&["bob"], |root| projects::fill(root, "access/bill", &["address.about=nobody"]));
+        if closed {
+            all.site.close("owner");
+        } else {
+            // The end of this erasure has not run, so the part of the owner is still in each version.
+            all.site.opened(&["erase", "owner"]);
+        }
+        assert_eq!(all.put("editor", "after", |value| value["address"] = json!("Elsewhere 1")).0, 200);
+        projects::fill(all.site.app.project(), "access/bill", &["address.about=above"]);
+        let frames = "SELECT string_agg(md5(frame), '' ORDER BY request_id) FROM $S.ledger";
+        let was: String = all.site.app.space.one(frames);
+        let gone = "3 values would be about somebody who is closed or erased, and nobody would get them any more: address of bill in 2 records, in 3 versions.";
+        let about = |all: &Practice, more: &[&str]| all.site.app.told(all.site.app.kit("migrate").arg("--about").args(more), None);
+        let grants = all.site.app.told(&mut all.site.app.kit("grants"), None).2;
+        assert!(grants.starts_with("P460 · Nothing was activated.") && grants.contains(&format!("--about. With that {gone}")), "{grants}");
+        for more in [&[][..], &["--expect", "2"], &["--expect", "4"]] {
+            let (ok, _, err) = about(&all, more);
+            assert!(!ok && err.starts_with(&format!("P460 · Nothing was changed. {gone}")) && err.contains(" --about --expect 3."), "{err}");
+            // The versions say who owned the practice then. Only where that one is erased another owner takes their place.
+            assert_eq!(err.contains("aivk people own NAME practice=main PROJECT"), !closed, "{err}");
+        }
+        assert_eq!(all.site.app.space.one::<String>(frames), was);
+        assert_eq!(all.seen("bills").unwrap()["address"], "Elsewhere 1", "the service goes on");
+        let whose = if closed {
+            all.site.undo("owner", &[]).unwrap();
+            "owner"
+        } else {
+            all.site.app.ok(&mut all.site.app.command(&["people", "own", "bob", "practice=main"]), None);
+            "bob"
+        };
+        let (ok, out, err) = about(&all, &[]);
+        assert!(ok && out.contains("\"emptied\":0"), "{out} {err}");
+        all.site.app.activate(2);
+        all.site.host = all.site.app.serve();
+        assert_eq!(all.seen("bills").unwrap()["address"], "Elsewhere 1");
+        assert!(all.parts(&all.bill).iter().chain(&all.parts(&all.other)).all(|part| part.contains(&format!("{whose}=address"))), "{:?}", all.parts(&all.bill));
+    }
+}
+
 /// The remarks were about nobody, and from now on they are about the owner of the practice. That one is erased, and
-/// so is their row in `grants`. That is no damage: the remark goes, as if it had been about them before. A row
-/// that somebody has only taken out still stops the command, because then nobody knows whose the remark is.
+/// so is their row in `grants`. That is no damage: the remark goes, as if it had been about them before, once the
+/// operator has said that it may. A row that somebody has only taken out still stops the command, because then
+/// nobody knows whose the remark is.
 #[test]
 fn other_answers_meet_an_owner_who_is_erased() {
     let mut all = practice_with(&["bob"], |root| projects::fill(root, "access/bill", &["remark.about=nobody"]));
@@ -576,15 +622,17 @@ fn other_answers_meet_an_owner_who_is_erased() {
     let bill = format!("/bills/{}", all.site.done("bob", "POST", "/bills", json!({"id":"c","value":bill})));
     all.site.gone("owner");
     projects::fill(all.site.app.project(), "access/bill", &["remark.about=above"]);
-    let about = |all: &Practice| all.site.app.told(all.site.app.kit("migrate").arg("--about"), None);
+    let about = |all: &Practice, more: &[&str]| all.site.app.told(all.site.app.kit("migrate").arg("--about").args(more), None);
     let second = "FROM $S.grants WHERE role = 3 AND parent = ''";
     assert_eq!(all.site.app.space.one::<i64>(&format!("SELECT count(*) {second}")), 1, "the one of the erased owner went");
     all.run(&format!("CREATE TABLE $S_kept AS SELECT * {second}; DELETE {second}"));
-    let (ok, _, err) = about(&all);
+    let (ok, _, err) = about(&all, &[]);
     assert!(!ok && err.starts_with("P405 · Nothing was changed.") && err.matches("AND role=3").count() == 1, "{err}");
     all.run("INSERT INTO $S.grants SELECT * FROM $S_kept; DROP TABLE $S_kept");
-    let (ok, _, err) = about(&all);
-    assert!(ok, "{err}");
+    let (ok, _, err) = about(&all, &[]);
+    assert!(!ok && err.contains("remark of bill in 2 records, in 2 versions.") && err.contains("aivk people own NAME practice=main PROJECT"), "{err}");
+    let (ok, out, err) = about(&all, &["--expect", "2"]);
+    assert!(ok && out.contains("\"emptied\":2"), "{out} {err}");
     all.site.app.activate(2);
     all.site.host = all.site.app.serve();
     assert_eq!(all.seen("bills").unwrap()["remark"], GONE);

@@ -382,9 +382,10 @@ fn unhex(text: &str) -> Option<Vec<u8>> {
 fn left_kinds(app: &Checked, program: &Path, plan: &Plan<'_>, leave: &[String]) -> Result<Vec<i64>> {
     let bytes = host(app, program, contract(app)?.0, &["--people-kinds", plan.namespace])?;
     let bad = || Diagnostic::project("P404", "The kinds of record of this namespace do not open. Check the key and the deployment login.");
-    let all: Vec<Value> = serde_json::from_slice(&bytes).map_err(|_| bad())?;
+    let told: Value = serde_json::from_slice(&bytes).map_err(|_| bad())?;
+    let all = told["kinds"].as_array().ok_or_else(bad)?;
     let mut left = Vec::new();
-    for own in &all {
+    for own in all {
         let (Some(kind), Some(name), Some(records)) =
             (own["kind"].as_i64(), own["name"].as_str(), own["records"].as_i64())
         else {
@@ -404,8 +405,9 @@ fn left_kinds(app: &Checked, program: &Path, plan: &Plan<'_>, leave: &[String]) 
             let others: Vec<_> = others.collect();
             // Also without a version. Somebody could store the first one before the activation.
             if let (Some(versions), false) = (own["versions"].as_i64(), others.is_empty()) {
+                let more = emptied(&told["gone"], plan.namespace).map(|(_, gone)| format!(". With that {gone}")).unwrap_or_default();
                 return Err(Diagnostic::project("P460", format!(
-                    "Nothing was activated. The namespace has another answer to whom a record of the kind {name} is about: {}. {} of it lie under that answer, and an erasure would miss them or take too much. Seal them again: aivk migrate PROJECT --postgres {} --about",
+                    "Nothing was activated. The namespace has another answer to whom a record of the kind {name} is about: {}. {} of it lie under that answer, and an erasure would miss them or take too much. Seal them again: aivk migrate PROJECT --postgres {} --about{more}",
                     others.join(", "), self::many(versions, "version"), plan.namespace
                 )));
             }
@@ -434,6 +436,29 @@ fn left_kinds(app: &Checked, program: &Path, plan: &Plan<'_>, leave: &[String]) 
         )));
     }
     Ok(left)
+}
+
+/// How many values other answers would take from everybody, and what an operator reads about them. None if
+/// nothing goes.
+fn emptied(gone: &Value, ns: &str) -> Option<(i64, String)> {
+    let values = gone["values"].as_i64().filter(|values| *values > 0)?;
+    let texts = |all: &Value| all.as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect::<Vec<_>>();
+    let field = |one: &Value| {
+        let names = texts(one);
+        Some(format!("{} of {} in {}, in {}", names.get(1)?, names.first()?, many(one[2].as_i64()?, "record"), many(one[3].as_i64()?, "version")))
+    };
+    let fields: Vec<_> = gone["fields"].as_array().into_iter().flatten().filter_map(field).collect();
+    let owner = match &texts(&gone["owners"])[..] {
+        [] => String::new(),
+        all @ [first, ..] => format!(
+            " The owner of {} is closed or erased. Name another one first, and what is about the owner goes to that one: aivk people own NAME {first} PROJECT --postgres {ns}.", all.join(", ")
+        ),
+    };
+    let them = if values == 1 { "it" } else { "them" };
+    Some((values, format!(
+        "{} would be about somebody who is closed or erased, and nobody would get {them} any more: {}.{owner} If the rest may go: aivk migrate PROJECT --postgres {ns} --about --expect {values}. If not, give the former answers again.",
+        many(values, "value"), fields.join(" · ")
+    )))
 }
 
 /// What an operator activates.
@@ -671,7 +696,7 @@ fn host_input(
         | ["--people-undo", _, _, _]
         | ["--people-end", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--verify", _] => inputs.push("AIV_DATABASE_URL"),
-        ["--import-v1" | "--people-kinds" | "--people-answers", _] | ["--people-told" | "--activation", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
+        ["--import-v1" | "--people-kinds", _] | ["--people-answers" | "--people-told" | "--activation", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--migrate", _, previous, _] => inputs.extend(["AIV_ADMIN_DATABASE_URL", *previous]),
         _ => return Err(error()),
     }
@@ -1788,20 +1813,26 @@ impl Target {
     }
 
     /// Seal the versions again that lie under a former answer to whom they are about, and close the
-    /// service until somebody activates the forms with the new ones.
-    pub(crate) fn answers(&self, app: &Checked) -> Result<()> {
+    /// service until somebody activates the forms with the new ones. If values would go with that,
+    /// `expect` has to say how many.
+    pub(crate) fn answers(&self, app: &Checked, expect: Option<u32>) -> Result<()> {
         with_people(app)?;
         self.execute(app, true, |program, plan, own, _| {
             opened(own)?;
-            let out = host(app, program, contract(app)?.0, &["--people-answers", plan.namespace])?;
+            let expect = expect.map(|values| values.to_string()).unwrap_or_default();
+            let out = host(app, program, contract(app)?.0, &["--people-answers", plan.namespace, &expect])?;
             readable(&out, "P405", "Nothing was changed. These rows do not open or are gone:")?;
             let told: Value = serde_json::from_slice(&out).unwrap_or_default();
             if told["refused"] == "same_answers" {
                 return Err(Diagnostic::project("P462", "Nothing was changed. Every record of this namespace lies under the answers of these forms already. If they say something else than you mean, change about.whom or FIELD.about first."));
             }
+            if told["refused"] == "empties" {
+                let (_, gone) = emptied(&told["more"], plan.namespace).ok_or_else(|| invalid("The host did not say what goes. Run audit."))?;
+                return Err(Diagnostic::project("P460", format!("Nothing was changed. {gone}")));
+            }
             let (rows, epoch) = (count(&out)?, told["epoch"].as_i64().ok_or_else(|| invalid("The host did not say what it did. Run audit."))?);
             show::json(&json!({
-                "ok":true, "namespace":plan.namespace, "rows":rows, "epoch":epoch, "enabled":false,
+                "ok":true, "namespace":plan.namespace, "rows":rows, "emptied":told["emptied"], "epoch":epoch, "enabled":false,
                 "note":format!("These versions are sealed for the people whom the forms name now. The service is closed until you activate the forms: aivk grants PROJECT --postgres {} --expect {epoch}. Start it again with the program of these forms. A request that somebody sent before and sends again is refused, and it has no second effect. Backups still have the versions as they were.", plan.namespace),
             }));
             Ok(())

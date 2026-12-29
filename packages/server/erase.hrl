@@ -257,6 +257,12 @@ erase_tokens(Conn, Schema, Seal, Persons) ->
 
 erase_persons(Holders) -> [Person || <<2, Person/binary>> <- Holders].
 
+%% Whether anybody is closed or erased.
+erase_somebody(Conn, Schema, #{people := Own}) ->
+    people_walk(Conn, 1000, people_rows(Schema, <<"keys">>, <<"keys">>), fun(Rows, Any) ->
+        Any orelse lists:any(fun([Holder, Row, _]) -> Keys = seal_kept(Own, Holder, Row), Keys =/= closed andalso seal_state(Keys) =/= open end, Rows)
+    end, false).
+
 %% ---- the end ----
 
 %% A line for everybody who is closed or erased: the holder, where it stands and the day for the list
