@@ -1,0 +1,40 @@
+tools/rounds.sh
+  s_1f216073481f8a::t_823deb021f3c82 25
+docs/research/handoff.md
+  s_1f216073481f8a::t_f0622b9ef9994e 63
+  s_1f216073481f8a::t_6ae2ff89004406 28
+AGENTS.md
+  s_1f216073481f8a::t_823deb021f3c82 31-33
+README.md
+  s_1f216073481f8a::t_823deb021f3c82 138
+docs/research/release.md
+  s_1f216073481f8a::t_6ae2ff89004406 31,33-35,41-43
+docs/research/README.md
+  s_1f216073481f8a::t_f0622b9ef9994e 29
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_4493741d3a852f 1
+docs/research/status.md
+  s_1f216073481f8a::t_6ae2ff89004406 71-77
+tools/rounds-test.sh
+  s_1f216073481f8a::t_823deb021f3c82 4-12,31
+justfile
+  s_1f216073481f8a::t_823deb021f3c82 144-147
+.github/pull_request_template.md
+  s_1f216073481f8a::t_823deb021f3c82 1-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a32649a4a9297e442104cbb9313bb75df6dace61",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
