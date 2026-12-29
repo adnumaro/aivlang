@@ -1,0 +1,21 @@
+pages/ui-research/brief.txt
+  s_327c49367f9544::t_3a8ef5b69966ed 3,11,13-14,16-17
+pages/ui-research/index.html
+  s_327c49367f9544::t_639d321e00abc8 191,193-204,234,237,245,247-248,250-251,343
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d47c7085dc1f763374cef520d02acbc16e0bb564",
+  "prompts": {},
+  "sessions": {
+    "s_327c49367f9544": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_327c49367f9544",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
