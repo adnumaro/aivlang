@@ -10,6 +10,8 @@ The [test runner](workspace.md#running-tests) checks the selected names of the c
 
 ## Interface support
 
+The [keyboard sample](../guide/pages/judging-a-page.md#keyboard-focus) follows up to 32 Tab presses without activating a control. It does not certify the order or the visibility of the focus indicator.
+
 The [reflow trials](../guide/pages/judging-a-page.md#longer-text-and-zoom) report horizontal overflow with longer phrases and the space available at 200% on one desktop size.
 
 The [page width check](../guide/pages/judging-a-page.md#page-width) measures the document at four widths. It does not report a table that scrolls only within its container.

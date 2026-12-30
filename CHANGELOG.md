@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- The browser check [samples the keyboard path](docs/guide/pages/judging-a-page.md#keyboard-focus). `Y027` identifies a control that takes focus and remains outside the viewport.
+
 - The Kit [tries longer text and the space available at 200%](docs/guide/pages/judging-a-page.md#longer-text-and-zoom). A difference in these trials is a measurement, separate from a finding on the original page.
 
 - The Kit [checks the width of the document](docs/guide/pages/judging-a-page.md#page-width) at 320, 390, 768 and 1440 CSS pixels. A wider document gives `Y026`.

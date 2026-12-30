@@ -20,6 +20,7 @@ use std::{
 };
 
 mod browser;
+mod keyboard;
 mod layout;
 mod reflow;
 mod server;
@@ -399,6 +400,9 @@ pub(super) fn contrast(
     let mut overflows = BTreeMap::new();
     let mut simulations = Vec::new();
     let mut notes = Vec::new();
+    let mut keys = BTreeMap::new();
+    let mut offscreen = BTreeMap::new();
+    let mut key_lines = Vec::new();
     let mut run = || -> Result<(), Diagnostic> {
         let browser = Browser::page()?;
         for &at in &pages {
@@ -414,11 +418,41 @@ pub(super) fn contrast(
                 let colors = ask(&tab, json!({"do":"contrast"}))?;
                 let actual = layout::overflow(&tab)?;
                 let stress = reflow::simulated(&tab, &actual)?;
-                Ok((colors, actual, stress))
+                let focus = keyboard::sample(&tab)?;
+                Ok((colors, actual, stress, focus))
             };
-            let (answer, actual, stress) = draw().map_err(|why| fail(shown![
+            let (answer, actual, stress, focus) = draw().map_err(|why| fail(shown![
                 "Chromium could not check ", Name(name), ". ", Foreign(&why.why())
             ]))?;
+            let Some(outside) = focus["outside"].as_array() else {
+                return Err(fail("Chromium gave no keyboard sample."));
+            };
+            for control in outside {
+                let place = wanted_place(&control["place"]);
+                let index = *offscreen.entry(place.clone()).or_insert_with(|| {
+                    looked.found.push(Defect {
+                        code: "Y027",
+                        rule: "focus-outside",
+                        place,
+                        message: shown![
+                            "Tab focused this control, but its entire box stayed outside the 1280 by 800 screen. ",
+                            "Bring it into view when it receives focus."
+                        ].into(),
+                        pages: BTreeSet::new(),
+                    });
+                    looked.found.len() - 1
+                });
+                looked.found[index].pages.insert(name.clone());
+            }
+            if focus["controls"] != 0 || focus["partial"] == true {
+                let scope = if focus["partial"] == true { " · partial" } else { "" };
+                key_lines.push(shown![
+                    "Tab · ", Name(name), " · reached ", focus["reached"].as_u64().unwrap_or_default() as usize,
+                    " of ", focus["controls"].as_u64().unwrap_or_default() as usize, " sampled controls · boxes measured ",
+                    focus["boxes"].as_u64().unwrap_or_default() as usize, scope
+                ]);
+            }
+            keys.insert(name.clone(), focus);
             for reflow::Simulation { kind, overflow } in stress {
                 let layout::Overflow { width, scroll_width, place } = overflow;
                 let location = place.and_then(|(module, at)| {
@@ -527,7 +561,8 @@ pub(super) fn contrast(
         lines.push(shown!["Simulated reflow · 200% and longer text where the original fits · ", notes.len(), " overflows"]);
         lines.extend(notes);
     }
-    let detail = json!({"simulated_overflow":simulations,"widths":layout::WIDTHS,"pages":drawn, "expected":pages.len(), "checked":checked, "skipped":skipped,
+    lines.extend(key_lines);
+    let detail = json!({"keyboard":keys,"simulated_overflow":simulations,"widths":layout::WIDTHS,"pages":drawn, "expected":pages.len(), "checked":checked, "skipped":skipped,
         "reason":reason, "walked_excluded":looked.walked, "width":1280, "height":800, "pairs":pairs});
     Ok((lines, detail))
 }

@@ -157,6 +157,29 @@ fn simulated_overflow_is_separate_from_a_defect_on_the_page() {
 
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
+fn the_keyboard_sample_names_the_link_focused_outside_the_viewport() {
+    let dir = projects::example("styled");
+    let root = dir.path();
+    let sheet = root.join("static/plain/look.css");
+    let original = fs::read_to_string(&sheet).unwrap();
+    let run = |css: &str| {
+        fs::write(&sheet, format!("{original}\n{css}")).unwrap();
+        let out = Command::new(projects::KIT)
+            .arg("check").arg(root).args(["--browser", "--json"]).output().unwrap();
+        let json: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(json["ok"], out.status.success());
+        json
+    };
+    let hidden = run("a.plain-action {position:fixed;left:-900px}");
+    let failures = hidden["judged"]["findings"].as_array().unwrap();
+    assert!(failures.iter().any(|issue| issue["code"] == "Y027" && issue["file"] == "src/main.aivl"), "{hidden:#}");
+    let visible = run("a.plain-action:not(:focus) {position:fixed;left:-900px}");
+    assert_eq!(visible["ok"], true, "{visible:#}");
+    assert_eq!(visible["judged"]["browser"]["keyboard"]["/"]["reached"], 3);
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
 fn check_reads_the_colors_of_the_text_that_the_browser_gets() {
     let dir = projects::example("styled");
     let root = dir.path();
