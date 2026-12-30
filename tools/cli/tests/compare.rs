@@ -327,6 +327,45 @@ fn check_reads_the_colors_of_the_text_that_the_browser_gets() {
 
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
+fn check_compares_opaque_srgb_colors_without_rounding_to_bytes() {
+    let site = folder(
+        "view page = case page\n  Home(..) -> frame([html.h1(\"Boats\"), html.p(\"Wake\"), html.p(\"Sail\"), html.p(\"Port\"), html.p(\"Bow\"), html.p(\"Deck\"), html.p(\"Pier\"), html.p(\"Hull\")])\n",
+        "h1 { color: color(srgb 0 0 0); background: black }
+        p { color: color(srgb .5 0 0); background: color(srgb .5 0 0) }
+        p:nth-of-type(1) { color: color-mix(in srgb, red 20%, black); background: #300 }
+        p:nth-of-type(3) { color: color(srgb .5001 0 0) }
+        p:nth-of-type(4) { color: color(srgb .5 0 0 / .5) }
+        p:nth-of-type(5) { background: color(srgb .5 0 0 / .5) }
+        p:nth-of-type(6) { color: color(srgb 1.1 0 0) }
+        p:nth-of-type(7) { background: color(srgb -.1 0 0) }",
+    );
+    let out = Command::new(projects::KIT)
+        .args(["check", "--browser", "--json"])
+        .arg(site.path().join("site"))
+        .output()
+        .unwrap();
+    let result: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
+    let report = &result["judged"];
+    assert!(!out.status.success(), "{result:#}");
+    assert_eq!(report["browser"]["checked"], 4, "{report:#}");
+    assert_eq!(report["browser"]["skipped"], 4, "{report:#}");
+    let findings = report["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 3, "{report:#}");
+    for (issue, words) in findings.iter().zip(["Boats", "Wake", "Sail"]) {
+        assert_eq!(issue["code"], "Y025");
+        assert!(issue["message"].as_str().unwrap().contains(words), "{issue}");
+    }
+    let pairs = report["browser"]["pairs"].as_array().unwrap();
+    for name in ["#000000", "#330000", "color(srgb 0.5 0 0)"] {
+        assert!(pairs.iter().any(|pair| pair["color"] == name && pair["background"] == name), "{pairs:?}");
+    }
+    let near = pairs.iter().find(|pair| pair["color"] == "color(srgb 0.5001 0 0)").unwrap();
+    assert_eq!(near["background"], "color(srgb 0.5 0 0)");
+    assert!((near["ratio"].as_f64().unwrap() - 1.0002060662).abs() < 1e-9, "{near}");
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
 fn check_keeps_the_contrast_report_when_an_emoji_straddles_either_text_limit() {
     // The first limit applies after collapsing spaces, the second before it.
     let short = format!("{}🚢", "W".repeat(199));

@@ -142,6 +142,8 @@ The browser applies the [generated stylesheet](aiv-style.md#the-stylesheet) when
 
 The line for each pair gives its [contrast ratio](https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio), text color, background color, count and the places in the source and pages where it occurs. With `--json`, look in `judged.browser.pairs`.
 
+For opaque colors within the sRGB gamut, the check reads both `rgb(...)` and `color(srgb ...)` from Chromium and uses `#rrggbb` only when it preserves all three channels exactly.
+
 Black on white gives `21.00:1`. The gray `#777777` on white gives `4.48:1` and passes. Only identical opaque colors fail the check with [`Y025`](diagnostics.md#y025). It compares the colors themselves before rounding any number. Change the text or background color and check again.
 
 The check measures visible HTML elements with text directly inside them and a solid background of their own. It uses the [relative luminance](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance) of the two sRGB colors. Other states, other window sizes and the pages that only a service request produces stay outside the measurement.
