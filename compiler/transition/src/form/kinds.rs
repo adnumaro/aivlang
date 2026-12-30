@@ -759,6 +759,25 @@ pub static PAGES: Kind = Kind {
     ..PLAIN
 };
 
+/// The styles of a site, for the module whose type `Look` names them.
+pub static LOOKS: Kind = Kind {
+    folder: "looks",
+    named: module,
+    about: "the style of each Look of the site",
+    fields: &[field(
+        "dress",
+        "module.function",
+        "?",
+        Take::One(callee),
+        "It is an exported function Look -> List(Style) without effects.",
+    )
+    .told(
+        "The Kit asks this function for every Look and measures the contrast of each pair of colors.",
+        "brand.dress",
+    )],
+    ..PLAIN
+};
+
 /// What people can ask of a program, for the module whose type `Act` lists it.
 pub static ACTS: Kind = Kind {
     folder: "acts",

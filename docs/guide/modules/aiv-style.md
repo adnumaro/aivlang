@@ -23,6 +23,56 @@ main!Print =
 
 The result of `dress` is a list of values. This module does not write a stylesheet.
 
+## Measure every pair
+
+A [site](a-site.md) can ask the Kit to check the list for every look. The optional form in `contracts/looks/` has the name of the module that declares `Look`. Its one field names the function that gives each look its styles.
+
+```forms
+aivk form modules/sitemap exports=none
+aivk form modules/main exports=view imports=aiv/html,sitemap
+aivk form modules/looks exports=none
+aivk form modules/brand exports=dress imports=looks,aiv/colors,aiv/style
+aivk form pages/sitemap view=main.view Home.path=/
+aivk form looks/looks dress=brand.dress
+```
+
+```aiv sitemap
+Page = Home
+```
+
+```aiv main
+view page = case page
+  Home -> Html(lang: "en", title: "Workshops", head: [], before: [], main: html.h1("Workshops"), after: [])
+```
+
+```aiv looks
+Look = Cover | Card
+```
+
+```aiv brand
+paper = colors.pair("#ffffff", "#777777")
+ink = "#000000", "#ffffff" |> colors.pair colors.dark("#111111", "#ffffff")
+dress look = case look
+  Cover -> [On(ink), Bold]
+  Card -> [On(paper), Padding(1.0)]
+```
+
+The function must take a `Look`, return a `List(Style)` and have no effects. The Kit tries each constructor, even one no page uses. A constructor with fields is refused.
+
+```run
+aivk check shop | grep -E '^Contrast · (Cover|Card) '
+```
+
+```output
+Contrast · Cover · #ffffff on #000000 · 21.00:1
+Contrast · Cover (dark) · #ffffff on #111111 · 18.88:1
+Contrast · Card · #777777 on #ffffff · 4.48:1
+```
+
+Each ratio compares the relative luminance of the two sRGB colors in `On`. Each color needs a `#` and six hexadecimal digits. Only `Cover` asks for a second pair. The `contrast` list of `aivk check shop --json` gives the ratios before rounding.
+
+The measurement describes the declared pair, even when no page uses it. Two identical colors give 1:1. The measurement sets no minimum and says nothing about whether a reader can see the text on a rendered page.
+
 ## Types
 
 ### Style
@@ -37,3 +87,5 @@ One choice for a part of a page. All lengths are in rem.
 | `Round(0.25)` | The radius of the corners |
 | `Row(0.5)` | A row with a gap between items |
 | `Grid(least: 12.0, gap: 1.0)` | A grid with a minimum column width and a gap between cells |
+
+In the dress of a site each choice can appear once in a row. A row can have `Row` or `Grid`. Padding and gaps range from 0 to 8 rem, the radius from 0 to 4 rem and the column width from 8 to 90 rem.
