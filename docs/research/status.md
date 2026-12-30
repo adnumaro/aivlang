@@ -10,7 +10,7 @@ The [test runner](workspace.md#running-tests) checks the selected names of the c
 
 ## Interface support
 
-**Unreleased.** One [toggle](../guide/modules/aiv-html.md#toggle) on a sample page has two states. A local stylesheet can respond to the browser's checked state. The browser check visits both. No application script runs.
+**Unreleased.** One [toggle](../guide/modules/aiv-html.md#toggle) on a sample page has two states. A local stylesheet can respond to the browser's checked state. The browser check visits both. No application script runs. The [Harbour comparison](../../bench/pages/harbour/README.md) catches a missing rule in the checked state. Both [Ebb Press deliveries](../../bench/pages/ebb/README.md) have a working availability filter. Each matched zero of the nine original pictures and zero of one extra picture with the filter on.
 
 In [a menu](../guide/pages/menus-and-dialogs.md), a confirmation can keep the menu open. A second refusal shows the alert again after the person closes its section.
 

@@ -40,14 +40,16 @@ workshops =
   month = [html.class("micro"), html.text("September 2027 · In the studio")] |> html.p
   title = [html.id("programme-title"), html.text("Workshops")] |> html.h2
   div = [month, title] |> html.div
-  heading = [html.class("section-head"), div] |> html.div
-  events = [html.id("events"), html.class("events"), ..map([first, cut, inks], workshop)] |> html.div
+  available = "available", "events", [html.class("filter"), html.text("Only show available places")] |> html.toggle
+  heading = [html.class("section-head"), div, available] |> html.div
+  rows = [workshop(first, monotype), workshop(cut, linocut), workshop(inks, screenprint)]
+  events = [html.id("events"), html.class("events"), ..rows] |> html.div
   note = [html.class("programme-note"), html.span("↳"), html.text(" Open a workshop for details. Paper copies are also available at the desk.")] |> html.p
   [html.class("programme"), html.id("workshops"), heading, events, note] |> html.section
-workshop one Workshop =
+workshop one Workshop thumb =
   label = [html.class("micro"), html.text(one.weekday), html.br, html.text(" Sep")] |> html.span
-  date = september(one.number), [html.class("day"), html.strong(one.day), html.text(" "), label] |> html.time
-  thumb = html.img(html.path([one.slug <> ".svg"]), Decoration, html.class("thumb"))
+  number = [html.class("number"), html.text(one.day)] |> html.span
+  date = september(one.number), [html.class("day"), number, html.text(" "), label] |> html.time
   name = [html.class("event-title"), html.text(one.title)] |> html.span
   meta = [html.class("event-meta"), html.text(one.time)] |> html.span
   info = [html.class("event-info"), name, html.text(" "), meta] |> html.span
@@ -69,6 +71,19 @@ availability places = case places
 first = Workshop(number: 4, day: "04", weekday: "Sat", slug: "first", title: "First impressions", time: "10 am–1 pm · Beginners", price: "£38", places: Available, heading: "A morning in monotype", about: "Join Etta Moss to roll out an ink field, draw into it with cloth and card, then pull a one-off print. Try a second, paler impression from the ink left behind.", practical: "Take home three prints. We provide paper, inks and an apron. Eight places, ages 16 and up.")
 cut = Workshop(number: 12, day: "12", weekday: "Sun", slug: "cut", title: "Cut a coastline", time: "11 am–4 pm · All levels", price: "£56", places: TwoLeft, heading: "From shore sketch to linocut", about: "Turn a coastal drawing into a small edition with printmaker Kit Ames. Learn to simplify a silhouette, cut a block and print by hand with a wooden spoon.", practical: "Bring a packed lunch and a photograph of a place you know. All tools and materials are included. Six places, ages 16 and up.")
 inks = Workshop(number: 18, day: "18", weekday: "Sat", slug: "inks", title: "Two inks, three colours", time: "1–5 pm · Some experience", price: "£48", places: Waiting, heading: "Make colour by overlapping ink", about: "Studio printer Nell Ford demonstrates how to align two paper stencils and mix transparent inks. Print a set of small posters on our tabletop screen bed.", practical: "Best for anyone who has pulled a screen print before. Materials included. Six places, ages 16 and up.")
+
+paper = html.shape("M0 0h112v76H0z")
+monotype =
+  waves = [html.shape("M-5 25Q15 6 35 25T75 25T115 25"), html.shape("M-5 34Q15 15 35 34T75 34T115 34"), html.shape("M-5 43Q15 24 35 43T75 43T115 43"), html.shape("M-5 52Q15 33 35 52T75 52T115 52")] |> html.g
+  112, 76, Decoration, [html.class("thumb monotype"), paper, html.circle(56.0, 38.0, 30.0), waves] |> html.svg
+linocut =
+  cuts = [html.shape("M0 71Q18 32 41 0H20Q5 21 0 41Z"), html.shape("M4 76Q30 28 54 0H74Q42 36 24 76Z"), html.shape("M35 76Q55 29 86 0H104Q72 31 54 76Z"), html.shape("M66 76Q90 26 112 13V36Q91 60 86 76Z"), html.shape("M96 76L112 48V76Z")] |> html.g
+  shore = html.shape("M33 53Q41 35 56 18H69Q50 40 44 59Z")
+  112, 76, Decoration, [html.class("thumb linocut"), paper, cuts, html.circle(53.0, 40.0, 22.0), shore] |> html.svg
+screenprint =
+  rings = [html.circle(56.0, 38.0, 27.0), html.circle(56.0, 38.0, 21.0), html.circle(56.0, 38.0, 15.0), html.circle(56.0, 38.0, 9.0), html.circle(56.0, 38.0, 3.0)] |> html.g
+  blocks = [html.shape("M16 5h37v66H16z"), html.shape("M59 5h37v66H59z"), html.shape("M38 5h36v66H38z"), rings] |> html.g
+  112, 76, Decoration, [html.class("thumb screenprint"), paper, blocks] |> html.svg
 
 visit =
   title = [html.id("visit-title"), html.text("Visit us")] |> html.h2

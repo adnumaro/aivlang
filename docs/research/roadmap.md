@@ -42,7 +42,7 @@ The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Ki
 
 **Exit test.** Independently verify that the implementation preserves the supplied design and its later change, including the interactions, without handwritten application JavaScript. Keep the references, the designer's brief, model and prompt, and the measurements. Both applications must pass `aivk check`. The second must change its appearance through generated styles alone, with its page structure unchanged.
 
-**Still open.** [Ebb Press](../../bench/pages/ebb/README.md) documents the gaps. Recording a difference does not satisfy the exit test. The handoff cannot establish the designer's independence and the local filter and printable slips are missing.
+**Still open.** [Ebb Press](../../bench/pages/ebb/README.md) documents the gaps. Recording a difference does not satisfy the exit test. The handoff cannot establish the designer's independence. The availability filter works. The local printable slips are missing and the large illustration paints differently.
 
 ### What 0.3.0 left open
 
@@ -51,7 +51,7 @@ The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Ki
 
 ### Work towards 0.3.1-dev.4
 
-A [local choice](../guide/modules/aiv-html.md#toggle) outside a form can select what a page shows. Test the choice on two sites. A [comparison of three deliveries](../../bench/pages/state-delivery/README.md) favors a local checkbox for three public rows at one address. With 80 ms added latency the first change took 90.5 ms on demand, 8.6 ms after a successful hover and 0.5 ms locally. The local page cost 58 extra bytes on entry. In an [offline browser prototype](../../bench/pages/browser-function/README.md), a pure Aiv function received two validity flags and chose the three messages of a printable slip. Keep page integration for dev.5. Review the event binding, public code and data flows with the security team before enabling it by default. The target for Ebb is all nine original states of each delivery, including the illustrations. Report additional states separately.
+A [local choice](../guide/modules/aiv-html.md#toggle) outside a form can select what a page shows. [Harbour search](../../bench/pages/harbour/README.md) hides summaries and [Ebb Press](../../bench/pages/ebb/README.md) filters out full workshops. A [comparison of three deliveries](../../bench/pages/state-delivery/README.md) favors a local checkbox for three public rows at one address. With 80 ms added latency the first change took 90.5 ms on demand, 8.6 ms after a successful hover and 0.5 ms locally. The local page cost 58 extra bytes on entry. In an [offline browser prototype](../../bench/pages/browser-function/README.md), a pure Aiv function received two validity flags and chose the three messages of a printable slip. Keep page integration for dev.5. Review the event binding, public code and data flows with the security team before enabling it by default. The target for Ebb is all nine original states of each delivery, including the illustrations. Neither delivery matched any of the nine or the additional desktop filter state.
 
 ### Available in 0.3.1-dev.3
 

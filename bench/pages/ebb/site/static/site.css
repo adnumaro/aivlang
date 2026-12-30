@@ -211,13 +211,26 @@ summary {
 summary::-webkit-details-marker { display: none }
 summary::marker { content: "" }
 .day { display: flex; align-items: center; gap: 12px }
-.day strong {
+.day .number {
   font: 400 clamp(41px, 3.8vw, 59px)/1 var(--serif);
   letter-spacing: -.065em;
   font-variant-numeric: lining-nums;
 }
 .day .micro { color: var(--muted) }
 .thumb { display: block; width: 100%; max-width: 115px; height: auto }
+.monotype { fill: #efb292 }
+.monotype circle { fill: #eb502d }
+.monotype g { fill: none; stroke: #183e40; stroke-width: 4 }
+.linocut { fill: #b5caba }
+.linocut g { fill: #20595a }
+.linocut circle { fill: #f2bc71; opacity: .92 }
+.linocut > path:last-child { fill: #e66638 }
+.screenprint { fill: #f2c594 }
+.screenprint > g { transform-origin: 56px 38px; transform: rotate(-13deg) }
+.screenprint g path:first-child { fill: #eb582e }
+.screenprint g path:nth-child(2) { fill: #296b69 }
+.screenprint g path:nth-child(3) { fill: #173c40 }
+.screenprint g g { fill: none; stroke: #f7d8ac; stroke-width: 2 }
 .event-title {
   display: block;
   font-size: clamp(21px, 2vw, 31px);
@@ -468,7 +481,7 @@ legend {
   }
   .thumb { display: none }
   .day { display: block }
-  .day strong { display: block; font-size: 38px; margin: -4px 0 5px }
+  .day .number { display: block; font-size: 38px; margin: -4px 0 5px }
   .day .micro { display: block; font-size: 10px }
   .day br { display: none }
   .event-title { font-size: 22px }
