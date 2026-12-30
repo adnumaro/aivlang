@@ -1,0 +1,40 @@
+bench/pages/state-delivery/static/site.css
+  s_1f216073481f8a::t_1f0bde4d284f73 1
+docs/research/roadmap.md
+  s_1f216073481f8a::t_9121bf664dc65c 54
+bench/pages/state-delivery/README.md
+  s_1f216073481f8a::t_1f0bde4d284f73 1-19,21-34
+  s_1f216073481f8a::t_9121bf664dc65c 20,35
+bench/pages/state-delivery/visits.json
+  s_1f216073481f8a::t_e725a3aef7ad2c 1-14
+bench/pages/state-delivery/src/main.aivl
+  s_1f216073481f8a::t_1f0bde4d284f73 1-15
+bench/pages/state-delivery/reference/Workshops.html
+  s_1f216073481f8a::t_1f0bde4d284f73 1-18
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_7700c9bacb298a 1
+bench/pages/state-delivery/src/sitemap.aivl
+  s_1f216073481f8a::t_1f0bde4d284f73 1
+bench/pages/state-delivery/measure.js
+  s_1f216073481f8a::t_1f0bde4d284f73 1-121
+bench/pages/state-delivery/compare.sh
+  s_1f216073481f8a::t_1f0bde4d284f73 1-10
+bench/pages/state-delivery/aiv.toml
+  s_1f216073481f8a::t_1f0bde4d284f73 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f864d0c185ac80c139c5b0e755fcc533e6d3e030",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
