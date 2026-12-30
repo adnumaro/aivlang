@@ -1,0 +1,222 @@
+docs/guide/pages/delivery-and-recovery.md
+  s_1f216073481f8a::t_05c60894d87f74 36-37
+tools/test-groups-test.sh
+  s_1f216073481f8a::t_e1ab5b35d5afe4 1-23
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_ac6c4704109c79 1
+docs/guide/pages/deployment.md
+  s_1f216073481f8a::t_05c60894d87f74 131
+tools/round-check.sh
+  s_1f216073481f8a::t_e1ab5b35d5afe4 29-31,33,35-48,50-52
+tools/cli/tests/serve_site.rs
+  s_1f216073481f8a::t_c1cf4c00daa956 106-111,113
+  s_1f216073481f8a::t_6d789362ec09c4 179-193
+  s_1f216073481f8a::t_c535db5b2669fb 4-5,93-96,98-105,112,117-136,486,488,615,664,679-682,690
+  s_1f216073481f8a::t_4ca489610d33a3 178
+docs/guide/pages/outside-services.md
+  s_1f216073481f8a::t_05c60894d87f74 35
+docs/guide/pages/lists-and-documents.md
+  s_1f216073481f8a::t_05c60894d87f74 38,129
+packaging/linux/Dockerfile.dockerignore
+  s_1f216073481f8a::t_e1ab5b35d5afe4 7-8
+tests/workspace.sh
+  s_1f216073481f8a::t_e1ab5b35d5afe4 16-22,31-34
+tools/test-groups.sh
+  s_1f216073481f8a::t_e1ab5b35d5afe4 1-72
+docs/guide/pages/access-and-roles.md
+  s_1f216073481f8a::t_bda8e6a3d2ca1d 120-122,344,353-369,585
+CHANGELOG.md
+  s_1f216073481f8a::t_b8feffae074bb8 5-9
+CONTRIBUTING.md
+  s_1f216073481f8a::t_8c0cf2f19ccae6 12
+Cargo.lock
+  s_1f216073481f8a::t_cf19585428ffca 230-240,271
+Cargo.toml
+  s_1f216073481f8a::t_7136b46293a787 4-11,25
+README.md
+  s_1f216073481f8a::t_a76594786ca3db 132,137
+bench/qwen/parity/capture-test.sh
+  s_1f216073481f8a::t_c1b60a3e78ee38 1-46
+bench/qwen/parity/capture.sh
+  s_1f216073481f8a::t_f8951e7e8e09b7 10-17,20-21,39-65
+compiler/README.md
+  s_1f216073481f8a::t_a8149bd0664899 40
+compiler/core/src/erlang/tests.rs
+  s_1f216073481f8a::t_0cf5ceb19980f4 42
+compiler/core/src/erlang/tests/consts.rs
+  s_1f216073481f8a::t_2eec3b46562058 122-128,132-134,141-143,150-152
+compiler/core/src/erlang/tests/snapshots/aiv_core__erlang__tests__consts__use_qualified_pub_const_equal_to_record_with_private_function_field.snap
+  s_1f216073481f8a::t_477867977ea718 2-3,6-7,12,14-16
+compiler/core/src/erlang/tests/snapshots/aiv_core__erlang__tests__consts__use_unqualified_pub_const_equal_to_private_function.snap
+  s_1f216073481f8a::t_025233e9637dc3 2-3,6-7,12,14-16
+compiler/core/src/erlang/tests/snapshots/aiv_core__erlang__tests__consts__use_unqualified_pub_const_equal_to_record_with_private_function_field.snap
+  s_1f216073481f8a::t_328d3b6e8a0ee9 2-3,6-7,12,14-16
+compiler/core/src/erlang/tests/snapshots/aiv_core__erlang__tests__prelude__qualified_prelude.snap
+  s_1f216073481f8a::t_68ef487aac0be4 2-3,6-10,15-18,20-22
+compiler/core/src/parse/snapshots/aiv_core__parse__tests__echo_with_panic.snap
+  s_1f216073481f8a::t_5b907674a32a68 2-3,10,17,19
+compiler/core/src/parse/tests.rs
+  s_1f216073481f8a::t_b64f2936f87c2d 730
+compiler/core/src/type_/tests/exhaustiveness.rs
+  s_1f216073481f8a::t_7a493db8f21be5 696,713
+compiler/core/src/type_/tests/let_assert.rs
+  s_1f216073481f8a::t_fba78387ffdf46 29
+compiler/core/src/type_/tests/snapshots/aiv_core__type___tests__exhaustiveness__discard_4.snap
+  s_1f216073481f8a::t_c13076d5021815 2-3,13,23,32
+compiler/core/src/type_/tests/snapshots/aiv_core__type___tests__exhaustiveness__discard_5.snap
+  s_1f216073481f8a::t_aecfdc089e8a3f 2-3,13,23,32
+compiler/core/src/type_/tests/snapshots/aiv_core__type___tests__warnings__prefer_list_is_empty_over_list_length_gt_negative_0.snap
+  s_1f216073481f8a::t_e6d642af33d66e 2-3,15,23-24
+compiler/core/src/type_/tests/snapshots/aiv_core__type___tests__warnings__prefer_list_is_empty_over_negative_0_lt_list_length.snap
+  s_1f216073481f8a::t_e2f819d02c628a 2-3,15,23-24
+compiler/core/src/type_/tests/warnings.rs
+  s_1f216073481f8a::t_65700c46e3b097 729,749
+compiler/hexpm/src/version/tests.rs
+  s_1f216073481f8a::t_7adb9fdcd44073 386,388,400-401
+docs/guide/README.md
+  s_1f216073481f8a::t_04103b23c7cec6 29-31,55-56
+docs/guide/build.mjs
+  s_1f216073481f8a::t_4503ccb96db894 12,54-59,95,101-105,166,170-171,297-298
+docs/guide/live.json
+  s_1f216073481f8a::t_4b68b93edd4eab 2,7-8,10-11,15
+docs/guide/pages/a-site.md
+  s_1f216073481f8a::t_626cfc01fe74b4 248
+docs/guide/pages/cases-of-a-page.md
+  s_1f216073481f8a::t_2cca22a1405219 163,172-176
+docs/guide/pages/comparing-with-a-design.md
+  s_1f216073481f8a::t_30fcacb17bc681 65
+docs/guide/pages/contracts.md
+  s_1f216073481f8a::t_a067a8f35206ed 89,295-298,324
+docs/guide/pages/effects.md
+  s_1f216073481f8a::t_f704fa9f6ce796 149
+docs/guide/pages/forms-and-acts.md
+  s_1f216073481f8a::t_2aa8e455f71649 258,381-384,447-450
+docs/guide/pages/judging-a-page.md
+  s_1f216073481f8a::t_7699d160db87b4 31
+docs/guide/pages/learning-on-demand.md
+  s_1f216073481f8a::t_084730bdf925be 49
+docs/guide/pages/linux-arm64.md
+  s_1f216073481f8a::t_850065b00a3571 73
+docs/guide/pages/repairing-a-project.md
+  s_1f216073481f8a::t_bdf2208b6fced3 107,150
+docs/guide/pages/results-and-errors.md
+  s_1f216073481f8a::t_5b93ea2643ea53 147
+docs/guide/pages/reviewing-a-requirement.md
+  s_1f216073481f8a::t_8d746aefd7d35e 24,72
+docs/guide/pages/serving-a-site.md
+  s_1f216073481f8a::t_d94376ac30feab 136,148-155
+docs/guide/pages/walking-through-a-site.md
+  s_1f216073481f8a::t_7a9c76cf51e102 60,155,185,187
+docs/guide/pages/what-is-computed-and-when.md
+  s_1f216073481f8a::t_88cbd73aefdc46 172
+docs/guide/run.mjs
+  s_1f216073481f8a::t_9a4e8ef4e883de 26-30,56-57,106,125,189-192,216-220,224-272,281-282,284-285,299-300
+docs/guide/run.test.mjs
+  s_1f216073481f8a::t_ea325e135afa99 1-97
+docs/research/current.md
+  s_1f216073481f8a::t_2ebbd89c7472dd 5-6
+docs/research/evidence.md
+  s_1f216073481f8a::t_c0ec7444726d93 5-12,1301
+docs/research/roadmap.md
+  s_1f216073481f8a::t_eaca2b53238369 7-8
+docs/research/status.md
+  s_1f216073481f8a::t_576fba33069019 7-8
+docs/research/tour/evidence.json
+  s_1f216073481f8a::t_a865374b9b314e 3
+docs/research/tour/verify.mjs
+  s_1f216073481f8a::t_78d0c2767a1c8f 2,5,18-35,37-38,42-43,51-55,59,66-70,72,76,80,87,100,102-103,109,116,122,130,137,142-148
+docs/research/workspace.md
+  s_1f216073481f8a::t_b2f157b7a3f2a0 95-99,101-105
+justfile
+  s_1f216073481f8a::t_0a87834839b89f 237,239-243
+packages/postgres/src/http.rs
+  s_1f216073481f8a::t_59b008be4a0352 312,314,344,348,499-502,525,586-587,589-595,597,602-610
+packages/postgres/test.sh
+  s_1f216073481f8a::t_5b2aad7d330545 5,72,114,116-124
+packages/postgres/two.sh
+  s_1f216073481f8a::t_f6cbeef20cc714 6-15
+pages/browser-check.js
+  s_1f216073481f8a::t_d6612a547eed7c 4,58,146-167,170-171
+tools/cli/Cargo.toml
+  s_1f216073481f8a::t_629a8dfa9151aa 53
+tools/cli/src/check_rule/targets.rs
+  s_1f216073481f8a::t_a4ac3531146663 1615-1616,1627-1631,1639-1670
+tools/cli/src/equations/names/tests.rs
+  s_1f216073481f8a::t_73f44aab360353 4,11-37,92-118,125,131-133,137-139,141-142
+tools/cli/src/equations/names/tests/meant.rs
+  s_1f216073481f8a::t_4d68f3b7fefad4 271,740,798-803,838,841-843,909,939-940,942,945-953,972,974-975
+tools/cli/src/judge/tests.rs
+  s_1f216073481f8a::t_a70eb9e76642f0 42,45-49,52-56,59-60,63-67,70-74,83-98,1430
+tools/cli/tests/access_postgres.rs
+  s_1f216073481f8a::t_553015e24800a9 10-11,183,261-262,544-545,559-565,622
+tools/cli/tests/access_postgres/issuer.rs
+  s_1f216073481f8a::t_79daf3e2000b32 82-84
+tools/cli/tests/access_postgres/transport.rs
+  s_1f216073481f8a::t_ff7b69ded13149 208,213-216,222
+tools/cli/tests/delivery_postgres.rs
+  s_1f216073481f8a::t_31e6a940584d5b 15-16,36-37,40-42,50-83,156,185-268,277,306,314-322,325,435-436,489-491,494-496,527,529,587,599-607,609,613-615,646-651,706-709,711-715
+tools/cli/tests/delivery_postgres/promises.rs
+  s_1f216073481f8a::t_cfacaeeaefd58e 1417-1420,1423-1426,1428-1464,1468,1470,1474-1477,1495
+tools/cli/tests/delivery_postgres/review.rs
+  s_1f216073481f8a::t_6f245ad53c96cf 409,491-493
+tools/cli/tests/delivery_postgres/sequence.rs
+  s_1f216073481f8a::t_d33e7cd483159d 328-337,341,359-366,369
+tools/cli/tests/delivery_postgres/served.rs
+  s_1f216073481f8a::t_0f9c0c34957e26 41-42,48-49,531-537
+tools/cli/tests/fixtures/access_host.escript
+  s_1f216073481f8a::t_a576a00b9984d5 75-81
+tools/cli/tests/fixtures/print_binding.rs
+  s_1f216073481f8a::t_9f203fb92d8ec3 1-4
+tools/cli/tests/fixtures/startup.rs
+  s_1f216073481f8a::t_14b7aee0ffe211 1-95
+tools/cli/tests/html.rs
+  s_1f216073481f8a::t_4c69bc7a3d6b3d 1010-1011,1015,1017-1018,1022,1027,1033-1044,1048-1049,1054,1123-1124
+tools/cli/tests/people_postgres.rs
+  s_1f216073481f8a::t_4dd1e8ec5b40ea 8-9
+tools/cli/tests/people_postgres/service.rs
+  s_1f216073481f8a::t_e5564a60699d93 10,117,192-193,197-199,939-941
+tools/cli/tests/people_postgres/two.rs
+  s_1f216073481f8a::t_2312fc5b4d9f7a 562-563
+tools/cli/tests/people_postgres/two/twin.rs
+  s_1f216073481f8a::t_fa1fb50bd63b4a 10,397-398,400-402
+tools/cli/tests/print_pipe.rs
+  s_1f216073481f8a::t_cf483a68392cdf 2-3,177-178
+tools/cli/tests/projects/mod.rs
+  s_1f216073481f8a::t_334dee69c39b04 1-5,11,16,21,26,31,36,41,46,51,54-57
+tools/cli/tests/protocol.rs
+  s_1f216073481f8a::t_380d0ffc15a967 318,325-345,347,353,361,427-428,433,441,443-448
+tools/cli/tests/support/Cargo.toml
+  s_1f216073481f8a::t_1cff8e20ab5af1 1-23
+tools/cli/tests/support/escript.rs
+  s_1f216073481f8a::t_a73a11c6714b69 1-266
+tools/cli/tests/support/lib.rs
+  s_1f216073481f8a::t_7b07c534906b57 1-854
+tools/cli/tests/syntax_acceptance.rs
+  s_1f216073481f8a::t_f24bc719da18fd 2-3,115,157-158,199
+tools/cli/tests/terms.rs
+  s_1f216073481f8a::t_78d97afec51200 432-437,440-441,460-461,463-475,482,484,487,490-494,497,499,502,507,509,511,516,518,523,528,531-594
+tools/offline.sh
+  s_1f216073481f8a::t_2660e21d19fd9c 1-20
+tools/test-beam-test.sh
+  s_1f216073481f8a::t_26ee6b0b59bed4 1-42
+tools/test-beam.sh
+  s_1f216073481f8a::t_bb7e9e8d3e5616 1-24
+tools/test-disconnected.sh
+  s_1f216073481f8a::t_b477d548f16c7b 1-36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ed2270dadb1f1ca0093116809b6f6ea663d07d43",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
