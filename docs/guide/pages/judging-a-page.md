@@ -140,7 +140,9 @@ The server Kit uses a local Chromium or Google Chrome. It opens the HTML that th
 
 Black on white gives `21.00:1`. The gray `#777777` on white gives `4.48:1` and passes. Only identical opaque colors fail the check with [`Y025`](diagnostics.md#y025). It compares the colors themselves before rounding any number. Change the text or background color and check again.
 
-The check measures visible HTML elements with text directly inside them and a solid background of their own. It uses the [relative luminance](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance) of the two sRGB colors. It counts elements it skips, including those with transparent backgrounds, gradients or text shadows. Other states, other window sizes and the pages that only a service request produces stay outside the measurement.
+The check measures visible HTML elements with text directly inside them and a solid background of their own. It uses the [relative luminance](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance) of the two sRGB colors. Other states, other window sizes and the pages that only a service request produces stay outside the measurement.
+
+The check counts elements it skips, including those with transparent backgrounds, gradients or text shadows. It also skips an element if any rectangle that Chromium reports for its text extends outside the element's box. A small `line-height` can cause this even when both colors are identical.
 
 Without `--browser`, the server Kit tries Chromium only for pages and cases that load a stylesheet. If it cannot draw them, the report says how far it got and why it stopped. That alone does not fail the check. With `--browser`, the check requires a site, at least one rendered page or case and a working Chromium for each of them. Even then, some text can remain unmeasured.
 
@@ -154,7 +156,7 @@ A visible box or text at the outer edge can give the finding a source line. A ru
 
 ## Longer text and zoom
 
-On screens where the page fits, `aivk check --browser` also tries two changes. A wider document in a trial leaves the check successful if the original had no findings. The text report names the trial, the page and both widths. The JSON list is `judged.browser.simulated_overflow`.
+On screens where the page fits, `aivk check --browser` also tries two changes. A wider document in a trial leaves the check successful if the original had no findings. The text report names the trial, the first affected view and both widths. It groups identical measurements at the same location and counts the other views. The JSON report lists every view. The JSON list is `judged.browser.simulated_overflow`.
 
 - `long-text` adds a fixed phrase with spaces to visible text and measures the document again. It visits at most 6,000 nodes, changes at most 256 texts of up to 2,000 characters, and restores them after the measurement. It leaves values of form fields alone. An unbroken identifier and a translation can give different results.
 - `zoom-200` tries the space available when a 1440 × 800 window is enlarged to 200%. The viewport is 720 × 400 CSS pixels at twice the pixel density. The trial changes the available space and the media queries that apply. It does not operate the browser's zoom control.
@@ -163,7 +165,7 @@ A list of differences can help choose what to try by hand. It cannot say whether
 
 ## Keyboard focus
 
-The browser check follows up to 32 presses of Tab at 1280 × 800 CSS pixels. It does not click, submit a form or open a disclosure. It reports how many visible native controls it reached in the initial state and how many boxes it could measure. A reached control whose box cannot be judged makes the sample partial. The JSON map `judged.browser.keyboard` has the measurements for each page, including the number of presses and whether the sample was partial.
+The browser check follows up to 32 presses of Tab at 1280 × 800 CSS pixels. It does not click, submit a form or open a disclosure. It reports how many visible native controls it reached in the initial state and how many boxes it could measure. A reached control whose box cannot be judged makes the sample partial. The text report groups matching counts and coverage. The JSON map `judged.browser.keyboard` has the measurements for each page, including the number of presses and whether the sample was partial.
 
 A group of radio buttons or a control with keys of its own needs a separate trial. A partial sample or a control the sample did not reach gives no finding by itself.
 

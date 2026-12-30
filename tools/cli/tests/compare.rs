@@ -138,6 +138,27 @@ fn check_reports_the_page_width_and_the_source_of_the_wide_box() {
 
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
+fn check_names_the_page_when_generated_content_has_no_source_position() {
+    let site = folder(
+        "view page = case page\n  Home(..) -> frame(html.h1(\"Boats\"))\n",
+        "@media(width:320px){body::before{content:'X';display:block;width:500px}}",
+    );
+    let out = Command::new(projects::KIT)
+        .args(["check", "--browser"])
+        .arg(site.path().join("site"))
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "{said}");
+    assert!(said.contains("Y026 · At 320 CSS pixels the document is 500 pixels wide."), "{said}");
+    assert!(said.lines().any(|line| line == "  Page · /"), "{said}");
+    let summary = said.lines().find(|line| line.starts_with("Page width · ")).unwrap();
+    assert!(summary.ends_with(" · 1 finding"), "{summary}");
+    assert!(!said.contains("src/site.aivl:"), "{said}");
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
 fn simulated_overflow_is_separate_from_a_defect_on_the_page() {
     let dir = projects::example("styled");
     let root = dir.path();
@@ -176,6 +197,10 @@ fn the_keyboard_sample_names_the_link_focused_outside_the_viewport() {
     let visible = run("a.plain-action:not(:focus) {position:fixed;left:-900px}");
     assert_eq!(visible["ok"], true, "{visible:#}");
     assert_eq!(visible["judged"]["browser"]["keyboard"]["/"]["reached"], 3);
+    let out = Command::new(projects::KIT)
+        .arg("check").arg(root).arg("--browser").output().unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success() && text.contains("boxes measured") && !text.contains("controls\"\""), "{text}");
 }
 
 #[test]
@@ -230,6 +255,33 @@ fn check_reads_the_colors_of_the_text_that_the_browser_gets() {
 
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
+fn check_keeps_the_contrast_report_when_an_emoji_straddles_either_text_limit() {
+    // The first limit applies after collapsing spaces, the second before it.
+    let short = format!("{}🚢", "W".repeat(199));
+    let long = format!("Sail{}X🚢", " ".repeat(19_994));
+    let site = folder(
+        &format!("view page = case page\n  Home(..) -> frame([html.h1(\"Boats\"), html.p(\"{short}\"), html.p(\"{long}\")])\n"),
+        "p { color:red; background:red; overflow-wrap:anywhere; line-height:2 }",
+    );
+    let out = Command::new(projects::KIT)
+        .args(["check", "--browser", "--json"])
+        .arg(site.path().join("site"))
+        .output()
+        .unwrap();
+    let result: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
+    assert!(!out.status.success(), "{result:#}");
+    let report = &result["judged"];
+    assert_eq!(report["browser"]["checked"], 2, "{result:#}");
+    let findings = report["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 2, "{report:#}");
+    for (issue, words) in findings.iter().zip(["WWWW", "\"Sail X\""]) {
+        assert_eq!(issue["code"], "Y025");
+        assert!(issue["message"].as_str().unwrap().contains(words), "{issue}");
+    }
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
 fn measured_ratios_are_grouped_without_imposing_a_cutoff() {
     let site = folder(
         "view page = case page\n  Home(..) -> frame([html.h1(\"Boats\"), html.p(\"Wake\"), html.p(\"Sail\")])\n",
@@ -246,18 +298,20 @@ fn measured_ratios_are_grouped_without_imposing_a_cutoff() {
 #[ignore = "requires Chromium and loopback sockets"]
 fn a_rule_alone_does_not_prove_that_text_has_the_color_of_its_background() {
     let site = folder(
-        "view page = case page\n  Home(..) -> frame([html.h1(\"Boats\"), html.p(\"Wake\"), html.p(\"Sail\"), html.p(\"Port\"), html.p(\"Bow\"), html.p(\"Deck\"), html.p(\"Pier\"), html.div(html.p(\"Mast\"))])\n",
+        "view page = case page\n  Home(..) -> frame([html.h1(\"Boats\"), html.p(\"Wake\"), html.p(\"Sail\"), html.p(\"Port\"), html.p(\"Bow\"), html.p(\"Deck\"), html.p(\"Pier\"), html.p(\"Hull\"), html.div(html.p(\"Mast\"))])\n",
         "p { color: red; background: red } p:nth-of-type(1) { text-shadow: 0 1px black }
         p:nth-of-type(2) { background-image: linear-gradient(white, black) }
         p:nth-of-type(3) { -webkit-text-fill-color: black }
         p:nth-of-type(4) { display:none }
         p:nth-of-type(5) { color: #0008; background: #0008 }
         p:nth-of-type(6)::first-line { color: blue }
+        p:nth-of-type(7) { line-height: 0.1 }
         div { opacity: .5 } div p:first-child { text-shadow:none }",
     );
     let checked = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(site.path().join("site")).output().unwrap();
     let result: Value = serde_json::from_slice(&checked.stdout).unwrap();
-    assert!(checked.status.success() && result["judged"]["browser"]["skipped"].as_u64().unwrap() >= 6, "{result:#}");
+    assert!(checked.status.success(), "{result:#}");
+    assert_eq!(result["judged"]["browser"]["skipped"], 8, "{result:#}");
 }
 
 fn html(style: &str, body: &str) -> String {
