@@ -2,9 +2,9 @@ import { siteHeader, siteIcon, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.1-dev.2',
+  version: '0.3.1-dev.3',
   status: 'Development build',
-  notesDigest: '157bbbcf8ee4865d55f239e87e12b9a6662dd719862826470a39bd8d9bcab87b'
+  notesDigest: '9b7148388c3e782780613affb1c457dbaa806302291282a972b5bc8ace50a877'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -181,8 +181,8 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>Form fields, designs and styles</h3>
-        <p>Use a complete field or place its label, hint and error where they belong. Compare your page with a design in Chromium. Try the optional library of typed styles on one page at a time. Review form controls and styles before upgrading.</p>
+        <h3>Styles, messages and browser checks</h3>
+        <p>Write colors and layout in Aiv and let the Kit generate the stylesheet. Place a form alert or confirmation where it belongs. Check contrast, overflow and keyboard focus in Chromium. A site can still use its own CSS.</p>
       </div>
       <div>
         <h3>Limits</h3>
