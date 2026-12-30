@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- A site can give the Kit a [function for all its looks](docs/guide/modules/aiv-style.md). `aivk check` reports the contrast of each pair, including an optional dark pair.
+
 - Describe a background and its text together with [`aiv/colors`](docs/guide/modules/aiv-colors.md). Use [`aiv/style`](docs/guide/modules/aiv-style.md) for color, weight, space and layout.
 
 - Place [`html.page_message`](docs/guide/modules/aiv-html.md#page-message) in the page to receive a confirmation or a refusal without a matching form.

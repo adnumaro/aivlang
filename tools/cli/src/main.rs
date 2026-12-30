@@ -1318,6 +1318,9 @@ fn execute(
             external::report(&app, &mut info);
             app.replies.report(&app, &mut info);
             app.contracts.report(&mut info);
+            if let Some(design) = app.pages.as_ref().and_then(|site| site.looks.as_ref()) {
+                info["contrast"] = json!(design.pairs);
+            }
             let judged = app.pages.is_some().then(|| judge::check(root, &app, true, *browser)).transpose()?;
             if let Some(judged) = &judged {
                 info["ok"] = json!(judged.good);
@@ -1340,6 +1343,11 @@ fn execute(
             let judged = app.pages.is_some().then(|| judge::check(root, &app, false, *browser)).transpose()?;
             if let Some(judged) = judged.as_ref().filter(|judged| !judged.good) {
                 // As with `judge`, the findings are already out.
+                if let Some(design) = app.pages.as_ref().and_then(|site| site.looks.as_ref()) {
+                    for pair in &design.pairs {
+                        show::warn(pair.line());
+                    }
+                }
                 judged.lines.iter().cloned().for_each(show::warn);
                 std::process::exit(1);
             }
@@ -1370,6 +1378,11 @@ fn execute(
                 ]);
             }
             show::say(Shown::join(line));
+            if let Some(design) = app.pages.as_ref().and_then(|site| site.looks.as_ref()) {
+                for pair in &design.pairs {
+                    show::say(pair.line());
+                }
+            }
             if let Some(judged) = judged {
                 judged.lines.into_iter().for_each(show::say);
                 if cfg!(feature = "server") && app.service() {

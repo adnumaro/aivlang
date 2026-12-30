@@ -7,6 +7,7 @@ mod css;
 #[cfg(feature = "server")]
 mod host;
 mod reach;
+mod style;
 #[cfg(test)]
 mod tests;
 mod texts;
@@ -31,6 +32,7 @@ pub(crate) use css::encoded;
 #[cfg(feature = "server")]
 pub(crate) use reach::behind;
 pub(crate) use reach::{function, said};
+pub(crate) use style::measure;
 #[cfg(feature = "server")]
 pub(crate) use host::{host, sited, stage};
 use std::{
@@ -361,6 +363,7 @@ pub(crate) struct Site {
     /// The module of the type, and the equation that gives each page.
     pub(crate) module: String,
     pub(crate) view: String,
+    pub(crate) looks: Option<style::Design>,
     pub(crate) write: Option<String>,
     /// What gives the page for an address that leads to none.
     pub(crate) missing: Option<String>,
@@ -389,6 +392,7 @@ impl Site {
         Site {
             module: String::new(),
             view: "none.view".into(),
+            looks: None,
             write: None,
             missing: None,
             failed: None,
@@ -837,6 +841,7 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
     Ok(Site {
         module: spec.module.clone(),
         view: spec.view.clone(),
+        looks: spec.looks.as_ref().map(|form| style::check(app, form)).transpose()?,
         write: spec.write.clone(),
         missing: spec.missing.clone(),
         failed: spec.failed.clone(),

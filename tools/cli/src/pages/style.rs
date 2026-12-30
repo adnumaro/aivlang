@@ -1,0 +1,173 @@
+//! A project names each look. The Kit asks its dress for every one, even one no page uses.
+use crate::{Diagnostic, backend, project::Checked, runtime, web::exported};
+use aiv_core::{erlang::escape_erlang_existing_name, strings::to_snake_case, type_::collapse_links};
+use aiv_transition::{Looks, form, show::{Name, Shown}, shown};
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeSet, fs};
+
+#[derive(Clone)]
+pub(crate) struct Design {
+    function: String,
+    names: Vec<String>,
+    pub(crate) pairs: Vec<Pair>,
+}
+
+#[derive(Clone, Serialize)]
+pub(crate) struct Pair {
+    look: String,
+    dark: bool,
+    fill: String,
+    text: String,
+    ratio: f64,
+}
+
+impl Pair {
+    pub(crate) fn line(&self) -> Shown {
+        let variant = if self.dark { " (dark)" } else { "" };
+        shown!["Contrast · ", Name(&self.look), variant, " · ", Name(&self.text), " on ", Name(&self.fill), " · ", Name(&format!("{:.2}:1", self.ratio))]
+    }
+}
+
+pub(super) fn check(app: &Checked, form: &Looks) -> Result<Design, Diagnostic> {
+    let file = form::LOOKS.place(&form.module, form::file::AIVF);
+    let fail = |why: String| Diagnostic::project("H015", format!("{file} · {why}"));
+    let Some(looks) = app.modules.get(&form.module).and_then(|own| super::declared(own, "Look")) else {
+        return Err(fail(format!("Write the type Look in src/{}.aivl, as Look = Card | Gallery.", form.module)));
+    };
+    let mut names = Vec::new();
+    for one in &looks.constructors {
+        if !one.arguments.is_empty() {
+            let why = format!("The Kit lists every Look. Give {} no fields, or write one constructor for each choice.", one.name);
+            return Err(Diagnostic::at("H015", &form.module, one.location.start, why));
+        }
+        names.push(one.name.to_string());
+    }
+    let function = &form.dress;
+    let (module, name) = function.split_once('.').expect("a judged name");
+    let Some(own) = exported(app, module, name) else {
+        return Err(fail(format!("dress · {module} exports no {name}.")).unapproved(&["modules", module, "exports", name]));
+    };
+    let takes = matches!(&own.arguments[..], [arg] if arg.type_.named_type_name().is_some_and(|(m, t)| m == form.module && t == "Look"));
+    let item = collapse_links(own.return_type.clone()).list_type();
+    let gives = item.is_some_and(|item| item.named_type_name().is_some_and(|(m, t)| m == "aiv/style" && t == "Style"));
+    if !takes || !gives || !app.effects.get(function).is_some_and(|row| row.is_empty()) {
+        let at = own.name.as_ref().map_or(0, |(span, _)| span.start);
+        let why = format!("{function} must take the Look of {}, give a List(Style) of aiv/style and have no effects.", form.module);
+        return Err(Diagnostic::at("H015", module, at, why));
+    }
+    Ok(Design { function: function.clone(), names, pairs: Vec::new() })
+}
+
+/// What OTP writes for each choice of aiv/style.
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Style {
+    On(String, String, Option<(String, String)>),
+    Bold,
+    Padding(f64),
+    Round(f64),
+    Row(f64),
+    Grid(f64, f64),
+}
+
+/// Evaluate all the rows in one process with the time and memory limits of a view.
+fn read(app: &Checked, design: &Design) -> Result<Vec<Vec<Style>>, Diagnostic> {
+    let (module, name) = design.function.split_once('.').expect("a judged name");
+    let module = backend::beam_name(module);
+    let name = escape_erlang_existing_name(name);
+    let tags: Vec<_> = design.names.iter().map(|one| format!("'{}'", to_snake_case(one))).collect();
+    let body = format!(r#"Result = judged(fun() ->
+        Show = fun
+            ({{on, {{colors, F, T, Night}}}}) ->
+                Dark = case Night of one_pair -> null; {{dark, A, B}} -> [A, B] end,
+                #{{on => [F, T, Dark]}};
+            ({{grid, Least, Gap}}) -> #{{grid => [Least, Gap]}};
+            ({{Kind, Length}}) -> #{{Kind => Length}};
+            (bold) -> bold
+        end,
+        json:encode([[Show(S) || S <- '{module}':{name}(Tag)] || Tag <- [{}]])
+    end),
+    ok = case Result of
+        {{failed, Why, _}} -> file:write_file("stopped", atom_to_binary(Why));
+        Data -> file:write_file("looks.json", Data)
+    end"#, tags.join(","));
+    let dir = runtime::judged(app, &body, &Default::default())?;
+    if let Ok(reason) = fs::read_to_string(dir.path().join("stopped")) {
+        let why = format!("{} stopped ({reason}). Make sure the dress gives a short list for every Look.", design.function);
+        return Err(Diagnostic::project("H015", why));
+    }
+    let bytes = fs::read(dir.path().join("looks.json"))?;
+    serde_json::from_slice(&bytes)
+        .map_err(|_| Diagnostic::project("H015", "The Kit could not read the styles it wrote. Report this with the project."))
+}
+
+/// Check the values, including those for a dark theme, before using any of them.
+fn validate(design: &Design, rows: &[Vec<Style>]) -> Result<Vec<Pair>, Diagnostic> {
+    if design.names.len() != rows.len() {
+        return Err(Diagnostic::project("H015", "The Kit did not read a row for every Look. Report this with the project."));
+    }
+    let mut pairs = Vec::new();
+    for (look, row) in design.names.iter().zip(rows) {
+        let fail = |why: String| Diagnostic::project("H015", format!("{} · {look} · {why}", design.function));
+        let length = |field: &str, value, min, max| {
+            if (min..=max).contains(&value) { return Ok(()) }
+            Err(fail(format!("Give {field} a length from {min} to {max} rem.")))
+        };
+        let pair = |dark, fill: &str, text: &str| {
+            let light = |field, color: &str| luminance(color).ok_or_else(|| {
+                let side = if dark { "dark " } else { "" };
+                fail(format!("Write the {side}{field} as # and six hexadecimal digits, as in \"#17324d\"."))
+            });
+            let (a, b) = (light("fill", fill)?, light("text", text)?);
+            let ratio = (a.max(b) + 0.05) / (a.min(b) + 0.05);
+            Ok::<_, Diagnostic>(Pair { look: look.clone(), dark, fill: fill.to_owned(), text: text.to_owned(), ratio })
+        };
+        let mut seen = BTreeSet::new();
+        for choice in row {
+            let field = match choice {
+                Style::On(fill, text, night) => {
+                    pairs.push(pair(false, fill, text)?);
+                    if let Some((fill, text)) = night {
+                        pairs.push(pair(true, fill, text)?);
+                    }
+                    "On"
+                }
+                Style::Bold => "Bold",
+                Style::Padding(n) => { length("Padding", *n, 0.0, 8.0)?; "Padding" }
+                Style::Round(n) => { length("Round", *n, 0.0, 4.0)?; "Round" }
+                Style::Row(gap) => { length("Row", *gap, 0.0, 8.0)?; "Row or Grid" }
+                Style::Grid(least, gap) => {
+                    length("Grid least", *least, 8.0, 90.0)?;
+                    length("Grid gap", *gap, 0.0, 8.0)?;
+                    "Row or Grid"
+                }
+            };
+            if !seen.insert(field) {
+                return Err(fail(format!("Keep only one {field} in this row.")));
+            }
+        }
+    }
+    Ok(pairs)
+}
+
+pub(crate) fn measure(app: &mut Checked) -> Result<(), Diagnostic> {
+    let Some(design) = app.pages.as_ref().and_then(|site| site.looks.as_ref()) else { return Ok(()) };
+    let rows = read(app, design)?;
+    let pairs = validate(design, &rows)?;
+    let design = app.pages.as_mut().and_then(|site| site.looks.as_mut()).expect("the design above");
+    design.pairs = pairs;
+    Ok(())
+}
+
+/// Relative luminance of an opaque sRGB color, after undoing the transfer function.
+fn luminance(color: &str) -> Option<f64> {
+    let hex = color.strip_prefix('#')?;
+    if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let channel = |at| {
+        let n = f64::from(u8::from_str_radix(&hex[at..at + 2], 16).expect("two hex digits")) / 255.0;
+        if n <= 0.04045 { n / 12.92 } else { ((n + 0.055) / 1.055).powf(2.4) }
+    };
+    Some(0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4))
+}

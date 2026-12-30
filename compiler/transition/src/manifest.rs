@@ -248,12 +248,21 @@ impl Web {
     }
 }
 
+/// The module with the type Look and the function that gives its styles.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Looks {
+    pub module: String,
+    pub dress: String,
+}
+
 /// The pages of a program, for the type `Page` of a module.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Pages {
     pub module: String,
     pub view: String,
+    pub looks: Option<Looks>,
     /// The value with the pages that have fields and become files.
     pub write: Option<String>,
     /// The page for an address that leads to none.
