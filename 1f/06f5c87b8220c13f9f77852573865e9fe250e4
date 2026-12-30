@@ -1,0 +1,55 @@
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_66f383c4c9a07d 1
+tools/cli/src/pages.rs
+  s_1f216073481f8a::t_4373b8ee535242 10,35,366,395,844
+tools/cli/src/main.rs
+  s_1f216073481f8a::t_4373b8ee535242 1321-1323,1381-1385
+  s_1f216073481f8a::t_b8383e95dafc1e 1346-1350
+tools/cli/src/project.rs
+  s_1f216073481f8a::t_4373b8ee535242 498
+tools/cli/src/teach.rs
+  s_1f216073481f8a::t_4373b8ee535242 1615-1617
+compiler/transition/src/lib.rs
+  s_1f216073481f8a::t_4373b8ee535242 20
+docs/research/status.md
+  s_1f216073481f8a::t_e824d0ef30ff55 13-14
+docs/guide/modules/aiv-style.md
+  s_1f216073481f8a::t_2474b5cae49c81 63
+  s_1f216073481f8a::t_4373b8ee535242 26-62,64-75,90-91
+compiler/transition/src/form.rs
+  s_1f216073481f8a::t_4373b8ee535242 156,286
+tools/cli/tests/form_files.rs
+  s_1f216073481f8a::t_4373b8ee535242 25
+compiler/transition/src/form/kinds.rs
+  s_1f216073481f8a::t_4373b8ee535242 762-780
+tools/cli/src/pages/style.rs
+  s_1f216073481f8a::t_4373b8ee535242 1-173
+tools/cli/tests/styles.rs
+  s_1f216073481f8a::t_4373b8ee535242 3,53-140
+compiler/transition/src/form/lower.rs
+  s_1f216073481f8a::t_4373b8ee535242 8,211,213-221
+compiler/transition/src/manifest.rs
+  s_1f216073481f8a::t_4373b8ee535242 251-258,265
+docs/research/tour/evidence.json
+  s_1f216073481f8a::t_7750cd17a2abf8 3
+CHANGELOG.md
+  s_1f216073481f8a::t_935dc9c4b56c24 7-8
+docs/research/tour/native-evidence.json
+  s_1f216073481f8a::t_7750cd17a2abf8 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1f06f5c87b8220c13f9f77852573865e9fe250e4",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
