@@ -1,0 +1,57 @@
+packages/core/html.gleam
+  s_1f216073481f8a::t_1d6e98fd2c188b 166,346-354,1583,1867,2854-2863
+docs/guide/modules/aiv-style.md
+  s_1f216073481f8a::t_1d6e98fd2c188b 33,45-46,94-95,98
+  s_1f216073481f8a::t_bbf1a314e835b8 96-97
+CHANGELOG.md
+  s_1f216073481f8a::t_1d6e98fd2c188b 7-8
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_52abb8b7eeb17d 1
+tools/cli/src/judge/tree.rs
+  s_1f216073481f8a::t_1d6e98fd2c188b 5-9,46-56,108-111
+tools/cli/src/pages.rs
+  s_1f216073481f8a::t_1d6e98fd2c188b 83-85
+tools/cli/tests/html.rs
+  s_1f216073481f8a::t_1d6e98fd2c188b 137-138,202,779,812-813
+tools/cli/tests/serve_site.rs
+  s_1f216073481f8a::t_1d6e98fd2c188b 296-297,300-301
+tools/cli/src/teach.rs
+  s_1f216073481f8a::t_1d6e98fd2c188b 1616
+tools/cli/src/judge/rules.rs
+  s_1f216073481f8a::t_bbf1a314e835b8 681-682,688,690-694
+  s_1f216073481f8a::t_1d6e98fd2c188b 685-687,689,695-705
+docs/guide/modules/aiv-html.md
+  s_1f216073481f8a::t_1d6e98fd2c188b 23,591-598,849
+  s_1f216073481f8a::t_20aa9ed8a2c197 850
+tools/cli/src/pages/css.rs
+  s_1f216073481f8a::t_1d6e98fd2c188b 36-37,51-54,284
+  s_1f216073481f8a::t_bbf1a314e835b8 45-50
+tools/cli/tests/styles.rs
+  s_1f216073481f8a::t_1d6e98fd2c188b 74,151,153,164,189-258,265-315
+  s_1f216073481f8a::t_313a4554ab832c 260-261
+  s_1f216073481f8a::t_bbf1a314e835b8 259,262-264
+packages/core/pages.erl
+  s_1f216073481f8a::t_1d6e98fd2c188b 2,122-123
+  s_1f216073481f8a::t_678b127705fa48 124
+tools/cli/src/equations/html.rs
+  s_1f216073481f8a::t_1d6e98fd2c188b 31,35,962-963
+  s_1f216073481f8a::t_9fb92d5f8a3906 964-965
+docs/research/status.md
+  s_1f216073481f8a::t_1d6e98fd2c188b 13-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d4dbf6319fc10de104de4290ab4b48c624c8f86b",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
