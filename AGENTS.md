@@ -12,9 +12,9 @@ For public contributions from an independent fork, follow [CONTRIBUTING.md](CONT
 
 ## Official repository and releases
 
-Only the owner integrates into `main`, after the required PR check passes. For work published by the project, apply the private terms instructions below to every push, PR and release. Write the PR title and body to a file outside the checkout. Run `just push-check origin/main TEXT_FILE` to check both the push and that file. Push the tested branch, open or update its PR and report the release count. Review outside contributions and all code that will run in the publishing environment before using the operator's list.
+The lead integrates into `main` through the owner's authorized session only after the required PR check passes on the final revision. For work published by the project, apply the private terms instructions below to every push, PR and release. Write the PR title and body to a file outside the checkout. Run `just push-check origin/main TEXT_FILE` to check both the push and that file. Push the tested branch, open or update its PR and report the release count. Review outside contributions and all code that will run in the publishing environment before using the operator's list.
 
-Count one round per merged PR into `main`. After each merge, fetch the base and tags and run `just rounds`. Prepare a development release when the fourth PR has merged since the last stable or development tag. Count neither individual commits, pushes, open or closed-unmerged PRs nor repeated CI runs. A release must pass the full publication checks below. Tag the exact released commit and publish the prerelease with its artifacts before starting the next batch. Never publish from a PR workflow.
+Keep each PR small and focused on one change. After each merge, fetch the base and tags and run `just rounds` to report the merged PRs since the last release. Use a separate release PR to review the candidate. Keep features out of it. Before publishing a development release, record an independent audit and the full publication checks below on the final candidate, then ask the owner for explicit permission for that version. Approval to merge a PR does not grant permission to publish. Tag the exact approved commit and publish the prerelease with its artifacts. Never publish from a PR workflow.
 
 ## Project checks
 

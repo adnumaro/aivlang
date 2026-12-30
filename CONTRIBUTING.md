@@ -50,7 +50,7 @@ git push -u origin HEAD
 
 [Open a PR](https://github.com/adnumaro/aivlang/compare) from your fork to `adnumaro/aivlang:main`. Describe the problem, what changed, how you tested it and any remaining limits or upgrade steps. Link the issue if there is one.
 
-GitHub runs **Aiv round** on the proposed integration. Push follow-up commits to the same branch. Only the repository owner can integrate a passing PR into `main`. Each merged PR counts once toward the next development release, due after four integrations.
+GitHub runs **Aiv round** on the proposed integration. Push follow-up commits to the same branch. The lead integrates a passing PR into `main` through the owner's authorized session. A separate release PR brings the changes together for review. Each development release needs an independent audit and the owner's explicit approval.
 
 ## Licence
 

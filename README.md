@@ -131,7 +131,7 @@ Anyone can [open an issue](https://github.com/adnumaro/aivlang/issues) or propos
 
 - `just round-check` runs the unit and integration checks for a pull request. It needs Git, Rust, Node.js, Bash, jq, Erlang/OTP 29 and loopback sockets. Two independent groups run at a time. Use `AIV_TEST_JOBS=1 just round-check` to run those groups in sequence. GitHub runs the same checks for proposed changes to `main`.
 - `just round-commit MESSAGE_FILE` checks the staged work on a branch and commits it if the inputs stayed unchanged. Keep the message file outside the checkout.
-- `just rounds` uses the GitHub CLI and the local history of `origin/main`. Fetch the branch and tags first. Four merged PRs since the latest release tag call for a development release. The count alone never publishes anything.
+- `just rounds` uses the GitHub CLI and the local history of `origin/main`. Fetch the branch and tags first. It lists merged PRs since the latest release. A separate release PR is the review point. Each development release needs an independent audit and the owner's explicit approval.
 - `just acceptance` runs focused checks with local OTP and cached crates.
 - `just offline` uses cached crates and local OTP. The delivery tests need a loopback socket.
 - `just test` checks the book and runs the workspace tests. It uses jq to find the test launcher built by Cargo. Set `AIV_TEST_DATABASE_URL` to a disposable database, or let Docker start a temporary PostgreSQL 19. The two groups of shard tests run last, each with a separate pair of Docker primaries. Use `AIV_TEST_JOBS=1 just test` to run those groups in sequence with two primaries at a time. See the [test settings](docs/research/workspace.md#running-tests).
