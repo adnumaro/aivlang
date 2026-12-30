@@ -1,6 +1,8 @@
 # Typed styles
 
-In this guide we give a link a style from an Aiv library and keep a stylesheet of our own. We use the library on one page of [a site](a-site.md).
+The site in this guide uses the `plain` example and a stylesheet of its own. Its Aiv code names styles. Its CSS sets the colors.
+
+To write the colors and layout in Aiv, see [aiv/style](aiv-style.md) and the recipe in `examples/looks`. Run `aivk dev examples/looks` from the repository root and choose a batch size. Change `brand.aivl` to change the appearance while keeping the same views.
 
 ## A working example
 

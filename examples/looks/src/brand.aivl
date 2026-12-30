@@ -1,0 +1,15 @@
+cream = "#fff9e9", "#153e33" |> colors.pair colors.dark("#162e29", "#fff9e9")
+lemon = "#ffdf49", "#153e33" |> colors.pair colors.dark("#f4bc40", "#142820")
+mint = "#d9efd5", "#153e33" |> colors.pair colors.dark("#285444", "#ebfbe6")
+leaf = "#154939", "#fff9e9" |> colors.pair colors.dark("#c1ebc4", "#14392e")
+
+dress look = case look
+  Counter -> [On(cream), Padding(1.0), Grid(least: 23.0, gap: 1.0)]
+  Cover -> [On(lemon), Padding(2.0), Round(1.5)]
+  Recipe -> [On(mint), Padding(1.5), Round(1.5)]
+  Sizes -> [Grid(least: 14.5, gap: 0.75)]
+  Portion -> [On(leaf), Bold, Padding(1.5), Round(1.0)]
+  Measures -> [Grid(least: 9.0, gap: 0.75)]
+  Amount -> [On(cream), Padding(1.0), Round(1.0)]
+  Actions -> [Row(0.75)]
+  Return -> [On(leaf), Bold, Padding(0.875), Round(2.0)]
