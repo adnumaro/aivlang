@@ -1,0 +1,67 @@
+<svg class="art" viewBox="0 0 760 590" role="img" aria-labelledby="art-title art-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="art-title">Afterwater III, an estuary at low tide</title>
+  <desc id="art-desc">A vermilion sun hangs over a peach sky. Sweeping layers of petrol blue and green ink surround a winding ribbon of pale water, broken by red reflections.</desc>
+  <defs>
+    <filter id="tooth" x="-4%" y="-4%" width="108%" height="108%">
+      <feTurbulence type="fractalNoise" baseFrequency=".025 .16" numOctaves="3" seed="23" result="w"/>
+      <feDisplacementMap in="SourceGraphic" in2="w" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="grain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".62" numOctaves="3" stitchTiles="stitch" seed="47" result="n"/>
+      <feColorMatrix in="n" type="saturate" values="0"/>
+    </filter>
+    <filter id="dry" x="-3%" y="-3%" width="106%" height="106%">
+      <feTurbulence type="fractalNoise" baseFrequency=".09 .48" numOctaves="3" seed="11" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 .99  0 0 0 0 .91  0 0 0 0 .72  2.7 0 0 0 -1.55"/>
+    </filter>
+    <pattern id="ripples" width="134" height="23" patternUnits="userSpaceOnUse" patternTransform="rotate(-5)">
+      <path d="M-5 5Q24 1 39 5T82 5T139 5M21 15Q52 10 76 15T129 15" fill="none" stroke="#f4d0a6" stroke-width="1.2"/>
+    </pattern>
+    <clipPath id="disc"><circle cx="460" cy="199" r="151"/></clipPath>
+  </defs>
+
+  <path fill="#f3cda4" d="M0 0h760v590H0z"/>
+  <g filter="url(#tooth)">
+    <circle cx="463" cy="201" r="152" fill="#ed8150"/>
+    <circle cx="460" cy="199" r="151" fill="#ef502d"/>
+    <g clip-path="url(#disc)" opacity=".34" fill="none" stroke="#f9a26a" stroke-width="1.6">
+      <path d="M302 113Q452 122 612 107M327 126Q490 132 609 121M332 131Q435 137 632 127M344 148Q423 154 579 146M301 228Q492 228 629 212M366 230Q492 233 635 220"/>
+    </g>
+    <path fill="#90aa98" d="M-15 209Q21 194 51 203T110 210Q137 202 171 218T240 228Q288 215 344 231L431 246Q486 223 520 227Q552 226 597 195T686 155T778 136V348H-15Z"/>
+    <path fill="#32797a" d="M779 106Q733 118 706 143Q676 161 650 169T583 197Q557 217 517 229T400 250L356 267L776 287Z"/>
+    <path fill="#19494d" d="M-14 145Q64 153 94 177Q124 198 174 205T268 242Q311 257 386 260L407 284L-10 325Z"/>
+    <path fill="#f3cda4" d="M-13 258Q168 278 301 263Q487 247 787 268L771 605H-10Z"/>
+    <path fill="#eb623c" d="M325 261L599 259L554 264L609 268L536 271L563 274L394 275L470 270L348 268L420 264Z"/>
+    <path fill="#ea5730" d="M389 280L579 278L504 282L563 285L362 288L427 284Z"/>
+    <path fill="#ea5730" d="M399 296L532 292L554 296L478 300L506 304L375 303L436 299Z"/>
+    <path fill="#e96338" d="M333 317L491 311L469 317L502 322L345 326L418 320Z"/>
+    <path fill="#ef502d" d="M291 338L430 331L473 334L408 339L441 343L274 349L343 342Z"/>
+    <path fill="#dc5130" d="M279 361L398 354L454 357L375 362L418 365L253 372Z"/>
+    <path fill="#eb5935" d="M315 385L468 374L489 378L395 387L449 389L363 396L286 395Z"/>
+    <path fill="#ed663a" d="M391 411L525 403L535 407L431 416L485 418L388 423Z"/>
+    <path fill="#66968b" d="M-19 268C135 247 218 283 337 286S452 298 343 302S144 334 65 364L-15 380Z"/>
+    <path fill="#357e79" d="M783 247C697 244 568 276 619 285C698 299 644 310 554 316C468 321 437 333 508 346C579 360 716 356 696 382L774 397Z"/>
+    <path fill="#134d52" d="M-14 262C68 260 219 292 289 292C376 293 362 298 285 306C116 325 124 347 42 367C-5 380 14 391 101 388C151 386 173 401 110 422L-13 474Z"/>
+    <path fill="#205e60" d="M766 288C721 309 556 337 541 338C498 344 561 351 626 357C750 369 689 396 587 406C498 417 581 445 659 448L776 455Z"/>
+    <path fill="#4a8e82" d="M-17 405C128 358 270 355 321 369C332 379 209 392 246 410C294 432 387 422 437 435C487 450 435 462 339 469C198 480 185 502 240 522C303 543 448 561 490 600H-20Z"/>
+    <path fill="#163c40" d="M-12 375C43 364 107 347 225 343C351 338 288 357 236 361C139 368 62 397 105 410C150 425 280 407 346 425C437 450 303 456 216 474C73 505 144 532 273 555C325 564 356 578 391 610H-14Z"/>
+    <path fill="#123d43" d="M776 354C732 388 628 401 610 411C557 442 710 448 663 465C629 478 487 455 440 489C404 518 594 558 599 609H777Z"/>
+    <path fill="#2f726c" d="M775 416C701 437 699 475 578 478Q469 484 525 505C598 528 664 544 662 611H778Z"/>
+    <path fill="#18383a" d="M776 453C723 493 590 483 592 508C595 533 721 538 699 607H772Z"/>
+    <path fill="#ef5d36" d="M359 442L490 435L522 438L450 444L512 447L403 455L428 449Z"/>
+    <path fill="#e96037" d="M313 489L433 476L393 486L424 489L360 494L290 498Z"/>
+    <path fill="#e6572f" d="M324 518L398 512L459 521L373 519L338 525L273 518Z"/>
+    <path fill="#ef663d" d="M418 558L465 545L489 553L451 555L499 568L434 561L400 565Z"/>
+    <g fill="none" stroke="#eed0a6" stroke-linecap="round">
+      <path stroke-width="3" d="M-5 286Q83 277 179 296M19 300Q122 289 201 304M7 324Q82 305 172 309M-9 346Q36 329 89 324M146 334Q203 319 270 314M623 234Q693 213 774 206M592 247Q678 231 772 226M645 251Q720 241 767 244"/>
+      <path stroke-width="2" d="M16 434Q65 417 140 429T288 437M-5 445Q62 427 128 436T231 445M20 459Q88 440 169 449M-7 481Q49 459 119 458M-7 501Q34 486 85 478M-5 513Q28 503 67 495M-3 524Q46 511 82 506M8 541Q69 523 98 521M9 563Q58 543 116 544M0 578Q63 557 154 562M23 596Q105 565 202 575M599 385Q683 376 765 336M627 389Q701 380 776 348M652 396Q727 379 774 361M672 419Q732 398 770 382M668 429Q711 413 768 401M702 460Q737 449 773 428M649 509Q731 505 772 475M683 521Q735 514 774 494M704 533Q741 528 774 512M722 548Q747 544 771 531"/>
+    </g>
+    <g fill="none" stroke="#1b5154" stroke-linecap="round">
+      <path stroke-width="2.5" d="M125 276Q199 286 248 282M299 278L363 277M548 288L631 284M503 305L580 301M476 311L533 311M191 330Q265 311 372 314M165 340Q230 326 297 327M333 351L396 347M411 368L513 360M275 401Q338 404 390 401M438 399L571 391M526 420L577 417M503 459L581 450M263 483L347 472M210 499Q254 490 299 490M225 510Q269 505 303 505M454 528Q503 537 535 554M487 573Q527 586 547 604"/>
+      <path stroke-width="1.4" d="M272 291L382 289M358 307L457 305M343 330L420 327M457 352L528 348M479 376L579 369M230 387L311 381M323 407L454 394M452 427L528 422M398 467L475 458M261 531Q328 531 399 545M332 563Q386 575 414 592"/>
+    </g>
+    <path fill="url(#ripples)" opacity=".32" d="M-5 384Q142 335 259 347Q149 375 73 419L-5 430ZM609 511Q711 506 772 459V594H737Q713 534 609 511Z"/>
+  </g>
+  <path fill="#fff" filter="url(#grain)" opacity=".29" style="mix-blend-mode:multiply" d="M0 0h760v590H0z"/>
+  <path fill="#fff" filter="url(#dry)" opacity=".6" d="M0 0h760v590H0z"/>
+</svg>

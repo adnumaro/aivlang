@@ -76,7 +76,7 @@ The number of a version [counts what its reader could see](../guide/pages/access
 
 [Form fields](../guide/pages/forms-and-acts.md#the-parts-of-a-field) can use a complete control from `aiv/ui` or put labels, hints and errors beside the control in a different order. Review styles that targeted a wrapper and rename any project module whose last name is `ui`. A choice belongs to the nearest group. The walk tries checkboxes one at a time.
 
-[`aivk compare`](../guide/pages/comparing-with-a-design.md) checks a page against a design in a local Chromium browser. Its result covers the states and widths it tried in that browser. The optional [style library](../guide/pages/typed-styles.md) gives a page a choice of layouts and colors in Aiv. The Kit checks the names of classes and the types of their arguments. It does not measure contrast.
+[`aivk compare`](../guide/pages/comparing-with-a-design.md) checks a page against a design in a local Chromium browser. Its result covers the states and widths it tried in that browser. The [plain example](../guide/pages/typed-styles.md) uses Aiv values for style names and hand-written CSS for the colors. The [Ebb Press trial](../../bench/pages/ebb/README.md) records two comparisons against the designer's own files. The availability filter and printable slips remain missing.
 
 ## Stable release 0.3.0
 
