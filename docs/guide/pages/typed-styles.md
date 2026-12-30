@@ -136,6 +136,8 @@ grep -o '<a [^>]*>[^<]*</a>' shop/build/main/index.html
 ```output
 OK · 4 modules · 7 functions · types, architecture, and effects
 Judged · 2 pages
+Contrast · Chromium drew …
+...
 Built · shop/build/main · 2 pages · 2 other files
 ...
 <a href="/prices/" class="plain-action plain-mint plain-badge plain-gold">See prices</a>
@@ -169,7 +171,7 @@ H009 · The class "plain-action" does nothing, because this page does not load s
 ...
 ```
 
-The Kit checks class names in the stylesheets the page loads. It does not check which CSS properties take effect, measure contrast or decide which style suits an element.
+The Kit checks class names in the stylesheets the page loads. With Chromium, `aivk check` also [measures contrast](judging-a-page.md#text-and-background-colors) for text on its own solid background. Giving the gold badge the same color for its words and its background makes `Full` disappear and gives `Y025`. The Kit leaves the choice of style to you.
 
 Restore the view with `look.head` and just the mint action, then rebuild the site.
 

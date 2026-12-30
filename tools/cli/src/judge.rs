@@ -1,5 +1,5 @@
 //! The judge of a page. It works out from the page what a person with a screen reader or a
-//! keyboard gets, and refuses what is wrong with the repair. No browser runs.
+//! keyboard gets, and refuses what is wrong with the repair. Only check also draws pages.
 use crate::{Diagnostic, cache, describe, equations::html, project::Checked, runtime::shape_id};
 use aiv_core::{
     ast::{
@@ -213,6 +213,9 @@ fn tell_named(
         } = defect;
         let message = &defect.message;
         let mut entry = json!({"code":code, "rule":rule, "message":message, "pages":defect.pages});
+        if *rule == "same-color" {
+            entry["contrast_ratio"] = json!(1);
+        }
         let mut lines = Vec::new();
         if let Some((module, offset)) = place
             && let Some(source) = sources.get(module)
@@ -263,6 +266,8 @@ fn tell_named(
 struct Looked {
     judged: pages::Judged,
     names: Vec<String>,
+    /// Pages and cases that load a stylesheet, by their index in judged.
+    styled: Vec<usize>,
     found: Vec<Defect>,
     /// What a screen reader gets from each page, if somebody asked for it.
     trees: Vec<String>,
@@ -317,6 +322,7 @@ impl Looked {
 fn look(app: &Checked, functions: &Functions, page: Option<&str>, tree: bool) -> Result<Looked, Diagnostic> {
     let judged = judged(app, functions, page)?;
     let names = judged.names();
+    let mut styled = Vec::new();
     let mut trees = Vec::new();
     let mut forms = false;
     let mut found = Vec::<Defect>::new();
@@ -327,6 +333,9 @@ fn look(app: &Checked, functions: &Functions, page: Option<&str>, tree: bool) ->
     for (at, name) in names.iter().enumerate() {
         let text = judged.tree(at);
         let page = tree::read(&text).ok_or_else(|| unread(name))?;
+        if page.nodes.iter().any(|node| node.get("rel") == Some("stylesheet")) {
+            styled.push(at);
+        }
         if let Some(missing) = judged.missing(at) {
             found.push(failed_case(functions, name, &missing));
         }
@@ -372,7 +381,7 @@ fn look(app: &Checked, functions: &Functions, page: Option<&str>, tree: bool) ->
         None => unheld(functions, &names),
         Some(_) => Vec::new(),
     };
-    Ok(Looked { judged, names, found, trees, forms, unheld, walked: None, partly: Vec::new() })
+    Ok(Looked { judged, names, styled, found, trees, forms, unheld, walked: None, partly: Vec::new() })
 }
 
 /// The same with the pages of a service that need a request, as `aivk walk` gets them.
@@ -457,12 +466,11 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     Ok(good)
 }
 
-/// What the judged pages and the verdict on them are made of: the Kit, the contracts, the source
-/// and what the Kit reads in `static/`. A view that the judge calls has no effect, and the records
-/// and the clock of a walk are the same each time, so nothing else decides.
+/// What decides a verdict without a browser. A view that the judge calls has no effect, and
+/// the records and the clock of a walk are the same each time.
 fn made_of(app: &Checked) -> String {
     let files = app.statics.as_ref().map(crate::pages::Files::read_from);
-    let all = json!(["judged/v2", env!("AIV_KIT_SOURCES"), app.manifest_hash, app.files, files]);
+    let all = json!(["judged/v3", env!("AIV_KIT_SOURCES"), app.manifest_hash, app.files, files]);
     shape_id(&all.to_string())
 }
 
@@ -512,12 +520,12 @@ fn partly(report: &serde_json::Value) -> Option<Vec<Shown>> {
 }
 
 /// Judge the pages of a site for `aivk check`, those of a service as each person gets them. A page
-/// that nobody can judge here fails nothing, and a line names it. Pages without a finding give the
-/// same answer the next time without any work, and only a check trusts that.
-pub(crate) fn check(root: &Path, app: &Checked, json: bool) -> Result<Verdict, Diagnostic> {
+/// that nobody can judge here fails nothing, and a line names it. Only a check trusts the cache.
+pub(crate) fn check(root: &Path, app: &Checked, json: bool, browser: bool) -> Result<Verdict, Diagnostic> {
     let made = made_of(app);
-    let before = cache::read(&made).and_then(|text| serde_json::from_str(&text).ok());
-    if let Some(report) = before
+    if !browser
+        && let Some(text) = cache::read(&made)
+        && let Ok(report) = serde_json::from_str(&text)
         && let Some(lines) = told(&report)
     {
         return Ok(Verdict { good: true, lines, report });
@@ -529,18 +537,39 @@ pub(crate) fn check(root: &Path, app: &Checked, json: bool) -> Result<Verdict, D
     if app.service() {
         walk_too(app, &functions, &mut looked)?;
     }
+    // A cached result cannot say what Chromium would draw today, or even whether it is installed.
+    let drawing = if browser || !looked.styled.is_empty() {
+        #[cfg(feature = "server")]
+        { Some(compare::contrast(root, app, &mut looked, browser)?) }
+        #[cfg(not(feature = "server"))]
+        {
+            if browser {
+                return Err(crate::server_required());
+            }
+            Some((vec![shown!["Contrast not checked. Use the server Kit with Chromium."]], json!({"reason":"server Kit required"})))
+        }
+    } else if looked.walked.is_some() && app.statics.as_ref().is_some_and(|files| !files.read_from().1.is_empty()) {
+        Some((vec![shown!["Contrast not checked. Pages from service requests are excluded."]],
+            json!({"reason":"no styled sample page","walked_excluded":looked.walked})))
+    } else {
+        None
+    };
     let findings = report(root, app, &functions, &looked, &looked.unheld, json)?;
     let good = findings.is_empty();
     let failed = looked.failed(findings.len());
-    let report = json!({"ok":good, "pages":looked.names, "cases":looked.judged.cases(), "walked":looked.walked, "findings":findings, "not_judged":looked.left(),
+    let mut report = json!({"ok":good, "pages":looked.names, "cases":looked.judged.cases(), "walked":looked.walked, "findings":findings, "not_judged":looked.left(),
         "partly_judged":looked.partly.iter().map(|(page, judged, known)| json!({"page":page, "judged":judged, "known":known})).collect::<Vec<_>>()});
-    if good {
+    if good && drawing.is_none() {
         cache::write(&made, &report.to_string());
     }
-    let lines = match good {
+    let mut lines = match good {
         true => told(&report).expect("a report of the judge"),
         false => [vec![failed], partly(&report).expect("a report of the judge")].concat(),
     };
+    if let Some((measurements, details)) = drawing {
+        lines.extend(measurements);
+        report["browser"] = details;
+    }
     Ok(Verdict { good, lines, report })
 }
 

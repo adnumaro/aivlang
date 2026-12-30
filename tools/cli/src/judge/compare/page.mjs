@@ -8,12 +8,81 @@ async (ask) => {
   const box = (r) => [r.x + scrollX, r.y + scrollY, r.width, r.height].map((n) => Math.round(n * 10) / 10);
 
   // The judge's build writes the place of each part into its class. The stylesheet must not see it.
+  const places = new WeakMap();
   for (const e of document.querySelectorAll(`[class*="${PLACE}"]`)) {
     const own = [...e.classList];
-    e.dataset.aivPlace = own.find((name) => name.startsWith(PLACE)).slice(PLACE.length);
+    const marker = own.find((name) => name.startsWith(PLACE));
+    if (!marker) continue;
+    const place = marker.slice(PLACE.length);
+    if (ask.do === "contrast") places.set(e, place);
+    else e.dataset.aivPlace = place;
     const rest = own.filter((name) => !name.startsWith(PLACE)).join(" ");
     if (rest) e.className.baseVal === undefined ? (e.className = rest) : e.setAttribute("class", rest);
     else e.removeAttribute("class");
+  }
+
+  // Only compare direct text over its own solid fill. Do not guess what lies behind a
+  // transparent box, or whether a shadow or separate stroke makes the letters readable.
+  if (ask.do === "contrast") {
+    const links = document.querySelectorAll('link[rel="stylesheet"]');
+    if (!document.querySelector("main") || [...links].some((e) => !e.sheet))
+      throw Error("The page or a stylesheet did not load.");
+    await document.fonts.ready;
+    const opaque = (color) => /^rgb\(\d+, \d+, \d+\)$/.test(color);
+    // Relative luminance in sRGB, https://www.w3.org/TR/WCAG22/#dfn-relative-luminance
+    const color = (rgb) => {
+      const channels = rgb.match(/\d+/g).map(Number);
+      const hex = "#" + channels.map((n) => n.toString(16).padStart(2, "0")).join("");
+      const [r, g, b] = channels.map((n) => n / 255).map((v) =>
+        v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      return { hex, light: 0.2126 * r + 0.7152 * g + 0.0722 * b };
+    };
+    const measured = [];
+    let skipped = 0;
+    for (const e of document.querySelectorAll("body *")) {
+      if (!(e instanceof HTMLElement) || !seen(e)) continue;
+      const texts = [...e.childNodes].filter((n) => n.nodeType === 3 && n.data.trim());
+      if (!texts.length) continue;
+      if (measured.length + skipped >= 6000) throw Error("The page has more than 6000 text elements.");
+      const css = getComputedStyle(e);
+      let place, altered = false;
+      for (let parent = e; parent; parent = parent.parentElement) {
+        place ??= places.get(parent);
+        const style = getComputedStyle(parent);
+        if (style.opacity !== "1" || style.mixBlendMode !== "normal" || style.filter !== "none"
+            || style.clipPath !== "none" || style.maskImage !== "none") {
+          altered = true;
+          break;
+        }
+      }
+      const plain = (style) => style.color === css.color && style.webkitTextFillColor === css.color
+        && style.webkitTextStrokeWidth === "0px" && style.textShadow === "none"
+        && style.backgroundImage === "none" && style.boxShadow === "none";
+      const special = (pseudo) => {
+        const style = getComputedStyle(e, pseudo);
+        return !plain(style) || !["rgba(0, 0, 0, 0)", css.backgroundColor].includes(style.backgroundColor);
+      };
+      const inside = (node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const runs = [...range.getClientRects()];
+        return runs.length && runs.every((r) => r.width > 0 && r.height > 0 &&
+          [...e.getClientRects()].some((box) => box.left <= r.left && r.right <= box.right
+            && box.top <= r.top && r.bottom <= box.bottom));
+      };
+      if (altered || !opaque(css.color) || !opaque(css.backgroundColor) || !plain(css)
+          || css.backgroundClip !== "border-box"
+          || ["::before", "::after"].some((part) => getComputedStyle(e, part).content !== "none")
+          || special("::first-letter") || special("::first-line") || !texts.every(inside)) {
+        skipped++;
+        continue;
+      }
+      const ink = color(css.color), paper = color(css.backgroundColor);
+      const ratio = (Math.max(ink.light, paper.light) + 0.05) / (Math.min(ink.light, paper.light) + 0.05);
+      measured.push({color: ink.hex, background: paper.hex, ratio, place,
+        text: ink.hex === paper.hex ? flat(texts[0].data) : undefined});
+    }
+    return {measured, skipped};
   }
 
   // Everything that a person can press, with the words on it and those that a screen reader says.

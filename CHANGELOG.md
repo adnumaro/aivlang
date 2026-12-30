@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- On pages with a stylesheet the server Kit tries Chromium to [measure text contrast](docs/guide/pages/judging-a-page.md#text-and-background-colors). `aivk check --browser` requires it. `Y025` reports equal opaque text and background colors. Other measured ratios are shown without a general cutoff.
+
 - The [Ebb Press trial](bench/pages/ebb/README.md) compares a supplied design and its revision with an Aiv site. It records the missing local filter and printable slips.
 - `aivk check` reports `H009` when a [class](docs/guide/pages/html-pages.md#attributes) appears only in empty CSS rules. Whitespace and comments alone do not count. Add a declaration or remove the class. A rule that styles a descendant still counts.
 - Run independent test groups concurrently, reuse generated modules in isolated PostgreSQL tests and bound waits for service startup. The [test settings](docs/research/workspace.md#running-tests) describe the worker limits and the serial option. Install Bash and jq for the PR checks.

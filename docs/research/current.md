@@ -2,7 +2,7 @@
 
 **0.3.1-dev.2 · 29 December 2026**
 
-**Unreleased work** · A [class](../guide/pages/html-pages.md#attributes) needs at least one nonempty CSS rule. Independent groups of [tests](workspace.md#running-tests) can run together. The guide checks the exit status of each command block. Install jq and Bash for the round checks.
+**Unreleased work** · A [class](../guide/pages/html-pages.md#attributes) needs at least one nonempty CSS rule. The Kit can [measure text contrast](../guide/pages/judging-a-page.md#text-and-background-colors) in Chromium. Independent groups of [tests](workspace.md#running-tests) can run together. The guide checks the exit status of each command block. Install jq and Bash for the round checks.
 
 **New in this build** · A form can use the complete fields in [`aiv/ui`](../guide/modules/aiv-ui.md) or place the parts of each field separately. The walk distinguishes the choices of nested groups and reports which value a box submits when it reveals a field. [`aivk compare`](../guide/pages/comparing-with-a-design.md) compares a design with a page in Chromium. Sites can copy the optional [typed styles](../guide/pages/typed-styles.md) from `examples/styled`.
 

@@ -543,6 +543,9 @@ enum Action {
     Check {
         #[arg(default_value = ".")]
         path: PathBuf,
+        /// Require Chromium to open the site's rendered pages. Otherwise the server Kit tries it on pages with stylesheets.
+        #[arg(long)]
+        browser: bool,
         #[arg(long)]
         json: bool,
     },
@@ -1307,12 +1310,15 @@ fn execute(
             json,
             ..
         } => context::show(&app, module, *types, *json)?,
-        Check { json: true, .. } => {
+        Check { browser: true, .. } if app.pages.is_none() => {
+            return Err(Diagnostic::project("Y010", "There is no site for the browser to check. Use aivk check without --browser."));
+        }
+        Check { json: true, browser, .. } => {
             let mut info = json!({"ok":true,"entry":app.entry,"modules":n});
             external::report(&app, &mut info);
             app.replies.report(&app, &mut info);
             app.contracts.report(&mut info);
-            let judged = app.pages.is_some().then(|| judge::check(root, &app, true)).transpose()?;
+            let judged = app.pages.is_some().then(|| judge::check(root, &app, true, *browser)).transpose()?;
             if let Some(judged) = &judged {
                 info["ok"] = json!(judged.good);
                 info["judged"] = judged.report.clone();
@@ -1330,8 +1336,8 @@ fn execute(
                 std::process::exit(1);
             }
         }
-        Check { .. } => {
-            let judged = app.pages.is_some().then(|| judge::check(root, &app, false)).transpose()?;
+        Check { browser, .. } => {
+            let judged = app.pages.is_some().then(|| judge::check(root, &app, false, *browser)).transpose()?;
             if let Some(judged) = judged.as_ref().filter(|judged| !judged.good) {
                 // As with `judge`, the findings are already out.
                 judged.lines.iter().cloned().for_each(show::warn);
