@@ -1,0 +1,29 @@
+AGENTS.md
+  s_1f216073481f8a::t_cad22e98023ddf 15,17
+tools/rounds.sh
+  s_1f216073481f8a::t_cad22e98023ddf 19,23-24
+tools/rounds-test.sh
+  s_1f216073481f8a::t_cad22e98023ddf 29-32
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_71c44593f0118e 1
+CONTRIBUTING.md
+  s_1f216073481f8a::t_cad22e98023ddf 53
+README.md
+  s_1f216073481f8a::t_cad22e98023ddf 134
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c041f5afdf76f3bc47e901f07f02f946f917f237",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
