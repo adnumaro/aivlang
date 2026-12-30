@@ -59,7 +59,7 @@ None of this says that a program does what you wanted. A rule can have the right
 - A person who loses the right to read a record can still store its key in another one if both happen within the same few milliseconds. The key shows them nothing.
 - With `name.field` two records in the same one never have the same name. So whoever may create one there learns that a name is taken, also by a record that they may not see.
 - A person signs in with a key that somebody gave them, and pastes it into a field. A page has no form for a password that people choose, and none to sign up.
-- A form can [place its alert](aiv-html.md#form-error). A confirmation or a refusal without a matching form still goes at the start of the main part of the page.
+- The service can [place a message on the page](aiv-html.md#page-message) or [in the form](aiv-html.md#form-error). A warning that the browser script shows on its own when a reply is lost still goes at the start of the form or page.
 - A form cannot let a person choose which record it changes. The Kit refuses a control for that key, because the form needs the version of the record that the person saw. Give each record a form or a button of its own.
 - An act can change or publish the main record of a service, and create a record inside it. It cannot change a record inside another one, because no page can read one yet, nor an item of a [list inside a record](lists-and-documents.md). In a service with documents it cannot change the main record.
 - A day from a form reaches a page with a state, such as a search, and no record. A record keeps a day as text for now, as in `"2026-12-31"`.

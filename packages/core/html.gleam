@@ -202,8 +202,8 @@ pub opaque type Node(place) {
   Pick(Raw, List(Node(Anywhere)))
   /// A part that is about the field with this name.
   Beside(About, String, List(Node(Anywhere)))
-  /// Where to show the alert for the whole form.
-  FormError
+  /// Where to show the message of the page or of the form around it.
+  MessagePlace
   Hint(String)
   Placeholder(String)
   Autocomplete(String)
@@ -986,7 +986,12 @@ pub fn error_for(
 
 /// Where the words about the whole form stand, if it comes back with any.
 pub fn form_error() -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm(group)))) {
-  FormError
+  MessagePlace
+}
+
+/// Where the page reports success, or a refusal with no form left to show it.
+pub fn page_message() -> Node(Inside(FlowContent, caption, Around(WithLinks(box), NoForm))) {
+  MessagePlace
 }
 
 /// Parts that show only if this field can stay empty.
@@ -1126,6 +1131,9 @@ pub fn render(page: Html) -> String {
       let #(first, sender) = refusal(Ok(own), page)
       document(Html(..page, main: same(main)), first, [], Host(nothing, sender))
     }
+    // A case after success uses the same place as the service.
+    [Said(..) as message, ..main] ->
+      document(Html(..page, main: same(main)), [message], [], Host(nothing, Error(Nil)))
     _ -> document(page, [], [], Host(nothing, Error(Nil)))
   }
 }
@@ -1233,8 +1241,8 @@ fn parts_of(page: Html) -> List(Node(Anywhere)) {
   both(placed(page.before), both(placed(page.main), placed(page.after)))
 }
 
-/// The submission for the form that sent it. If nobody knows which one did, its words stand
-/// at the start of the page.
+/// The submission for the form that sent it. If nobody knows which one did, the page
+/// carries its words.
 fn refusal(
   refused: Result(Submission, Nil),
   page: Html,
@@ -1256,6 +1264,10 @@ fn document(
   last: List(String),
   host: Host,
 ) -> String {
+  let #(first, message) = case first {
+    [] -> #([], [])
+    _ -> message_at(first, parts_of(page))
+  }
   let main = Element("main", both(first, placed(page.main)))
   let body = both(placed(page.before), [main, ..placed(page.after)])
   join([
@@ -1269,7 +1281,7 @@ fn document(
       page,
       both(last, [
         "</head>",
-        ..node(Element("body", body), Context("", "", Outside, "", Error(Nil), Error(Nil), host), ["</html>"])
+        ..node(Element("body", body), Context("", "", Outside, message, Error(Nil), Error(Nil), host), ["</html>"])
       ])
     )
   ])
@@ -1364,7 +1376,7 @@ type Context {
     scope: String,
     id: String,
     form: Place,
-    form_error: String,
+    message: List(Node(Anywhere)),
     box: Result(#(Box, String), Nil),
     group: Result(Group, Nil),
     host: Host,
@@ -1556,7 +1568,7 @@ fn node(node: Node(Anywhere), context: Context, rest: List(String)) -> List(Stri
         Error(_) -> rest
       }
     Beside(about, name, children) -> at_its_place(about, name, children, context, rest)
-    FormError -> alert(context.form_error, rest)
+    MessagePlace -> nodes(context.message, context, rest)
     Said(role, text) -> told(role, text, rest)
     Class(_) | Id(_) | Lang(_) | Data(_, _) | Label(_) | Own(_, _) -> rest
     Hint(_) | Placeholder(_) | Autocomplete(_) | Signed | Refill(_) -> rest
@@ -1842,7 +1854,7 @@ fn displayed(
           behind([name, label], offered_by(choices, name, entries, rest))
         }
         // The judge adds a class, and its page has the same ids. The others show nothing.
-        Class(_) | Id(_) | Signed | Refill(_) | FormError -> rest
+        Class(_) | Id(_) | Signed | Refill(_) | MessagePlace -> rest
         Beside(_, _, own) -> show(own)
         Pick(value, own) ->
           case group {
@@ -1892,15 +1904,14 @@ fn offered_by(
   }
 }
 
-/// Whether a form in these parts, or a field of the form around them, comes back with
-/// something wrong. Then nobody has to open them again to see it.
+/// Open these parts to show a message, a refused form or a field with something wrong.
 fn comes_back(children: List(Node(Anywhere)), context: Context) -> Bool {
   let field = case context.form {
     Within(wrong: [_, ..] as wrong, ..) -> first(filled(children), wrong) != ""
     _ -> False
   }
   field
-  || { context.form_error != "" && one_form_error(about_fields(children, []), False) }
+  || { context.message != [] && one_message_place(places_in(children, []), False) }
   || case context.host.refused {
     Error(_) -> False
     Ok(own) -> {
@@ -1932,7 +1943,7 @@ fn form_of(
 ) -> List(String) {
   let #(class, _, lang, data) = shared(children, "", "", "", [])
   let #(id, fixed) = identity(asks, children, context.id)
-  let facts = facts(about_fields(children, []), id)
+  let facts = facts(places_in(children, []), id)
   let own = case named {
     True -> #(class, id, lang, data)
     False -> #(class, "", lang, data)
@@ -1991,14 +2002,14 @@ fn sign(
     _ -> ""
   }
   let entry = Entry(name: "token", kind: secret(), needed: True, kept: False, given: Ok([]))
-  let form = Within(id, [entry], Error(Nil), [], "", facts(about_fields(children, []), id))
+  let form = Within(id, [entry], Error(Nil), [], "", facts(places_in(children, []), id))
   let values = context.host.adds(same(SignInForm), [], [])
   let content = form_content(children, form, whole, hiddens(values, _), context, rest)
   let start = attributes(#(class, id, lang, data), content)
   ["<form method=\"post\" action=\"/aiv/session\"", ..start]
 }
 
-/// The alert gets the focus once. Without a single place for it, it stands first.
+/// Each form has its own message, independent of the page around it.
 fn form_content(
   children: List(Node(Anywhere)),
   form: Place,
@@ -2007,19 +2018,30 @@ fn form_content(
   context: Context,
   rest: List(String),
 ) -> List(String) {
-  let #(first, form_error) = case whole != "" && one_form_error(about_fields(children, []), False) {
-    True -> #("", whole)
-    False -> #(whole, "")
+  let #(first, message) = case whole {
+    "" -> #([], [])
+    _ -> message_at([Said("alert", whole)], children)
   }
-  let content = nodes(children, Context(..context, form:, form_error:), ["</form>", ..rest])
-  alert(first, start(content))
+  let content = nodes(children, Context(..context, form:, message:), ["</form>", ..rest])
+  nodes(first, context, start(content))
 }
 
-fn one_form_error(parts: List(Node(Anywhere)), seen: Bool) -> Bool {
+/// The message gets the focus once. Without a single place for it, it stands first.
+fn message_at(
+  message: List(Node(Anywhere)),
+  children: List(Node(Anywhere)),
+) -> #(List(Node(Anywhere)), List(Node(Anywhere))) {
+  case one_message_place(places_in(children, []), False) {
+    True -> #([], message)
+    False -> #(message, [])
+  }
+}
+
+fn one_message_place(parts: List(Node(Anywhere)), seen: Bool) -> Bool {
   case parts {
     [] -> seen
-    [FormError, ..rest] -> !seen && one_form_error(rest, True)
-    [_, ..rest] -> one_form_error(rest, seen)
+    [MessagePlace, ..rest] -> !seen && one_message_place(rest, True)
+    [_, ..rest] -> one_message_place(rest, seen)
   }
 }
 
@@ -2041,13 +2063,6 @@ fn refilled(
     _ -> ""
   }
   #(Within(id, entries, Ok(own.texts), own.wrong, focus, facts), whole)
-}
-
-fn alert(text: String, rest: List(String)) -> List(String) {
-  case text {
-    "" -> rest
-    _ -> told("alert", text, rest)
-  }
 }
 
 fn told(role: String, text: String, rest: List(String)) -> List(String) {
@@ -2102,17 +2117,18 @@ type Filled {
   Filled(name: String, shows: Bool)
 }
 
-/// What fills a field in these parts and what is about one, in the order of the page.
-fn about_fields(children: List(Node(Anywhere)), rest: List(Node(Anywhere))) -> List(Node(Anywhere)) {
+/// Controls, their parts and places for messages in page order. A form starts a new list,
+/// so its message place never counts for the page around it.
+fn places_in(children: List(Node(Anywhere)), rest: List(Node(Anywhere))) -> List(Node(Anywhere)) {
   case children {
     [] -> rest
     [child, ..more] -> {
-      let rest = about_fields(more, rest)
+      let rest = places_in(more, rest)
       case child {
         Element(_, own) | Labelled(_, _, own) | Anchor(_, own) | Box(_, _, own) | Pick(_, own) ->
-          about_fields(own, rest)
-        Control(_, _, _, _, own) | Beside(_, _, own) -> [child, ..about_fields(own, rest)]
-        Choose(_, _, _) | FormError -> [child, ..rest]
+          places_in(own, rest)
+        Control(_, _, _, _, own) | Beside(_, _, own) -> [child, ..places_in(own, rest)]
+        Choose(_, _, _) | MessagePlace -> [child, ..rest]
         _ -> rest
       }
     }
@@ -2121,7 +2137,7 @@ fn about_fields(children: List(Node(Anywhere)), rest: List(Node(Anywhere))) -> L
 
 /// What fills a field in these parts.
 fn filled(children: List(Node(Anywhere))) -> List(Filled) {
-  all_filled(about_fields(children, []))
+  all_filled(places_in(children, []))
 }
 
 fn all_filled(parts: List(Node(Anywhere))) -> List(Filled) {

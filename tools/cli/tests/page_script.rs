@@ -511,6 +511,50 @@ fn a_form_without_an_answer_says_that_nobody_knows() {
     assert_eq!(site.count("GET", "/list"), 3);
 }
 
+/// The service can place its alert beside the submit button and its confirmation after the form.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn the_focus_follows_the_message_inside_the_disclosure_that_opens() {
+    let sent = AtomicUsize::new(0);
+    let site = Site::start(move |request| {
+        let current = if request.method == "POST" {
+            if sent.fetch_add(1, Ordering::Relaxed) == 1 {
+                return see("/list");
+            }
+            1
+        } else {
+            sent.load(Ordering::Relaxed)
+        };
+        let notice = |when: usize, role: &str, text: &str| {
+            let (open, words) = if current == when {
+                (" open", format!(r#"<p role="{role}" tabindex="-1" autofocus>{text}</p>"#))
+            } else {
+                ("", String::new())
+            };
+            format!("<details{open}><summary>Updates</summary><div>{words}</div></details>")
+        };
+        let alert = notice(1, "alert", "Try again.");
+        let status = notice(2, "status", "Saved.");
+        let value = if current == 1 { "Shelves" } else { "" };
+        let mut answer = html(page("List", &format!(
+            r#"<form method="post" id="add"><label>Name<input name="name" id="name" value="{value}"></label>{alert}<button id="send">Add</button></form>{status}"#
+        )));
+        if current == 1 { answer.status = 422 }
+        answer
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.fill("#name", "Shelves");
+    tab.click("#send");
+    tab.wait("document.activeElement.matches('form details[open] [role=alert]')");
+    assert_eq!(tab.js("document.querySelector('#name').value"), "Shelves");
+    tab.click("#send");
+    tab.wait("document.activeElement.matches('form + details[open] [role=status]')");
+    assert_eq!(tab.js("document.querySelectorAll('[role=alert], [role=status]').length"), 1);
+    assert_eq!(site.count("POST", "/list"), 2);
+}
+
 /// Without the script the same mark moves the focus, so with it the words about a form are never
 /// missed: at a field that was there before, and at words that take the place of others.
 #[test]

@@ -72,6 +72,7 @@ fn every_part_has_its_text() {
         ("text", r#"html.text("a")"#, "a".to_owned()),
         ("br", "html.br", "<br>".to_owned()),
         ("hr", "html.hr", "<hr>".to_owned()),
+        ("page_message", "html.page_message", String::new()),
         ("a", r##"html.a(html.fragment("x"), [html.text("a")])"##, r##"<a href="#x">a</a>"##.to_owned()),
         ("img", r#"html.img("/x", Alt("a"), [])"#, format!(r#"<img src="/x{EMPTY}" alt="a">"#)),
         ("img", r#"html.img("/x", Decoration, [html.id("i")])"#, format!(r#"<img src="/x{EMPTY}" alt="" id="i">"#)),
@@ -127,7 +128,7 @@ fn every_part_has_its_text() {
 
     let listed = listed();
     let used = bodies.join(" ");
-    let words: Vec<_> = used.split(|c: char| !c.is_ascii_alphanumeric()).collect();
+    let words: Vec<_> = used.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').collect();
     for name in listed {
         // The next tests have these.
         let other = ["render", "stylesheet", "description", "icon", "preview", "time", "url", "at", "path"].contains(&name.as_str());
@@ -797,7 +798,7 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
     says("teach --library=html", &[
         "html.ELEMENT(List(Node))->Node for each element without a line of its own.",
         "One part, or one text, stands without a list, as in html.p(html.br) and html.p(\"a\").",
-        "html.a takes what its own place takes, except these: a, button, details, dialog, figcaption, form, popover, sign_in, sign_out",
+        "html.a takes what its own place takes, except these: a, button, details, dialog, figcaption, form, page_message, popover, sign_in, sign_out",
         "html.colspan rowspan go in html.td or html.th",
         "html.img takes html.lazy or html.size",
         "html.close goes in the list of html.dialog or html.popover",

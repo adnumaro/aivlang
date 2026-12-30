@@ -462,6 +462,7 @@ fn a_form_stands_where_a_browser_leaves_it() {
         (form, inside(&form.replace("renaming", "other")), "html.form cannot stand inside html.form, however deep."),
         ("html.submit(\"Go\")", String::new(), "html.submit goes in html.form only, in the list that its function gives. To ask something by itself"),
         ("html.form_error", String::new(), "html.form_error goes in html.form only"),
+        (form, inside("html.page_message"), "html.page_message cannot stand inside html.form"),
         (form, inside("html.p(html.form_error)"), "html.p cannot hold html.form_error"),
         ("html.a(Home, html.button(Delete(\"1\"), \"Delete\"))", String::new(), "html.button cannot stand inside html.a, however deep."),
         ("html.button(Delete(\"1\"), html.a(Home, \"Home\"))", String::new(), "html.a cannot stand inside html.button, however deep."),
