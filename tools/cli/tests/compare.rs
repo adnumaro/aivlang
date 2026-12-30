@@ -138,6 +138,25 @@ fn check_reports_the_page_width_and_the_source_of_the_wide_box() {
 
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
+fn simulated_overflow_is_separate_from_a_defect_on_the_page() {
+    let dir = projects::example("styled");
+    let root = dir.path();
+    let sheet = root.join("static/plain/look.css");
+    let original = fs::read_to_string(&sheet).unwrap();
+    let stretched = "@media(width:720px){.plain-frame{width:820px}} @media(width:390px){h1{font-size:11px;white-space:nowrap}}";
+    fs::write(&sheet, format!("{original}\n{stretched}")).unwrap();
+    let out = Command::new(projects::KIT)
+        .arg("check").arg(root).args(["--browser", "--json"]).output().unwrap();
+    let json: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(out.status.success() && json["ok"] == true, "{json:#}");
+    let observations = json["judged"]["browser"]["simulated_overflow"].as_array().unwrap();
+    for (kind, width) in [("long-text", 390), ("zoom-200", 720)] {
+        assert!(observations.iter().any(|row| row["kind"] == kind && row["width"] == width), "{observations:#?}");
+    }
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
 fn check_reads_the_colors_of_the_text_that_the_browser_gets() {
     let dir = projects::example("styled");
     let root = dir.path();

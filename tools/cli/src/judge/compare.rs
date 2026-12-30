@@ -21,6 +21,7 @@ use std::{
 
 mod browser;
 mod layout;
+mod reflow;
 mod server;
 #[cfg(test)]
 mod tests;
@@ -396,6 +397,8 @@ pub(super) fn contrast(
     let mut drawn = Vec::new();
     let mut known = BTreeMap::new();
     let mut overflows = BTreeMap::new();
+    let mut simulations = Vec::new();
+    let mut notes = Vec::new();
     let mut run = || -> Result<(), Diagnostic> {
         let browser = Browser::page()?;
         for &at in &pages {
@@ -410,11 +413,25 @@ pub(super) fn contrast(
                 tab.open(&format!("http://127.0.0.1:{}/", server.port))?;
                 let colors = ask(&tab, json!({"do":"contrast"}))?;
                 let actual = layout::overflow(&tab)?;
-                Ok((colors, actual))
+                let stress = reflow::simulated(&tab, &actual)?;
+                Ok((colors, actual, stress))
             };
-            let (answer, actual) = draw().map_err(|why| fail(shown![
+            let (answer, actual, stress) = draw().map_err(|why| fail(shown![
                 "Chromium could not check ", Name(name), ". ", Foreign(&why.why())
             ]))?;
+            for reflow::Simulation { kind, overflow } in stress {
+                let layout::Overflow { width, scroll_width, place } = overflow;
+                let location = place.and_then(|(module, at)| {
+                    let offset = app.corrections.place(&module, at as usize);
+                    let (line, column) = crate::position(sources.get(&module)?, offset);
+                    Some(format!("src/{module}.{}:{line}:{column}", crate::EXT))
+                });
+                simulations.push(json!({"page":name, "kind":kind, "width":width, "scroll_width":scroll_width, "location":location}));
+                notes.push(shown![
+                    "  ", Name(kind), " · ", Name(name), " · ", Name(location.as_deref().unwrap_or("page")),
+                    " · ", scroll_width as usize, " CSS pixels on a screen of ", width as usize
+                ]);
+            }
             for layout::Overflow { width, scroll_width, place } in actual {
                 let key = (place.clone(), width, scroll_width);
                 let index = *overflows.entry(key).or_insert_with(|| {
@@ -507,8 +524,10 @@ pub(super) fn contrast(
     }
     if !drawn.is_empty() {
         lines.push(shown!["Page width · 320, 390, 768 and 1440 CSS pixels · ", overflows.len(), " findings"]);
+        lines.push(shown!["Simulated reflow · 200% and longer text where the original fits · ", notes.len(), " overflows"]);
+        lines.extend(notes);
     }
-    let detail = json!({"widths":layout::WIDTHS,"pages":drawn, "expected":pages.len(), "checked":checked, "skipped":skipped,
+    let detail = json!({"simulated_overflow":simulations,"widths":layout::WIDTHS,"pages":drawn, "expected":pages.len(), "checked":checked, "skipped":skipped,
         "reason":reason, "walked_excluded":looked.walked, "width":1280, "height":800, "pairs":pairs});
     Ok((lines, detail))
 }
