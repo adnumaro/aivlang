@@ -61,6 +61,27 @@ H009 · The class "fair" does nothing, because static/site.css has no rule for i
   |                         ^
 ```
 
+Now we spell `fare` correctly but put its only declaration in a comment. That leaves the rule as empty as `.fare {}`.
+
+```css
+.fare { /* color: green */ }
+.towns { list-style: none }
+```
+
+```aiv
+main!Print = Html(lang: "en", title: "Fares", head: html.stylesheet("/site.css"), before: [], main: fare("Lima"), after: []) |> html.render print
+fare town = [html.class("fare"), html.text(town)] |> html.p
+```
+
+```output
+H009 · The class "fare" does nothing, because its rules in static/site.css are empty. Add a declaration, or take the class out.
+  src/main.aivl:2:25
+  | fare town = [html.class("fare"), html.text(town)] |> html.p
+  |                         ^
+```
+
+One nonempty rule is enough. Even `.fare a { color: inherit }` counts, although this paragraph has no link. The Kit does not check whether the selector matches.
+
 The class can also come from a `case` or from a parameter, as long as each text for it stands in the program. A class that is made of data is refused, and the message says how to choose one with `case`.
 
 The Kit takes a string among other parts for text and writes `html.text` around it. So a class needs `html.class`: as a plain string, its name would show on the page. A number, or a name that holds an integer, becomes a string first:
@@ -188,7 +209,7 @@ item town = html.li(town)
 ```
 
 ```output
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Towns</title><link rel="stylesheet" href="/site.css?v=4a0e6961abff"></head><body><main><ul class="towns"><li>Lima</li><li>Quito</li></ul></main></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Towns</title><link rel="stylesheet" href="/site.css?v=bb8259175892"></head><body><main><ul class="towns"><li>Lima</li><li>Quito</li></ul></main></body></html>
 ```
 
 The dots can stand anywhere in the list, so more parts can come after the items.

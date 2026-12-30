@@ -226,7 +226,7 @@ No browser runs for this. The module aiv/html reads the HTML that it writes and 
 | [`Y012`](diagnostics.md#y012) | A form without a button, with two controls or two labels for one field, or with a field that nothing fills, or a dialog without an `html.close` |
 | [`Y015`](diagnostics.md#y015) | A view that takes more than a second or too much memory |
 | [`H008`](diagnostics.md#h008) | An image or an icon whose address comes from data and leads to a site that [the contract does not list](serving-a-site.md#images-of-another-site) |
-| [`H009`](diagnostics.md#h009) | A class or [a value](icons-and-states.md#a-value-for-the-stylesheet) for which no stylesheet of this page has a rule, although one of another page does |
+| [`H009`](diagnostics.md#h009) | The stylesheets of this page lack [a nonempty rule for a class](html-pages.md#attributes) or a rule that reads [a value](icons-and-states.md#a-value-for-the-stylesheet) |
 
 [`aivk walk`](walking-through-a-site.md#what-it-finds) has more rules, which need several pages. [`Y019`](diagnostics.md#y019) is for a case that does not hold.
 
@@ -236,6 +236,6 @@ These rules are the same for every page. What this one has to say, only its auth
 
 ## What it cannot know
 
-The look of a page comes from the CSS of the application, and the Kit does not read it. So it does not know whether the colors have enough contrast, whether a part is visible or how large a button is. [What you trust and known limits](trust-and-known-limits.md#pages) has the whole list.
+The judge looks for rules in the CSS of the application. It does not apply them. So it does not know whether the colors have enough contrast, whether a part is visible or how large a button is. [What you trust and known limits](trust-and-known-limits.md#pages) has the whole list.
 
 In the next guide we write [cases of a page](cases-of-a-page.md).

@@ -46,7 +46,8 @@ set_round_targets() {
 set_round_targets
 test_pair first_local second_local
 test_pair judge_choices twice_choices
-# Check the copyable style library, including the diagnostic for each missing tone.
+# The plain example and the rule checks protect different mistakes.
+threads=1 filtered_tests pages a_class_needs_more_than_an_empty_rule a_class_needs_more_than_an_empty_rule
 threads=1 filtered_tests pages the_style_library \
     the_style_library_keeps_the_words_of_a_page the_style_library_reports_each_missing_tone \
     the_style_library_moves_to_another_site

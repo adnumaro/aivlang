@@ -4,6 +4,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- `aivk check` reports `H009` when a [class](docs/guide/pages/html-pages.md#attributes) appears only in empty CSS rules. Whitespace and comments alone do not count. Add a declaration or remove the class. A rule that styles a descendant still counts.
 - Run independent test groups concurrently, reuse generated modules in isolated PostgreSQL tests and bound waits for service startup. The [test settings](docs/research/workspace.md#running-tests) describe the worker limits and the serial option. Install Bash and jq for the PR checks.
 - Check command exit statuses in the guide, require selected tests to run and separate optional timings from assertions. Correct repeated compiler fixtures and exercise the Erlang prelude case.
 

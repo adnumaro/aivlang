@@ -28,6 +28,8 @@ pub struct Files {
 #[derive(Clone, Default)]
 pub(crate) struct Look {
     pub(crate) classes: BTreeSet<String>,
+    /// One file with an empty rule for the class, possibly an import.
+    empty: BTreeMap<String, String>,
     pub(crate) data: BTreeSet<String>,
 }
 
@@ -77,6 +79,17 @@ impl Looks {
             .iter()
             .find(|(_, look)| has(look))
             .map(|(name, _)| name.as_str());
+        if other.is_none()
+            && let Word::Class(class) = word
+            && let Some(sheet) = loaded
+                .iter()
+                .find_map(|name| self.0.get(*name)?.empty.get(*class))
+        {
+            return Some(format!(
+                "{what} does nothing, because its rules in {} are empty. Add a declaration, or take the class out.",
+                file(sheet)
+            ));
+        }
         let sheets: Vec<_> = match loaded.is_empty() {
             true => self.0.keys().map(String::as_str).collect(),
             false => loaded.iter().copied().collect(),
@@ -217,6 +230,12 @@ impl Files {
                     continue;
                 };
                 look.classes.extend(sheet.classes.iter().cloned());
+                look.empty.extend(
+                    sheet
+                        .empty
+                        .iter()
+                        .map(|class| (class.clone(), name.clone())),
+                );
                 look.data.extend(sheet.data.iter().cloned());
                 let imports = sheet.imports.iter();
                 open.extend(imports.filter_map(|address| self.find(&name, plain(address))));
@@ -330,6 +349,7 @@ fn decoded(text: &str) -> Option<String> {
 #[derive(Default)]
 struct Sheet {
     classes: BTreeSet<String>,
+    empty: BTreeSet<String>,
     /// The names of the values that it reads or looks for, without `data-`.
     data: BTreeSet<String>,
     imports: Vec<String>,
@@ -346,6 +366,10 @@ impl Sheet {
     fn read(text: &str) -> Sheet {
         let mut sheet = Sheet::default();
         let mut open: Vec<String> = Vec::new();
+        // A statement inside a nested rule also counts for every enclosing selector.
+        // Count statements, without trying to validate their properties or values.
+        let mut blocks = Vec::new();
+        let (mut statements, mut started) = (0usize, false);
         // The word after @ in this statement, and for each open ( or [ the function that it
         // belongs to, if there is one.
         let (mut rule, mut inside) = (String::new(), Vec::<String>::new());
@@ -358,13 +382,19 @@ impl Sheet {
                 " gives an address here. Write each address itself, as url(\"/image.svg\") or image-set(\"/image.avif\" 1x)."
             ])
         };
-        while at < bytes.len() {
+        while at < bytes.len() || !blocks.is_empty() {
+            // End of input closes any remaining blocks.
+            let byte = bytes.get(at).copied().unwrap_or(b'}');
+            if byte == b'/' && text[at..].starts_with("/*") {
+                let end = text[at + 2..].find("*/");
+                at = end.map_or(text.len(), |end| at + 2 + end + 2);
+                continue;
+            }
+            if !byte.is_ascii_whitespace() && !matches!(byte, b'}' | b';') {
+                started = true;
+            }
             let around = inside.last().map_or("", String::as_str);
-            match bytes[at] {
-                b'/' if text[at..].starts_with("/*") => {
-                    let end = text[at + 2..].find("*/");
-                    at = end.map_or(text.len(), |end| at + 2 + end + 2);
-                }
+            match byte {
                 b'"' | b'\'' => {
                     let (own, end) = string(text, at);
                     let found = match &*rule {
@@ -384,14 +414,26 @@ impl Sheet {
                 }
                 b'{' => {
                     // @media and @layer name no element. @scope does.
-                    if rule.is_empty() || rule == "scope" {
-                        sheet.classes.extend(open.drain(..));
+                    if !rule.is_empty() && rule != "scope" {
+                        open.clear();
                     }
-                    open.clear();
+                    blocks.push((statements, std::mem::take(&mut open)));
+                    started = false;
                     rule.clear();
                     at += 1;
                 }
                 b'}' | b';' => {
+                    statements += usize::from(started);
+                    started = false;
+                    if byte == b'}'
+                        && let Some((before, classes)) = blocks.pop()
+                    {
+                        if statements == before {
+                            sheet.empty.extend(classes);
+                        } else {
+                            sheet.classes.extend(classes);
+                        }
+                    }
                     open.clear();
                     rule.clear();
                     at += 1;
@@ -541,9 +583,9 @@ mod tests {
 @import "base.css"; @charset "utf-8";
 /* .no { } */
 .lead, p.wide > .plan:hover::before { animation: x .5s; content: ".no"; background: url(img/a.no.png) }
-@media (min-width: 40.5em) { .sm\:flex { margin: .no; .nested & { } } }
-@layer base.no { .deep { } }
-.\32 xl { } .é-ü { src: url( "b c.woff2" ) } @scope (.card) { } a[href$=".no"] { }
+@media (min-width: 40.5em) { .sm\:flex { margin: .no; .nested & { display: flex } } }
+@layer base.no { .deep { color: red } }
+.\32 xl { margin: 0 } .é-ü { src: url( "b c.woff2" ) } @scope (.card) { a { color: blue } } a[href$=".no"] { }
 .last{color:red}
 "#;
         let sheet = Sheet::read(text);
@@ -555,6 +597,29 @@ mod tests {
             ]
         );
         assert_eq!(addresses(text), ["base.css", "img/a.no.png", "b c.woff2"]);
+    }
+
+    #[test]
+    fn a_nested_rule_counts_only_when_it_has_content() {
+        let text = r#"
+.empty { &.child:hover { /* color: red; } */ } @media print { .blank { ; } } }
+.panel { .title {} @media print { .link[href]:focus { color: blue } } .footer {} }
+.card.wide, :is(.action, .button) a { content: "}" }
+.other { color: green; .last {} }
+"#;
+        let sheet = Sheet::read(text);
+        assert_eq!(
+            sheet.classes,
+            ["action", "button", "card", "link", "other", "panel", "wide"]
+                .map(str::to_owned)
+                .into()
+        );
+        assert_eq!(
+            sheet.empty,
+            ["blank", "child", "empty", "footer", "last", "title"]
+                .map(str::to_owned)
+                .into()
+        );
     }
 
     /// The addresses of a stylesheet, with a ? for one that the Kit cannot tell.

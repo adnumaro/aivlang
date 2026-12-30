@@ -10,14 +10,14 @@ const HEAD: &str = r#"<meta charset="utf-8"><meta name="viewport" content="width
 /// What the address of an empty file has at its end.
 const EMPTY: &str = "?v=e3b0c44298fc";
 /// And that of the one with a rule for `dark`.
-const DARK: &str = "48fd6c63fc3b";
+const DARK: &str = "fdc08552a0f4";
 /// Every class of these tests, also the odd ones.
-const CSS: &str = r#"[data-part], [data-tone-2] {} .a, .x, .y, .z, .row, .dark, .lead, .wide, .wide-lead, .case, .print, .else, .Lead {} .x\" {} .name\=\"title {} .\<b\>\&amp\;\<\/b\> {} .\"\'\` {} .\0 é😀 {}"#;
+const CSS: &str = r#"[data-part], [data-tone-2], .a, .x, .y, .z, .row, .dark, .lead, .wide, .wide-lead, .case, .print, .else, .Lead, .x\", .name\=\"title, .\<b\>\&amp\;\<\/b\>, .\"\'\`, .\0 é😀 { color: red }"#;
 
 fn project(source: &str) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("static")).unwrap();
-    for (name, text) in [("site.css", CSS), ("x", ""), ("a b.css", ".dark {}")] {
+    for (name, text) in [("site.css", CSS), ("x", ""), ("a b.css", ".dark { color: white }")] {
         fs::write(dir.path().join("static").join(name), text).unwrap();
     }
     fs::create_dir(dir.path().join("src")).unwrap();
