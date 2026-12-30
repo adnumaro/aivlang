@@ -129,7 +129,7 @@ Anyone can [open an issue](https://github.com/adnumaro/aivlang/issues) or propos
 
 `just --list` shows every task. These are the usual ones.
 
-- `just round-check` runs the unit and integration checks for a pull request. It needs Git, Rust, Node.js, Bash, jq, Erlang/OTP 29 and loopback sockets. Two independent groups run at a time. Use `AIV_TEST_JOBS=1 just round-check` to run those groups in sequence. GitHub runs the same checks for proposed changes to `main`.
+- `just round-check` runs the unit and integration checks for a pull request. It needs Git, Rust, Node.js, Bash, jq, Erlang/OTP 29, Chromium or Google Chrome and loopback sockets. Two independent groups run at a time. Use `AIV_TEST_JOBS=1 just round-check` to run those groups in sequence. GitHub runs the same checks for proposed changes to `main`.
 - `just round-commit MESSAGE_FILE` checks the staged work on a branch and commits it if the inputs stayed unchanged. Keep the message file outside the checkout.
 - `just rounds` uses the GitHub CLI and the local history of `origin/main`. Fetch the branch and tags first. It lists merged PRs since the latest release. A separate release PR is the review point. Each development release needs an independent audit and the owner's explicit approval.
 - `just acceptance` runs focused checks with local OTP and cached crates.

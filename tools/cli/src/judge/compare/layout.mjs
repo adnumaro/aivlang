@@ -7,9 +7,20 @@ async (width) => {
   const scrollWidth = root.scrollWidth;
   if (scrollWidth <= width) return { scrollWidth };
 
+  // The root's scrollWidth includes decoration clipped off the canvas. When
+  // both axes on html are visible, HTML propagates the body's overflow to
+  // the viewport unless containment or a missing body box prevents it.
+  const html = getComputedStyle(root);
+  const body = getComputedStyle(document.body);
+  const useBody = html.overflowX === "visible" && html.overflowY === "visible" &&
+    html.contain === "none" && body.contain === "none" &&
+    body.display !== "none" && body.display !== "contents";
+  const viewport = useBody ? body : html;
+  if (viewport.overflowX === "hidden" || viewport.overflowX === "clip") return { scrollWidth: width };
+
   // Only name a part if its own box or its text reaches the measured edge. A table inside
   // a scroller, a fixed panel or a shape inside a drawing can reach just as far by chance.
-  const rtl = getComputedStyle(root).direction === "rtl";
+  const rtl = html.direction === "rtl";
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   let budget = 6000;

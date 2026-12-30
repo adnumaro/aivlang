@@ -446,9 +446,9 @@ aivk judge shop --page /
 
 ```output
 Y011 · The label "Title" of this control shows nowhere, so whoever sees the page does not know what it asks for. Write the control of aiv/ui, which shows it, or put html.label_for(title, []) beside this one.
-  src/look.aivl:2:35 · look.words · /
+  src/look.aivl:2:9 · look.words · /
   |   box = html.input(field, label, [html.class("box"), ..settings])
-  |                                   ^
+  |         ^
 1 finding in 1 page
 ```
 

@@ -2,6 +2,16 @@
 
 Describe how a part of a page should look. A project can name its looks with a type of its own.
 
+The console program here and the site below are separate projects. For each, start in a fresh directory with `aivk` on the path. Create the project from that directory.
+
+```sh
+mkdir -p shop/src
+printf 'entry = "main"\n' > shop/aiv.toml
+cd shop
+```
+
+Run the `aivk form` commands inside `shop`. Save the following program in `src/main.aivl` and run `aivk run` there.
+
 ```forms
 aivk form modules/main exports=main imports=aiv/console,aiv/list,aiv/colors,aiv/style grants=Print
 ```
@@ -26,6 +36,8 @@ The result of `dress` is a list of values. On a site the Kit can turn those list
 ## Measure every pair
 
 A [site](a-site.md) can ask the Kit to check the list for every look. The optional form in `contracts/looks/` has the name of the module that declares `Look`. Its one field names the function that gives each look its styles.
+
+Repeat the setup above in a new directory. Inside the new `shop`, run these commands. Save the four following blocks in `src/sitemap.aivl`, `src/main.aivl`, `src/looks.aivl` and `src/brand.aivl`, in that order.
 
 ```forms
 aivk form modules/sitemap exports=none
@@ -58,7 +70,7 @@ dress look = case look
   Card -> [On(paper), Padding(1.0)]
 ```
 
-The function must take a `Look`, return a `List(Style)` and have no effects. The Kit tries each constructor, even one no page uses. A constructor with fields is refused.
+The function must take a `Look`, return a `List(Style)` and have no effects. `aivk inspect` and an ordinary `aivk check` can reuse the rows for the same program and Kit. Builds, served sites and `aivk check --browser` evaluate them again. The Kit tries each constructor, even one no page uses. A constructor with fields is refused. Run `cd ..` once before the remaining commands so that `shop` names the project.
 
 ```run
 aivk check shop | grep -E '^Contrast · (Cover|Card) '
@@ -72,7 +84,7 @@ Contrast · Card · #777777 on #ffffff · 4.48:1
 
 Each ratio compares the relative luminance of the two sRGB colors in `On`. Each color needs a `#` and six hexadecimal digits. Only `Cover` asks for a second pair. The `contrast` list of `aivk check shop --json` gives the ratios before rounding.
 
-The measurement describes the declared pair, even when no page uses it. Two identical colors give 1:1. The measurement sets no minimum and says nothing about whether a reader can see the text on a rendered page.
+The measurement describes the declared pair, even when no page uses it. Identical colors in either pair give `H015` even without a browser. Other ratios have no minimum. The [browser check](judging-a-page.md#text-and-background-colors) samples the colors that reach the page after the browser applies the stylesheets.
 
 ## The stylesheet
 
@@ -95,9 +107,11 @@ The heading has the look `Cover`. To change its colors, change `ink` in `brand`.
 
 An empty list writes no rule. If a page uses that look, `aivk check` reports `H009` even if a separate stylesheet names the same class. Give the look a style or remove its use from the page.
 
-In a site with a form in `contracts/looks/`, leave the name `look.css` free at the root of `static/`. Other stylesheets can stand beside the generated one or import it with `@import "/look.css";`. Put imports at the top of the stylesheet, outside any block, with only `@charset` or a layer order such as `@layer base, theme;` before them.
+In a site with a form in `contracts/looks/`, leave the name `look.css` free at the root of `static/`. Other stylesheets can stand beside the generated one or import it with `@import "/look.css";`. Put imports at the top of the stylesheet, outside any block, with only `@charset` or a layer order such as `@layer base, theme;` before them. The file check follows the import without evaluating its media condition. A sheet imported only for print can still leave the screen unstyled.
 
-A page that uses `html.look` must load the generated sheet, even if a rule in another sheet uses the same class name.
+A page that uses `html.look` must load the generated sheet, even if a rule in another sheet uses the same class name. Both `aivk check` and `aivk build` report `H009` for a missing sheet on a page they render.
+
+Inside a part with `On`, links inherit the surrounding text color. A link can set its own color through a look or a custom stylesheet. The generated colors apply to the part. They leave the rest of the page, including its background, alone.
 
 A button with `html.look(Cover)` inherits the surrounding font just like a link with the same look. Then `Bold` sets the weight. The font rule applies only to a `button`, `input`, `select` or `textarea` whose look has at least one style.
 

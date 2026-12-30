@@ -543,9 +543,8 @@ enum Action {
     Check {
         #[arg(default_value = ".")]
         path: PathBuf,
-        /// Require Chromium to open the site's rendered pages. Otherwise the server Kit tries it on pages with stylesheets.
-        #[arg(long)]
-        browser: bool,
+        #[command(flatten)]
+        drawing: judge::Drawing,
         #[arg(long)]
         json: bool,
     },
@@ -1105,6 +1104,8 @@ fn execute(
             &project::Beside::read(root)?,
         )?,
         _ if unsampled => project::check_without_samples(root, sources)?,
+        Check { drawing, .. } if !drawing.browser => project::check_report(root, sources)?,
+        Inspect { .. } => project::check_report(root, sources)?,
         _ => project::check(root, sources)?,
     };
     // Who learns what stands in the contracts before a program goes out, so whoever signs them or
@@ -1310,10 +1311,10 @@ fn execute(
             json,
             ..
         } => context::show(&app, module, *types, *json)?,
-        Check { browser: true, .. } if app.pages.is_none() => {
+        Check { drawing, .. } if drawing.browser && app.pages.is_none() => {
             return Err(Diagnostic::project("Y010", "There is no site for the browser to check. Use aivk check without --browser."));
         }
-        Check { json: true, browser, .. } => {
+        Check { json: true, drawing, .. } => {
             let mut info = json!({"ok":true,"entry":app.entry,"modules":n});
             external::report(&app, &mut info);
             app.replies.report(&app, &mut info);
@@ -1321,7 +1322,7 @@ fn execute(
             if let Some(design) = app.pages.as_ref().and_then(|site| site.looks.as_ref()) {
                 info["contrast"] = json!(design.pairs);
             }
-            let judged = app.pages.is_some().then(|| judge::check(root, &app, true, *browser)).transpose()?;
+            let judged = app.pages.is_some().then(|| judge::check(root, &app, true, drawing)).transpose()?;
             if let Some(judged) = &judged {
                 info["ok"] = json!(judged.good);
                 info["judged"] = judged.report.clone();
@@ -1339,8 +1340,8 @@ fn execute(
                 std::process::exit(1);
             }
         }
-        Check { browser, .. } => {
-            let judged = app.pages.is_some().then(|| judge::check(root, &app, false, *browser)).transpose()?;
+        Check { drawing, .. } => {
+            let judged = app.pages.is_some().then(|| judge::check(root, &app, false, drawing)).transpose()?;
             if let Some(judged) = judged.as_ref().filter(|judged| !judged.good) {
                 // As with `judge`, the findings are already out.
                 if let Some(design) = app.pages.as_ref().and_then(|site| site.looks.as_ref()) {

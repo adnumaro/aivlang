@@ -126,7 +126,7 @@ Of each kind of page a check gets 60 for each person, and `aivk walk` up to 1,00
 
 In a service the check also fails on what the walk finds between pages, such as a link that leads nowhere for one person. It leaves two things to `aivk walk`, because other records could show that nothing is wrong: titles that are the same, and an act that no page offers. Who learns a field that they may not read stays there too.
 
-When no page needs a browser and there are no findings, the Kit keeps the answer in the folder `aivk` of your cache, `~/.cache/aivk` or the one in `XDG_CACHE_HOME`. Nobody else can open that folder, and nothing of it lies in the project. Any change of the source, a form, a stylesheet or the Kit makes the check judge all pages again. The Kit never saves a browser result or a skipped measurement for the next check.
+The Kit can keep a successful judgment in the folder `aivk` of your cache, `~/.cache/aivk` or the one in `XDG_CACHE_HOME`. It needs a directory private to your account. Any change of the source, a form, a stylesheet or the Kit makes the check judge all pages again. Browser measurements have a separate cache.
 
 Without drawing the pages, a check of a site with 500 simple pages took 11.5 seconds, and between 8.3 and 52.6 on a busy computer. If nothing had changed, it took 3.3. Compiling and linking the program were two thirds of what the judge added. A service with 676 records took between 13 and 20 seconds, and between 40 and 49 with the 1,226 pages that `aivk walk` gets.
 
@@ -146,11 +146,15 @@ For opaque colors within the sRGB gamut, the check reads both `rgb(...)` and `co
 
 Black on white gives `21.00:1`. The gray `#777777` on white gives `4.48:1` and passes. Only identical opaque colors fail the check with [`Y025`](diagnostics.md#y025). It compares the colors themselves before rounding any number. Change the text or background color and check again.
 
-The check measures visible HTML elements with text directly inside them and a solid background of their own. It uses the [relative luminance](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance) of the two sRGB colors. Other states, other window sizes and the pages that only a service request produces stay outside the measurement.
+The check measures visible HTML elements with text directly inside them. Through transparent boxes it looks for the nearest solid background behind the text, including the page background. On a plain light canvas the default is white. It uses the [relative luminance](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance) of the two sRGB colors. Other states, other window sizes and the pages that only a service request produces stay outside the measurement.
 
-The check counts elements it skips, including those with transparent backgrounds, gradients or text shadows. It also skips an element if any rectangle that Chromium reports for its text extends outside the element's box. A small `line-height` can cause this even when both colors are identical.
+The check counts elements it skips. Gradients, translucent fills, shadows, transforms and some positioned elements can prevent a measurement. It also skips an element if any rectangle that Chromium reports for its text extends outside the element's box. A small `line-height` can cause this even when both colors are identical. Overlapping content can change what a reader sees. Inspect the skipped count before relying on the result.
 
-Without `--browser`, the server Kit tries Chromium only for pages and cases that load a stylesheet. If it cannot draw them, the report says how far it got and why it stopped. That alone does not fail the check. With `--browser`, the check requires a site, at least one rendered page or case and a working Chromium for each of them. Even then, some text can remain unmeasured.
+By default the server Kit tries Chromium only for pages and cases that load a stylesheet. A browser finding fails the check. If Chromium is missing, the report says so and the same project can pass. Drawing the pages adds time on the first run.
+
+- Use `aivk check --browser` to require a fresh measurement of every rendered page or case. This needs a site, at least one such view and a working Chromium. Even then, some text can remain unmeasured.
+- Use `aivk check --no-browser` to skip Chromium and its saved measurements. The Kit still judges the pages and checks declared pairs.
+- A repeated default check can reuse a successful judgment and complete browser results separately. Changing a static asset or replacing the browser executable invalidates its measurements. A launcher script can start a different browser on each call, so the Kit draws again in that case. After changing system fonts, use `--browser` to replace the earlier measurements.
 
 ## Page width
 
@@ -158,7 +162,7 @@ The same browser check measures the document at 320, 390, 768 and 1440 CSS pixel
 
 If the document scrolls horizontally, [`Y026`](diagnostics.md#y026) gives the screen width and the width of the document. For example, an image can be wider than a phone. Give it a maximum width or let the surrounding layout wrap. For a table, make its container scroll without widening the page.
 
-A visible box or text at the outer edge can give the finding a source line. A rule that draws something by itself can widen the document without such a line. An element that is cut off inside a container can escape this check.
+A visible box or text at the outer edge can give the finding a source line. A rule that draws something by itself can widen the document without such a line. The check leaves out overflow that the viewport clips with `overflow-x: hidden` or `clip`. Clipping can still hide content.
 
 ## Longer text and zoom
 
@@ -175,7 +179,7 @@ The browser check follows up to 32 presses of Tab at 1280 × 800 CSS pixels. It 
 
 A group of radio buttons or a control with keys of its own needs a separate trial. A partial sample or a control the sample did not reach gives no finding by itself.
 
-[`Y027`](diagnostics.md#y027) means a control took keyboard focus and its entire box stayed outside the screen over two further frames. Bring it into view when it receives focus. A link that appears on focus can pass. The check leaves out uncertain cases such as a separate label that acts for a control or an offscreen box with generated content. It cannot establish the intended order, whether a control is covered or whether the focus ring has enough contrast.
+[`Y027`](diagnostics.md#y027) means a control took keyboard focus and its entire box stayed outside the screen, or a link stayed clipped to at most one CSS pixel in both dimensions, over two further frames. Bring it into view when it receives focus. A link that appears on focus can pass. The check leaves out uncertain cases such as a separate label that acts for a control or an offscreen box with generated content. It cannot establish the intended order, whether a control is covered or whether the focus ring has enough contrast.
 
 ## Pages without a site
 

@@ -4,7 +4,7 @@ import { siteHeader, siteIcon, siteStyles } from './shell.mjs'
 export const homeRelease = {
   version: '0.3.1-dev.3',
   status: 'Development build',
-  notesDigest: '9b7148388c3e782780613affb1c457dbaa806302291282a972b5bc8ace50a877'
+  notesDigest: '0cdeb485477f138c53aaba7f14c7009f38817c65a8cb53378a31349e0f02aad2'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -182,7 +182,7 @@ function home(version, date, pilot, example) {
       </div>
       <div>
         <h3>Styles, messages and browser checks</h3>
-        <p>Write colors and layout in Aiv and let the Kit generate the stylesheet. Place a form alert or confirmation where it belongs. Check contrast, overflow and keyboard focus in Chromium. A site can still use its own CSS.</p>
+        <p>Write colors and layout in Aiv and let the Kit generate the stylesheet. Place a form alert or confirmation where it belongs. Sample text contrast, horizontal scrolling and keyboard focus in Chromium. A site can still use its own CSS.</p>
       </div>
       <div>
         <h3>Limits</h3>

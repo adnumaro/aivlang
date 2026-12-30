@@ -32,6 +32,29 @@ pub(crate) fn read(name: &str) -> Option<String> {
     fs::read_to_string(folder()?.join(name)).ok()
 }
 
+/// Measurements and evaluated styles are reusable only as a complete record
+/// belonging to these inputs. Discard a partial or misplaced record.
+pub(crate) fn record<T: serde::de::DeserializeOwned>(key: &str) -> Option<T> {
+    let text = read(key)?;
+    let (sum, body) = text.split_once('\n')?;
+    if sum != crate::runtime::shape_id(&format!("{key}{body}")) {
+        return None;
+    }
+    serde_json::from_str(body).ok()
+}
+
+pub(crate) fn save_record(key: &str, body: &str) {
+    let sum = crate::runtime::shape_id(&format!("{key}{body}"));
+    write(key, &format!("{sum}\n{body}"));
+}
+
+#[cfg(feature = "server")]
+pub(crate) fn forget(key: &str) {
+    if let Some(dir) = folder() {
+        let _ = fs::remove_file(dir.join(key));
+    }
+}
+
 /// Two commands can run at once, so the file appears whole or not at all.
 pub(crate) fn write(name: &str, text: &str) {
     let write = |own: PathBuf| -> std::io::Result<()> {

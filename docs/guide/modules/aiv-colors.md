@@ -17,7 +17,7 @@ main!Print =
 #ffffff with #17324d
 ```
 
-The two colors are strings. The type checker does not check the spelling of a color or the contrast of a pair.
+The two colors are strings. The type checker accepts them as strings. When a site's [dress](aiv-style.md#measure-every-pair) uses them in `On`, the Kit checks their spelling, rejects identical colors and reports the contrast of every other pair.
 
 ## Types
 

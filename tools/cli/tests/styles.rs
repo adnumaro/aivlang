@@ -118,23 +118,29 @@ fn contrast_includes_unused_looks_and_only_explicit_dark_pairs() {
   Card -> [On(paper), Padding(8.0), Round(4.0)]
   Gallery -> [Grid(least: 8.0, gap: 1.0)]
 paper = colors.pair("#ffffff", "#777777")
-ink = colors.dark(colors.pair("#000000", "#FFFFFF"), "#111111", "#111111")
+ink = colors.dark(colors.pair("#000000", "#FFFFFF"), "#111111", "#111112")
 "##);
     let root = dir.path();
     let file = root.join("contracts/pages/sitemap.aivf");
     let before = fs::read(&file).unwrap();
     let text = check(root, false, true);
     assert!(text.contains("Contrast · Cover · #FFFFFF on #000000 · 21.00:1"), "{text}");
-    assert!(text.contains("Contrast · Cover (dark) · #111111 on #111111 · 1.00:1"), "{text}");
+    assert!(text.contains("Contrast · Cover (dark) · #111112 on #111111 · 1.000"), "{text}");
     assert!(text.contains("Contrast · Card · #777777 on #ffffff · 4.48:1"), "{text}");
     let info: serde_json::Value = serde_json::from_str(&check(root, true, true)).unwrap();
     let pairs = info["contrast"].as_array().unwrap();
     assert_eq!(pairs.len(), 3);
     assert_eq!(pairs[0]["ratio"], 21.0);
     assert_eq!(pairs[1]["dark"], true);
+    assert!(pairs[1]["ratio"].as_f64().unwrap() > 1.0);
     assert_eq!(pairs[2]["look"], "Card");
     assert!((pairs[2]["ratio"].as_f64().unwrap() - 4.478089453577214).abs() < 1e-10);
     assert_eq!(fs::read(file).unwrap(), before);
+
+    projects::edit(root, "src/brand.aivl", "#111112", "#111111");
+    let out = Command::new(projects::KIT).args(["check", "--no-browser"]).current_dir(root).output().unwrap();
+    let issue = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success() && issue.contains("H015 · brand.dress · Cover · The dark text and fill are both #111111 (contrast 1:1). Change the text or fill color."), "{out:?}");
 }
 
 #[test]
@@ -166,6 +172,7 @@ fn the_kit_checks_both_pairs_and_the_lengths_in_each_row() {
     for (choices, issue) in [
         (r##"On(colors.pair("#fff", "#000000"))"##, "Write the fill"),
         (r##"On(colors.dark(colors.pair("#ffffff", "#000000"), "#000000", "#fffffg"))"##, "Write the dark text"),
+        (r##"On(colors.pair("#AbCDEF", "#abcdef"))"##, "The text and fill are both #AbCDEF (contrast 1:1). Change the text or fill color."),
         ("Padding(8.1)", "Give Padding a length"),
         ("Grid(least: 7.9, gap: 0.0)", "Give Grid least a length"),
         ("Round(0.5), Round(0.2)", "Keep only one Round"),
@@ -209,6 +216,7 @@ paper = colors.pair("#ffffff", "#17324d")
     let (day, first) = build();
     assert_eq!(day, concat!(
         ":where(button, input, select, textarea):where(.aiv-look-cover) { font: inherit; }\n",
+        ":where(.aiv-look-cover a) { color: inherit; }\n",
         ".aiv-look-cover { background-color: #ffffff; color: #17324d; font-weight: bold; padding: 1rem; border-radius: 0.25rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }\n",
         ":where(button, input, select, textarea):where(.aiv-look-card-list) { font: inherit; }\n",
         ".aiv-look-card-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: 1rem; }\n",
@@ -269,6 +277,31 @@ calls=[]
 }
 
 #[test]
+#[cfg(unix)]
+fn inspecting_a_dress_reuses_only_complete_rows_from_the_current_program() {
+    use std::os::unix::fs::MetadataExt;
+    let dir = looked("HomeTitle", true);
+    let cache = tempfile::tempdir().unwrap();
+    let inspect = || Command::new(projects::KIT)
+        .args(["inspect", "--json"]).arg(dir.path())
+        .env("XDG_CACHE_HOME", cache.path()).output().unwrap();
+    let first = inspect();
+    assert!(first.status.success(), "{first:?}");
+    let record = fs::read_dir(cache.path().join("aivk")).unwrap().next().unwrap().unwrap().path();
+    let inode = record.metadata().unwrap().ino();
+    let saved = fs::read(&record).unwrap();
+    assert_eq!(inspect().stdout, first.stdout);
+    assert_eq!(record.metadata().unwrap().ino(), inode);
+    fs::write(&record, "incomplete").unwrap();
+    assert_eq!(inspect().stdout, first.stdout);
+    assert_eq!(fs::read(&record).unwrap(), saved);
+    projects::edit(dir.path(), "src/brand.aivl", "[Bold]", "[Padding(25.0)]");
+    let invalid = inspect();
+    assert!(!invalid.status.success(), "{invalid:?}");
+    assert!(format!("{invalid:?}").contains("H015"), "{invalid:?}");
+}
+
+#[test]
 fn html_look_matches_the_generated_rule_without_a_static_folder() {
     let dir = looked("HomeTitle", true);
     let root = dir.path();
@@ -300,11 +333,17 @@ fn a_rule_with_the_same_spelling_does_not_load_the_dress() {
     projects::edit(root, "src/main.aivl", "html.look(HomeTitle)", "html.class(\"lead\"), html.look(HomeTitle)");
     let own = ".lead { margin: 0 }\n.aiv-look-home-title { margin: 0 }\n";
     projects::write(root, "static/site.css", own);
+    let build = || Command::new(projects::KIT).arg("build").current_dir(root).output().unwrap();
     let issue = check(root, false, false);
     assert!(issue.contains("H009") && issue.contains("html.look(HomeTitle)") && issue.contains("html.stylesheet(\"/look.css\")"), "{issue}");
+    let missing = build();
+    let issue = String::from_utf8_lossy(&missing.stderr);
+    assert!(!missing.status.success() && issue.contains("H009") && issue.contains("does not load the generated stylesheet"), "{missing:?}");
     projects::write(root, "static/site.css", format!("@import \"parts/base.css\";\n{own}"));
     projects::write(root, "static/parts/base.css", "@import url(\"../look.css\");\n");
     check(root, false, true);
+    let loaded = build();
+    assert!(loaded.status.success(), "{loaded:?}");
     // The custom rule with the same spelling cannot fill an empty row in the dress.
     projects::edit(root, "src/looks.aivl", "HomeTitle", "HomeTitle | SubTitle");
     projects::edit(root, "src/brand.aivl", "[Bold]", "[]\n  SubTitle -> [Bold]");

@@ -364,6 +364,14 @@ pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Chec
     check_config(&config, sources, &beside)
 }
 
+/// Only read-only reports may reuse evaluated styles. A build or a service
+/// always evaluates the project's dress before writing anything.
+pub(crate) fn check_report(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Checked, Diagnostic> {
+    let beside = Beside::read(root)?;
+    let app = compiled(&beside.contracts.config(true)?, sources)?;
+    complete(app, &beside, true)?.finished(sources)
+}
+
 /// For an operator who looks at or stops what is already deployed, or reviews
 /// new samples. A failing sample, or a reply that contradicts a contract, must
 /// not take that away. The program may send nothing. Never call the project
@@ -464,7 +472,7 @@ fn used(module: &str, entry: &str, sources: &BTreeMap<String, String>) -> String
     }
 }
 
-/// The one definition of a checked project. A new check goes in `whole`, and
+/// The one definition of a checked project. A new check goes in `complete`, and
 /// then every command has it. `beside` is a parameter so that no caller can
 /// leave a part out unnoticed.
 pub fn check_config(
@@ -482,20 +490,28 @@ pub fn check_open(
     sources: &mut BTreeMap<String, String>,
     beside: &Beside,
 ) -> Result<Checked, Diagnostic> {
+    whole(compiled(config, sources)?, beside)
+}
+
+fn compiled(config: &str, sources: &mut BTreeMap<String, String>) -> Result<Checked, Diagnostic> {
     let files = files(sources);
     let mut app = check_target(config, sources, Target::Erlang)?;
     app.files = files;
-    whole(app, beside)
+    Ok(app)
 }
 
-pub(crate) fn whole(mut app: Checked, beside: &Beside) -> Result<Checked, Diagnostic> {
+pub(crate) fn whole(app: Checked, beside: &Beside) -> Result<Checked, Diagnostic> {
+    complete(app, beside, false)
+}
+
+fn complete(mut app: Checked, beside: &Beside, reuse_styles: bool) -> Result<Checked, Diagnostic> {
     app.files.extend(crate::infra::files(&beside.infra));
     app.bundle = crate::infra::compile(&beside.infra, &app, &beside.contracts)?;
     app.replies = crate::samples::check(&beside.samples, &app.outbound)?;
     app.contracts = beside.contracts.verdict(&app)?;
     // A hole can stand where the text of an address or of a class goes.
     if let Some(mut files) = beside.statics.as_ref().filter(|_| app.holes.is_empty()).cloned() {
-        crate::pages::prepare_styles(&mut app, &mut files)?;
+        crate::pages::prepare_styles(&mut app, &mut files, reuse_styles)?;
         app.addresses = crate::pages::addresses(&app, &files)?;
         crate::pages::classes(&app, &files)?;
         crate::pages::shapes(&app)?;

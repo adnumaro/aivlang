@@ -29,8 +29,8 @@ async (ask) => {
     else e.removeAttribute("class");
   }
 
-  // Only compare direct text over its own solid fill. Do not guess what lies behind a
-  // transparent box, or whether a shadow or separate stroke makes the letters readable.
+  // Follow transparent boxes to the first solid fill. Do not guess at composited colors
+  // or whether a shadow or separate stroke makes the letters readable.
   if (ask.do === "contrast") {
     const links = document.querySelectorAll('link[rel="stylesheet"]');
     if (!document.querySelector("main") || [...links].some((e) => !e.sheet))
@@ -52,6 +52,55 @@ async (ask) => {
         v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
       return { name, light: 0.2126 * r + 0.7152 * g + 0.0722 * b };
     };
+    const clear = (color) => /^(rgba\(.*, 0\)|color\(srgb .* \/ 0\))$/.test(color);
+    const html = document.documentElement, root = getComputedStyle(html);
+    // With no root paint the body usually supplies the canvas, even outside its box.
+    const bodyCanvas = clear(root.backgroundColor) && root.backgroundImage === "none"
+      && root.contain === "none" && getComputedStyle(document.body).contain === "none";
+    const canvas = ["normal", "light", "only light"].includes(root.colorScheme)
+      ? opaque("rgb(255, 255, 255)") : undefined;
+    const inside = (e, texts, style) => {
+      // The border can have a different color. A negative margin can place
+      // text over it even when the text fits inside the outer rectangle.
+      const left = parseFloat(style.borderLeftWidth), right = parseFloat(style.borderRightWidth);
+      const top = parseFloat(style.borderTopWidth), bottom = parseFloat(style.borderBottomWidth);
+      const boxes = [...e.getClientRects()];
+      return texts.every((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const runs = [...range.getClientRects()];
+        return runs.length && runs.every((r) => r.width > 0 && r.height > 0 &&
+          boxes.some((box) => box.left + left <= r.left && r.right <= box.right - right
+            && box.top + top <= r.top && r.bottom <= box.bottom - bottom));
+      });
+    };
+    const background = (e, texts) => {
+      let paper;
+      for (let parent = e; parent; parent = parent.parentElement) {
+        const style = getComputedStyle(parent);
+        // Effects on the whole subtree matter even above an opaque background.
+        if (style.opacity !== "1" || style.mixBlendMode !== "normal" || style.filter !== "none"
+            || style.clipPath !== "none" || style.maskImage !== "none" || style.transform !== "none"
+            || style.translate !== "none" || style.rotate !== "none" || style.scale !== "none"
+            || style.perspective !== "none" || style.backdropFilter !== "none") return;
+        if (paper) continue;
+        if (style.backgroundImage !== "none" || style.boxShadow !== "none"
+            || style.backgroundClip !== "border-box" || style.display === "contents"
+            || ["::before", "::after"].some((part) => getComputedStyle(parent, part).content !== "none")) return;
+        const transparent = clear(style.backgroundColor);
+        const canvasFill = parent === html || (parent === document.body && bodyCanvas);
+        const border = style.borderTopWidth !== "0px" || style.borderBottomWidth !== "0px"
+          || style.borderLeftWidth !== "0px" || style.borderRightWidth !== "0px";
+        if (parent !== e && (border || (!transparent && !canvasFill)) && !inside(parent, texts, style)) return;
+        if (transparent) {
+          if (["absolute", "fixed", "sticky"].includes(style.position)) return;
+          continue;
+        }
+        paper = opaque(style.backgroundColor);
+        if (!paper) return;
+      }
+      return paper ?? canvas;
+    };
     const measured = [];
     let skipped = 0;
     for (const e of document.querySelectorAll("body *")) {
@@ -60,16 +109,6 @@ async (ask) => {
       if (!texts.length) continue;
       if (measured.length + skipped >= 6000) throw Error("The page has more than 6000 text elements.");
       const css = getComputedStyle(e);
-      let place, altered = false;
-      for (let parent = e; parent; parent = parent.parentElement) {
-        place ??= places.get(parent);
-        const style = getComputedStyle(parent);
-        if (style.opacity !== "1" || style.mixBlendMode !== "normal" || style.filter !== "none"
-            || style.clipPath !== "none" || style.maskImage !== "none") {
-          altered = true;
-          break;
-        }
-      }
       const plain = (style) => style.color === css.color && style.webkitTextFillColor === css.color
         && style.webkitTextStrokeWidth === "0px" && style.textShadow === "none"
         && style.backgroundImage === "none" && style.boxShadow === "none";
@@ -77,24 +116,14 @@ async (ask) => {
         const style = getComputedStyle(e, pseudo);
         return !plain(style) || !["rgba(0, 0, 0, 0)", css.backgroundColor].includes(style.backgroundColor);
       };
-      const inside = (node) => {
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        const runs = [...range.getClientRects()];
-        return runs.length && runs.every((r) => r.width > 0 && r.height > 0 &&
-          [...e.getClientRects()].some((box) => box.left <= r.left && r.right <= box.right
-            && box.top <= r.top && r.bottom <= box.bottom));
-      };
-      const ink = opaque(css.color), paper = opaque(css.backgroundColor);
-      if (altered || !ink || !paper || !plain(css)
-          || css.backgroundClip !== "border-box"
-          || ["::before", "::after"].some((part) => getComputedStyle(e, part).content !== "none")
-          || special("::first-letter") || special("::first-line") || !texts.every(inside)) {
+      const ink = opaque(css.color), paper = background(e, texts);
+      if (!ink || !paper || !plain(css)
+          || special("::first-letter") || special("::first-line") || !inside(e, texts, css)) {
         skipped++;
         continue;
       }
       const ratio = (Math.max(ink.light, paper.light) + 0.05) / (Math.min(ink.light, paper.light) + 0.05);
-      measured.push({color: ink.name, background: paper.name, ratio, place,
+      measured.push({color: ink.name, background: paper.name, ratio, place: globalThis.aivSource(e),
         text: ink.name === paper.name ? flat(texts[0].data) : undefined});
     }
     return {measured, skipped};

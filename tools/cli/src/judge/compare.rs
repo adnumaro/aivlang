@@ -372,12 +372,49 @@ fn ask(tab: &Tab, what: Value) -> Result<Value, Failure> {
     tab.ask(PAGE, what)
 }
 
+/// The judgment already includes the Kit, sources, forms, names of files and checked CSS.
+/// A font or an image can also change the layout without changing any of those.
+fn drawing_key(root: &Path, app: &Checked, made: &str) -> Option<String> {
+    use std::io::Read;
+    let mut digest = Sha256::new();
+    digest.update(json!(["drawing/v1", made, Browser::identity()?]).to_string());
+    if let Some(files) = &app.statics {
+        let (names, sheets) = files.read_from();
+        let mut buffer = [0; 65536];
+        for name in names.iter().filter(|name| !sheets.contains_key(*name)) {
+            let mut file = fs::File::open(root.join(pages::DIR).join(name)).ok()?;
+            let mut content = Sha256::new();
+            loop {
+                let read = file.read(&mut buffer).ok()?;
+                if read == 0 {
+                    break;
+                }
+                content.update(&buffer[..read]);
+            }
+            digest.update(content.finalize());
+        }
+    }
+    Some(digest.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn previous(key: &str, expected: usize) -> Option<(Vec<Shown>, Value)> {
+    let (version, lines, detail): (String, Vec<Value>, Value) = crate::cache::record(key)?;
+    if version.is_empty() || !detail["reason"].is_null() || detail["expected"] != expected
+        || detail["pages"].as_array()?.len() != expected
+    {
+        return None;
+    }
+    Some((lines.iter().map(Shown::parts).collect(), detail))
+}
+
 /// Draw the HTML that the judge already wrote, one page at a time. The server serves only
 /// that document and its local files. No design, live service or application script runs.
 pub(super) fn contrast(
     root: &Path,
     app: &Checked,
-    looked: &mut super::Looked,
+    made: &str,
+    judged: &super::Judgment,
+    rendered: &mut Option<super::Looked>,
     required: bool,
 ) -> Result<(Vec<Shown>, Value), Diagnostic> {
     #[derive(Default)]
@@ -386,14 +423,35 @@ pub(super) fn contrast(
         count: usize,
         locations: BTreeMap<String, BTreeSet<String>>,
     }
-    let sources = crate::project::load(root)?;
-    let mut measurements = BTreeMap::new();
-    let pages: Vec<_> = (0..looked.names.len())
-        .filter(|at| required || looked.styled.binary_search(at).is_ok())
-        .collect();
-    if pages.is_empty() {
+    let expected = if required {
+        judged.report["pages"].as_array().expect("judged pages").len()
+    } else {
+        judged.styled
+    };
+    if expected == 0 {
         return Err(Diagnostic::project("Y010", "There is no page for Chromium to draw. Give a page with sample data in an equation without parameters."));
     }
+    // A required check always opens every page. Only the automatic check reuses measurements.
+    let key = (judged.styled > 0).then(|| drawing_key(root, app, made)).flatten();
+    if let Some(key) = &key {
+        if required {
+            // A fresh run may see different system fonts. A failed or wider
+            // sample must not leave the previous automatic result in place.
+            crate::cache::forget(key);
+        } else if let Some(saved) = previous(key, expected) {
+            return Ok(saved);
+        }
+    }
+    let browser = Browser::page();
+    let version = browser.as_ref().ok().and_then(|one| one.version["product"].as_str()).map(str::to_owned);
+    // On a miss only the sample HTML needs rendering again. The walk has no part in it.
+    if browser.is_ok() && rendered.is_none() {
+        let mut looked = super::look(app, &functions(app), None, false)?;
+        looked.walked = judged.walked;
+        *rendered = Some(looked);
+    }
+    let sources = crate::project::load(root)?;
+    let mut measurements = BTreeMap::new();
     let (mut checked, mut skipped) = (0usize, 0usize);
     let mut drawn = Vec::new();
     let mut known = BTreeMap::new();
@@ -403,9 +461,13 @@ pub(super) fn contrast(
     let mut keys = BTreeMap::new();
     let mut offscreen = BTreeMap::new();
     let mut key_lines = BTreeMap::new();
-    let mut run = || -> Result<(), Diagnostic> {
-        let browser = Browser::page()?;
-        for &at in &pages {
+    let run = || -> Result<(), Diagnostic> {
+        let browser = browser?;
+        let looked = rendered.as_mut().expect("rendered pages");
+        for at in 0..looked.names.len() {
+            if !required && looked.styled.binary_search(&at).is_err() {
+                continue;
+            }
             let name = &looked.names[at];
             let html = BTreeMap::from([("/".to_owned(), looked.judged.text(at))]);
             let server = Server::pages(html, root.join(pages::DIR), app.statics.as_ref())
@@ -429,15 +491,17 @@ pub(super) fn contrast(
             };
             for control in outside {
                 let place = wanted_place(&control["place"]);
-                let index = *offscreen.entry(place.clone()).or_insert_with(|| {
+                let clipped = control["clipped"] == true;
+                let index = *offscreen.entry((place.clone(), clipped)).or_insert_with(|| {
                     looked.found.push(Defect {
                         code: "Y027",
                         rule: "focus-outside",
                         place,
-                        message: shown![
-                            "Tab focused this control, but its entire box stayed outside the 1280 by 800 screen. ",
-                            "Bring it into view when it receives focus."
-                        ].into(),
+                        message: if clipped {
+                            "Tab focused this link, but it stayed clipped to one CSS pixel or less. Show the link when it receives focus."
+                        } else {
+                            "Tab focused this control, but its entire box stayed outside the 1280 by 800 screen. Bring it into view when it receives focus."
+                        }.into(),
                         pages: BTreeSet::new(),
                     });
                     looked.found.len() - 1
@@ -524,15 +588,14 @@ pub(super) fn contrast(
         Err(problem) if required => return Err(problem),
         Err(problem) => Some(problem.message),
     };
-    looked.found.sort_by(|a, b| a.place.cmp(&b.place));
     let mut line = vec![shown![
-        "Contrast · Chromium drew ", drawn.len(), " of ", pages.len(),
+        "Contrast · Chromium drew ", drawn.len(), " of ", expected,
         " views · ", checked, " text elements checked · ", skipped, " skipped"
     ]];
     if let Some(reason) = &reason {
         line.push(shown![" · Incomplete. ", reason]);
     }
-    if looked.walked.is_some() {
+    if judged.walked.is_some() {
         line.push(" · Pages from service requests excluded".into());
     }
     let mut lines = vec![Shown::join(line)];
@@ -575,8 +638,20 @@ pub(super) fn contrast(
         lines.push(shown!["Tab · ", views(pages), " · reached ", reached,
             " of ", controls, " sampled controls · boxes measured ", boxes, scope]);
     }
-    let detail = json!({"keyboard":keys,"simulated_overflow":simulations,"widths":layout::WIDTHS,"pages":drawn, "expected":pages.len(), "checked":checked, "skipped":skipped,
-        "reason":reason, "walked_excluded":looked.walked, "width":1280, "height":800, "pairs":pairs});
+    if let Some(looked) = rendered {
+        looked.found.sort_by(|a, b| a.place.cmp(&b.place));
+    }
+    let detail = json!({"keyboard":keys,"simulated_overflow":simulations,"widths":layout::WIDTHS,"pages":drawn, "expected":expected, "checked":checked, "skipped":skipped,
+        "reason":reason, "walked_excluded":judged.walked, "width":1280, "height":800, "pairs":pairs});
+    if let (Some(key), Some(version)) = (key, version)
+        && reason.is_none() && drawn.len() == expected && expected == judged.styled
+        && rendered.as_ref().is_some_and(super::Looked::good)
+        && drawing_key(root, app, made).as_ref() == Some(&key)
+    {
+        let said: Vec<_> = lines.iter().map(Shown::as_str).collect();
+        let body = json!([version, said, detail]).to_string();
+        crate::cache::save_record(&key, &body);
+    }
     Ok((lines, detail))
 }
 

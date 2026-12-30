@@ -282,11 +282,7 @@ fn the_headers_follow_from_the_page() {
     assert_eq!((status(&head), header(&head, "Content-Security-Policy")), ("200", &*strict.replace("img-src 'self'", "img-src 'self' https://a.example https://pictures.example:8443")));
 }
 
-#[test]
-fn the_site_serves_the_generated_sheet_by_the_digest_of_its_bytes() {
-    use sha2::{Digest, Sha256};
-    let dir = project();
-    let root = dir.path();
+fn add_look(root: &Path) {
     projects::edit(root, "src/site.aivl", "/site.css", "/look.css");
     projects::write(root, "src/looks.aivl", "Look = Card\n");
     projects::write(root, "src/brand.aivl", "dress look = case look\n  Card -> [Padding(0.75), Bold]\n");
@@ -295,7 +291,10 @@ fn the_site_serves_the_generated_sheet_by_the_digest_of_its_bytes() {
     projects::fill(root, "looks/looks", &["dress=brand.dress"]);
     projects::fill(root, "modules/site", &["imports+=looks"]);
     projects::edit(root, "src/site.aivl", "html.h1(title)", "html.h1([html.look(Card), html.text(title)])");
-    let site = Site::start(root, &[]);
+}
+
+fn check_generated_sheet(site: &Site) {
+    use sha2::{Digest, Sha256};
     let (_, page) = site.get("/");
     assert!(page.contains(r#"<h1 class="aiv-look-card">"#), "{page}");
     assert!(!page.contains("aiv-part:"), "{page}");
@@ -313,6 +312,13 @@ fn the_site_serves_the_generated_sheet_by_the_digest_of_its_bytes() {
     assert_eq!(body, css);
     let (head, _) = site.get("/look.css?v=000000000000");
     assert_eq!(header(&head, "Cache-Control"), "no-cache");
+}
+
+#[test]
+fn the_site_serves_the_generated_sheet_by_the_digest_of_its_bytes() {
+    let dir = project();
+    add_look(dir.path());
+    check_generated_sheet(&Site::start(dir.path(), &[]));
 }
 
 /// While a new version starts, the old host can get the address of a new file.
@@ -714,6 +720,7 @@ fn a_site_needs_no_docker_and_travels_as_one_file() {
     assert!(head.starts_with("HTTP/1.1 200 OK"), "{head}");
     site.stop_dev();
     // The archive has everything, wherever it is.
+    add_look(root);
     let away = tempfile::tempdir().unwrap();
     let out = Command::new(projects::KIT).arg("bundle").arg(root).arg("--out").arg(away.path().join("site"))
         .env("AIV_PRIVATE_TERMS", "none").output().unwrap();
@@ -724,4 +731,5 @@ fn a_site_needs_no_docker_and_travels_as_one_file() {
     let site = Site { process: app, url: line.trim_end().trim_end_matches('/').into(), log: root.join("none") };
     let (head, body) = site.get("/images/it's%20a.svg");
     assert_eq!((status(&head), body.as_str()), ("200", "<svg/>"));
+    check_generated_sheet(&site);
 }

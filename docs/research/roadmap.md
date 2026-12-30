@@ -38,9 +38,11 @@ The style of a page is a stylesheet of the application. The compiler understands
 
 ## 0.3.1 Interface and local interaction
 
-The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Kit can [write a stylesheet](../guide/modules/aiv-style.md) from sets of colors and styles in Aiv and report contrast for every pair. A dark theme requires an explicit request. An application can still bring its own CSS with `html.class` and `html.stylesheet`.
+The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Kit can [write a stylesheet](../guide/modules/aiv-style.md) from sets of colors and styles in Aiv and report contrast for every pair. In dev.3 a site supplies a dark pair explicitly. A general minimum contrast and any further conditions on custom CSS remain open. An application can still bring its own CSS with `html.class` and `html.stylesheet`.
 
-**Exit test.** Compare an Aiv implementation with [an independent design and a later change](../../bench/pages/ebb/README.md). Keep the original inputs and record anything the language cannot express. A second application must change its appearance using only the generated styles, with its page structure unchanged.
+**Exit test.** Independently verify that the implementation preserves the supplied design and its later change, including the interactions, without handwritten application JavaScript. Keep the references, the designer's brief, model and prompt, and the measurements. Both applications must pass `aivk check`. The second must change its appearance through generated styles alone, with its page structure unchanged.
+
+**Still open.** [Ebb Press](../../bench/pages/ebb/README.md) documents the gaps. Recording a difference does not satisfy the exit test. The handoff cannot establish the designer's independence and the local filter and printable slips are missing.
 
 ### What 0.3.0 left open
 

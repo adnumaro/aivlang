@@ -24,7 +24,8 @@ pub(crate) struct Pair {
 impl Pair {
     pub(crate) fn line(&self) -> Shown {
         let variant = if self.dark { " (dark)" } else { "" };
-        shown!["Contrast · ", Name(&self.look), variant, " · ", Name(&self.text), " on ", Name(&self.fill), " · ", Name(&format!("{:.2}:1", self.ratio))]
+        let ratio = if self.ratio < 1.005 { self.ratio.to_string() } else { format!("{:.2}", self.ratio) };
+        shown!["Contrast · ", Name(&self.look), variant, " · ", Name(&self.text), " on ", Name(&self.fill), " · ", Name(&format!("{ratio}:1"))]
     }
 }
 
@@ -71,7 +72,7 @@ enum Style {
 }
 
 /// Evaluate all the rows in one process with the time and memory limits of a view.
-fn read(app: &Checked, design: &Design) -> Result<Vec<Vec<Style>>, Diagnostic> {
+fn read(app: &Checked, design: &Design) -> Result<String, Diagnostic> {
     let (module, name) = design.function.split_once('.').expect("a judged name");
     let module = backend::beam_name(module);
     let name = escape_erlang_existing_name(name);
@@ -96,9 +97,7 @@ fn read(app: &Checked, design: &Design) -> Result<Vec<Vec<Style>>, Diagnostic> {
         let why = format!("{} stopped ({reason}). Make sure the dress gives a short list for every Look.", design.function);
         return Err(Diagnostic::project("H015", why));
     }
-    let bytes = fs::read(dir.path().join("looks.json"))?;
-    serde_json::from_slice(&bytes)
-        .map_err(|_| Diagnostic::project("H015", "The Kit could not read the styles it wrote. Report this with the project."))
+    Ok(fs::read_to_string(dir.path().join("looks.json"))?)
 }
 
 /// Check the values, including those for a dark theme, before using any of them.
@@ -114,11 +113,14 @@ fn validate(design: &Design, rows: &[Vec<Style>]) -> Result<Vec<Pair>, Diagnosti
             Err(fail(format!("Give {field} a length from {min} to {max} rem.")))
         };
         let pair = |dark, fill: &str, text: &str| {
+            let side = if dark { "dark " } else { "" };
             let light = |field, color: &str| luminance(color).ok_or_else(|| {
-                let side = if dark { "dark " } else { "" };
                 fail(format!("Write the {side}{field} as # and six hexadecimal digits, as in \"#17324d\"."))
             });
             let (a, b) = (light("fill", fill)?, light("text", text)?);
+            if fill.eq_ignore_ascii_case(text) {
+                return Err(fail(format!("The {side}text and fill are both {fill} (contrast 1:1). Change the text or fill color.")));
+            }
             let ratio = (a.max(b) + 0.05) / (a.min(b) + 0.05);
             Ok::<_, Diagnostic>(Pair { look: look.clone(), dark, fill: fill.to_owned(), text: text.to_owned(), ratio })
         };
@@ -151,11 +153,32 @@ fn validate(design: &Design, rows: &[Vec<Style>]) -> Result<Vec<Pair>, Diagnosti
 }
 
 /// The same checked rows give both the measurements and the file served by the site.
-pub(crate) fn prepare_styles(app: &mut Checked, files: &mut super::Files) -> Result<(), Diagnostic> {
+pub(crate) fn prepare_styles(app: &mut Checked, files: &mut super::Files, reuse: bool) -> Result<(), Diagnostic> {
     let Some(design) = app.pages.as_ref().and_then(|site| site.looks.as_ref()) else { return Ok(()) };
-    let rows = read(app, design)?;
+    // The dress takes only a finite tag and has no effects. Keep its original
+    // JSON so cache hits and misses parse numbers in exactly the same way.
+    let key = reuse.then(|| runtime::shape_id(&serde_json::json!([
+        "dress/v1", env!("AIV_KIT_SOURCES"), app.manifest_hash, app.files,
+        design.function, design.names
+    ]).to_string()));
+    let saved = key.as_deref().and_then(crate::cache::record::<Vec<Vec<Style>>>);
+    let mut fresh = None;
+    let rows = match saved {
+        Some(rows) => rows,
+        None => {
+            let text = read(app, design)?;
+            let rows = serde_json::from_str(&text).map_err(|_| {
+                Diagnostic::project("H015", "The Kit could not read the styles it wrote. Report this with the project.")
+            })?;
+            fresh = Some(text);
+            rows
+        }
+    };
     let pairs = validate(design, &rows)?;
     files.stylesheet(sheet(design, &rows))?;
+    if let (Some(key), Some(text)) = (key, fresh) {
+        crate::cache::save_record(&key, &text);
+    }
     let design = app.pages.as_mut().and_then(|site| site.looks.as_mut()).expect("the design above");
     design.pairs = pairs;
     Ok(())
@@ -172,6 +195,10 @@ fn sheet(design: &Design, rows: &[Vec<Style>]) -> String {
         let selector = format!(".aiv-look-{}", super::word(name));
         // Let Bold and the site's own rules take precedence over the inherited font.
         writeln!(text, ":where(button, input, select, textarea):where({selector}) {{ font: inherit; }}").unwrap();
+        // Override the browser's link colors without outranking a link's own look or the site's CSS.
+        if row.iter().any(|choice| matches!(choice, Style::On(..))) {
+            writeln!(text, ":where({selector} a) {{ color: inherit; }}").unwrap();
+        }
         write!(text, "{selector} {{").unwrap();
         for choice in row {
             match choice {

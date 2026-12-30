@@ -1,6 +1,6 @@
 # Ebb Press design handoff
 
-[Programme.html](Programme.html) is the independent design for a fictional print studio. The designer worked without access to Aiv, its source tree or the implementation. The illustration, type, colors and interactions are part of the handoff. Keep this file unchanged. Use it as the design input to `aivk compare`.
+[Programme.html](Programme.html) is the supplied design for a fictional print studio. The handoff includes the files and their digests. It lacks the original brief, model and prompt, so a reviewer cannot establish what the designer saw. The illustration, type, colors and interactions are part of the handoff. Keep this file unchanged. Use it as the design input to `aivk compare`.
 
 Open the file locally. At 390 and 1440 CSS pixels, open each workshop with the keyboard. Opening one closes the previous one. The availability filter leaves the first two workshops. An incomplete interest slip needs a name and a valid email address. A complete one shows the print instruction. Clearing it restores the empty fields. The slip stays in the browser and reserves no place.
 
