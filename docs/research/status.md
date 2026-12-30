@@ -10,6 +10,8 @@ The [test runner](workspace.md#running-tests) checks the selected names of the c
 
 ## Interface support
 
+The [generated sheet](../guide/modules/aiv-style.md#the-stylesheet) lets styled form controls inherit the surrounding font before applying the weight of the look.
+
 Use [`html.look`](../guide/modules/aiv-html.md#look) for a look of the site. An element can also have its own classes.
 
 The Kit writes [a stylesheet from the looks](../guide/modules/aiv-style.md). Its generated file has the same versioned address in a build and in the local server.

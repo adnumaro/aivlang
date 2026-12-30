@@ -142,8 +142,9 @@ fn the_kit_checks_both_pairs_and_the_lengths_in_each_row() {
 
 #[test]
 fn the_generated_sheet_and_its_digest_follow_the_dress() {
-    let dir = site("Cover | CardList", r##"dress look = case look
+    let dir = site("Cover | Unstyled | CardList", r##"dress look = case look
   Cover -> [On(paper), Bold, Padding(1.0), Round(0.25), Row(0.5)]
+  Unstyled -> []
   CardList -> [Grid(least: 12.0, gap: 1.0)]
 paper = colors.pair("#ffffff", "#17324d")
 "##);
@@ -169,11 +170,19 @@ paper = colors.pair("#ffffff", "#17324d")
         (css, page.replace(&href, "/look.css"))
     };
     let (day, first) = build();
-    assert_eq!(day, ".aiv-look-cover { background-color: #ffffff; color: #17324d; font-weight: bold; padding: 1rem; border-radius: 0.25rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }\n.aiv-look-card-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: 1rem; }\n");
+    assert_eq!(day, concat!(
+        ":where(button, input, select, textarea):where(.aiv-look-cover) { font: inherit; }\n",
+        ".aiv-look-cover { background-color: #ffffff; color: #17324d; font-weight: bold; padding: 1rem; border-radius: 0.25rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }\n",
+        ":where(button, input, select, textarea):where(.aiv-look-card-list) { font: inherit; }\n",
+        ".aiv-look-card-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: 1rem; }\n",
+    ));
     projects::edit(root, "src/brand.aivl", "On(paper)", r##"On(colors.dark(paper, "#17324d", "#ffffff"))"##);
     let (both, second) = build();
     assert_eq!(both, day + "@media (prefers-color-scheme: dark) {\n  .aiv-look-cover { background-color: #17324d; color: #ffffff; }\n}\n");
     assert_eq!(first, second);
+    projects::edit(root, "src/main.aivl", "html.look(Cover)", "html.look(Unstyled)");
+    let issue = check(root, false, false);
+    assert!(issue.contains("H009") && issue.contains("aiv-look-unstyled"), "{issue}");
 }
 
 #[test]
@@ -237,7 +246,10 @@ fn html_look_matches_the_generated_rule_without_a_static_folder() {
     let page = read("index.html");
     assert!(page.contains("<h1 class=\"aiv-look-home-title\">Workshops</h1>"), "{page}");
     assert!(!page.contains("aiv-part:"), "{page}");
-    assert_eq!(read("look.css"), ".aiv-look-home-title { font-weight: bold; }\n");
+    assert_eq!(read("look.css"), concat!(
+        ":where(button, input, select, textarea):where(.aiv-look-home-title) { font: inherit; }\n",
+        ".aiv-look-home-title { font-weight: bold; }\n",
+    ));
     projects::edit(root, "src/main.aivl", r#"html.stylesheet("/look.css")"#, "[]");
     let issue = check(root, false, false);
     assert!(issue.contains("H009") && issue.contains("html.stylesheet(\"/look.css\")"), "{issue}");

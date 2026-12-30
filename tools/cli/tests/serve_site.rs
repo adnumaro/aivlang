@@ -299,7 +299,10 @@ fn the_site_serves_the_generated_sheet_by_the_digest_of_its_bytes() {
     let (_, page) = site.get("/");
     assert!(page.contains(r#"<h1 class="aiv-look-card">"#), "{page}");
     assert!(!page.contains("aiv-part:"), "{page}");
-    let css = ".aiv-look-card { padding: 0.75rem; font-weight: bold; }\n";
+    let css = concat!(
+        ":where(button, input, select, textarea):where(.aiv-look-card) { font: inherit; }\n",
+        ".aiv-look-card { padding: 0.75rem; font-weight: bold; }\n",
+    );
     let digest: String = Sha256::digest(css.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
     let address = format!("/look.css?v={}", &digest[..12]);
     assert!(page.contains(&format!("href=\"{address}\"")), "{page}");
