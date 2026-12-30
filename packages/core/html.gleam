@@ -163,6 +163,7 @@ type Anywhere
 pub opaque type Node(place) {
   Text(String)
   Class(String)
+  Looked(Dressed)
   Id(String)
   Lang(String)
   /// A value for the stylesheet: its name and its text.
@@ -340,6 +341,15 @@ pub fn text(text: String) -> Node(Inside(kind, caption, around)) {
 
 pub fn class(names: String) -> Node(place) {
   Class(names)
+}
+
+/// Only the Look named by the form of the site reaches this type.
+pub opaque type Dressed {
+  Dressed(String)
+}
+
+pub fn look(look: Dressed) -> Node(place) {
+  Looked(look)
 }
 
 pub fn id(name: String) -> Node(place) {
@@ -1570,7 +1580,7 @@ fn node(node: Node(Anywhere), context: Context, rest: List(String)) -> List(Stri
     Beside(about, name, children) -> at_its_place(about, name, children, context, rest)
     MessagePlace -> nodes(context.message, context, rest)
     Said(role, text) -> told(role, text, rest)
-    Class(_) | Id(_) | Lang(_) | Data(_, _) | Label(_) | Own(_, _) -> rest
+    Class(_) | Looked(_) | Id(_) | Lang(_) | Data(_, _) | Label(_) | Own(_, _) -> rest
     Hint(_) | Placeholder(_) | Autocomplete(_) | Signed | Refill(_) -> rest
   }
 }
@@ -1854,7 +1864,7 @@ fn displayed(
           behind([name, label], offered_by(choices, name, entries, rest))
         }
         // The judge adds a class, and its page has the same ids. The others show nothing.
-        Class(_) | Id(_) | Signed | Refill(_) | MessagePlace -> rest
+        Class(_) | Looked(_) | Id(_) | Signed | Refill(_) | MessagePlace -> rest
         Beside(_, _, own) -> show(own)
         Pick(value, own) ->
           case group {
@@ -2841,6 +2851,16 @@ fn shared(
     [Class(""), ..rest] -> shared(rest, class, id, lang, data)
     [Class(more), ..rest] if class != "" -> shared(rest, class <> " " <> more, id, lang, data)
     [Class(class), ..rest] -> shared(rest, class, id, lang, data)
+    [Looked(Dressed(name)), ..rest] -> {
+      // Only the judge puts the place of this element first. Mark its looks here,
+      // at the time of writing, so that equal parts stay equal in the program.
+      let rule = "aiv-look-" <> name
+      let more = case class {
+        "aiv-part:" <> _ -> "aiv-part:look=" <> name <> " " <> rule
+        _ -> rule
+      }
+      shared([Class(more), ..rest], class, id, lang, data)
+    }
     [Id(id), ..rest] -> shared(rest, class, id, lang, data)
     [Lang(lang), ..rest] -> shared(rest, class, id, lang, data)
     [Data(name, value), ..rest] ->

@@ -20,7 +20,7 @@ today = [html.id("today"), html.text("Fish & "), html.strong("chips")] |> html.p
 
 An element has the name that it has in HTML and takes its parts in one list. The children stand in that list, and so do the attributes `class`, `id` and `lang`, and [`data`](#data). A single part, or a single string, stands without the list, as in `html.h1("Menu")`. The same holds wherever a function of the program or a field of `Html` takes a list of parts. `nav` and `aside` take a name before the list, `details`, `popover` and `dialog` a `summary`, and `time` a day. `br` and `hr` take no list, so they have no attributes.
 
-What people ask from a page has a guide of its own, [Forms and acts](forms-and-acts.md). The end of this page has a form with [each control](#controls). In the signatures below, `Page` and `Act` are the types of your program with those names, and `ActOrPage` stands for both.
+What people ask from a page has a guide of its own, [Forms and acts](forms-and-acts.md). The end of this page has a form with [each control](#controls). In the signatures below, `Page`, `Act` and `Look` are types of your program. `ActOrPage` stands for either an act or a page.
 
 This module works on Erlang. The Kits for [browser clients](browser-clients.md) and [Linux ARM64](linux-arm64.md) refuse a program that uses it.
 
@@ -588,6 +588,14 @@ An `li`, an item of a `ul` or an `ol`.
 
 It takes text and any element that is no part of a list, a table or a figure.
 
+### look
+
+Gives a look to the element whose list it stands in, as in `[html.look(Cover), html.text("Workshops")] |> html.h1`.
+
+The value belongs to the type `Look` of the module whose form is in `contracts/looks/`. Put `html.stylesheet("/look.css")` in the head of the page. See [how to describe each look](aiv-style.md#measure-every-pair).
+
+Two calls with the same value of `Look` give equal parts. Give each element at most one look. The judge points to an element with two looks even if they are equal. To combine two looks, give the combination a name in `Look` and a row in `dress`. An element can still have [classes](#class) of its own.
+
 ### mark
 
 A `mark`, for words that stand out.
@@ -837,6 +845,8 @@ It takes text, inline elements and links.
 ### stylesheet
 
 Loads a file with CSS, such as `"/site.css"` for the file `static/site.css`. It goes in the `head` of the document.
+
+On a site with a form in `contracts/looks/`, `"/look.css"` loads the [stylesheet the Kit writes](aiv-style.md#the-stylesheet).
 
 ### sub
 

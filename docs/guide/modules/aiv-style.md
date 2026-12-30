@@ -29,8 +29,8 @@ A [site](a-site.md) can ask the Kit to check the list for every look. The option
 
 ```forms
 aivk form modules/sitemap exports=none
-aivk form modules/main exports=view imports=aiv/html,sitemap
 aivk form modules/looks exports=none
+aivk form modules/main exports=view imports=aiv/html,sitemap,looks
 aivk form modules/brand exports=dress imports=looks,aiv/colors,aiv/style
 aivk form pages/sitemap view=main.view Home.path=/
 aivk form looks/looks dress=brand.dress
@@ -42,7 +42,8 @@ Page = Home
 
 ```aiv main
 view page = case page
-  Home -> Html(lang: "en", title: "Workshops", head: html.stylesheet("/look.css"), before: [], main: html.h1("Workshops"), after: [])
+  Home -> Html(lang: "en", title: "Workshops", head: html.stylesheet("/look.css"), before: [], main: title, after: [])
+title = [html.look(Cover), html.text("Workshops")] |> html.h1
 ```
 
 ```aiv looks
@@ -90,7 +91,11 @@ Built · shop/build/main · 1 page · 1 other file
 @media (prefers-color-scheme: dark) {
 ```
 
-In a site with a form in `contracts/looks/`, leave the name `look.css` free at the root of `static/`. Other stylesheets can still stand beside the generated one. The page above loads the stylesheet and gives no part a look.
+The heading has the look `Cover`. To change its colors, change `ink` in `brand`. The page stays the same. The Kit measures `Card` too, even though no part of the page uses it.
+
+An empty list writes no rule. If a page uses that look, `aivk check` reports `H009` even if a separate stylesheet names the same class. Give the look a style or remove its use from the page.
+
+In a site with a form in `contracts/looks/`, leave the name `look.css` free at the root of `static/`. Other stylesheets can stand beside the generated one or import it with `@import "/look.css";`. A page that uses `html.look` must load the generated sheet, even if a rule in another sheet uses the same class name.
 
 ## Types
 

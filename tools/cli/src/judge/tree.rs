@@ -2,9 +2,11 @@
 //! order. The reader in packages/core/html.gleam works it out in the program of the judge or
 //! of the walk, and here is only the way through what it found.
 
-/// The class that the build of the judge puts first in each list of parts, before the module
-/// and the offset of the call. See `aiv_core::erlang::PLACE`.
-const PLACE: &str = aiv_core::erlang::PLACE;
+use aiv_core::erlang::PLACE;
+
+/// In the judge's HTML this word stands immediately before the class of html.look.
+/// See shared in aiv/html. No module name contains an equals sign.
+const LOOK_MARK: &str = "aiv-part:look=";
 
 /// Chromium keeps no more elements open than this, and puts what is deeper beside them.
 pub(crate) const DEPTH: usize = 512;
@@ -41,9 +43,17 @@ impl<'a> Node<'a> {
     }
 
     pub fn classes(&self) -> impl Iterator<Item = &'a str> + use<'a> {
-        self.look
-            .split_ascii_whitespace()
-            .filter(|class| !class.starts_with(PLACE))
+        let mut generated = false;
+        self.look.split_ascii_whitespace().filter(move |word| {
+            let own = !generated && !word.starts_with(PLACE);
+            generated = word.starts_with(LOOK_MARK);
+            own
+        })
+    }
+
+    /// One name for each look, even if the same part occurs twice.
+    pub fn looks(&self) -> impl Iterator<Item = &'a str> + use<'a> {
+        self.look.split_ascii_whitespace().filter_map(|word| word.strip_prefix(LOOK_MARK))
     }
 
     /// The names of its values for the stylesheet.
@@ -95,7 +105,10 @@ pub(crate) fn read(text: &str) -> Option<Page<'_>> {
             let (name, value) = (next()?, next()?);
             if name == "class" {
                 look = value;
-                let mut marks = value.split(' ').filter_map(|word| word.strip_prefix(PLACE));
+                let mut marks = value
+                    .split(' ')
+                    .filter(|word| !word.starts_with(LOOK_MARK))
+                    .filter_map(|word| word.strip_prefix(PLACE));
                 if let Some((module, offset)) = marks.next().and_then(|mark| mark.rsplit_once(':'))
                 {
                     place = Some((module, offset.parse().ok()?));

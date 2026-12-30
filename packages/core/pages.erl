@@ -1,5 +1,5 @@
 -module('aiv@pages').
--export([address/1, written/1, read/1, page/1, document/2, document/4, shown/3, pairs/1, value/2, texts/2]).
+-export([address/1, written/1, dressed/1, read/1, page/1, document/2, document/4, shown/3, pairs/1, value/2, texts/2]).
 -export([asked/1, searched/1, goal/1, id/1, secret/0, blank/0, field/1, like/2, liked/2, said/2, sent/1, refused/2, say/2]).
 
 %% The addresses of the pages of a program, in both directions. The compiler adds page/1,
@@ -118,6 +118,9 @@ goal(Page) -> {url, Address} = address(Page), Address.
 
 %% The name of a page in the id of its form.
 named(Tag) -> binary:replace(atom_to_binary(Tag), <<"_">>, <<"-">>, [global]).
+
+%% The name that the Kit uses in the rule for this constructor.
+dressed(Look) -> {dressed, named(Look)}.
 
 %% From here on nothing is about pages. A form sends the same text as a query.
 %%
