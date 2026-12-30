@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- The [recipe example](examples/looks) changes its appearance in one Aiv module. It needs no handwritten CSS or JavaScript.
+
 - The [contrast check](docs/guide/pages/judging-a-page.md#text-and-background-colors) can measure opaque colors that Chromium returns as `color(srgb …)`.
 
 - An [import](docs/guide/modules/aiv-style.md#the-stylesheet) inside a block or after a style rule no longer counts as loading the stylesheet.

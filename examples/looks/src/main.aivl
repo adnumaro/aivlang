@@ -1,0 +1,45 @@
+view page = case page
+  Home -> frame("Fresh lemonade", "Lemon juice, sugar and cold water. Pick a serving size to see how much of each you need.", picker)
+  Jug(One) -> batch("Lemonade for one", 1)
+  Jug(Two) -> batch("Lemonade for two", 2)
+  Jug(Four) -> batch("Lemonade for four", 4)
+  Jug(Eight) -> batch("Lemonade for eight", 8)
+
+missing = frame("Recipe not found", "This address has no recipe. Choose a batch to make fresh lemonade.", picker)
+
+frame title note panel =
+  cover = [html.look(Cover), slice, html.h1(title), html.p(note)] |> html.header
+  body = [html.look(Counter), cover, panel] |> html.div
+  Html(lang: "en", title, head: html.stylesheet("/look.css"), before: [], main: body, after: [])
+
+slice =
+  rind = html.shape("M16 62a50 50 0 1 0 100 0a50 50 0 1 0 -100 0M22 62a44 44 0 1 1 88 0a44 44 0 1 1 -88 0")
+  juice = html.shape("M63 53L40 32Q50 23 63 23ZM69 53V23Q83 24 92 32ZM75 59L96 36Q105 46 105 59ZM75 65H105Q104 79 96 88ZM69 71L92 92Q82 101 69 101ZM63 71V101Q49 100 40 92ZM57 65L36 88Q27 78 27 65ZM57 59H27Q28 45 36 36Z")
+  leaves = html.shape("M112 28Q120 2 161 6Q152 37 112 28M121 38Q152 34 162 65Q133 66 121 38")
+  176, 120, Decoration, [rind, juice, leaves] |> html.svg
+
+picker =
+  prompt = html.h2("How many glasses?")
+  serving = html.p("Allow about 200 ml per glass, plus room for ice.")
+  form = html.form(Jug(Two), picking)
+  [html.look(Recipe), prompt, serving, form] |> html.section
+picking size =
+  one = size, One, [html.look(Portion), html.text("1 glass")] |> html.choose
+  two = size, Two, [html.look(Portion), html.text("2 glasses")] |> html.choose
+  four = size, Four, [html.look(Portion), html.text("4 glasses")] |> html.choose
+  eight = size, Eight, [html.look(Portion), html.text("8 glasses")] |> html.choose
+  [html.look(Sizes), one, two, four, eight]
+
+batch title count =
+  lemon = amount("Lemon juice", count * 30, "ml")
+  sugar = amount("Sugar", count * 15, "g")
+  water = amount("Cold water", count * 170, "ml")
+  measures = [html.look(Measures), lemon, sugar, water] |> html.div
+  mix = html.p("Stir the juice and sugar together until the sugar dissolves. Pour in the cold water and stir again.")
+  back = Home, [html.look(Return), html.text("Change the batch size")] |> html.a
+  actions = [html.look(Actions), back] |> html.div
+  panel = [html.look(Recipe), html.h2("What to measure"), measures, html.h2("How to mix it"), mix, actions] |> html.section
+  frame(title, "Strain out the seeds before measuring the juice. Add ice to the glasses just before serving.", panel)
+amount name quantity unit =
+  measure = html.strong(f"$quantity:d $unit")
+  [html.look(Amount), html.h3(name), measure] |> html.article

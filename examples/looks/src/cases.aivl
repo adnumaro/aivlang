@@ -1,0 +1,7 @@
+pick_a_batch = html.expect(main.view(Home), ["heading 1 Fresh lemonade", "heading 2 How many glasses?", "button 1 glass", "button 2 glasses", "button 4 glasses", "button 8 glasses"])
+single = html.expect(main.view(Jug(One)), ["heading 1 Lemonade for one", "item Lemon juice", " text 30 ml", "item Sugar", " text 15 g", "item Cold water", " text 170 ml"])
+pair = html.expect(main.view(Jug(Two)), ["heading 1 Lemonade for two", "text 60 ml", "text 30 g", "text 340 ml"])
+four = html.expect(main.view(Jug(Four)), ["heading 1 Lemonade for four", "text 120 ml", "text 60 g", "text 680 ml"])
+large = html.expect(main.view(Jug(Eight)), ["heading 1 Lemonade for eight", "item Lemon juice", " text 240 ml", "item Sugar", " text 120 g", "item Cold water", " text 1360 ml", "no text 170 ml"])
+start_over = html.expect(main.view(Jug(Two)), ["heading 2 How to mix it", "text sugar dissolves", "link Change the batch size", " to /"])
+missing_recipe = html.expect(main.missing, ["heading 1 Recipe not found", "heading 2 How many glasses?", "button 1 glass", "button 8 glasses"])

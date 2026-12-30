@@ -52,6 +52,43 @@ fn a_style_takes_a_set_and_lengths_take_numbers() {
     }
 }
 
+/// A change to the dress alone keeps the recipe and its page cases intact.
+#[test]
+fn the_recipe_keeps_its_views_and_cases_when_the_dress_changes() {
+    let dir = projects::example("looks");
+    let root = dir.path();
+    let read = |file: &str| fs::read_to_string(root.join(file)).unwrap();
+    let view = read("src/main.aivl");
+    let cases = read("src/cases.aivl");
+    let render = || {
+        let report: serde_json::Value = serde_json::from_str(&check(root, true, true)).unwrap();
+        assert_eq!(report["judged"]["cases"], 7);
+        assert_eq!(report["judged"]["findings"], serde_json::json!([]));
+        let out = Command::new(projects::KIT).arg("build").current_dir(root).output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        let sheet = read("build/main/look.css");
+        let html = read("build/main/index.html");
+        let digest: String = Sha256::digest(sheet.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+        let url = format!("/look.css?v={}", &digest[..12]);
+        assert!(html.contains(&url));
+        (sheet, html.replace(&url, "/look.css"))
+    };
+    let (first, original) = render();
+    let next = read("src/brand.aivl")
+        .replace("#ffdf49", "#ffac96")
+        .replace("#f4bc40", "#e2a1e5")
+        .replace("least: 23.0", "least: 48.0")
+        .replace("Round(1.5)", "Round(0.0)");
+    projects::write(root, "src/brand.aivl", next);
+    let (second, changed) = render();
+    assert!(first.contains("#ffdf49") && first.contains("23rem") && first.contains("#f4bc40"));
+    assert!(second.contains("#ffac96") && second.contains("48rem") && second.contains("#e2a1e5"));
+    assert!(first.contains("border-radius: 1.5rem") && second.contains("border-radius: 0rem"));
+    assert_eq!(original, changed);
+    assert_eq!(read("src/main.aivl"), view);
+    assert_eq!(read("src/cases.aivl"), cases);
+}
+
 /// Keep the pages and stylesheets of a site with no looks contract.
 fn site(looks: &str, brand: &str) -> tempfile::TempDir {
     let dir = projects::example("styled");
