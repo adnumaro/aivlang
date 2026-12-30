@@ -1,0 +1,40 @@
+CHANGELOG.md
+  s_1f216073481f8a::t_4aa2a29f35a218 7-8
+tools/cli/tests/html.rs
+  s_1f216073481f8a::t_c8be4d02048010 75,131,801
+docs/guide/modules/aiv-html.md
+  s_1f216073481f8a::t_c8be4d02048010 164,172,328,649-653
+  s_1f216073481f8a::t_f229433a13102a 654
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_d8c724f239c726 1
+tools/cli/tests/acts.rs
+  s_1f216073481f8a::t_c8be4d02048010 465
+docs/guide/pages/trust-and-known-limits.md
+  s_1f216073481f8a::t_dbac3aaa08f8fd 62
+docs/research/status.md
+  s_1f216073481f8a::t_40a885da3f4aa1 13-14
+tools/cli/src/pages/tests.rs
+  s_1f216073481f8a::t_c8be4d02048010 92-94,153-154,168,231-232,286-314
+docs/guide/pages/forms-and-acts.md
+  s_1f216073481f8a::t_c8be4d02048010 301,393-395
+packages/core/html.gleam
+  s_1f216073481f8a::t_c8be4d02048010 205-206,989-994,1134-1136,1244-1245,1267-1270,1284,1379,1571,1857,1907,1914,1946,2005,2012,2021-2036,2040,2043-2044,2120-2122,2126,2129-2131,2140
+tools/cli/tests/page_script.rs
+  s_1f216073481f8a::t_c8be4d02048010 514-557
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6a349842f84ea022ff9294d90ace055c2e5ebd98",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
