@@ -22,6 +22,8 @@ pub struct Files {
     dir: PathBuf,
     pub(crate) names: BTreeSet<String>,
     styles: BTreeMap<String, String>,
+    /// Only this stylesheet comes from the Kit. The others keep their original bytes.
+    generated: Option<&'static str>,
 }
 
 /// The classes and the values that a stylesheet has a rule for.
@@ -35,7 +37,7 @@ pub(crate) struct Look {
 
 /// That of each stylesheet, by the name of its file.
 #[derive(Clone, Default)]
-pub(crate) struct Looks(pub(crate) BTreeMap<String, Look>);
+pub(crate) struct Looks(pub(crate) BTreeMap<String, Look>, Option<&'static str>);
 
 impl Looks {
     /// The stylesheet that this address of a page names.
@@ -73,7 +75,10 @@ impl Looks {
                 "value",
             ),
         };
-        let file = |name: &str| format!("{DIR}/{name}");
+        let file = |name: &str| match self.1 == Some(name) {
+            true => format!("the generated stylesheet /{name}"),
+            false => format!("{DIR}/{name}"),
+        };
         let other = self
             .0
             .iter()
@@ -90,10 +95,12 @@ impl Looks {
                 file(sheet)
             ));
         }
-        let sheets: Vec<_> = match loaded.is_empty() {
-            true => self.0.keys().map(String::as_str).collect(),
-            false => loaded.iter().copied().collect(),
-        };
+        // A repair can add a rule only to a stylesheet of the author.
+        let own = |name: &&str| self.1 != Some(*name);
+        let mut sheets: Vec<_> = loaded.iter().copied().filter(own).collect();
+        if sheets.is_empty() {
+            sheets.extend(self.0.keys().map(String::as_str).filter(own));
+        }
         let more = match word {
             Word::Class(_) => String::new(),
             Word::Data(_) => format!(" {write}"),
@@ -196,15 +203,40 @@ impl Files {
         Ok(())
     }
 
+    /// The file that the Kit writes for a dress shares the names of the files in static/.
+    pub(super) fn stylesheet(&mut self, text: String) -> Result<(), Diagnostic> {
+        const NAME: &str = "look.css";
+        let taken = |name: &&String| name.split('/').next().is_some_and(|first| first.eq_ignore_ascii_case(NAME));
+        if let Some(name) = self.names.iter().find(taken) {
+            let why = shown![quote(&format!("{DIR}/{name}")), " · The Kit writes /look.css for the looks of this site. Give the file or folder in static/ another name."];
+            return Err(Diagnostic::project("H008", why));
+        }
+        self.names.insert(NAME.into());
+        self.styles.insert(NAME.into(), text);
+        self.generated = Some(NAME);
+        Ok(())
+    }
+
+    fn generated(&self, name: &str) -> Option<&[u8]> {
+        (self.generated == Some(name)).then(|| self.styles[name].as_bytes())
+    }
+
     pub(crate) fn copy(&self, name: &str, to: &Path) -> Result<(), Diagnostic> {
-        fs::copy(self.dir.join(name), to)?;
+        if let Some(bytes) = self.generated(name) {
+            fs::write(to, bytes)?;
+        } else {
+            fs::copy(self.dir.join(name), to)?;
+        }
         Ok(())
     }
 
     /// The address of a file as a page has it. It holds a digest of the content, so a browser
     /// can keep the file for ever and still gets a new version at once.
     pub(crate) fn address(&self, name: &str, id: &str) -> Result<String, Diagnostic> {
-        let sum = Sha256::digest(fs::read(self.dir.join(name))?);
+        let sum = match self.generated(name) {
+            Some(bytes) => Sha256::digest(bytes),
+            None => Sha256::digest(fs::read(self.dir.join(name))?),
+        };
         let digest: String = sum
             .iter()
             .take(6)
@@ -242,7 +274,7 @@ impl Files {
             }
             (name.clone(), look)
         };
-        Looks(sheets.keys().map(whole).collect())
+        Looks(sheets.keys().map(whole).collect(), self.generated)
     }
 
     /// The first address of a stylesheet that is no file of this folder. A rule can ask for

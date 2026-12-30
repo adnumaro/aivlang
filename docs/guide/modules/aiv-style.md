@@ -21,7 +21,7 @@ main!Print =
 4 choices for a card
 ```
 
-The result of `dress` is a list of values. This module does not write a stylesheet.
+The result of `dress` is a list of values. On a site the Kit can turn those lists into a stylesheet.
 
 ## Measure every pair
 
@@ -42,7 +42,7 @@ Page = Home
 
 ```aiv main
 view page = case page
-  Home -> Html(lang: "en", title: "Workshops", head: [], before: [], main: html.h1("Workshops"), after: [])
+  Home -> Html(lang: "en", title: "Workshops", head: html.stylesheet("/look.css"), before: [], main: html.h1("Workshops"), after: [])
 ```
 
 ```aiv looks
@@ -72,6 +72,25 @@ Contrast · Card · #777777 on #ffffff · 4.48:1
 Each ratio compares the relative luminance of the two sRGB colors in `On`. Each color needs a `#` and six hexadecimal digits. Only `Cover` asks for a second pair. The `contrast` list of `aivk check shop --json` gives the ratios before rounding.
 
 The measurement describes the declared pair, even when no page uses it. Two identical colors give 1:1. The measurement sets no minimum and says nothing about whether a reader can see the text on a rendered page.
+
+## The stylesheet
+
+The Kit writes `look.css` for the whole site from the same lists. Only pages with `html.stylesheet("/look.css")` in the head load it directly. The second pair of `Cover` gives the stylesheet its rule for a dark theme.
+
+```run
+aivk build shop
+grep -o '<link rel="stylesheet"[^>]*>' shop/build/main/index.html
+grep '^@media' shop/build/main/look.css
+```
+
+```output
+Built · shop/build/main · 1 page · 1 other file
+...
+<link rel="stylesheet" href="/look.css?v=…">
+@media (prefers-color-scheme: dark) {
+```
+
+In a site with a form in `contracts/looks/`, leave the name `look.css` free at the root of `static/`. Other stylesheets can still stand beside the generated one. The page above loads the stylesheet and gives no part a look.
 
 ## Types
 

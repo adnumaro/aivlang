@@ -10,6 +10,8 @@ The [test runner](workspace.md#running-tests) checks the selected names of the c
 
 ## Interface support
 
+The Kit writes [a stylesheet from the looks](../guide/modules/aiv-style.md). Its generated file has the same versioned address in a build and in the local server.
+
 When a site declares its looks, the Kit checks the [values of every look](../guide/modules/aiv-style.md) and reports the contrast of each pair, including unused choices.
 
 The [colors](../guide/modules/aiv-colors.md) of text and its background travel together in a [style](../guide/modules/aiv-style.md). A second pair is optional.
