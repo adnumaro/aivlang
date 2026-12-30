@@ -1336,7 +1336,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "A page loads fonts only from its own site. Put the files of the font into static/, one for each weight or one with all of them, and name them in an @font-face of the stylesheet. aivk compare then draws the design with them too. Do not take another font without asking, because the design names this one."
         }
         "Y027" => {
-            "The control took keyboard focus but its box remained outside the visible screen. Make the focused control visible. Follow the links and controls with Tab to check the result."
+            "The control took keyboard focus but stayed off screen or the link stayed clipped to one CSS pixel or less. Reveal it on focus. Follow the links and controls with Tab to check the result."
         }
         "Y026" => {
             "The document is wider than the screen in Chromium. Check large images, long text and fixed widths. A table can scroll inside a container without widening the page."
@@ -1615,7 +1615,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "An edit gave a private function an effect that its header does not name. The message shows the calls that lead to the effect, and the other functions that now have it. Is the effect intended in all of them? If it is, do nothing: aivk build writes it in the headers. You can also write it there yourself. If not, remove the first of these calls, in which the private function gets the effect. The program is accepted. The Kit asks once, and never about a new function or in aivk single."
         }
         "H015" => {
-            "Give Look a constructor without fields for each look. Put at most one html.look on each element. The dress of the site is a function Look -> List(Style) without effects. Write both colors of a pair as # and six hexadecimal digits. See aivk teach --library=colors,style."
+            "Give Look a constructor without fields for each look. Put at most one html.look on each element. The dress of the site is a function Look -> List(Style) without effects. Give each pair two distinct colors, each written as # and six hexadecimal digits. See aivk teach --library=colors,style."
         }
         "H014" => {
             "Each kind of record has a form in contracts/access/ and its rule in main of the module with its name. within.field names a field with the key of the record around it. An operation in contracts/web/ takes the context, the input, the old record and the records whose keys these have, and gives the record or a Result. Whoever nobody can let in, nobody can create: a kind has owned, within.field or an owner whom the operator names. See aivk teach --kinds."

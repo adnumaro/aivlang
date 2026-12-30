@@ -105,7 +105,14 @@ pub(crate) fn write(root: &Path, app: &Checked, site: &Site) -> Result<Built, Di
     let linked = linked.map(|(link, place)| format!("{{{},{place}}}", link.page));
     let linked: Vec<_> = linked.collect();
     let none = || "none".to_owned();
+    let dress = site.looks.as_ref().map_or_else(none, |_| {
+        let sheets: Vec<_> = files.looks().dress_files()
+            .map(|name| binary(&format!("/{}", encoded(name))))
+            .collect();
+        format!("[{}]", sheets.join(","))
+    });
     let plan = [
+        ("dress", dress),
         ("view", call(&site.view)),
         ("tries", site.tries.to_string()),
         ("write", site.write.as_deref().map_or_else(none, call)),
@@ -198,6 +205,9 @@ fn refused(site: &Site, links: &[Link], why: &str) -> Diagnostic {
     let files = site.write.as_deref().unwrap_or("write");
     let (first, own) = (quote(first).to_string(), first);
     let message = match why {
+        Some("dress") => return Diagnostic::project("H009", format!(
+            "The page {first} uses html.look but does not load the generated stylesheet. Put html.stylesheet(\"/look.css\") into head of Html or import it in a stylesheet of this page."
+        )),
         Some("server") => {
             let page = site
                 .pages

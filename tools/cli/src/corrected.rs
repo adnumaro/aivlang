@@ -578,6 +578,20 @@ fn back(at: usize, edit: &Edit) -> usize {
     let word = || {
         let (from, to) = (words(&edit.from), words(&edit.to));
         let i = to.iter().position(|(start, _)| edit.start + start == at)?;
+        // Moving an inner call ahead of its parent can reorder two different
+        // functions of one module. Follow the qualified name when unambiguous.
+        if to.get(i + 1).is_some_and(|(_, word)| *word == ".") && i + 2 < to.len() {
+            let qualified = |all: &[(usize, &str)]| {
+                let mut hits = all.windows(3).filter(|parts| {
+                    parts[0].1 == to[i].1 && parts[1].1 == "." && parts[2].1 == to[i + 2].1
+                });
+                let start = hits.next()?[0].0;
+                hits.next().is_none().then_some(start)
+            };
+            if qualified(&to).is_some() && let Some(old) = qualified(&from) {
+                return Some(edit.start + old);
+            }
+        }
         let same = |all: &[(usize, &str)]| -> Vec<usize> {
             let same = all.iter().filter(|(_, word)| *word == to[i].1);
             same.map(|(start, _)| *start).collect()
@@ -724,5 +738,19 @@ mod tests {
         }
         // A sign that only the correction has stands where the change starts.
         assert_eq!(back(to.find("|>").unwrap(), &edit), 4);
+    }
+
+    #[test]
+    fn a_moved_call_keeps_the_place_of_its_own_qualified_name() {
+        let edit = Edit {
+            module: "main".into(),
+            start: 0,
+            from: "html.div(html.p(html.strong(words)))".into(),
+            to: "words |> html.strong html.p html.div".into(),
+            why: None,
+        };
+        for call in ["html.div", "html.p", "html.strong"] {
+            assert_eq!(back(edit.to.find(call).unwrap(), &edit), edit.from.find(call).unwrap());
+        }
     }
 }

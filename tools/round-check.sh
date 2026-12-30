@@ -57,12 +57,14 @@ threads=1 filtered_tests lessons lessons_and_discovery_use_the_checked_program l
 threads=1 filtered_tests needs the_lessons_for_each_kind_of_program_stay_small the_lessons_for_each_kind_of_program_stay_small
 # Run all style tests and require both checks of the public value types.
 threads=1 filtered_tests styles '' \
-    a_dark_pair_belongs_only_to_the_set_that_asks_for_it a_style_takes_a_set_and_lengths_take_numbers
+    a_dark_pair_belongs_only_to_the_set_that_asks_for_it a_style_takes_a_set_and_lengths_take_numbers \
+    inspecting_a_dress_reuses_only_complete_rows_from_the_current_program
 # The plain example and the rule checks protect different mistakes.
 threads=1 filtered_tests pages a_class_needs_more_than_an_empty_rule a_class_needs_more_than_an_empty_rule
 threads=1 filtered_tests pages the_style_library \
     the_style_library_keeps_the_words_of_a_page the_style_library_reports_each_missing_tone \
     the_style_library_moves_to_another_site
+sh tools/round-browser.sh
 
 if [ "$#" -ne 0 ]; then
     [ "$branch" = "$(git symbolic-ref --short HEAD)" ] && [ "$parent" = "$(git rev-parse HEAD)" ] &&

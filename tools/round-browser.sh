@@ -1,0 +1,35 @@
+#!/bin/sh
+# Run in the required PR job and on a workstation with Chromium and loopback.
+# A missing or renamed regression must fail even when Cargo finds zero matches.
+set -eu
+. tools/test-groups.sh
+set -- \
+    judge::compare::layout::tests::only_a_wider_document_fails_at_its_own_screen_widths \
+    judge::compare::reflow::tests::simulated_reflow_keeps_the_page_and_its_own_findings_separate \
+    judge::compare::keyboard::tests::tab_reaches_the_control_without_pressing_it \
+    cache::styled_checks_reuse_the_judgment_without_chromium \
+    cache::service_css_keeps_the_exclusion_on_a_cache_hit \
+    cache::automatic_measurements_follow_the_browser_and_static_files \
+    check_says_when_chromium_is_missing \
+    check_measures_the_generated_stylesheet_in_chromium \
+    check_reports_the_page_width_and_the_source_of_the_wide_box \
+    check_names_the_page_when_generated_content_has_no_source_position \
+    simulated_overflow_is_separate_from_a_defect_on_the_page \
+    the_keyboard_sample_names_the_link_focused_outside_the_viewport \
+    check_reads_the_colors_of_the_text_that_the_browser_gets \
+    check_link_colors_follow_the_surrounding_look_unless_the_link_sets_its_own \
+    check_inherited_backgrounds_include_the_page_canvas \
+    text_over_a_border_does_not_take_the_color_of_the_background_behind_it \
+    check_transparent_boxes_stop_at_an_uncertain_background \
+    check_compares_opaque_srgb_colors_without_rounding_to_bytes \
+    check_keeps_the_contrast_report_when_an_emoji_straddles_either_text_limit \
+    measured_ratios_are_grouped_without_imposing_a_cutoff \
+    a_rule_alone_does_not_prove_that_text_has_the_color_of_its_background \
+    the_focus_follows_the_message_inside_the_disclosure_that_opens \
+    the_focus_follows_the_message_inside_the_menu_that_sent_the_form
+output=$("${CARGO:-cargo}" test -p aivlang --locked --features javascript \
+    --bin aivk --test compare --test page_script -- \
+    --exact --include-ignored --format pretty --test-threads=2 "$@") ||
+    { printf '%s\n' "$output"; exit 1; }
+printf '%s\n' "$output"
+require_passes "$output" "$@"

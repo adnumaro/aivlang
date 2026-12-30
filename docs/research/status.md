@@ -1,10 +1,10 @@
 # Delivery status
 
-**Aiv 0.3.1-dev.2.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.1-dev.3.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 
-The page check reports [empty CSS rules](../guide/pages/html-pages.md#attributes) even when a comment names a declaration. It does not evaluate whether a selector matches. With Chromium the server Kit can [measure direct text on a solid background of its own](../guide/pages/judging-a-page.md#text-and-background-colors). A skipped element has no measured ratio.
+The page check reports [empty CSS rules](../guide/pages/html-pages.md#attributes) even when a comment names a declaration. It does not evaluate whether a selector matches. With Chromium the server Kit can [sample text over a solid background, including the page canvas](../guide/pages/judging-a-page.md#text-and-background-colors). A skipped element has no measured ratio. Use `--browser` for a fresh check and `--no-browser` to omit the browser. The default can reuse complete measurements.
 
 The [test runner](workspace.md#running-tests) checks the selected names of the choice tests and exercises the guide runner with failing commands. Live PostgreSQL, Chromium and optional measurements have separate requirements.
 
@@ -104,11 +104,15 @@ A page has [icons, states and values](../guide/pages/icons-and-states.md): `html
 
 The number of a version [counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version), in JSON, in lists, on pages, in forms and in receipts. A change of something hidden moves nobody else's number and is no reason to refuse another change. Where a form asks for approvals, editors have the number of the owner. Somebody whose token was removed, and whose browser still has the cookie, gets the pages of a visitor and 401 for every form. `just two-check` runs two services whose databases differ in one hidden datum and compares every answer.
 
-## New in 0.3.1-dev.2
+## New in 0.3.1-dev.3
+
+The Kit [writes a stylesheet](../guide/modules/aiv-style.md) from Aiv and measures the colors a site declares. A [browser check](../guide/pages/judging-a-page.md#text-and-background-colors) measures a sample of the rendered page. A form or page can [position the message](../guide/modules/aiv-html.md#page-message) it receives. The [Ebb Press trial](../../bench/pages/ebb/README.md) matched none of nine views in either revision. The availability filter and printable slips remain missing. The handoff preserves the design files but lacks a record of the original brief, model and prompt.
+
+## In 0.3.1-dev.2
 
 [Form fields](../guide/pages/forms-and-acts.md#the-parts-of-a-field) can use a complete control from `aiv/ui` or put labels, hints and errors beside the control in a different order. Review styles that targeted a wrapper and rename any project module whose last name is `ui`. A choice belongs to the nearest group. The walk tries checkboxes one at a time.
 
-[`aivk compare`](../guide/pages/comparing-with-a-design.md) checks a page against a design in a local Chromium browser. Its result covers the states and widths it tried in that browser. The [plain example](../guide/pages/typed-styles.md) uses Aiv values for style names and hand-written CSS for the colors. The [Ebb Press trial](../../bench/pages/ebb/README.md) records two comparisons against the designer's own files. The availability filter and printable slips remain missing.
+[`aivk compare`](../guide/pages/comparing-with-a-design.md) checks a page against a design in a local Chromium browser. Its result covers the states and widths it tried in that browser. The [plain example](../guide/pages/typed-styles.md) uses Aiv values for style names and hand-written CSS for the colors.
 
 ## Stable release 0.3.0
 

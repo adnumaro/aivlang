@@ -5,6 +5,8 @@
 #[allow(dead_code)]
 #[path = "page_script/browser.rs"]
 mod browser;
+#[path = "compare/cache.rs"]
+mod cache;
 #[path = "../src/chromium.rs"]
 mod chromium;
 mod projects;
@@ -116,9 +118,10 @@ fn check_measures_the_generated_stylesheet_in_chromium() {
     assert!(out.status.success(), "{out:?}");
     let report: Value = serde_json::from_slice(&out.stdout).unwrap();
     let pairs = report["judged"]["browser"]["pairs"].as_array().unwrap();
-    assert_eq!(pairs.len(), 1, "{report:#}");
-    assert_eq!(pairs[0]["color"], "#17324d");
-    assert_eq!(pairs[0]["background"], "#f6eecc");
+    assert_eq!(pairs.len(), 2, "{report:#}");
+    for (ink, paper) in [("#17324d", "#f6eecc"), ("#000000", "#ffffff")] {
+        assert!(pairs.iter().any(|pair| pair["color"] == ink && pair["background"] == paper), "{pairs:?}");
+    }
     assert!(!root.join("static/look.css").exists());
 }
 
@@ -226,7 +229,9 @@ fn check_names_the_page_when_generated_content_has_no_source_position() {
     assert!(said.lines().any(|line| line == "  Page · /"), "{said}");
     let summary = said.lines().find(|line| line.starts_with("Page width · ")).unwrap();
     assert!(summary.ends_with(" · 1 finding"), "{summary}");
-    assert!(!said.contains("src/site.aivl:"), "{said}");
+    // Contrast pairs further down the report can still name their text.
+    let finding = said.split_once("1 finding in 1 page").expect("the finding summary").0;
+    assert!(!finding.contains("src/site.aivl:"), "{said}");
 }
 
 #[test]
@@ -266,6 +271,10 @@ fn the_keyboard_sample_names_the_link_focused_outside_the_viewport() {
     let hidden = run("a.plain-action {position:fixed;left:-900px}");
     let failures = hidden["judged"]["findings"].as_array().unwrap();
     assert!(failures.iter().any(|issue| issue["code"] == "Y027" && issue["file"] == "src/main.aivl"), "{hidden:#}");
+    let clipped = run("a.plain-action {position:absolute;width:1px;height:1px;overflow:hidden;padding:0;border:0}");
+    let failures = clipped["judged"]["findings"].as_array().unwrap();
+    assert!(failures.iter().any(|issue| issue["code"] == "Y027" &&
+        issue["message"].as_str().unwrap().contains("clipped")), "{clipped:#}");
     let visible = run("a.plain-action:not(:focus) {position:fixed;left:-900px}");
     assert_eq!(visible["ok"], true, "{visible:#}");
     assert_eq!(visible["judged"]["browser"]["keyboard"]["/"]["reached"], 3);
@@ -327,6 +336,101 @@ fn check_reads_the_colors_of_the_text_that_the_browser_gets() {
 
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
+fn check_link_colors_follow_the_surrounding_look_unless_the_link_sets_its_own() {
+    let dir = dressed();
+    let root = dir.path().join("site");
+    projects::edit(&root, "src/looks.aivl", "Look = Cover", "Look = Cover | Return");
+    projects::edit(&root, "src/brand.aivl", "case look", "case look\n  Return -> [On(colors.pair(\"#123456\", \"#ffffff\"))]");
+    projects::edit(&root, "src/site.aivl", "html.p(\"Kept.\")", r#"html.div([html.look(Cover),
+    html.p(html.a(Home(True), "Book")),
+    html.a(Home(True), [html.look(Return), html.text("Return")]),
+    html.a(Home(True), [html.class("custom"), html.text("More")])])"#);
+    projects::write(&root, "static/site.css", "@import '/look.css';\n.custom { color: #123; }");
+    let out = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(&root).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let pairs = report["judged"]["browser"]["pairs"].as_array().unwrap();
+    assert_eq!(pairs.len(), 3, "{report:#}");
+    for (ink, paper, count) in [("#17324d", "#f6eecc", 2), ("#ffffff", "#123456", 1), ("#112233", "#f6eecc", 1)] {
+        assert!(pairs.iter().any(|p| p["color"] == ink && p["background"] == paper && p["count"] == count), "{pairs:?}");
+    }
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn check_inherited_backgrounds_include_the_page_canvas() {
+    let dir = plain();
+    let root = dir.path().join("site");
+    for (style, paper) in [
+        ("", "#ffffff"),
+        ("html { background: #123 }", "#112233"),
+        ("body { height: 0; background: #234 }", "#223344"),
+        ("html { background: #123 } body { background: #345 }", "#334455"),
+    ] {
+        projects::write(&root, "static/site.css", format!("{CSS}{style} body {{ color: {paper} }}"));
+        let out = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(&root).output().unwrap();
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
+        let judged = &report["judged"];
+        assert!(!out.status.success(), "{report:#}");
+        assert_eq!(judged["browser"]["checked"], 2, "{report:#}");
+        assert_eq!(judged["browser"]["skipped"], 0, "{report:#}");
+        assert_eq!(judged["browser"]["pairs"][0]["background"], paper, "{report:#}");
+        let findings = judged["findings"].as_array().unwrap();
+        assert_eq!(findings.len(), 2, "{report:#}");
+        assert!(findings.iter().all(|issue| issue["code"] == "Y025" && issue["file"] == "src/site.aivl"));
+    }
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn text_over_a_border_does_not_take_the_color_of_the_background_behind_it() {
+    let site = plain();
+    let root = site.path().join("site");
+    for (fill, skipped, ok) in [("white", 1, true), ("transparent", 1, true), ("white; border: 0", 0, false)] {
+        projects::write(&root, "static/site.css", format!(
+            "main {{ border-top: 60px solid black; background: {fill} }}
+             h1 {{ display:none }} p {{ margin:-48px 0 0; color:white; line-height:24px }}"
+        ));
+        let out = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(&root).output().unwrap();
+        let result: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(out.status.success(), ok, "{result:#}");
+        assert_eq!(result["judged"]["browser"]["skipped"], skipped, "{result:#}");
+        if !ok {
+            assert_eq!(result["judged"]["findings"][0]["code"], "Y025", "{result:#}");
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn check_transparent_boxes_stop_at_an_uncertain_background() {
+    let site = folder(
+        "view page = case page\n  Home(..) -> frame([html.h1(\"Boats\"), html.div(html.p(html.strong(\"Wake\"))), html.div(html.p(\"Sail\")), html.div(html.p(\"Port\")), html.div(html.p(\"Bow\")), html.div(html.p(\"Deck\")), html.div(html.p(\"Pier\")), html.div(html.p(\"Hull\"))])\n",
+        "main { background: red }
+        div { color: red }
+        div:nth-of-type(1) { background: #00f }
+        div:nth-of-type(2) { background: linear-gradient(white, black) }
+        div:nth-of-type(3) { background: #0008 }
+        div:nth-of-type(4) { transform: translateY(1px) }
+        div:nth-of-type(5) { opacity: .8 }
+        div:nth-of-type(6) { background: red; height: 1px }
+        div:nth-of-type(7) { box-shadow: inset 0 0 2em black }",
+    );
+    let out = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(site.path().join("site")).output().unwrap();
+    let result: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
+    assert!(out.status.success(), "{result:#}");
+    let report = &result["judged"]["browser"];
+    assert_eq!(report["checked"], 2, "{report:#}");
+    assert_eq!(report["skipped"], 6, "{report:#}");
+    let pairs = report["pairs"].as_array().unwrap();
+    assert!(pairs.iter().any(|p| p["color"] == "#ff0000" && p["background"] == "#0000ff"
+        && p["locations"].get("src/site.aivl:2:56").is_some()), "{report:#}");
+    assert!(pairs.iter().any(|p| p["color"] == "#000000"
+        && p["locations"].get("src/site.aivl:2:22").is_some()), "{report:#}");
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
 fn check_compares_opaque_srgb_colors_without_rounding_to_bytes() {
     let site = folder(
         "view page = case page\n  Home(..) -> frame([html.h1(\"Boats\"), html.p(\"Wake\"), html.p(\"Sail\"), html.p(\"Port\"), html.p(\"Bow\"), html.p(\"Deck\"), html.p(\"Pier\"), html.p(\"Hull\")])\n",
@@ -382,7 +486,7 @@ fn check_keeps_the_contrast_report_when_an_emoji_straddles_either_text_limit() {
     let result: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
     assert!(!out.status.success(), "{result:#}");
     let report = &result["judged"];
-    assert_eq!(report["browser"]["checked"], 2, "{result:#}");
+    assert_eq!(report["browser"]["checked"], 3, "{result:#}");
     let findings = report["findings"].as_array().unwrap();
     assert_eq!(findings.len(), 2, "{report:#}");
     for (issue, words) in findings.iter().zip(["WWWW", "\"Sail X\""]) {
@@ -422,7 +526,8 @@ fn a_rule_alone_does_not_prove_that_text_has_the_color_of_its_background() {
     let checked = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(site.path().join("site")).output().unwrap();
     let result: Value = serde_json::from_slice(&checked.stdout).unwrap();
     assert!(checked.status.success(), "{result:#}");
-    assert_eq!(result["judged"]["browser"]["skipped"], 8, "{result:#}");
+    assert_eq!(result["judged"]["browser"]["checked"], 1, "{result:#}");
+    assert_eq!(result["judged"]["browser"]["skipped"], 7, "{result:#}");
 }
 
 fn html(style: &str, body: &str) -> String {

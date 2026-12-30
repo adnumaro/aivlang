@@ -45,6 +45,7 @@ main([Out]) ->
         {error, _} -> refuse({nowhere, address(Page), integer_to_binary(Place)});
         _ -> ok
     end || Get(tries), {Page, Place} <- lists:ukeysort(1, Get(links)), lists:member(tag(Page), Get(pure))],
+    Dress = Get(dress),
     Write = fun({Address, Page}) ->
         Text = case {Page, Get(tries)} of
             {'404', _} -> {Self, Lost} = Get(missing), 'aiv@html':render(Self:Lost());
@@ -58,6 +59,10 @@ main([Out]) ->
         case lists:filter(fun(Link) -> not Leads(Link) end, links(Text)) of
             [] -> ok;
             [Link | _] -> refuse({link, Address, Link})
+        end,
+        case Dress =/= none andalso needs_dress(Text) andalso not loads_dress(Text, Dress) of
+            true -> refuse({dress, Address});
+            false -> ok
         end,
         Target = filename:join(Out, file(Address)),
         case filelib:ensure_dir(Target) =:= ok andalso file:write_file(Target, Text, [exclusive, raw]) of
@@ -79,6 +84,15 @@ address(Page) -> {url, Address} = 'aiv@pages':address(Page), Address.
 
 %% The text of a page has " as &quot;, so these stand nowhere else.
 links(Text) -> named(Text, <<" (?:href|src)=\"(/[^\"]*)\"">>).
+%% html.look owns the aiv-look- class prefix. Check each written page,
+%% including the missing page, before replacing the previous output.
+needs_dress(Text) ->
+    re:run(Text, <<" class=\"(?:[^\"]* )?aiv-look-">>, [{capture, none}]) =:= match.
+
+loads_dress(Text, Dress) ->
+    Sheets = named(Text, <<"<link rel=\"stylesheet\" href=\"(/[^\"?#]*)">>),
+    lists:any(fun(Path) -> lists:member(Path, Dress) end, Sheets).
+
 images(Text) -> named(Text, <<"<(?:img src|link rel=\"icon\" href)=\"([a-zA-Z]+://[^\"]*)\"">>).
 
 named(Text, Pattern) ->

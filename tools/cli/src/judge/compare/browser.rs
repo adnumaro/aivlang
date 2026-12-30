@@ -80,6 +80,7 @@ struct Heard {
 }
 
 pub struct Browser {
+    pub(super) version: Value,
     process: Child,
     input: Arc<Mutex<ChildStdin>>,
     waiting: Arc<Mutex<BTreeMap<u64, SyncSender<Value>>>>,
@@ -104,6 +105,32 @@ impl Browser {
     /// Refuses a machine without one before anything else starts.
     pub fn installed() -> Result<PathBuf, Diagnostic> {
         chromium::chromium().map_err(|why| Diagnostic::project("Y023", why))
+    }
+
+    /// Replacing or updating this executable invalidates its measurements. A script can
+    /// start a different browser on each call, so only native binaries have an identity.
+    #[cfg(unix)]
+    pub(super) fn identity() -> Option<Value> {
+        use std::{fs::File, io::Read, os::unix::fs::MetadataExt};
+        let path = Self::installed().ok()?;
+        let resolved = path.canonicalize().ok()?;
+        let mut file = File::open(&resolved).ok()?;
+        let meta = file.metadata().ok()?;
+        let mut magic = [0; 4];
+        file.read_exact(&mut magic).ok()?;
+        // ELF, Mach-O and universal Mach-O binaries.
+        if meta.mode() & 0o111 == 0
+            || !matches!(u32::from_be_bytes(magic), 0x7f454c46 | 0xcffaedfe | 0xcafebabe | 0xcafebabf)
+        {
+            return None;
+        }
+        Some(json!([path.to_str()?, resolved.to_str()?, meta.dev(), meta.ino(), meta.size(),
+            meta.mtime(), meta.mtime_nsec(), meta.ctime(), meta.ctime_nsec()]))
+    }
+
+    #[cfg(not(unix))]
+    pub(super) fn identity() -> Option<Value> {
+        None
     }
 
     /// The browser for a design. `proxy` is the port of the server that everything goes to.
@@ -273,7 +300,8 @@ impl Browser {
             // Whoever still waits learns that nobody answers any more.
             answers.lock().expect("the questions").clear();
         });
-        let browser = Self {
+        let mut browser = Self {
+            version: Value::Null,
             process,
             input,
             waiting,
@@ -281,7 +309,7 @@ impl Browser {
             last,
             _profile: profile,
         };
-        browser
+        browser.version = browser
             .call("", "Browser.getVersion", json!({}))
             .map_err(|_| Diagnostic::project("Y023", "The Chromium on this machine does not start. It needs its own sandbox, which it does not have as root. Try it by itself, or name another one with AIV_CHROMIUM."))?;
         Ok(browser)

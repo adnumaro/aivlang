@@ -37,16 +37,26 @@ async (what) => {
   const e = document.activeElement;
   if (!e || e === document.body || e === document.documentElement) return true;
   if (!pending.delete(e)) return false;
-  // A label or another part may be what the person sees. Only report an isolated native box
-  // wholly outside the viewport. This says nothing about overlap, contrast or focus rings.
+  // A label or another part may be what the person sees. Stay with isolated
+  // native controls. A skip link can be tiny until it receives focus.
   const inside = (r) => r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
   const box = () => {
     if (e !== document.activeElement || !e.matches(":focus-visible") || !visible(e)) return;
     if (e.labels?.length || e.firstElementChild || e.hasAttribute("aria-labelledby")) return;
     const [r, more] = e.getClientRects();
-    if (!r || more || r.width < 2 || r.height < 2) return;
+    if (!r || more) return;
+    const generated = () => ["::before", "::after"].some((part) => getComputedStyle(e, part).content !== "none");
+    if (r.width < 2 || r.height < 2) {
+      if (r.width > 1 || r.height > 1 || !e.matches("a[href]") || generated()) return;
+      const css = getComputedStyle(e);
+      const clips = (axis) => axis === "hidden" || axis === "clip";
+      const inset = /^inset\(50%(?: 50%){0,3}\)$/.test(css.clipPath);
+      const rect = ["absolute", "fixed"].includes(css.position) && /^rect\(0px, (?:0|1)px, (?:0|1)px, 0px\)$/.test(css.clip);
+      if (!inset && !rect && !(clips(css.overflowX) && clips(css.overflowY))) return;
+      return [r.left, r.top, r.width, r.height, scrollX, scrollY, true];
+    }
     if (inside(r)) return false;
-    if (["::before", "::after"].some((part) => getComputedStyle(e, part).content !== "none")) return;
+    if (generated()) return;
     const text = document.createRange();
     text.selectNodeContents(e);
     if (inside(text.getBoundingClientRect())) return;
@@ -66,11 +76,11 @@ async (what) => {
         return true;
       }
       const next = box();
-      if (!next || next.some((n, i) => n !== first[i])) return !pending.size;
+      if (!next || next.length !== first.length || next.some((n, i) => n !== first[i])) return !pending.size;
     }
-    const [left, top, width, height] = first;
+    const [left, top, width, height, , , clipped] = first;
     globalThis.aivKeyboard.boxes++;
-    outside.push({ tag: e.localName, place: place(e), left, top, width, height });
+    outside.push({ tag: e.localName, place: place(e), left, top, width, height, clipped });
   }
   return !pending.size;
 }

@@ -52,6 +52,11 @@ impl Looks {
         loaded.iter().any(|name| self.0.get(*name).is_some_and(|sheet| sheet.generated))
     }
 
+    /// The same set of sheets for the static writer, including indirect imports.
+    pub(super) fn dress_files(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().filter(|(_, sheet)| sheet.generated).map(|(name, _)| name.as_str())
+    }
+
     /// The stylesheet that this address of a page names.
     pub(crate) fn named(&self, address: &str) -> Option<&str> {
         let name = decoded(plain(address).strip_prefix('/')?)?;

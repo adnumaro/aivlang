@@ -166,6 +166,31 @@ fn a_form_changes_the_record_and_says_so_once() {
     assert!(code == 422 && main.contains(">This task cannot change now.</p>") && !main.contains("bad_transition"), "{main}");
 }
 
+/// The service puts the conflict in the submitted form and the eventual confirmation after the heading.
+#[test]
+fn a_retry_uses_the_form_error_and_the_page_message_once() {
+    let shop = Shop::with(|root| {
+        projects::edit(root, "src/site.aivl", "html.h1(title), ..parts", "html.h1(title), html.page_message, ..parts");
+        projects::edit(root, "src/site.aivl", "html.submit(\"Rename\")", "html.form_error, html.submit(\"Rename\")");
+    });
+    let owner = shop.f.owner.as_str();
+    let old = shop.form(owner, ONE, "rename", &[("title", "Mine")]);
+    request(&shop.host.address, owner, "PUT", TASK, &task(1, "Theirs"), 200);
+    let (code, _, main) = shop.send(owner, ONE, &old);
+    assert_eq!(code, 409);
+    let form = main.split_once("id=\"rename\">").unwrap().1.split_once("</form>").unwrap().0;
+    assert_eq!(main.matches(STALE).count(), 1, "{main}");
+    assert!(form.find("name=\"title\"").unwrap() < form.find(STALE).unwrap(), "{form}");
+    assert!(form.find(STALE).unwrap() < form.find("Rename").unwrap(), "{form}");
+    let (code, head, _) = shop.send(owner, ONE, &sending(&main, "rename", &[]));
+    assert_eq!(code, 303);
+    let (code, _, main) = shop.get(owner, ONE, &kept(&head));
+    assert_eq!(code, 200);
+    assert!(main.starts_with("<h1>Mine</h1><p role=\"status\" tabindex=\"-1\" autofocus=\"\">Now it is Mine.</p>"), "{main}");
+    assert_eq!(main.matches("Now it is Mine.").count(), 1);
+    assert!(!main.contains(STALE));
+}
+
 /// The page comes back with what the person typed and with the words at the right place.
 #[test]
 fn a_refused_form_keeps_what_somebody_typed() {

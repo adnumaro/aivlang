@@ -100,6 +100,8 @@ The [round](../../tools/round-check.sh) needs Bash and jq for the local web stan
 
 The [fixture library](../../tools/cli/tests/support/Cargo.toml) is a development dependency. `just test` and `just delivery-check` give the people, access and delivery PostgreSQL fixtures a [temporary directory](../../tools/test-beam.sh) for generated code. Only identical compilation or packaging inputs in the same run of the same Kit can reuse a successful result. Every service gets its own files. Tests with a custom compiler path still use that path. Direct Cargo runs use ordinary OTP. The two shard groups run on four disposable Docker primaries after the workspace finishes. Set `AIV_TEST_JOBS=1` for two primaries at a time.
 
+Both the local round and the required GitHub job run `sh tools/round-browser.sh` with Chromium and loopback sockets. It checks the names of the passing regressions for caching, contrast, overflow, reflow, focus and form replies. The PostgreSQL fixture sends a stale form and checks the positions of its refusal and subsequent confirmation. The delivery tests limit each OTP process to two schedulers, so they cover fewer scheduling interleavings than a run with more schedulers.
+
 `just test-measurements` collects protocol and view token counts and timings separately. The spelling comparison in `visibility_tokens` records a design decision. It makes no claim about accepted syntax.
 
 ## Checks that fetch files

@@ -2,46 +2,18 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.1-dev.3
 
-- A [reply](docs/guide/pages/forms-and-acts.md) can reopen a section that the person closed. A menu stays open while it shows the confirmation of an act inside it.
+This development build follows 0.3.1-dev.2. The stable release is still 0.3.0. **Before upgrading a site**, check it with Chromium. The server Kit now tries to render styled pages by default. A browser finding fails `aivk check`. The same project can pass on a machine without Chromium. Use `--browser` for a fresh, required check in CI or `--no-browser` to skip rendering. Drawing many views can make the first run slower. The automatic check caches a successful judgment separately from complete measurements when it can identify the browser executable.
 
-- The [recipe example](examples/looks) changes its appearance in one Aiv module. It needs no handwritten CSS or JavaScript.
-
-- The [contrast check](docs/guide/pages/judging-a-page.md#text-and-background-colors) can measure opaque colors that Chromium returns as `color(srgb …)`.
-
-- An [import](docs/guide/modules/aiv-style.md#the-stylesheet) inside a block or after a style rule no longer counts as loading the stylesheet.
-
-- Both [the browser check](docs/guide/pages/judging-a-page.md#text-and-background-colors) and the design comparison use the stylesheet generated for the page.
-
-- A form control with [a look](docs/guide/modules/aiv-style.md#the-stylesheet) keeps the surrounding font. A bold weight still applies.
-
-- Use [`html.look`](docs/guide/modules/aiv-html.md#look) to put the site's styles on a part. A page can still load its own CSS.
-
-- The Kit writes [`/look.css`](docs/guide/modules/aiv-style.md) from the site's looks. Only a set with a dark pair gets a rule for a dark theme. Existing files keep their own names and contents.
-
-- A site can give the Kit a [function for all its looks](docs/guide/modules/aiv-style.md). `aivk check` reports the contrast of each pair, including an optional dark pair.
-
-- Describe a background and its text together with [`aiv/colors`](docs/guide/modules/aiv-colors.md). Use [`aiv/style`](docs/guide/modules/aiv-style.md) for color, weight, space and layout.
-
-- Place [`html.page_message`](docs/guide/modules/aiv-html.md#page-message) in the page to receive a confirmation or a refusal without a matching form.
-
-- Place [`html.form_error`](docs/guide/modules/aiv-html.md#form-error) where the whole form should show a refusal. A missing or repeated position keeps one alert at the start.
-
-- Long labels with emoji keep their [browser results](docs/guide/pages/judging-a-page.md#text-and-background-colors). An overflow with no source line names the page.
-
-- The browser check [samples the keyboard path](docs/guide/pages/judging-a-page.md#keyboard-focus). `Y027` identifies a control that takes focus and remains outside the viewport.
-
-- The Kit [tries longer text and the space available at 200%](docs/guide/pages/judging-a-page.md#longer-text-and-zoom). A difference in these trials is a measurement, separate from a finding on the original page.
-
-- The Kit [checks the width of the document](docs/guide/pages/judging-a-page.md#page-width) at 320, 390, 768 and 1440 CSS pixels. A wider document gives `Y026`.
-
-- On pages with a stylesheet the server Kit tries Chromium to [measure text contrast](docs/guide/pages/judging-a-page.md#text-and-background-colors). `aivk check --browser` requires it. `Y025` reports equal opaque text and background colors. Other measured ratios are shown without a general cutoff.
-
-- The [Ebb Press trial](bench/pages/ebb/README.md) compares a supplied design and its revision with an Aiv site. It records the missing local filter and printable slips.
-- `aivk check` reports `H009` when a [class](docs/guide/pages/html-pages.md#attributes) appears only in empty CSS rules. Whitespace and comments alone do not count. Add a declaration or remove the class. A rule that styles a descendant still counts.
-- Run independent test groups concurrently, reuse generated modules in isolated PostgreSQL tests and bound waits for service startup. The [test settings](docs/research/workspace.md#running-tests) describe the worker limits and the serial option. Install Bash and jq for the PR checks.
-- Check command exit statuses in the guide, require selected tests to run and separate optional timings from assertions. Correct repeated compiler fixtures and exercise the Erlang prelude case.
+- Write [a site's styles](docs/guide/modules/aiv-style.md) in Aiv. A finite `Look` and a function describe each part. The Kit writes `/look.css` and measures declared text and background colors, including a dark pair only when requested. Identical colors in any declared pair give `H015`, including an unused dark pair. A site with this contract needs the file name free at the root of `static/`.
+- Use [`html.look`](docs/guide/modules/aiv-html.md#look) for one look on a part. The page must load the generated stylesheet, directly or through an import before style rules. Each look in use needs a nonempty row. A static build also checks that each page using a look loads the sheet. Controls with a nonempty look inherit the surrounding font. Links inside a colored part inherit the text color unless a look or custom rule sets their own. `html.class` and `html.stylesheet` remain available. The [recipe](examples/looks) changes its colors and layout in one Aiv module. [Plain](docs/guide/pages/typed-styles.md) remains an example with handwritten CSS.
+- Place [a form alert](docs/guide/modules/aiv-html.md#form-error) or [a page message](docs/guide/modules/aiv-html.md#page-message) in the page returned by the service. Missing or repeated positions keep one message at the start. A reply can reopen a closed section and a menu can stay open to show its confirmation. A warning the browser shows on its own after a lost reply keeps its existing position.
+- A [class](docs/guide/pages/html-pages.md#attributes) mentioned only in empty CSS rules gives `H009`. Add a declaration or remove the class. A rule for a descendant can still count. A class supplied only by a late or nested `@import` in your own CSS can now fail with `H009` where dev.2 accepted it. Move the import to the top level, before style rules.
+- Use [`aivk check --browser`](docs/guide/pages/judging-a-page.md#text-and-background-colors) to require Chromium. The check follows transparent boxes to a solid background, including the default white page. Identical measured text and background colors give `Y025`. The report includes opaque sRGB mixtures and shows other measured ratios without imposing a general cutoff. It counts skipped text separately. Generated styles are available to both the check and the design comparison.
+- A document that scrolls horizontally at 320, 390, 768 or 1440 CSS pixels gives [`Y026`](docs/guide/pages/judging-a-page.md#page-width). Content clipped by the viewport can still be hidden. A keyboard sample can report focus off screen or a link that stays clipped to a single pixel with [`Y027`](docs/guide/pages/judging-a-page.md#keyboard-focus). The Kit reports trials with longer text and the space available at 200% separately. Use `--json` for every view.
+- The [Ebb Press trial](bench/pages/ebb/README.md) compares a supplied design and a later change with an Aiv implementation. Neither version matched the design in any of nine views. The local filter and a printable form that needs no service are still missing.
+- Run independent test groups concurrently, reuse generated modules in isolated PostgreSQL tests and bound waits for service startup. The [test settings](docs/research/workspace.md#running-tests) describe the worker limits and the serial option. Install Bash, jq and Chromium or Google Chrome for the round checks. Both the local and GitHub checks include regressions for rendered pages and form replies. The guide checks the exit status of each command block.
 
 ## 0.3.1-dev.2
 
@@ -52,7 +24,7 @@ This development build follows 0.3.1-dev.1. Before upgrading a site, review its 
 - Radio buttons and groups of checkboxes take `html.choice`, which can hold text and images. A select still takes `html.option`. The judge checks where labels and hints appear. The walk compares the values of choices as well as what their labels show.
 - Each choice belongs to the nearest group. A group can contain another group or a separate checkbox without taking its labels or values. The [walk](docs/guide/pages/walking-through-a-site.md) names the choice when it reports that a submitted value reveals a field. It tries one box at a time.
 - [`aivk compare`](docs/guide/pages/comparing-with-a-design.md) draws a design and an Aiv page in the same local Chromium browser. It reports differences in appearance and behavior and points to the source of the affected parts. It accepts HTML, design artifacts and pictures. A service needs a sample page. Install Chromium or Google Chrome to use the command. The new codes are `Y021` to `Y024`.
-- A site can copy the [`plain` example](docs/guide/pages/typed-styles.md) from `examples/styled`. Its Aiv types name rows, grids, panels, badges, actions and tones. Hand-written CSS sets the colors. A page chooses the example stylesheet, its own, both or neither.
+- A site can copy the optional [`plain` library](docs/guide/pages/typed-styles.md) from `examples/styled`. Its Aiv types give a page rows, grids, panels, badges and actions with paired text and background colors. A page chooses the library stylesheet, its own, both or neither.
 - If you copied an earlier draft of `plain`, update `static/plain/look.css`. Buttons and links with `Action` inherit the same font and line height. Removing a tone rule from this sheet now lets `aivk check` report the missing class where the page uses it.
 - The site, wordmark and illustration use a rosier terracotta. The published guide uses the same palette for its notes.
 

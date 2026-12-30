@@ -19,7 +19,14 @@ jobs:
     env:
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_TEST_DEBUG: '0'
+      # Use the runner's native Chrome with its sandbox and a stable cache identity.
+      AIV_CHROMIUM: /opt/google/chrome/chrome
     steps:
+      - name: Check that the browser starts
+        run: |
+          "$AIV_CHROMIUM" --version
+          timeout 30 "$AIV_CHROMIUM" --headless --no-first-run --disable-background-networking \
+            --user-data-dir="$RUNNER_TEMP/aiv-browser-check" --dump-dom about:blank | grep '<body>'
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false

@@ -83,6 +83,24 @@ mod tests {
         assert_eq!(report["partial"], true);
         assert_eq!(report["outside"], json!([]));
 
+        let report = visit(
+            r#"<style>
+                 a { position:absolute; width:1px; height:1px }
+                 .clip { clip-path:inset(50%) }
+                 .skip { overflow:hidden }
+                 .skip:focus { width:auto; height:auto; overflow:visible }
+               </style>
+               <a class="clip aiv-part:site:7" href="about:blank">Lost</a>
+               <a class="skip" href="about:blank">Revealed</a>
+               <a href="about:blank">Unclipped</a>
+               <a style="overflow:hidden" href="about:blank">Still hidden</a>"#,
+        );
+        assert_eq!(report["reached"], 4);
+        assert_eq!(report["outside"].as_array().unwrap().len(), 2, "{report}");
+        assert_eq!(report["outside"][0]["place"], "site:7");
+        assert_eq!(report["outside"][0]["clipped"], true);
+        assert_eq!(report["outside"][1]["clipped"], true);
+
         let report = visit(&"<button>Same</button>".repeat(40));
         assert_eq!(report["tabs"], TABS);
         assert_eq!(report["reached"], TABS);

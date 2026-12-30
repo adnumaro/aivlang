@@ -62,6 +62,21 @@ mod tests {
           </main>"#;
         assert!(measure(controls).is_empty());
 
+        for element in ["html", "body"] {
+            for value in ["hidden", "clip"] {
+                let decoration = format!(
+                    "<style>{element} {{ overflow-x: {value} }}</style><div style='width:1800px'>Wide</div>"
+                );
+                assert!(measure(&decoration).is_empty(), "{decoration}");
+            }
+        }
+        // A body that clips its own contents need not clip the viewport.
+        let wide = "<style>html { overflow: auto } body { width: 1800px; overflow-x: hidden }</style><p>Wide</p>";
+        assert_eq!(measure(wide).len(), 4);
+        let narrow = "<style>@media(max-width:400px) { body { overflow-x: clip } }</style><div style='width:900px'>Wide</div>";
+        let widths: Vec<_> = measure(narrow).into_iter().map(|one| one.width).collect();
+        assert_eq!(widths, [768]);
+
         let responsive = format!(
             r#"{controls}
               <style>
