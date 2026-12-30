@@ -152,6 +152,15 @@ If the document scrolls horizontally, [`Y026`](diagnostics.md#y026) gives the sc
 
 A visible box or text at the outer edge can give the finding a source line. A rule that draws something by itself can widen the document without such a line. An element that is cut off inside a container can escape this check.
 
+## Longer text and zoom
+
+On screens where the page fits, `aivk check --browser` also tries two changes. A wider document in a trial leaves the check successful if the original had no findings. The text report names the trial, the page and both widths. The JSON list is `judged.browser.simulated_overflow`.
+
+- `long-text` adds a fixed phrase with spaces to visible text and measures the document again. It visits at most 6,000 nodes, changes at most 256 texts of up to 2,000 characters, and restores them after the measurement. It leaves values of form fields alone. An unbroken identifier and a translation can give different results.
+- `zoom-200` tries the space available when a 1440 × 800 window is enlarged to 200%. The viewport is 720 × 400 CSS pixels at twice the pixel density. The trial changes the available space and the media queries that apply. It does not operate the browser's zoom control.
+
+A list of differences can help choose what to try by hand. It cannot say whether every word remains visible inside a box.
+
 ## Pages without a site
 
 A program can build a page without being a site, such as one that a command writes into a file. Then the Kit judges only equations: every one without parameters and without effects that gives an `Html`. For a function such as `page` we write one that calls it with example values. The case without data is worth one of its own. Here that is `empty`:
