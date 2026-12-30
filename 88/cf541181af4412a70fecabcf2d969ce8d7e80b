@@ -1,0 +1,41 @@
+examples/looks/src/sitemap.aivl
+  s_1f216073481f8a::t_db9ab765567fa3 1-2
+tools/cli/tests/styles.rs
+  s_1f216073481f8a::t_5fafb5eda0baf5 55-91
+docs/guide/pages/typed-styles.md
+  s_1f216073481f8a::t_1c3acd1944e2ec 3-5
+CHANGELOG.md
+  s_1f216073481f8a::t_65f534118046fe 7-8
+docs/research/status.md
+  s_1f216073481f8a::t_3987fb3703423c 13-14
+examples/looks/src/main.aivl
+  s_1f216073481f8a::t_db9ab765567fa3 1-45
+examples/looks/src/cases.aivl
+  s_1f216073481f8a::t_db9ab765567fa3 1-7
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_578bba4df4bb72 1
+examples/looks/README.md
+  s_1f216073481f8a::t_db9ab765567fa3 1-43
+examples/looks/src/brand.aivl
+  s_1f216073481f8a::t_db9ab765567fa3 1-15
+examples/looks/aiv.toml
+  s_1f216073481f8a::t_db9ab765567fa3 1
+examples/looks/src/looks.aivl
+  s_1f216073481f8a::t_db9ab765567fa3 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "88cf541181af4412a70fecabcf2d969ce8d7e80b",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
