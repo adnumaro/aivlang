@@ -1,0 +1,11 @@
+main = Nil
+
+messages name_ok email_ok =
+  name = show(!name_ok, "Enter your name.")
+  email = show(!email_ok, "Enter an email address, including the @ sign.")
+  ready = show(name_ok && email_ok, "Ready to print. Choose Print in your browser.")
+  #(name, email, ready)
+
+show visible text =
+  visible -> text
+  _ -> ""
