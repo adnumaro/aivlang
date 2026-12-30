@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- Place [`html.page_message`](docs/guide/modules/aiv-html.md#page-message) in the page to receive a confirmation or a refusal without a matching form.
+
 - Place [`html.form_error`](docs/guide/modules/aiv-html.md#form-error) where the whole form should show a refusal. A missing or repeated position keeps one alert at the start.
 
 - Long labels with emoji keep their [browser results](docs/guide/pages/judging-a-page.md#text-and-background-colors). An overflow with no source line names the page.

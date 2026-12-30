@@ -10,6 +10,8 @@ The [test runner](workspace.md#running-tests) checks the selected names of the c
 
 ## Interface support
 
+A page can choose where to show [a confirmation or a refusal without a matching form](../guide/modules/aiv-html.md#page-message). A case and the corresponding service reply use the same position.
+
 Use [`html.form_error`](../guide/modules/aiv-html.md#form-error) to position a refusal in a form, including inside a disclosure that opens to show it.
 
 The browser report names the page for a width finding without a source line. Its text samples preserve whole Unicode characters at the limit.

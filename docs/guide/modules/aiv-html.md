@@ -161,7 +161,7 @@ show.part(html.a("https://example.org/", "Prices")) == "<a href=\"https://exampl
 
 ### after_done
 
-The page that a person gets after an act that was done, for a case. The words of `done` stand at its start, as the service puts them there.
+The page that a person gets after an act that was done, for a case. The words of `done` go to the [page message](#page-message), as they do in a service.
 
 The first value is the page that comes next. With `go`, which has no words, it stays as it is.
 
@@ -169,7 +169,7 @@ The first value is the page that comes next. With `go`, which has no words, it s
 
 The page that a person gets after an act that was refused, for a case. The form of this act comes back with what the act holds, as if somebody had typed it, and with the words of `wrong` or `refused`.
 
-The page has to have a form or a button for this act. Otherwise the words stand at its start, as in a service that does not find the form. Of several forms it is the one with the same fixed values, such as the key of a record.
+Of several forms it is the one with the same fixed values, such as the key of a record. If the page has no form or button for this act, the words go to the [page message](#page-message).
 
 ### article
 
@@ -325,7 +325,7 @@ A short description of the page, for search engines. It goes in the `head` of th
 
 A `details`, a part that a person opens and closes.
 
-The first value is its `summary`, which always shows. Every `details` has exactly one, and it comes before the list. It starts closed, and no function opens it. Only a page that gives a refused form back shows it open. It cannot stand in a link.
+The first value is its `summary`, which always shows. Every `details` has exactly one, and it comes before the list. It starts closed. The Kit opens it to show a refused form, a field with an error or the message of the page or form. It cannot stand in a link.
 
 The list takes text and any element that is no part of a list, a table or a figure.
 
@@ -645,6 +645,12 @@ It takes text and inline elements. It goes where a `div` goes, and not in a line
 A `p`, a paragraph.
 
 It takes text, inline elements and links.
+
+### page_message
+
+Places the message of the page, as in `[html.h1(title), html.page_message, ..parts]`. It can stand in `before`, `main` or `after`, outside a form or link. Without a message it writes nothing.
+
+The words of `done` have the role `status`. A refusal without a matching form or button has the role `alert`. The message gets the focus and appears once at the start of `main` if the page has no `page_message` or has several.
 
 ### password
 

@@ -89,6 +89,9 @@ Name = Name(String)
 #[cfg(feature = "server")]
 const SITE: &str = "view which!Read<note> = case which
   Home -> Ok(shown(note.get(note.key(\"9\"))))
+  Notices -> Ok(notices([html.details(html.summary(\"Updates\"), html.div(html.page_message))], []))
+  Repeated -> Ok(notices([html.page_message], [html.page_message]))
+notices before after = Html(lang: \"en\", title: \"News\", head: [], before:, main: [row(\"2\")], after:)
 shown _ = [html.div([html.id(\"a\"), row(\"1\")]), html.div([html.id(\"b\"), row(\"2\")]), row(\"3\"), html.button(Mark(note.key(\"9\")), \"Mark\")] |> frame
 enter _ = frame(html.sign_in(\"Unknown key\", signing))
 signing token = [ui.password(token, \"Key\", []), html.form_error, html.submit(\"Sign in\")]
@@ -147,6 +150,8 @@ view = 'site.view'
 session_minutes = 720
 sign_in = 'site.enter'
 page.Home.path = '/'
+page.Notices.path = '/notices'
+page.Repeated.path = '/repeated'
 [acts]
 module = 'asks'
 done = 'site.done'
@@ -160,7 +165,7 @@ does = { Mark = 'note.publish' }
 #[test]
 fn an_act_comes_back_from_its_form_and_a_refusal_goes_to_it() {
     let sources = [
-        ("sitemap", "Page = Home\n"),
+        ("sitemap", "Page = Home | Notices | Repeated\n"),
         ("asks", ASKS),
         ("site", SITE),
         (
@@ -223,7 +228,8 @@ main(_) ->
                 {[{<<"key">>, Key}], [<<"title">>]} = {Fixed, Open},
                 [{<<"Version">>, <<"v", Key/binary>>}];
               (_, [{<<"key">>, <<"9">>}], []) -> [] end,
-    Told = fun(Refused, Said) -> 'aiv@html':answer(Page, fun(_) -> true end, Adds, P:say(unknown, home), Refused, Said) end,
+    On = fun(Where, Refused, Said) -> 'aiv@html':answer(Where, fun(_) -> true end, Adds, P:say(unknown, home), Refused, Said) end,
+    Told = fun(Refused, Said) -> On(Page, Refused, Said) end,
     Answer = fun(Refused) -> Told(Refused, <<>>) end,
     Has = fun(Html, Part) -> {Part, true} = {Part, binary:match(Html, Part) =/= nomatch} end,
     Count = fun(Html, Part) -> length(binary:matches(Html, Part)) end,
@@ -277,5 +283,34 @@ main(_) ->
     Button = Answer({ok, P:refused({{refused, <<"no">>}, <<"mark">>, <<"mark">>, []}, home)}),
     Has(Fresh, <<"<form method=\"post\"><input type=\"hidden\" name=\"Act\" value=\"mark mark\" autocomplete=\"off\"><input type=\"hidden\" name=\"key\" value=\"9\" autocomplete=\"off\"><button>Mark</button></form>">>),
     Has(Button, <<"<form method=\"post\"><p role=\"alert\" tabindex=\"-1\" autofocus=\"\">no</p>">>),
+    %% A page can put a status or an alert outside main. A form still has its own place.
+    {ok, Notices} = 'aivapp@@site':view(notices),
+    {ok, Repeated} = 'aivapp@@site':view(repeated),
+    H = 'aiv@html',
+    Saved = <<"Saved <it>.">>,
+    Missing = {ok, P:refused({stale, <<"sign">>, <<"sign">>, []}, home)},
+    [begin
+        Shown = On(Notices, Failure, Message),
+        Other = On(Repeated, Failure, Message),
+        Has(Shown, <<"<body><details open=\"\"><summary>Updates</summary><div><p role=\"", Role/binary, "\" tabindex=\"-1\" autofocus=\"\">", Words/binary, "</p></div></details><main>">>),
+        {1, 1, 1} = {Count(Shown, Words), Count(Shown, <<"autofocus">>), Count(Shown, <<"value=\"old\"">>)},
+        Has(H:heard(Case), <<"summary Updates\n  ", Role/binary, "\n   text ", Plain/binary>>),
+        Has(Other, <<"<body><main><p role=\"", Role/binary, "\" tabindex=\"-1\" autofocus=\"\">", Words/binary, "</p>">>),
+        {1, 1} = {Count(Other, Words), Count(Other, <<"autofocus">>)}
+    end || {Role, Plain, Words, Failure, Message, Case} <- [
+        {<<"status">>, Saved, <<"Saved &lt;it&gt;.">>, {error, nil}, Saved, H:after_done(Notices, H:done(P:goal(home), Saved))},
+        {<<"alert">>, <<"stale">>, <<"stale">>, Missing, <<>>, H:after_refused(Notices, P:asked(sign), H:refused(<<"stale">>))}]],
+    Silent = H:render(Notices),
+    Silent = H:render(H:after_done(Notices, H:go(P:goal(home)))),
+    Silent = H:render(H:after_done(Notices, H:done(P:goal(home), <<>>))),
+    Failure = {ok, P:refused({stale, <<"rename">>, <<"rename">>, Second}, home)},
+    Own = On(Notices, Failure, <<>>),
+    Has(Own, <<"<body><details><summary>Updates</summary><div></div></details><main>">>),
+    Has(Own, <<"value=\"my &lt;edit&gt;\"></div><details open=\"\"><summary>Help</summary><div><p role=\"alert\"">>),
+    1 = Count(Own, <<"autofocus">>),
+    %% If the service no longer offers the form, only the message reaches the page.
+    Gone = H:answer(Notices, fun(_) -> false end, Adds, <<>>, Failure, <<>>),
+    Has(Gone, <<"<summary>Updates</summary><div><p role=\"alert\" tabindex=\"-1\" autofocus=\"\">stale</p>">>),
+    {1, 0, 0} = {Count(Gone, <<"autofocus">>), Count(Gone, <<"<form">>), Count(Gone, <<"my &lt;edit&gt;">>)},
     io:format("ok~n").
 "##;

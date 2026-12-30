@@ -298,7 +298,7 @@ curl -b jar --config form -o /dev/null -w '%{http_code}' $site$(cat place)
 303
 ```
 
-The first request asks for another status than the button. The same happens to the form of somebody else. If somebody loses the right between the page and the request, the page comes back with the status 403 and without the form, and the words of `refused` stand at its start. If the database does not answer, nobody knows whether the task has changed. Then the page has the words of `Unknown` and the status 503.
+The first request asks for another status than the button. The same happens to the form of somebody else. If somebody loses the right between the page and the request, the page comes back with the status 403 and without the form. The words of `refused` go to the [page message](aiv-html.md#page-message). If the database does not answer, nobody knows whether the task has changed. Then the page has the words of `Unknown` and the status 503.
 
 When the script of the Kit sends a change and the connection breaks or the server answers 503 directly, the script keeps the form, its text and its request number. It shows the warning even if the server could only send plain text. Check whether the change went through before sending the form again. The script never repeats the write by itself.
 
@@ -390,7 +390,9 @@ A refused form comes back with the text that the person typed. `html.wrong` puts
 
 To show the words of `html.refused` just before the button, write `[ui.input(title, "Title", []), html.form_error, html.submit("Rename")]` in `renaming`. The alert gets the focus. Without [`html.form_error`](aiv-html.md#form-error), or with several of them, it appears once at the start of the form.
 
-This places the alert in the page the service sends back. The warning that the script shows on its own when a reply is lost still goes at the start of the form, or of the page if the form has gone.
+To show "Renamed." below the heading, put [`html.page_message`](aiv-html.md#page-message) after `html.h1(title)` in `frame`. The same place shows a refusal when the form has gone. The message gets the focus and goes at the start of `main` if the page has no place for it or has several.
+
+These places apply to the page the service sends back. The warning that the script shows on its own when a reply is lost still goes at the start of the form, or of the page if the form has gone.
 
 ## The parts of a field
 
