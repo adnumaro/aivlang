@@ -76,6 +76,120 @@ fn plain() -> TempDir {
     )
 }
 
+/// A report without a browser never satisfies a request for one.
+#[test]
+fn check_says_when_chromium_is_missing() {
+    let dir = plain();
+    let root = dir.path().join("site");
+    let check = |options: &[&str]| {
+        Command::new(projects::KIT)
+            .arg("check").arg(&root).args(options)
+            .env("XDG_CACHE_HOME", dir.path())
+            .env("AIV_CHROMIUM", dir.path().join("absent"))
+            .output().unwrap()
+    };
+    let out = check(&["--json"]);
+    let result: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(out.status.success() && result["ok"] == true, "{result:#}");
+    let browser = &result["judged"]["browser"];
+    assert_eq!(browser["pages"], json!([]));
+    assert!(browser["reason"].as_str().unwrap().contains("AIV_CHROMIUM"));
+    let out = check(&["--browser"]);
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success() && said.contains("Y023 · AIV_CHROMIUM"), "{said}");
+
+    // A check without stylesheets can use the cache. Requiring a browser must bypass it.
+    projects::edit(&root, "src/site.aivl", "head: html.stylesheet(\"/site.css\")", "head: []");
+    let out = check(&["--json"]);
+    let result: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(out.status.success() && result["judged"].get("browser").is_none(), "{result:#}");
+    let out = check(&["--browser"]);
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success() && said.contains("Y023 · AIV_CHROMIUM"), "{said}");
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn check_reads_the_colors_of_the_text_that_the_browser_gets() {
+    let dir = projects::example("styled");
+    let root = dir.path();
+    let cache = tempfile::tempdir().unwrap();
+    let kit = || {
+        let mut cmd = Command::new(projects::KIT);
+        cmd.arg("check").arg(root).env("XDG_CACHE_HOME", cache.path());
+        cmd
+    };
+    let sheet = root.join("static/plain/look.css");
+    let original = fs::read_to_string(&sheet).unwrap();
+    let broken = original.replace("#58370b", "rgb(255 232 173)");
+    assert_ne!(original, broken);
+    fs::write(&sheet, &broken).unwrap();
+    let skipped = kit().env("AIV_CHROMIUM", root.join("absent")).output().unwrap();
+    assert!(skipped.status.success() && String::from_utf8_lossy(&skipped.stdout).contains("Incomplete."), "{skipped:?}");
+    let found = kit().arg("--json").output().unwrap();
+    let result: Value = serde_json::from_slice(&found.stdout).unwrap();
+    assert!(!found.status.success() && result["ok"] == false, "{result:#}");
+    let report = &result["judged"];
+    let findings = report["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 1, "{report:#}");
+    let issue = &findings[0];
+    assert_eq!(issue["code"], "Y025");
+    assert_eq!(issue["file"], "src/main.aivl");
+    assert_eq!(issue["function"], "main.availability");
+    assert!(issue["pages"].as_array().unwrap().contains(&json!("/")));
+    assert!(issue["message"].as_str().unwrap().contains("\"Full\""), "{issue}");
+    assert_eq!(issue["contrast_ratio"], 1);
+    let pairs = report["browser"]["pairs"].as_array().unwrap();
+    let gold: Vec<_> = pairs.iter().filter(|pair| pair["color"] == "#ffe8ad").collect();
+    assert_eq!(gold.len(), 1);
+    assert_eq!(gold[0]["ratio"], 1.0);
+    assert_eq!(gold[0]["background"], "#ffe8ad");
+    assert!(gold[0]["count"].as_u64().unwrap() > 1, "{gold:?}");
+    assert!(gold[0]["locations"].as_object().unwrap().keys().any(|name| name.starts_with("src/main.aivl:")), "{gold:?}");
+    let found = kit().arg("--browser").output().unwrap();
+    let said = String::from_utf8_lossy(&found.stderr);
+    assert!(!found.status.success() && said.contains("Y025 · ") && said.contains("1:1") && said.contains("src/main.aivl:"), "{said}");
+
+    fs::write(&sheet, format!("{broken}\n.plain-gold {{ color: rgb(255 232 172) }}")).unwrap();
+    let fixed = kit().args(["--browser", "--json"]).output().unwrap();
+    let result: Value = serde_json::from_slice(&fixed.stdout).unwrap();
+    assert!(fixed.status.success() && result["ok"] == true, "{result:#}");
+    assert!(result["judged"]["browser"]["checked"].as_u64().unwrap() > 0);
+    assert!(result["judged"]["browser"]["skipped"].as_u64().unwrap() > 0);
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn measured_ratios_are_grouped_without_imposing_a_cutoff() {
+    let site = folder(
+        "view page = case page\n  Home(..) -> frame([html.h1(\"Boats\"), html.p(\"Wake\"), html.p(\"Sail\")])\n",
+        "h1 {color:black; background:white} p { --ink: #777; color: var(--ink); background: white } [data-aiv-place] { color: white }",
+    );
+    let checked = Command::new(projects::KIT).arg("check").arg(site.path().join("site")).output().unwrap();
+    let out = String::from_utf8_lossy(&checked.stdout);
+    assert!(checked.status.success() && out.contains("21.00:1 · #000000 on #ffffff"), "{checked:?}");
+    assert_eq!(out.matches("4.48:1 · #777777 on #ffffff · 2 ×").count(), 1, "{out}");
+    assert!(out.contains("src/site.aivl:") && out.contains(" on /"), "{out}");
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_rule_alone_does_not_prove_that_text_has_the_color_of_its_background() {
+    let site = folder(
+        "view page = case page\n  Home(..) -> frame([html.h1(\"Boats\"), html.p(\"Wake\"), html.p(\"Sail\"), html.p(\"Port\"), html.p(\"Bow\"), html.p(\"Deck\"), html.p(\"Pier\"), html.div(html.p(\"Mast\"))])\n",
+        "p { color: red; background: red } p:nth-of-type(1) { text-shadow: 0 1px black }
+        p:nth-of-type(2) { background-image: linear-gradient(white, black) }
+        p:nth-of-type(3) { -webkit-text-fill-color: black }
+        p:nth-of-type(4) { display:none }
+        p:nth-of-type(5) { color: #0008; background: #0008 }
+        p:nth-of-type(6)::first-line { color: blue }
+        div { opacity: .5 } div p:first-child { text-shadow:none }",
+    );
+    let checked = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(site.path().join("site")).output().unwrap();
+    let result: Value = serde_json::from_slice(&checked.stdout).unwrap();
+    assert!(checked.status.success() && result["judged"]["browser"]["skipped"].as_u64().unwrap() >= 6, "{result:#}");
+}
+
 fn html(style: &str, body: &str) -> String {
     format!(
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Boats</title><style>{CSS}{style}</style></head><body>{body}</body></html>"

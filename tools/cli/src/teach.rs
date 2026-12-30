@@ -1333,6 +1333,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "Y024" => {
             "A page loads fonts only from its own site. Put the files of the font into static/, one for each weight or one with all of them, and name them in an @font-face of the stylesheet. aivk compare then draws the design with them too. Do not take another font without asking, because the design names this one."
         }
+        "Y025" => {
+            "Chromium gives the text and its solid background the same opaque color. The contrast is 1:1. Change the text or background color and run aivk check --browser again. A different color can still be hard to read."
+        }
         "Y040" => {
             "A browser asks for the pictures and the icon of a page by itself, and the contract lists this site in img. So the site gets the field as soon as somebody opens the page. A map of an address means that. Then do nothing: the program is accepted, and the walk writes it into contracts/learns/ for whoever signs the contracts or runs aivk grants. If it is not meant, take the field out of the address, or put the file into static/."
         }

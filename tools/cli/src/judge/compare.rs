@@ -369,6 +369,126 @@ fn ask(tab: &Tab, what: Value) -> Result<Value, Failure> {
     tab.ask(PAGE, what)
 }
 
+/// Draw the HTML that the judge already wrote, one page at a time. The server serves only
+/// that document and its local files. No design, live service or application script runs.
+pub(super) fn contrast(
+    root: &Path,
+    app: &Checked,
+    looked: &mut super::Looked,
+    required: bool,
+) -> Result<(Vec<Shown>, Value), Diagnostic> {
+    #[derive(Default)]
+    struct Measurement {
+        ratio: f64,
+        count: usize,
+        locations: BTreeMap<String, BTreeSet<String>>,
+    }
+    let sources = crate::project::load(root)?;
+    let mut measurements = BTreeMap::new();
+    let pages: Vec<_> = (0..looked.names.len())
+        .filter(|at| required || looked.styled.binary_search(at).is_ok())
+        .collect();
+    if pages.is_empty() {
+        return Err(Diagnostic::project("Y010", "There is no page for Chromium to draw. Give a page with sample data in an equation without parameters."));
+    }
+    let (mut checked, mut skipped) = (0usize, 0usize);
+    let mut drawn = Vec::new();
+    let mut known = BTreeMap::new();
+    let mut run = || -> Result<(), Diagnostic> {
+        let browser = Browser::page()?;
+        for &at in &pages {
+            let name = &looked.names[at];
+            let html = BTreeMap::from([("/".to_owned(), looked.judged.text(at))]);
+            let server = Server::pages(html, root.join(pages::DIR))
+                .map_err(|why| fail(shown!["The local server for Chromium could not start. ", Foreign(&why.to_string())]))?;
+            let draw = || -> Result<Value, Failure> {
+                let tab = browser.tab()?;
+                tab.size(1280, 800, 1)?;
+                tab.still()?;
+                tab.open(&format!("http://127.0.0.1:{}/", server.port))?;
+                ask(&tab, json!({"do":"contrast"}))
+            };
+            let answer = draw().map_err(|why| fail(shown![
+                "Chromium could not check ", Name(name), ". ", Foreign(&why.why())
+            ]))?;
+            let Some(measured) = answer["measured"].as_array() else {
+                return Err(fail("Chromium gave no contrast report."));
+            };
+            drawn.push(name.clone());
+            checked += measured.len();
+            skipped += answer["skipped"].as_u64().unwrap_or_default() as usize;
+            for item in measured {
+                let place = wanted_place(&item["place"]);
+                let location = place.as_ref().and_then(|(module, at)| {
+                    let offset = app.corrections.place(module, *at as usize);
+                    let (line, column) = crate::position(sources.get(module)?, offset);
+                    Some(format!("src/{module}.{}:{line}:{column}", crate::EXT))
+                }).unwrap_or_else(|| "page".into());
+                let color = item["color"].as_str().unwrap_or_default();
+                let background = item["background"].as_str().unwrap_or_default();
+                let pair = measurements.entry((color.to_owned(), background.to_owned())).or_insert_with(Measurement::default);
+                pair.ratio = item["ratio"].as_f64().ok_or_else(|| fail("Chromium gave no contrast ratio."))?;
+                pair.count += 1;
+                pair.locations.entry(location).or_default().insert(name.clone());
+                // Rounding a low ratio, or two colors with the same luminance, proves nothing.
+                if color != background {
+                    continue;
+                }
+                let text = cut(item["text"].as_str().unwrap_or_default());
+                let index = *known.entry((place.clone(), text.clone(), color.to_owned())).or_insert_with(|| {
+                    looked.found.push(Defect {
+                        code: "Y025",
+                        rule: "same-color",
+                        place,
+                        message: shown![
+                            "The text ", Foreign(&text), " and its background are both ", Name(color),
+                            " in Chromium (contrast 1:1). Change the text or background color."
+                        ].into(),
+                        pages: BTreeSet::new(),
+                    });
+                    looked.found.len() - 1
+                });
+                looked.found[index].pages.insert(name.clone());
+            }
+        }
+        Ok(())
+    };
+    let reason = match run() {
+        Ok(()) => None,
+        Err(problem) if required => return Err(problem),
+        Err(problem) => Some(problem.message),
+    };
+    looked.found.sort_by(|a, b| a.place.cmp(&b.place));
+    let mut line = vec![shown![
+        "Contrast · Chromium drew ", drawn.len(), " of ", pages.len(),
+        " views · ", checked, " text elements checked · ", skipped, " skipped"
+    ]];
+    if let Some(reason) = &reason {
+        line.push(shown![" · Incomplete. ", reason]);
+    }
+    if looked.walked.is_some() {
+        line.push(" · Pages from service requests excluded".into());
+    }
+    let mut lines = vec![Shown::join(line)];
+    let mut pairs = Vec::new();
+    for ((color, background), pair) in measurements {
+        let Measurement { ratio, count, locations } = pair;
+        pairs.push(json!({"color":color, "background":background, "ratio":ratio, "count":count, "locations":locations}));
+        let label = if ratio < 1.005 { ratio.to_string() } else { format!("{ratio:.2}") };
+        let places = locations.iter().map(|(file, pages)| {
+            let pages = pages.iter().map(|name| Name(name).into());
+            shown![Name(file), " on ", Shown::list(pages, ", ")]
+        });
+        lines.push(shown![
+            "  ", Name(&label), ":1 · ", Name(&color), " on ", Name(&background),
+            " · ", count, " × · ", Shown::list(places, " · ")
+        ]);
+    }
+    let detail = json!({"pages":drawn, "expected":pages.len(), "checked":checked, "skipped":skipped,
+        "reason":reason, "walked_excluded":looked.walked, "width":1280, "height":800, "pairs":pairs});
+    Ok((lines, detail))
+}
+
 /// The page at the top and at rest, whole.
 fn shoot(tab: &Tab, width: u32, height: u32) -> Result<Shot, Failure> {
     tab.mouse(0.0, 0.0)?;

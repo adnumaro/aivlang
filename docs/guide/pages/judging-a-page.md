@@ -126,7 +126,23 @@ Of each kind of page a check gets 60 for each person, and `aivk walk` up to 1,00
 
 In a service the check also fails on what the walk finds between pages, such as a link that leads nowhere for one person. It leaves two things to `aivk walk`, because other records could show that nothing is wrong: titles that are the same, and an act that no page offers. Who learns a field that they may not read stays there too.
 
-The Kit keeps the answer about pages without a finding in the folder `aivk` of your cache, `~/.cache/aivk` or the one in `XDG_CACHE_HOME`. A check of the same program takes it from there. Nobody else can open that folder, and nothing of it lies in the project. Any change of the source, a form, a stylesheet or the Kit makes the check judge all pages again. For a site with 500 simple pages that took 11.5 seconds, and between 8.3 and 52.6 on a busy computer. If nothing has changed, it took 3.3. Compiling and linking the program are two thirds of what the judge adds. A service with 676 records took between 13 and 20 seconds, and between 40 and 49 with the 1,226 pages that `aivk walk` gets.
+When no page needs a browser and there are no findings, the Kit keeps the answer in the folder `aivk` of your cache, `~/.cache/aivk` or the one in `XDG_CACHE_HOME`. Nobody else can open that folder, and nothing of it lies in the project. Any change of the source, a form, a stylesheet or the Kit makes the check judge all pages again. The Kit never saves a browser result or a skipped measurement for the next check.
+
+Without drawing the pages, a check of a site with 500 simple pages took 11.5 seconds, and between 8.3 and 52.6 on a busy computer. If nothing had changed, it took 3.3. Compiling and linking the program were two thirds of what the judge added. A service with 676 records took between 13 and 20 seconds, and between 40 and 49 with the 1,226 pages that `aivk walk` gets.
+
+## Text and background colors
+
+```sh
+aivk check examples/styled --browser
+```
+
+The server Kit uses a local Chromium or Google Chrome. It opens the HTML that the judge has already written at 1280 × 800 pixels. The line for each pair gives its [contrast ratio](https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio), text color, background color, count and the places in the source and pages where it occurs. With `--json`, look in `judged.browser.pairs`.
+
+Black on white gives `21.00:1`. The gray `#777777` on white gives `4.48:1` and passes. Only identical opaque colors fail the check with [`Y025`](diagnostics.md#y025). It compares the colors themselves before rounding any number. Change the text or background color and check again.
+
+The check measures visible HTML elements with text directly inside them and a solid background of their own. It uses the [relative luminance](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance) of the two sRGB colors. It counts elements it skips, including those with transparent backgrounds, gradients or text shadows. Other states, other window sizes and the pages that only a service request produces stay outside the measurement.
+
+Without `--browser`, the server Kit tries Chromium only for pages and cases that load a stylesheet. If it cannot draw them, the report says how far it got and why it stopped. That alone does not fail the check. With `--browser`, the check requires a site, at least one rendered page or case and a working Chromium for each of them. Even then, some text can remain unmeasured.
 
 ## Pages without a site
 
@@ -236,6 +252,6 @@ These rules are the same for every page. What this one has to say, only its auth
 
 ## What it cannot know
 
-The judge looks for rules in the CSS of the application. It does not apply them. So it does not know whether the colors have enough contrast, whether a part is visible or how large a button is. [What you trust and known limits](trust-and-known-limits.md#pages) has the whole list.
+The judge looks for rules in the CSS of the application. It does not apply them. Even a [browser measurement](#text-and-background-colors) in `aivk check` does not say whether every part is visible or easy to read. [What you trust and known limits](trust-and-known-limits.md#pages) has the whole list.
 
 In the next guide we write [cases of a page](cases-of-a-page.md).
