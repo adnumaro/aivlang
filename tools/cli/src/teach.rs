@@ -1613,7 +1613,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "An edit gave a private function an effect that its header does not name. The message shows the calls that lead to the effect, and the other functions that now have it. Is the effect intended in all of them? If it is, do nothing: aivk build writes it in the headers. You can also write it there yourself. If not, remove the first of these calls, in which the private function gets the effect. The program is accepted. The Kit asks once, and never about a new function or in aivk single."
         }
         "H015" => {
-            "Give Look a constructor without fields for each style. The dress of the site is a function Look -> List(Style) without effects. Write both colors of a pair as # and six hexadecimal digits. See aivk teach --library=colors,style."
+            "Give Look a constructor without fields for each look. Put at most one html.look on each element. The dress of the site is a function Look -> List(Style) without effects. Write both colors of a pair as # and six hexadecimal digits. See aivk teach --library=colors,style."
         }
         "H014" => {
             "Each kind of record has a form in contracts/access/ and its rule in main of the module with its name. within.field names a field with the key of the record around it. An operation in contracts/web/ takes the context, the input, the old record and the records whose keys these have, and gives the record or a Result. Whoever nobody can let in, nobody can create: a kind has owned, within.field or an owner whom the operator names. See aivk teach --kinds."

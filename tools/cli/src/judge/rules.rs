@@ -678,8 +678,31 @@ impl<'a> Judge<'_, 'a> {
         let loaded: BTreeSet<_> = sheets
             .filter_map(|node| looks.named(node.get("href")?))
             .collect();
+        let loaded_dress = looks.loads_dress(&loaded);
+        let mut checked = HashSet::new();
         let mut seen = HashSet::new();
         for (at, node) in page.nodes.iter().enumerate() {
+            let mut marks = node.looks();
+            if let Some(first) = marks.next() {
+                let look = |name: &str| aiv_core::strings::to_upper_camel_case(&name.replace('-', "_"));
+                if !loaded_dress && checked.is_empty() {
+                    self.say("H009", "no-dress", at, format!("This page uses html.look({}) but does not load the generated stylesheet. Put html.stylesheet(\"/look.css\") into head of Html or import it in a stylesheet of this page.", look(first)));
+                }
+                for name in node.looks().filter(|name| checked.insert(*name)) {
+                    if loaded_dress && !looks.dresses(name) {
+                        self.say("H009", "empty-look", at, format!("This page uses html.look({}) but its dress gives no styles for aiv-look-{name}. Give it a nonempty list in the dress or remove the call.", look(name)));
+                    }
+                }
+                if let Some(second) = marks.next() {
+                    let (first, second) = (look(first), look(second));
+                    let why = if first == second {
+                        format!("This part has html.look({first}) twice. Remove the second call.")
+                    } else {
+                        format!("This part has two looks, {first} and {second}. Keep one, or give their combination a name in Look and a row in dress.")
+                    };
+                    self.say("H015", "two-looks", at, why);
+                }
+            }
             for name in node.classes().filter(|name| seen.insert(*name)) {
                 if let Some(why) = looks.missing(&Word::Class(name), &loaded, true) {
                     self.say("H009", "no-rule", at, why);

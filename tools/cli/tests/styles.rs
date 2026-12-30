@@ -71,7 +71,7 @@ fn check(root: &Path, json: bool, success: bool) -> String {
     if json { command.arg("--json"); }
     let out = command.output().unwrap();
     assert_eq!(out.status.success(), success, "{out:?}");
-    String::from_utf8(if success { out.stdout } else { out.stderr }).unwrap()
+    String::from_utf8(if success || json { out.stdout } else { out.stderr }).unwrap()
 }
 
 #[test]
@@ -148,7 +148,9 @@ fn the_generated_sheet_and_its_digest_follow_the_dress() {
 paper = colors.pair("#ffffff", "#17324d")
 "##);
     let root = dir.path();
+    projects::fill(root, "modules/main", &["imports+=looks"]);
     projects::edit(root, "src/main.aivl", "head: look.head", r#"head: [look.head, html.stylesheet("/look.css")]"#);
+    projects::edit(root, "src/main.aivl", "look.style(Panel(Ink)), intro", "look.style(Panel(Ink)), html.look(Cover), intro");
     let original = fs::read_to_string(root.join("static/plain/look.css")).unwrap().replace('\n', "\r\n");
     projects::write(root, "static/plain/look.css", &original);
     let build = || {
@@ -159,6 +161,7 @@ paper = colors.pair("#ffffff", "#17324d")
         let digest: String = Sha256::digest(css.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
         let href = format!("/look.css?v={}", &digest[..12]);
         let page = built("index.html");
+        assert!(page.contains(r#"<header class="plain-panel plain-ink aiv-look-cover">"#), "{page}");
         assert!(page.contains(&format!("href=\"{href}\"")), "{page}");
         assert!(!built("404.html").contains("/look.css"));
         assert_eq!(built("plain/look.css"), original);
@@ -182,4 +185,131 @@ fn the_generated_sheet_never_replaces_a_static_file_or_folder() {
         assert!(text.contains("H008 · ") && text.contains("The Kit writes /look.css"), "{text}");
         assert_eq!(fs::read_to_string(dir.path().join(path)).unwrap(), "original");
     }
+}
+
+/// Two modules both have a Look. Only the form of the site says which one goes on a part.
+fn looked(value: &str, with_form: bool) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    projects::write(root, "src/sitemap.aivl", "Page = Home\n");
+    projects::write(root, "src/looks.aivl", "Look = HomeTitle\n");
+    projects::write(root, "src/other.aivl", "Look = Another\n");
+    projects::write(root, "src/brand.aivl", "dress look = case look\n  HomeTitle -> [Bold]\n");
+    projects::write(root, "src/main.aivl", r#"view page = case page
+  Home -> Html(lang: "en", title: "Workshops", head: html.stylesheet("/look.css"), before: [], main: title, after: [])
+title = [html.look(CHOICE), html.text("Workshops")] |> html.h1
+"#.replace("CHOICE", value));
+    projects::modules(root, "entry='main'
+[modules.sitemap]
+exports=[]
+[modules.looks]
+exports=[]
+[modules.other]
+exports=[]
+[modules.brand]
+exports=['dress']
+imports=['looks','aiv/style']
+calls=[]
+[modules.main]
+exports=['view']
+imports=['aiv/html','sitemap','looks','other']
+calls=[]
+");
+    projects::fill(root, "pages/sitemap", &["view=main.view", "Home.path=/"]);
+    if with_form {
+        projects::fill(root, "looks/looks", &["dress=brand.dress"]);
+    }
+    dir
+}
+
+#[test]
+fn html_look_matches_the_generated_rule_without_a_static_folder() {
+    let dir = looked("HomeTitle", true);
+    let root = dir.path();
+    assert!(!root.join("static").exists());
+    // The judge must follow the same branch as a build, regardless of the two call sites.
+    projects::edit(root, "src/main.aivl", "title = [", "title =\n  html.look(HomeTitle) == html.look(HomeTitle) -> [");
+    projects::edit(root, "src/main.aivl", "|> html.h1", "|> html.h1\n  _ -> html.p(\"Different\")");
+    assert!(check(root, false, true).contains("Judged · 1 page"));
+    let out = Command::new(projects::KIT).arg("build").current_dir(root).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let read = |file| fs::read_to_string(root.join("build/main").join(file)).unwrap();
+    let page = read("index.html");
+    assert!(page.contains("<h1 class=\"aiv-look-home-title\">Workshops</h1>"), "{page}");
+    assert!(!page.contains("aiv-part:"), "{page}");
+    assert_eq!(read("look.css"), ".aiv-look-home-title { font-weight: bold; }\n");
+    projects::edit(root, "src/main.aivl", r#"html.stylesheet("/look.css")"#, "[]");
+    let issue = check(root, false, false);
+    assert!(issue.contains("H009") && issue.contains("html.stylesheet(\"/look.css\")"), "{issue}");
+}
+
+#[test]
+fn a_rule_with_the_same_spelling_does_not_load_the_dress() {
+    let dir = looked("HomeTitle", true);
+    let root = dir.path();
+    projects::edit(root, "src/main.aivl", "/look.css", "/site.css");
+    projects::edit(root, "src/main.aivl", "html.look(HomeTitle)", "html.class(\"lead\"), html.look(HomeTitle)");
+    let own = ".lead { margin: 0 }\n.aiv-look-home-title { margin: 0 }\n";
+    projects::write(root, "static/site.css", own);
+    let issue = check(root, false, false);
+    assert!(issue.contains("H009") && issue.contains("html.look(HomeTitle)") && issue.contains("html.stylesheet(\"/look.css\")"), "{issue}");
+    projects::write(root, "static/site.css", format!("@import \"parts/base.css\";\n{own}"));
+    projects::write(root, "static/parts/base.css", "@import url(\"../look.css\");\n");
+    check(root, false, true);
+    // The custom rule with the same spelling cannot fill an empty row in the dress.
+    projects::edit(root, "src/looks.aivl", "HomeTitle", "HomeTitle | SubTitle");
+    projects::edit(root, "src/brand.aivl", "[Bold]", "[]\n  SubTitle -> [Bold]");
+    let issue = check(root, false, false);
+    assert!(issue.contains("H009") && issue.contains("html.look(HomeTitle)") && issue.contains("aiv-look-home-title"), "{issue}");
+    assert!(!issue.contains("does not load"), "{issue}");
+}
+
+#[test]
+fn a_class_literal_cannot_stand_for_a_look_even_in_a_comparison() {
+    let dir = looked("HomeTitle", true);
+    let root = dir.path();
+    projects::edit(root, "src/main.aivl", "title = [", "title =\n  html.look(HomeTitle) == html.class(\"aiv-look-home-title\") -> html.p(\"Same\")\n  _ -> [");
+    for action in ["check", "build"] {
+        let out = Command::new(projects::KIT).arg(action).current_dir(root).output().unwrap();
+        let issue = String::from_utf8(out.stderr).unwrap();
+        assert!(!out.status.success() && issue.starts_with("H009 · The names that begin with aiv belong to the Kit."), "{issue}");
+    }
+}
+
+#[test]
+fn html_look_accepts_only_the_look_of_the_declared_module() {
+    for (value, with_form) in [("Another", true), ("Home", true), ("\"title\"", true), ("HomeTitle", false)] {
+        let dir = looked(value, with_form);
+        let issue = check(dir.path(), false, false);
+        assert!(issue.contains("T001") && issue.contains("contracts/looks/"), "{value}: {issue}");
+    }
+}
+
+#[test]
+fn the_judge_points_to_the_part_with_two_looks() {
+    let dir = looked("HomeTitle", true);
+    let root = dir.path();
+    projects::edit(root, "src/looks.aivl", "HomeTitle", "HomeTitle | SubTitle");
+    projects::edit(root, "src/brand.aivl", "[Bold]", "[Bold]\n  SubTitle -> [Padding(1.0)]");
+    projects::edit(root, "src/main.aivl", "html.look(HomeTitle)", "html.look(HomeTitle), second");
+    projects::edit(root, "src/main.aivl", "|> html.h1", "|> html.h1\nsecond = html.look(SubTitle)");
+    for (again, why) in [(false, "two looks, HomeTitle and SubTitle"), (true, "html.look(HomeTitle) twice")] {
+        if again {
+            projects::edit(root, "src/main.aivl", "SubTitle", "HomeTitle");
+        }
+        let report: serde_json::Value = serde_json::from_str(&check(root, true, false)).unwrap();
+        let findings = report["judged"]["findings"].as_array().unwrap();
+        assert_eq!(findings.len(), 1, "{report}");
+        let issue = &findings[0];
+        assert_eq!(issue["code"], "H015");
+        assert_eq!(issue["function"], "main.title");
+        assert_eq!(issue["line"], 3);
+        let source = fs::read_to_string(root.join("src/main.aivl")).unwrap();
+        let line = source.lines().nth(2).unwrap();
+        assert_eq!(issue["column"], line.find("html.h1").unwrap() + 1);
+        assert!(issue["message"].as_str().unwrap().contains(why), "{issue}");
+    }
+    projects::edit(root, "src/main.aivl", ", second,", ",");
+    projects::edit(root, "src/main.aivl", "main: title", "main: [title, html.p([second, html.text(\"Enrol\")])]");
+    check(root, false, true);
 }

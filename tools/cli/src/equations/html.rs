@@ -28,10 +28,11 @@ const HINT_FOR: &str = "aiv/html.hint_for";
 /// The types that no source writes, with the words that an author reads for them. The name
 /// itself stays free for a type of the application, so the printer puts the module in front
 /// and `plainly` takes it away.
-pub(crate) const SILENT: [(&str, &str); 9] = [
+pub(crate) const SILENT: [(&str, &str); 10] = [
     ("Asked", "Act"),
     ("Target", "ActOrPage"),
     ("Goal", "Page"),
+    ("Dressed", "Look"),
     ("Field", "Field"),
     ("Choice", "Choice"),
     ("Secret", "Secret"),
@@ -956,6 +957,10 @@ impl Module {
         }
         if ty.name == "Goal" {
             let sure = "a page of the program, such as Home. An act leads nowhere else";
+            return Some((sure.into(), String::new()));
+        }
+        if ty.name == "Dressed" {
+            let sure = "a value of the type Look in the module whose form is in contracts/looks/, as in html.look(Card)";
             return Some((sure.into(), String::new()));
         }
         // And what a form or a button asks. See crate::acts.

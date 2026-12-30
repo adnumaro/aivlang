@@ -80,6 +80,9 @@ pub(crate) fn conversions(
             one(page, "Target", "searched"),
             one(page, "Goal", "goal"),
         ]);
+        if let Some(looks) = &spec.looks {
+            all.push(one((&looks.module, "Look"), "Dressed", "dressed"));
+        }
     }
     // The key of a record names the part that shows it. Nowhere else is a key a text.
     let imports = policies.values().flat_map(|policy| &policy.imports);

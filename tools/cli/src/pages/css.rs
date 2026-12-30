@@ -33,6 +33,8 @@ pub(crate) struct Look {
     /// One file with an empty rule for the class, possibly an import.
     empty: BTreeMap<String, String>,
     pub(crate) data: BTreeSet<String>,
+    /// Whether this sheet is the generated one or imports it, even indirectly.
+    generated: bool,
 }
 
 /// That of each stylesheet, by the name of its file.
@@ -40,6 +42,16 @@ pub(crate) struct Look {
 pub(crate) struct Looks(pub(crate) BTreeMap<String, Look>, Option<&'static str>);
 
 impl Looks {
+    /// Only the generated sheet says whether a look has a nonempty row.
+    pub(crate) fn dresses(&self, name: &str) -> bool {
+        self.1.and_then(|file| self.0.get(file))
+            .is_some_and(|sheet| sheet.classes.contains(&format!("aiv-look-{name}")))
+    }
+
+    pub(crate) fn loads_dress(&self, loaded: &BTreeSet<&str>) -> bool {
+        loaded.iter().any(|name| self.0.get(*name).is_some_and(|sheet| sheet.generated))
+    }
+
     /// The stylesheet that this address of a page names.
     pub(crate) fn named(&self, address: &str) -> Option<&str> {
         let name = decoded(plain(address).strip_prefix('/')?)?;
@@ -269,6 +281,7 @@ impl Files {
                         .map(|class| (class.clone(), name.clone())),
                 );
                 look.data.extend(sheet.data.iter().cloned());
+                look.generated |= self.generated == Some(name.as_str());
                 let imports = sheet.imports.iter();
                 open.extend(imports.filter_map(|address| self.find(&name, plain(address))));
             }

@@ -134,6 +134,8 @@ fn every_part_has_its_text() {
         let other = ["render", "stylesheet", "description", "icon", "preview", "time", "url", "at", "path"].contains(&name.as_str());
         // tools/cli/tests/page_cases.rs has what a case needs.
         let other = other || ["heard", "expect", "after_done", "after_refused"].contains(&name.as_str());
+        // A look needs a site contract. See html_look_matches_the_generated_rule_without_a_static_folder in styles.rs.
+        let other = other || name == "look";
         // These need an act, and tools/cli/tests/acts.rs has them.
         let form = "form form_error button submit choose input textarea number date checkbox select radios checkboxes option choice label_for hint_for error_for optional required hint placeholder autocomplete signed pressed disabled wrong refused done go password sign_in sign_out";
         let form = form.split(' ').any(|own| own == name);
@@ -197,7 +199,7 @@ fn no_element_has_a_name() {
     }
     // Only a details takes one, and a script of the page cannot find that by its name.
     assert!(lesson().contains("\nhtml.name goes in html.details\n"), "{}", lesson());
-    assert!(lesson().contains("\nhtml.class data id lang go in the list of any element\n"), "{}", lesson());
+    assert!(lesson().contains("\nhtml.class data id lang look go in the list of any element\n"), "{}", lesson());
     let odd = r#"x\" name=\"title"#;
     let all = format!("[html.class(\"{odd}\"), html.id(\"{odd}\"), html.lang(\"{odd}\")]");
     let image = format!("html.img(html.fragment(\"{odd}\"), Alt(\"{odd}\"), {all})");
@@ -774,7 +776,7 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
         kit.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
         let out = kit.wait_with_output().unwrap();
         let text = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
-        for hidden in ["Inside", "InList", "InTerms", "InTable", "InRow", "FlowContent", "PhrasingContent", "WithLinks", "NoLinks", "WithCaption", "NoCaption", "NoContent", "Around", "InForm", "NoForm", "InButton", "InControl", "InSummary", "InCell", "InDetails", "InGroup", "InBox", "NoBox", "WithName", "InLink", "InPress", "InOpener", "InDrawing"] {
+        for hidden in ["Inside", "InList", "InTerms", "InTable", "InRow", "FlowContent", "PhrasingContent", "WithLinks", "NoLinks", "WithCaption", "NoCaption", "NoContent", "Around", "InForm", "NoForm", "InButton", "InControl", "InSummary", "InCell", "InDetails", "InGroup", "InBox", "NoBox", "WithName", "InLink", "InPress", "InOpener", "InDrawing", "Dressed"] {
             assert!(!text.contains(hidden), "aivk {args}\n{text}");
         }
         text
@@ -807,7 +809,8 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
         "html.disabled pressed go in html.button, html.choose or html.submit",
         "html.current goes in html.a",
         "html.circle g rect shape go in html.g or html.svg",
-        "html.class data id lang go in the list of any element",
+        "html.class data id lang look go in the list of any element",
+        "html.look(Look)->Node",
         "html.summary goes in html.details, html.dialog or html.popover, before its list",
         "html.button(Act,List(Node))->Node",
         "html.number(Field(Int),String,List(Node))->Node",

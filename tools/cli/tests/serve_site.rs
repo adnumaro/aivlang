@@ -293,8 +293,12 @@ fn the_site_serves_the_generated_sheet_by_the_digest_of_its_bytes() {
     projects::fill(root, "modules/looks", &["exports=none"]);
     projects::fill(root, "modules/brand", &["exports=dress", "imports=looks,aiv/style"]);
     projects::fill(root, "looks/looks", &["dress=brand.dress"]);
+    projects::fill(root, "modules/site", &["imports+=looks"]);
+    projects::edit(root, "src/site.aivl", "html.h1(title)", "html.h1([html.look(Card), html.text(title)])");
     let site = Site::start(root, &[]);
     let (_, page) = site.get("/");
+    assert!(page.contains(r#"<h1 class="aiv-look-card">"#), "{page}");
+    assert!(!page.contains("aiv-part:"), "{page}");
     let css = ".aiv-look-card { padding: 0.75rem; font-weight: bold; }\n";
     let digest: String = Sha256::digest(css.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
     let address = format!("/look.css?v={}", &digest[..12]);
