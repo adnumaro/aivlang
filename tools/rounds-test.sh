@@ -11,8 +11,18 @@ for recipe in targets-check page-check test; do
     ' justfile || { echo "release-check must depend on $recipe" >&2; exit 1; }
 done
 script="$PWD/tools/rounds.sh"
+start=$PWD
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+cleanup() {
+    cd "$start"
+    # A local Git helper can finish writing after the last Git command returns.
+    # Retry only cleanup of this fixture. A persistent failure still fails the test.
+    if ! rm -rf "$work" 2>/dev/null; then
+        sleep 1
+        rm -rf "$work" || exit 1
+    fi
+}
+trap cleanup EXIT
 cd "$work"
 git init -q -b main
 git config user.name 'Aiv contributors'
