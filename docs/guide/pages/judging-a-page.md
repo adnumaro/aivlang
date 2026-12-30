@@ -161,6 +161,14 @@ On screens where the page fits, `aivk check --browser` also tries two changes. A
 
 A list of differences can help choose what to try by hand. It cannot say whether every word remains visible inside a box.
 
+## Keyboard focus
+
+The browser check follows up to 32 presses of Tab at 1280 × 800 CSS pixels. It does not click, submit a form or open a disclosure. It reports how many visible native controls it reached in the initial state and how many boxes it could measure. A reached control whose box cannot be judged makes the sample partial. The JSON map `judged.browser.keyboard` has the measurements for each page, including the number of presses and whether the sample was partial.
+
+A group of radio buttons or a control with keys of its own needs a separate trial. A partial sample or a control the sample did not reach gives no finding by itself.
+
+[`Y027`](diagnostics.md#y027) means a control took keyboard focus and its entire box stayed outside the screen over two further frames. Bring it into view when it receives focus. A link that appears on focus can pass. The check leaves out uncertain cases such as a separate label that acts for a control or an offscreen box with generated content. It cannot establish the intended order, whether a control is covered or whether the focus ring has enough contrast.
+
 ## Pages without a site
 
 A program can build a page without being a site, such as one that a command writes into a file. Then the Kit judges only equations: every one without parameters and without effects that gives an `Html`. For a function such as `page` we write one that calls it with example values. The case without data is worth one of its own. Here that is `empty`:

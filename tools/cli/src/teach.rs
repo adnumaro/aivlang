@@ -1333,6 +1333,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "Y024" => {
             "A page loads fonts only from its own site. Put the files of the font into static/, one for each weight or one with all of them, and name them in an @font-face of the stylesheet. aivk compare then draws the design with them too. Do not take another font without asking, because the design names this one."
         }
+        "Y027" => {
+            "The control took keyboard focus but its box remained outside the visible screen. Make the focused control visible. Follow the links and controls with Tab to check the result."
+        }
         "Y026" => {
             "The document is wider than the screen in Chromium. Check large images, long text and fixed widths. A table can scroll inside a container without widening the page."
         }
