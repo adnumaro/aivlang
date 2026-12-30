@@ -166,7 +166,12 @@ fn sheet(design: &Design, rows: &[Vec<Style>]) -> String {
     use std::fmt::Write;
     let (mut text, mut dark) = (String::new(), String::new());
     for (name, row) in design.names.iter().zip(rows) {
+        if row.is_empty() {
+            continue;
+        }
         let selector = format!(".aiv-look-{}", super::word(name));
+        // Let Bold and the site's own rules take precedence over the inherited font.
+        writeln!(text, ":where(button, input, select, textarea):where({selector}) {{ font: inherit; }}").unwrap();
         write!(text, "{selector} {{").unwrap();
         for choice in row {
             match choice {

@@ -365,3 +365,74 @@ fn an_action_link_and_button_have_the_same_font_and_line_up() {
     assert!(controls[0]["height"].as_f64().unwrap() > 0.0);
     assert_eq!(controls[0], controls[1]);
 }
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_generated_look_gives_the_button_the_font_of_the_link() {
+    let dir = projects::example("styled");
+    let root = dir.path();
+    projects::write(root, "src/looks.aivl", "Look = Invite\n");
+    projects::write(
+        root,
+        "src/brand.aivl",
+        "dress look = case look\n  Invite -> [Bold]\n",
+    );
+    projects::fill(root, "modules/looks", &["exports=none"]);
+    projects::fill(
+        root,
+        "modules/brand",
+        &["exports=dress", "imports=looks,aiv/style"],
+    );
+    projects::fill(root, "looks/looks", &["dress=brand.dress"]);
+    projects::fill(root, "modules/main", &["imports+=looks"]);
+    projects::edit(
+        root,
+        "src/main.aivl",
+        "head: look.head",
+        r#"head: [look.head, html.stylesheet("/look.css")]"#,
+    );
+    projects::edit(
+        root,
+        "src/main.aivl",
+        r#"  back = html.a(Home, "All workshops")"#,
+        r#"  link = Home, [html.look(Invite), html.text("All workshops")] |> html.a
+  more = [html.look(Invite), html.text("Hours")] |> html.summary
+  hours = html.popover(more, html.p("Open until five."))
+  place = html.popover(html.summary("Address"), html.p("River Street"))
+  back = [link, hours, place] |> html.div"#,
+    );
+    let out = Command::new(projects::KIT)
+        .arg("build")
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let built = root.join("build/main");
+    let page = fs::read(built.join("books/index.html")).unwrap();
+    let plain = fs::read(built.join("plain/look.css")).unwrap();
+    let looks = fs::read(built.join("look.css")).unwrap();
+    let site = Site::start(
+        move |request| match request.path.split('?').next().unwrap() {
+            "/plain/look.css" => reply(200, "text/css", plain.clone()),
+            "/look.css" => reply(200, "text/css", looks.clone()),
+            _ => html(page.clone()),
+        },
+    );
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/books/"));
+    let fonts = tab.js(r#"(() => {
+        const font = selector => {
+            const {fontFamily, fontSize, fontWeight} = getComputedStyle(document.querySelector(selector));
+            return {fontFamily, fontSize, fontWeight};
+        };
+        const link = font('a.aiv-look-invite');
+        const button = font('button.aiv-look-invite');
+        const other = font('button:not(.aiv-look-invite)');
+        document.querySelector('link[href^="/look.css"]').sheet.disabled = true;
+        return {link, button, other, original: font('button:not(.aiv-look-invite)')};
+    })()"#);
+    assert_eq!(fonts["button"], fonts["link"]);
+    assert_eq!(fonts["button"]["fontWeight"], "700");
+    assert_eq!(fonts["other"], fonts["original"]);
+}
