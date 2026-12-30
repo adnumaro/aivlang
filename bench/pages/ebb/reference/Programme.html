@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ebb Press — Water Memory & September workshops</title>
+<style>
+:root {
+  --paper: #f7f5eb;
+  --ink: #172f30;
+  --muted: #52635f;
+  --rule: #a6ada2;
+  --orange: #e85332;
+  --mint: #e2ebdf;
+  --serif: Georgia, "Times New Roman", serif;
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box }
+html { scroll-behavior: smooth; scroll-padding-top: 24px }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p, figure, fieldset { margin: 0 }
+a { color: inherit; text-underline-offset: .23em }
+button, input { font: inherit; color: inherit }
+button, summary, label:has(input[type=checkbox]) { cursor: pointer }
+:focus-visible { outline: 3px solid #a93c24; outline-offset: 5px }
+::selection { color: var(--ink); background: #f7b39d }
+.wrap { width: min(91%, 1376px); margin-inline: auto }
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.skip:focus {
+  position: fixed;
+  inset: 12px auto auto 12px;
+  z-index: 20;
+  width: auto;
+  height: auto;
+  margin: 0;
+  clip-path: none;
+  padding: 12px 20px;
+  background: white;
+}
+.micro {
+  font: 500 11px/1.45 var(--mono);
+  letter-spacing: .085em;
+  text-transform: uppercase;
+}
+.mast {
+  min-height: 100px;
+  display: flex;
+  align-items: center;
+  gap: clamp(24px, 5vw, 88px);
+  border-bottom: 1.5px solid var(--ink);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: clamp(26px, 2.55vw, 40px);
+  line-height: 1;
+  font-weight: 750;
+  letter-spacing: -.075em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.brand svg { width: 1.3em; height: 1.05em; flex: none }
+.mast .descriptor { color: var(--muted) }
+nav { margin-left: auto; display: flex; gap: clamp(22px, 3.2vw, 55px) }
+nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -.025em;
+  text-decoration: none;
+}
+nav a:hover, .brand:hover { text-decoration: underline; text-decoration-thickness: 1px }
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, .79fr) minmax(0, 1.21fr);
+  gap: clamp(32px, 5vw, 80px);
+  align-items: center;
+  padding: clamp(40px, 5.2vw, 82px) 0 clamp(58px, 6.3vw, 98px);
+}
+.hero-copy { padding-bottom: 25px }
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.eyebrow::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--orange);
+}
+h1 {
+  margin: clamp(25px, 2.8vw, 42px) 0 25px -0.045em;
+  font: 400 clamp(70px, 8.25vw, 127px)/.87 var(--serif);
+  letter-spacing: -.076em;
+}
+h1 em { display: block; font-weight: 400; letter-spacing: -.085em }
+.show-date {
+  font-size: clamp(18px, 1.55vw, 24px);
+  font-weight: 500;
+  letter-spacing: -.045em;
+}
+.deck {
+  max-width: 33ch;
+  margin-top: 21px;
+  font-size: clamp(16px, 1.22vw, 19px);
+  line-height: 1.55;
+  letter-spacing: -.018em;
+  color: var(--muted);
+}
+.hero-action {
+  margin-top: clamp(25px, 2.7vw, 40px);
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.pill {
+  min-height: 49px;
+  padding: 0 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  border-radius: 100px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background .2s, color .2s;
+}
+.pill:hover { color: var(--ink); background: transparent }
+.pill svg { width: 16px; height: 16px }
+.free { font-size: 14px; color: var(--muted) }
+.print { min-width: 0 }
+.art {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #edc398;
+}
+figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+figcaption em { font: italic 15px/1.3 var(--serif) }
+figcaption .micro { font-size: 10px; letter-spacing: .06em }
+.programme { border-top: 1.5px solid var(--ink); padding-top: 24px }
+.section-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 34px;
+}
+h2 {
+  font: 400 clamp(48px, 5.1vw, 77px)/1 var(--serif);
+  letter-spacing: -.065em;
+  margin-left: -.035em;
+}
+.section-head p { margin-bottom: 9px; color: var(--muted) }
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.filter input {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ink);
+}
+.programme:has(#available:checked) .full { display: none }
+.events { border-bottom: 1px solid var(--ink) }
+.event { border-top: 1px solid var(--rule) }
+.event:first-child { border-color: var(--ink) }
+summary {
+  display: grid;
+  grid-template-columns: 1.05fr 1.04fr minmax(0, 3.45fr) .55fr 1.45fr 44px;
+  column-gap: clamp(15px, 2.4vw, 38px);
+  align-items: center;
+  min-height: 125px;
+  padding: 21px 0;
+  list-style: none;
+}
+summary::-webkit-details-marker { display: none }
+summary::marker { content: "" }
+.day { display: flex; align-items: center; gap: 12px }
+.day b {
+  font: 400 clamp(41px, 3.8vw, 59px)/1 var(--serif);
+  letter-spacing: -.065em;
+  font-variant-numeric: lining-nums;
+}
+.day .micro { color: var(--muted) }
+.thumb { display: block; width: 100%; max-width: 115px; height: auto }
+.event-title {
+  display: block;
+  font-size: clamp(21px, 2vw, 31px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -.048em;
+}
+.event-meta {
+  display: block;
+  margin-top: 7px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.fee { font-size: 17px; font-variant-numeric: tabular-nums }
+.availability {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.availability::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  flex: none;
+  border-radius: 50%;
+  background: #28735a;
+}
+.limited::before { background: #a76011 }
+.full .availability::before { background: transparent; border: 1.5px solid currentColor }
+.toggle {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  transition: color .2s, background .2s;
+}
+.toggle::before, .toggle::after {
+  content: "";
+  grid-area: 1/1;
+  width: 15px;
+  height: 1.5px;
+  background: currentColor;
+}
+.toggle::after { transform: rotate(90deg) }
+.event[open] .toggle::after { display: none }
+summary:hover .toggle, .event[open] .toggle {
+  color: var(--paper);
+  background: var(--ink);
+}
+.event[open] .event-title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px }
+.event-body {
+  display: grid;
+  grid-template-columns: .92fr 1.08fr;
+  gap: clamp(24px, 6vw, 98px);
+  align-items: start;
+  padding: 5px 0 40px;
+  margin-left: 14%;
+}
+.description { max-width: 43ch; padding-top: 15px }
+.description h3 {
+  font: 400 28px/1.14 var(--serif);
+  letter-spacing: -.04em;
+  margin-bottom: 14px;
+}
+.description p { color: var(--muted); line-height: 1.6 }
+.description p + p { margin-top: 15px }
+.description a { display: inline-block; margin-top: 19px; font-size: 14px }
+.slip {
+  position: relative;
+  padding: clamp(22px, 2.55vw, 37px);
+  background: var(--mint);
+  border-top: 1px dashed #6d8071;
+}
+.slip::before, .slip::after {
+  position: absolute;
+  content: "";
+  top: -9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--paper);
+}
+.slip::before { left: -9px }
+.slip::after { right: -9px }
+fieldset { min-width: 0; border: 0; padding: 0 }
+legend {
+  padding: 0;
+  margin-bottom: 9px;
+  font-size: 24px;
+  line-height: 1.15;
+  font-weight: 500;
+  letter-spacing: -.045em;
+}
+.slip p { font-size: 14px; line-height: 1.5; color: #435b51 }
+.slip label {
+  display: block;
+  margin-top: 17px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.slip input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin-top: 5px;
+  padding: 8px 11px;
+  background: #fcfcf6;
+  border: 1px solid #829183;
+  border-radius: 2px;
+  font-size: 16px;
+}
+.slip input:user-invalid { border: 2px solid #a93c24 }
+.error { display: none; font-size: 13px; color: #95341f; margin-top: 5px }
+.slip input:user-invalid + .error { display: block }
+.slip-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin-top: 20px;
+}
+.slip-foot .pill { font-size: 14px; min-height: 43px; padding: 0 18px }
+.clear {
+  border: 0;
+  background: none;
+  padding: 10px 0;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.ready { display: none; font-size: 14px; font-weight: 600; max-width: 29ch }
+.slip:valid .check { display: none }
+.slip:valid .ready { display: block }
+.print-only { display: none }
+.programme-note {
+  display: flex;
+  gap: 11px;
+  align-items: baseline;
+  margin-top: 20px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.programme-note span { color: var(--ink); font-size: 18px }
+.visit {
+  margin-top: clamp(75px, 9vw, 142px);
+  padding: clamp(45px, 5.5vw, 84px) 0 30px;
+  background: var(--ink);
+  color: var(--paper);
+}
+.visit .wrap {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr;
+  gap: 28px;
+}
+.visit .micro { display: block; margin: 6px 0 14px; color: #c1d2c7 }
+.visit address, .visit p { font-style: normal; font-size: 16px; line-height: 1.6 }
+.footline {
+  grid-column: 1/-1;
+  border-top: 1px solid #65817b;
+  margin-top: 50px;
+  padding-top: 25px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.footline .brand { font-size: 26px }
+.footline a:last-child { padding: 8px 0; font-size: 14px }
+.visit :focus-visible { outline-color: #ffaf8d }
+@media (max-width: 1050px) {
+  .mast { min-height: 87px }
+  .hero { gap: 32px; grid-template-columns: .86fr 1.14fr }
+  h1 { font-size: 8.65vw }
+  .hero-copy { padding-bottom: 0 }
+  .deck { margin-top: 15px }
+  .event-body { margin-left: 0 }
+  .day { gap: 8px }
+  summary { column-gap: 18px; grid-template-columns: 1fr .95fr minmax(0, 3fr) .5fr 1.45fr 44px }
+  .visit .wrap { grid-template-columns: 1fr 1fr 1fr }
+  .visit h2 { grid-column: 1/-1 }
+}
+@media (max-width: 800px) {
+  .descriptor { display: none }
+  nav { gap: 24px }
+  .hero { grid-template-columns: 1fr; gap: 30px; padding: 42px 0 55px }
+  .hero-copy {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 32px;
+    align-items: start;
+  }
+  .eyebrow, h1, .show-date { grid-column: 1 }
+  h1 { font-size: 10vw; margin-block: 22px }
+  .deck { grid-column: 2; grid-row: 2; align-self: center; margin-top: 0 }
+  .hero-action { grid-column: 2; grid-row: 3; margin-top: 0; align-self: center }
+  .show-date { align-self: center }
+  summary {
+    grid-template-columns: 75px 74px 1fr auto 40px;
+    grid-template-areas: "day art title fee button" "day art status status button";
+    gap: 9px 16px;
+    min-height: 116px;
+    padding: 20px 0;
+  }
+  .day { grid-area: day }
+  .thumb { grid-area: art }
+  .event-info { grid-area: title }
+  .fee { grid-area: fee; align-self: start }
+  .availability { grid-area: status; font-size: 13px }
+  .toggle { grid-area: button; width: 39px; height: 39px }
+  .event-meta { font-size: 13px; margin-top: 5px }
+  .event-body { gap: 24px; grid-template-columns: 1fr 1.15fr }
+}
+@media (max-width: 590px) {
+  .wrap { width: calc(100% - 40px) }
+  .mast { min-height: 72px; gap: 12px }
+  .brand { font-size: 26px; gap: 8px }
+  nav { gap: 17px }
+  nav a { font-size: 14px }
+  nav a:first-child { display: none }
+  .hero { padding: 34px 0 46px; gap: 29px }
+  .hero-copy { display: block }
+  .eyebrow { font-size: 10px }
+  h1 { font-size: clamp(75px, 20.25vw, 106px); margin-block: 25px 22px }
+  .show-date { font-size: 19px }
+  .deck { margin-top: 14px; max-width: 37ch }
+  .hero-action { margin-top: 22px; gap: 19px }
+  .pill { font-size: 14px; min-height: 46px; gap: 20px; padding-inline: 19px }
+  figcaption { margin-top: 9px; font-size: 12px }
+  figcaption em { font-size: 14px }
+  figcaption .micro { font-size: 9px }
+  .programme { padding-top: 21px }
+  .section-head { flex-wrap: wrap; align-items: center; gap: 9px; margin-bottom: 12px }
+  .section-head p { font-size: 10px }
+  h2 { font-size: 46px }
+  .filter { min-height: 42px; font-size: 13px }
+  summary {
+    grid-template-columns: 48px minmax(0, 1fr) 37px;
+    grid-template-areas: "day title button" "day status fee";
+    align-items: start;
+    gap: 12px 15px;
+    min-height: 0;
+    padding: 22px 0;
+  }
+  .thumb { display: none }
+  .day { display: block }
+  .day b { display: block; font-size: 38px; margin: -4px 0 5px }
+  .day .micro { display: block; font-size: 10px }
+  .day br { display: none }
+  .event-title { font-size: 22px }
+  .event-meta { font-size: 13px; line-height: 1.4 }
+  .toggle { width: 36px; height: 36px }
+  .fee { font-size: 15px; line-height: 1.25; text-align: center }
+  .availability { gap: 7px; align-self: center }
+  .event-body { grid-template-columns: 1fr; gap: 28px; padding-bottom: 29px }
+  .description { padding-top: 0; font-size: 15px }
+  .description h3 { font-size: 25px }
+  .description a { margin-top: 14px }
+  .slip { padding: 23px 20px }
+  .programme-note { margin-top: 15px; font-size: 13px; gap: 8px }
+  .visit { margin-top: 65px }
+  .visit .wrap { grid-template-columns: 1fr 1fr; gap: 22px 18px }
+  .visit .access { grid-column: 1/-1; max-width: 36ch }
+  .visit .micro { margin-bottom: 8px }
+  .visit address, .visit p { font-size: 15px }
+  .footline { margin-top: 13px }
+}
+@media (max-width: 359px) {
+  .wrap { width: calc(100% - 32px) }
+  .brand { font-size: 22px }
+  nav { gap: 12px }
+  nav a { font-size: 13px }
+  summary { column-gap: 10px }
+  .event-title { font-size: 20px }
+  h1 { font-size: 21vw }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto }
+  * { transition: none !important }
+}
+@media print {
+  @page { margin: 20mm }
+  body { background: white; color: black }
+  .wrap { width: 100% }
+  .filter, .toggle, .hero-action, nav, .slip-foot, .footline, .programme-note, .skip { display: none }
+  .visit { background: white; color: black }
+  .visit .micro { color: black }
+  .event { break-inside: avoid }
+  body:has(.event[open] .slip:valid) :is(.mast, .hero, .section-head, .visit, .event:not([open]), .event[open] summary, .description) { display: none }
+  body:has(.event[open] .slip:valid) :is(.programme, .events, .event) { border: 0; padding: 0 }
+  .event-body { display: block; margin: 0; padding: 0 }
+  .slip { background: white; color: black; border: 1px dashed black; max-width: 145mm; padding: 12mm }
+  .slip::before, .slip::after, .slip .instructions { display: none }
+  .slip input { color: black; border: 0; border-bottom: 1px solid black; background: white; padding-left: 0 }
+  .print-only { display: block; margin-bottom: 18px }
+  .slip .print-only { color: black }
+  .slip .print-only strong { display: block; font: 26px/1.2 var(--serif); margin-bottom: 9px }
+}
+</style>
+</head>
+<body id="top">
+<a class="skip sr" href="#main">Skip to programme</a>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="ebb" viewBox="0 0 48 36">
+    <g fill="none" stroke="currentColor" stroke-width="4.7">
+      <path d="M1 8Q7 1 13 8T25 8T37 8T49 8"/>
+      <path d="M1 18Q7 11 13 18T25 18T37 18T49 18"/>
+      <path d="M1 28Q7 21 13 28T25 28T37 28T49 28"/>
+    </g>
+  </symbol>
+</svg>
+
+<header class="wrap mast">
+  <a class="brand" href="#top" aria-label="Ebb Press home">
+    <svg aria-hidden="true"><use href="#ebb"/></svg>Ebb Press
+  </a>
+  <div class="descriptor micro">Independent print studio<br>&amp; gallery · Bell Quay</div>
+  <nav aria-label="Main">
+    <a href="#exhibition">Exhibition</a>
+    <a href="#workshops">Workshops</a>
+    <a href="#visit">Visit</a>
+  </nav>
+</header>
+
+<main id="main" class="wrap">
+  <section class="hero" id="exhibition" aria-labelledby="exhibition-title">
+    <div class="hero-copy">
+      <p class="eyebrow micro">Next exhibition</p>
+      <h1 id="exhibition-title">Water <em>Memory</em></h1>
+      <p class="show-date"><time datetime="2027-09-03">3</time>–<time datetime="2027-09-26">26 September 2027</time></p>
+      <p class="deck">At low tide, Etta Moss returns to the same bend in the estuary. Each of her twelve monotypes lifts a little less ink from the plate.</p>
+      <div class="hero-action">
+        <a class="pill" href="#visit">Plan a visit
+          <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 1v15M2 9l7 7 7-7"/></svg>
+        </a>
+        <span class="free">Free entry</span>
+      </div>
+    </div>
+
+    <figure class="print">
+      <svg class="art" viewBox="0 0 760 590" role="img" aria-labelledby="art-title art-desc" xmlns="http://www.w3.org/2000/svg">
+        <title id="art-title">Afterwater III, an estuary at low tide</title>
+        <desc id="art-desc">A vermilion sun hangs over a peach sky. Sweeping layers of petrol blue and green ink surround a winding ribbon of pale water, broken by red reflections.</desc>
+        <defs>
+          <filter id="tooth" x="-4%" y="-4%" width="108%" height="108%">
+            <feTurbulence type="fractalNoise" baseFrequency=".025 .16" numOctaves="3" seed="23" result="w"/>
+            <feDisplacementMap in="SourceGraphic" in2="w" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+          </filter>
+          <filter id="grain" x="0%" y="0%" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency=".62" numOctaves="3" stitchTiles="stitch" seed="47" result="n"/>
+            <feColorMatrix in="n" type="saturate" values="0"/>
+          </filter>
+          <filter id="dry" x="-3%" y="-3%" width="106%" height="106%">
+            <feTurbulence type="fractalNoise" baseFrequency=".09 .48" numOctaves="3" seed="11" result="n"/>
+            <feColorMatrix in="n" type="matrix" values="0 0 0 0 .99  0 0 0 0 .91  0 0 0 0 .72  2.7 0 0 0 -1.55"/>
+          </filter>
+          <pattern id="ripples" width="134" height="23" patternUnits="userSpaceOnUse" patternTransform="rotate(-5)">
+            <path d="M-5 5Q24 1 39 5T82 5T139 5M21 15Q52 10 76 15T129 15" fill="none" stroke="#f4d0a6" stroke-width="1.2"/>
+          </pattern>
+          <clipPath id="disc"><circle cx="460" cy="199" r="151"/></clipPath>
+        </defs>
+
+        <path fill="#f3cda4" d="M0 0h760v590H0z"/>
+        <g filter="url(#tooth)">
+          <circle cx="463" cy="201" r="152" fill="#ed8150"/>
+          <circle cx="460" cy="199" r="151" fill="#ef502d"/>
+          <g clip-path="url(#disc)" opacity=".34" fill="none" stroke="#f9a26a" stroke-width="1.6">
+            <path d="M302 113Q452 122 612 107M327 126Q490 132 609 121M332 131Q435 137 632 127M344 148Q423 154 579 146M301 228Q492 228 629 212M366 230Q492 233 635 220"/>
+          </g>
+          <path fill="#90aa98" d="M-15 209Q21 194 51 203T110 210Q137 202 171 218T240 228Q288 215 344 231L431 246Q486 223 520 227Q552 226 597 195T686 155T778 136V348H-15Z"/>
+          <path fill="#32797a" d="M779 106Q733 118 706 143Q676 161 650 169T583 197Q557 217 517 229T400 250L356 267L776 287Z"/>
+          <path fill="#19494d" d="M-14 145Q64 153 94 177Q124 198 174 205T268 242Q311 257 386 260L407 284L-10 325Z"/>
+          <path fill="#f3cda4" d="M-13 258Q168 278 301 263Q487 247 787 268L771 605H-10Z"/>
+          <path fill="#eb623c" d="M325 261L599 259L554 264L609 268L536 271L563 274L394 275L470 270L348 268L420 264Z"/>
+          <path fill="#ea5730" d="M389 280L579 278L504 282L563 285L362 288L427 284Z"/>
+          <path fill="#ea5730" d="M399 296L532 292L554 296L478 300L506 304L375 303L436 299Z"/>
+          <path fill="#e96338" d="M333 317L491 311L469 317L502 322L345 326L418 320Z"/>
+          <path fill="#ef502d" d="M291 338L430 331L473 334L408 339L441 343L274 349L343 342Z"/>
+          <path fill="#dc5130" d="M279 361L398 354L454 357L375 362L418 365L253 372Z"/>
+          <path fill="#eb5935" d="M315 385L468 374L489 378L395 387L449 389L363 396L286 395Z"/>
+          <path fill="#ed663a" d="M391 411L525 403L535 407L431 416L485 418L388 423Z"/>
+          <path fill="#66968b" d="M-19 268C135 247 218 283 337 286S452 298 343 302S144 334 65 364L-15 380Z"/>
+          <path fill="#357e79" d="M783 247C697 244 568 276 619 285C698 299 644 310 554 316C468 321 437 333 508 346C579 360 716 356 696 382L774 397Z"/>
+          <path fill="#134d52" d="M-14 262C68 260 219 292 289 292C376 293 362 298 285 306C116 325 124 347 42 367C-5 380 14 391 101 388C151 386 173 401 110 422L-13 474Z"/>
+          <path fill="#205e60" d="M766 288C721 309 556 337 541 338C498 344 561 351 626 357C750 369 689 396 587 406C498 417 581 445 659 448L776 455Z"/>
+          <path fill="#4a8e82" d="M-17 405C128 358 270 355 321 369C332 379 209 392 246 410C294 432 387 422 437 435C487 450 435 462 339 469C198 480 185 502 240 522C303 543 448 561 490 600H-20Z"/>
+          <path fill="#163c40" d="M-12 375C43 364 107 347 225 343C351 338 288 357 236 361C139 368 62 397 105 410C150 425 280 407 346 425C437 450 303 456 216 474C73 505 144 532 273 555C325 564 356 578 391 610H-14Z"/>
+          <path fill="#123d43" d="M776 354C732 388 628 401 610 411C557 442 710 448 663 465C629 478 487 455 440 489C404 518 594 558 599 609H777Z"/>
+          <path fill="#2f726c" d="M775 416C701 437 699 475 578 478Q469 484 525 505C598 528 664 544 662 611H778Z"/>
+          <path fill="#18383a" d="M776 453C723 493 590 483 592 508C595 533 721 538 699 607H772Z"/>
+          <path fill="#ef5d36" d="M359 442L490 435L522 438L450 444L512 447L403 455L428 449Z"/>
+          <path fill="#e96037" d="M313 489L433 476L393 486L424 489L360 494L290 498Z"/>
+          <path fill="#e6572f" d="M324 518L398 512L459 521L373 519L338 525L273 518Z"/>
+          <path fill="#ef663d" d="M418 558L465 545L489 553L451 555L499 568L434 561L400 565Z"/>
+          <g fill="none" stroke="#eed0a6" stroke-linecap="round">
+            <path stroke-width="3" d="M-5 286Q83 277 179 296M19 300Q122 289 201 304M7 324Q82 305 172 309M-9 346Q36 329 89 324M146 334Q203 319 270 314M623 234Q693 213 774 206M592 247Q678 231 772 226M645 251Q720 241 767 244"/>
+            <path stroke-width="2" d="M16 434Q65 417 140 429T288 437M-5 445Q62 427 128 436T231 445M20 459Q88 440 169 449M-7 481Q49 459 119 458M-7 501Q34 486 85 478M-5 513Q28 503 67 495M-3 524Q46 511 82 506M8 541Q69 523 98 521M9 563Q58 543 116 544M0 578Q63 557 154 562M23 596Q105 565 202 575M599 385Q683 376 765 336M627 389Q701 380 776 348M652 396Q727 379 774 361M672 419Q732 398 770 382M668 429Q711 413 768 401M702 460Q737 449 773 428M649 509Q731 505 772 475M683 521Q735 514 774 494M704 533Q741 528 774 512M722 548Q747 544 771 531"/>
+          </g>
+          <g fill="none" stroke="#1b5154" stroke-linecap="round">
+            <path stroke-width="2.5" d="M125 276Q199 286 248 282M299 278L363 277M548 288L631 284M503 305L580 301M476 311L533 311M191 330Q265 311 372 314M165 340Q230 326 297 327M333 351L396 347M411 368L513 360M275 401Q338 404 390 401M438 399L571 391M526 420L577 417M503 459L581 450M263 483L347 472M210 499Q254 490 299 490M225 510Q269 505 303 505M454 528Q503 537 535 554M487 573Q527 586 547 604"/>
+            <path stroke-width="1.4" d="M272 291L382 289M358 307L457 305M343 330L420 327M457 352L528 348M479 376L579 369M230 387L311 381M323 407L454 394M452 427L528 422M398 467L475 458M261 531Q328 531 399 545M332 563Q386 575 414 592"/>
+          </g>
+          <path fill="url(#ripples)" opacity=".32" d="M-5 384Q142 335 259 347Q149 375 73 419L-5 430ZM609 511Q711 506 772 459V594H737Q713 534 609 511Z"/>
+        </g>
+        <path fill="#fff" filter="url(#grain)" opacity=".29" style="mix-blend-mode:multiply" d="M0 0h760v590H0z"/>
+        <path fill="#fff" filter="url(#dry)" opacity=".6" d="M0 0h760v590H0z"/>
+      </svg>
+      <figcaption>
+        <span><em>Afterwater III</em> · Etta Moss, 2027</span>
+        <span class="micro">Monotype · 42 × 54 cm</span>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section class="programme" id="workshops" aria-labelledby="programme-title">
+    <div class="section-head">
+      <div>
+        <p class="micro">September 2027 · In the studio</p>
+        <h2 id="programme-title">Workshops</h2>
+      </div>
+      <label class="filter"><input type="checkbox" id="available" aria-controls="events"> Only show available places</label>
+    </div>
+
+    <div id="events" class="events">
+      <details class="event" name="workshop">
+        <summary>
+          <time class="day" datetime="2027-09-04"><b>04</b><span class="micro">Sat<br> Sep</span></time>
+          <svg class="thumb" viewBox="0 0 112 76" aria-hidden="true">
+            <path fill="#efb292" d="M0 0h112v76H0z"/>
+            <circle cx="56" cy="38" r="30" fill="#eb502d"/>
+            <g stroke="#183e40" fill="none" stroke-width="4">
+              <path d="M-5 25Q15 6 35 25T75 25T115 25"/>
+              <path d="M-5 34Q15 15 35 34T75 34T115 34"/>
+              <path d="M-5 43Q15 24 35 43T75 43T115 43"/>
+              <path d="M-5 52Q15 33 35 52T75 52T115 52"/>
+            </g>
+          </svg>
+          <span class="event-info"><span class="event-title">First impressions</span><span class="event-meta">10 am–1 pm · Beginners</span></span>
+          <span class="fee">£38</span>
+          <span class="availability">Places available</span>
+          <span class="toggle" aria-hidden="true"></span>
+          <span class="sr">Workshop details and interest form</span>
+        </summary>
+        <div class="event-body">
+          <div class="description">
+            <h3>A morning in monotype</h3>
+            <p>Join Etta Moss to roll out an ink field, draw into it with cloth and card, then pull a one-off print. Try a second, paler impression from the ink left behind.</p>
+            <p>Take home three prints. We provide paper, inks and an apron. Eight places, ages 16 and up.</p>
+            <a href="#visit">Studio access and directions ↓</a>
+          </div>
+          <form class="slip" method="dialog" autocomplete="off" aria-label="Register interest in First impressions">
+            <p class="print-only"><strong>Ebb Press · First impressions</strong>Saturday 4 September 2027 · 10 am–1 pm · £38</p>
+            <fieldset>
+              <legend>Register interest</legend>
+              <p class="instructions" id="first-help">Fill in both fields, then print this slip and leave it at the gallery desk. Nothing is sent online. A slip doesn’t reserve a place.</p>
+              <label for="first-name">Name</label>
+              <input id="first-name" name="name" required pattern=".*\S.*" maxlength="70" autocomplete="name" aria-describedby="first-help first-name-error">
+              <span class="error" id="first-name-error">Enter your name.</span>
+              <label for="first-email">Email address</label>
+              <input id="first-email" type="email" name="email" required maxlength="120" autocomplete="email" aria-describedby="first-email-error">
+              <span class="error" id="first-email-error">Enter an email address, including the @ sign.</span>
+            </fieldset>
+            <div class="slip-foot">
+              <button type="submit" class="pill check">Check my slip</button>
+              <div role="status"><span class="ready">Ready to print. Choose Print in your browser.</span></div>
+              <button type="reset" class="clear">Clear details</button>
+            </div>
+          </form>
+        </div>
+      </details>
+
+      <details class="event" name="workshop">
+        <summary>
+          <time class="day" datetime="2027-09-12"><b>12</b><span class="micro">Sun<br> Sep</span></time>
+          <svg class="thumb" viewBox="0 0 112 76" aria-hidden="true">
+            <path fill="#b5caba" d="M0 0h112v76H0z"/>
+            <g fill="#20595a">
+              <path d="M0 71Q18 32 41 0H20Q5 21 0 41Z"/>
+              <path d="M4 76Q30 28 54 0H74Q42 36 24 76Z"/>
+              <path d="M35 76Q55 29 86 0H104Q72 31 54 76Z"/>
+              <path d="M66 76Q90 26 112 13V36Q91 60 86 76Z"/>
+              <path d="M96 76L112 48V76Z"/>
+            </g>
+            <circle cx="53" cy="40" r="22" fill="#f2bc71" opacity=".92"/>
+            <path d="M33 53Q41 35 56 18H69Q50 40 44 59Z" fill="#e66638"/>
+          </svg>
+          <span class="event-info"><span class="event-title">Cut a coastline</span><span class="event-meta">11 am–4 pm · All levels</span></span>
+          <span class="fee">£56</span>
+          <span class="availability limited">Two places left</span>
+          <span class="toggle" aria-hidden="true"></span>
+          <span class="sr">Workshop details and interest form</span>
+        </summary>
+        <div class="event-body">
+          <div class="description">
+            <h3>From shore sketch to linocut</h3>
+            <p>Turn a coastal drawing into a small edition with printmaker Kit Ames. Learn to simplify a silhouette, cut a block and print by hand with a wooden spoon.</p>
+            <p>Bring a packed lunch and a photograph of a place you know. All tools and materials are included. Six places, ages 16 and up.</p>
+            <a href="#visit">Studio access and directions ↓</a>
+          </div>
+          <form class="slip" method="dialog" autocomplete="off" aria-label="Register interest in Cut a coastline">
+            <p class="print-only"><strong>Ebb Press · Cut a coastline</strong>Sunday 12 September 2027 · 11 am–4 pm · £56</p>
+            <fieldset>
+              <legend>Register interest</legend>
+              <p class="instructions" id="cut-help">Fill in both fields, then print this slip and leave it at the gallery desk. Nothing is sent online. A slip doesn’t reserve a place.</p>
+              <label for="cut-name">Name</label>
+              <input id="cut-name" name="name" required pattern=".*\S.*" maxlength="70" autocomplete="name" aria-describedby="cut-help cut-name-error">
+              <span class="error" id="cut-name-error">Enter your name.</span>
+              <label for="cut-email">Email address</label>
+              <input id="cut-email" type="email" name="email" required maxlength="120" autocomplete="email" aria-describedby="cut-email-error">
+              <span class="error" id="cut-email-error">Enter an email address, including the @ sign.</span>
+            </fieldset>
+            <div class="slip-foot">
+              <button type="submit" class="pill check">Check my slip</button>
+              <div role="status"><span class="ready">Ready to print. Choose Print in your browser.</span></div>
+              <button type="reset" class="clear">Clear details</button>
+            </div>
+          </form>
+        </div>
+      </details>
+
+      <details class="event full" name="workshop">
+        <summary>
+          <time class="day" datetime="2027-09-18"><b>18</b><span class="micro">Sat<br> Sep</span></time>
+          <svg class="thumb" viewBox="0 0 112 76" aria-hidden="true">
+            <path fill="#f2c594" d="M0 0h112v76H0z"/>
+            <g transform="rotate(-13 56 38)">
+              <path fill="#eb582e" d="M16 5h37v66H16z"/>
+              <path fill="#296b69" d="M59 5h37v66H59z"/>
+              <path fill="#173c40" d="M38 5h36v66H38z"/>
+              <g fill="none" stroke="#f7d8ac" stroke-width="2">
+                <circle cx="56" cy="38" r="27"/>
+                <circle cx="56" cy="38" r="21"/>
+                <circle cx="56" cy="38" r="15"/>
+                <circle cx="56" cy="38" r="9"/>
+                <circle cx="56" cy="38" r="3"/>
+              </g>
+            </g>
+          </svg>
+          <span class="event-info"><span class="event-title">Two inks, three colours</span><span class="event-meta">1–5 pm · Some experience</span></span>
+          <span class="fee">£48</span>
+          <span class="availability">Waiting list</span>
+          <span class="toggle" aria-hidden="true"></span>
+          <span class="sr">Workshop details and waiting list form</span>
+        </summary>
+        <div class="event-body">
+          <div class="description">
+            <h3>Make colour by overlapping ink</h3>
+            <p>Studio printer Nell Ford demonstrates how to align two paper stencils and mix transparent inks. Print a set of small posters on our tabletop screen bed.</p>
+            <p>Best for anyone who has pulled a screen print before. Materials included. Six places, ages 16 and up.</p>
+            <a href="#visit">Studio access and directions ↓</a>
+          </div>
+          <form class="slip" method="dialog" autocomplete="off" aria-label="Waiting list for Two inks, three colours">
+            <p class="print-only"><strong>Ebb Press · Two inks, three colours</strong>Saturday 18 September 2027 · 1–5 pm · £48</p>
+            <fieldset>
+              <legend>Waiting list slip</legend>
+              <p class="instructions" id="ink-help">Fill in both fields, then print this slip and leave it at the gallery desk. We’ll email if a place opens. Nothing is sent online.</p>
+              <label for="ink-name">Name</label>
+              <input id="ink-name" name="name" required pattern=".*\S.*" maxlength="70" autocomplete="name" aria-describedby="ink-help ink-name-error">
+              <span class="error" id="ink-name-error">Enter your name.</span>
+              <label for="ink-email">Email address</label>
+              <input id="ink-email" type="email" name="email" required maxlength="120" autocomplete="email" aria-describedby="ink-email-error">
+              <span class="error" id="ink-email-error">Enter an email address, including the @ sign.</span>
+            </fieldset>
+            <div class="slip-foot">
+              <button type="submit" class="pill check">Check my slip</button>
+              <div role="status"><span class="ready">Ready to print. Choose Print in your browser.</span></div>
+              <button type="reset" class="clear">Clear details</button>
+            </div>
+          </form>
+        </div>
+      </details>
+    </div>
+    <p class="programme-note"><span aria-hidden="true">↳</span> Open a workshop for details and a printable interest slip. Paper copies are also available at the desk.</p>
+  </section>
+</main>
+
+<footer class="visit" id="visit" aria-labelledby="visit-title">
+  <div class="wrap">
+    <h2 id="visit-title">Visit us</h2>
+    <div>
+      <h3 class="micro">Find us</h3>
+      <address>Ebb Press<br>6 Bell Quay<br>Brindle Harbour</address>
+    </div>
+    <div>
+      <h3 class="micro">Gallery hours</h3>
+      <p>Thursday–Sunday<br>10 am–5 pm<br>Free entry</p>
+    </div>
+    <div class="access">
+      <h3 class="micro">Getting inside</h3>
+      <p>Look for the blue doors facing the water. Step-free entrance, seating and an accessible toilet.</p>
+    </div>
+    <div class="footline">
+      <a class="brand" href="#top" aria-label="Ebb Press home"><svg aria-hidden="true"><use href="#ebb"/></svg>Ebb Press</a>
+      <a href="#top">Back to top ↑</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
