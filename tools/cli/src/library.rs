@@ -7,36 +7,36 @@ use std::fmt::Write;
 /// What each module is for, and the lessons that go further. `name` stands for a store.
 const MODULES: &[(&str, &str)] = &[
     ("aiv/clock", "the current time"),
-    ("aiv/colors", "pairs of background and text colors"),
+    ("aiv/colors", "background and text pairs"),
     ("aiv/console", "prints. See --print"),
     ("aiv/day", "a calendar day"),
     ("aiv/dict", "finds a value by its key, and counts different values. See --dict"),
-    ("aiv/external/decimal", "adds decimal numbers exactly, with an Elixir package"),
-    ("aiv/external/gleam_string", "reverses and capitalises text, with a Gleam package"),
+    ("aiv/external/decimal", "exact decimal addition in Elixir"),
+    ("aiv/external/gleam_string", "reverses and capitalises text in Gleam"),
     ("aiv/flow", "processes events in order, with safe repeats"),
     ("aiv/html", "builds an HTML page. See --html"),
     ("aiv/json", "reads and builds JSON. See --field --decode --array --object"),
-    ("aiv/list", "counts the elements of a list"),
+    ("aiv/list", "counts elements"),
     #[cfg(feature = "native")]
     ("aiv/machine", "reads and writes memory in a native program"),
     ("aiv/observe", "logs where a value passes. See --trace"),
     ("aiv/once/name", "saves each version once"),
-    ("aiv/outbound", "the outcomes of an outside call. See --contract"),
+    ("aiv/outbound", "external call results. See --contract"),
     ("aiv/person", "whether somebody has signed in"),
     ("aiv/privacy", "shows a stored address to its owner. See --privacy"),
     ("aiv/protocol", "values to use exactly once. See --protocol --transfer"),
     ("aiv/store", "keeps strings in memory"),
-    ("aiv/store/name", "the same for one kind of data, with its own permissions"),
-    ("aiv/style", "choices for the style of a part of a page"),
+    ("aiv/store/name", "one store with separate permissions"),
+    ("aiv/style", "page styles. See --design"),
     ("aiv/text", "measures, trims and matches strings. See --text"),
-    ("aiv/tx", "the answer of a service to a change. See --transaction"),
+    ("aiv/tx", "service replies. See --transaction"),
     ("aiv/ui", "the fields of a form, written in Aiv. aiv/html brings it along"),
 ];
 
 /// One line for each module.
 fn index() -> String {
     let mut text = String::from(
-        "The modules of Aiv. An import starts with aiv/, as in aiv/dict. aivk teach --library=dict,text prints what two of them have.\n",
+        "Import modules as aiv/dict. List their calls with aivk teach --library=dict,text.\n",
     );
     // The lesson on acts has the fields of a form, and no contract asks for them.
     for (path, what) in MODULES.iter().filter(|(path, _)| *path != crate::base::MODULE) {
