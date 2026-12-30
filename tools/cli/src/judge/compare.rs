@@ -408,7 +408,7 @@ pub(super) fn contrast(
         for &at in &pages {
             let name = &looked.names[at];
             let html = BTreeMap::from([("/".to_owned(), looked.judged.text(at))]);
-            let server = Server::pages(html, root.join(pages::DIR))
+            let server = Server::pages(html, root.join(pages::DIR), app.statics.as_ref())
                 .map_err(|why| fail(shown!["The local server for Chromium could not start. ", Foreign(&why.to_string())]))?;
             let draw = || -> Result<_, Failure> {
                 let tab = browser.tab()?;
@@ -1915,7 +1915,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     Browser::installed()?;
     let work = dev::prepared()?;
     let dir = work.path().canonicalize()?;
-    let alone = Server::pages(texts, files.clone())?;
+    let alone = Server::pages(texts, files.clone(), app.statics.as_ref())?;
     let served = match site.is_empty() {
         true => None,
         false => {

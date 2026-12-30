@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- Both [the browser check](docs/guide/pages/judging-a-page.md#text-and-background-colors) and the design comparison use the stylesheet generated for the page.
+
 - A form control with [a look](docs/guide/modules/aiv-style.md#the-stylesheet) keeps the surrounding font. A bold weight still applies.
 
 - Use [`html.look`](docs/guide/modules/aiv-html.md#look) to put the site's styles on a part. A page can still load its own CSS.

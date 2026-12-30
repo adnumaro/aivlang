@@ -76,6 +76,78 @@ fn plain() -> TempDir {
     )
 }
 
+fn dressed() -> TempDir {
+    let dir = plain();
+    let root = dir.path().join("site");
+    projects::write(&root, "src/looks.aivl", "Look = Cover\n");
+    projects::write(
+        &root,
+        "src/brand.aivl",
+        "dress look = case look\n  Cover -> [On(colors.pair(\"#f6eecc\", \"#17324d\")), Padding(1.0)]\n",
+    );
+    projects::fill(&root, "modules/looks", &["exports=none"]);
+    projects::fill(
+        &root,
+        "modules/brand",
+        &["exports=dress", "imports=looks,aiv/style,aiv/colors"],
+    );
+    projects::fill(&root, "modules/site", &["imports+=looks"]);
+    projects::fill(&root, "looks/looks", &["dress=brand.dress"]);
+    projects::edit(
+        &root,
+        "src/site.aivl",
+        "html.h1(\"Boats\")",
+        "html.h1([html.look(Cover), html.text(\"Boats\")])",
+    );
+    dir
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn check_measures_the_generated_stylesheet_in_chromium() {
+    let dir = dressed();
+    let root = dir.path().join("site");
+    projects::edit(&root, "src/site.aivl", "/site.css", "/look.css");
+    let out = Command::new(projects::KIT)
+        .args(["check", "--browser", "--json"])
+        .arg(&root)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let pairs = report["judged"]["browser"]["pairs"].as_array().unwrap();
+    assert_eq!(pairs.len(), 1, "{report:#}");
+    assert_eq!(pairs[0]["color"], "#17324d");
+    assert_eq!(pairs[0]["background"], "#f6eecc");
+    assert!(!root.join("static/look.css").exists());
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn compare_draws_the_imported_generated_stylesheet_for_an_equation_and_an_address() {
+    let dir = dressed();
+    let root = dir.path().join("site");
+    projects::write(
+        &root,
+        "static/site.css",
+        format!("@import \".theme/base.css\";\n{CSS}"),
+    );
+    projects::write(
+        &root,
+        "static/.theme/base.css",
+        "@import url('../l%6fok.css?v=1');\n",
+    );
+    let design = html(
+        "h1 { color: #17324d; background-color: #f6eecc; padding: 16px }",
+        "<main><h1>Boats</h1><p>Kept.</p></main>",
+    );
+    projects::write(dir.path(), "design/Main.html", design);
+    let (report, out) = compared(dir.path(), &["Main=site.sample", "Main=/"]);
+    same(&report);
+    assert!(out.status.success());
+    assert_eq!(report["states"], 2, "{report:#}");
+}
+
 /// A report without a browser never satisfies a request for one.
 #[test]
 fn check_says_when_chromium_is_missing() {

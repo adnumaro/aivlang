@@ -233,6 +233,12 @@ impl Files {
         (self.generated == Some(name)).then(|| self.styles[name].as_bytes())
     }
 
+    /// Give Chromium the exact stylesheets the Kit checked, including the generated sheet.
+    #[cfg(feature = "server")]
+    pub(crate) fn checked_styles(&self) -> BTreeMap<String, String> {
+        self.styles.clone()
+    }
+
     pub(crate) fn copy(&self, name: &str, to: &Path) -> Result<(), Diagnostic> {
         if let Some(bytes) = self.generated(name) {
             fs::write(to, bytes)?;

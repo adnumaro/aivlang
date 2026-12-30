@@ -1,6 +1,7 @@
 //! The small server of a comparison. For a design it is the proxy of its browser, so whatever
 //! the design asks for ends here. It gives the files of one design and fonts declared by the
-//! page. For an equation it serves the page and `static/`.
+//! page. For an equation it serves the page, `static/` and the generated stylesheet.
+use crate::pages::Files;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -113,7 +114,12 @@ impl Server {
     }
 
     /// Pages by their address under the policy that a host sends with a page, and the files.
-    pub fn pages(pages: BTreeMap<String, String>, files: PathBuf) -> std::io::Result<Self> {
+    pub fn pages(
+        pages: BTreeMap<String, String>,
+        files: PathBuf,
+        statics: Option<&Files>,
+    ) -> std::io::Result<Self> {
+        let sheets = statics.map(Files::checked_styles).unwrap_or_default();
         Self::start(move |method, target| {
             let path = target.split('?').next().unwrap_or_default();
             if method != "GET" {
@@ -122,6 +128,14 @@ impl Server {
             if let Some(page) = pages.get(path) {
                 let head = "Content-Type: text/html; charset=utf-8\r\nContent-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'\r\n";
                 return Some((head.into(), page.clone().into_bytes()));
+            }
+            if let Some(name) = path.strip_prefix('/').and_then(decoded)
+                && let Some(css) = sheets.get(&name)
+            {
+                return Some((
+                    "Content-Type: text/css; charset=utf-8\r\n".into(),
+                    css.as_bytes().to_vec(),
+                ));
             }
             let file = within(&files, path.trim_start_matches('/'))?;
             let bytes = fs::read(&file).ok()?;
@@ -142,9 +156,7 @@ pub fn keep(list: &mut BTreeSet<String>, address: &str) {
     }
 }
 
-/// The file of this address, if it lies in the folder, also after its links are followed. A name
-/// with a point at its start is nobody's design.
-fn within(folder: &Path, address: &str) -> Option<PathBuf> {
+fn decoded(address: &str) -> Option<String> {
     let mut bytes = Vec::new();
     let mut rest = address.bytes();
     while let Some(byte) = rest.next() {
@@ -156,8 +168,15 @@ fn within(folder: &Path, address: &str) -> Option<PathBuf> {
             _ => byte,
         });
     }
+    String::from_utf8(bytes).ok()
+}
+
+/// The file of this address, if it lies in the folder, also after its links are followed. A name
+/// with a point at its start is nobody's design.
+fn within(folder: &Path, address: &str) -> Option<PathBuf> {
+    let file = decoded(address)?;
     let folder = folder.canonicalize().ok()?;
-    let file = folder.join(String::from_utf8(bytes).ok()?);
+    let file = folder.join(file);
     let file = file.canonicalize().ok()?;
     let inner = file.strip_prefix(&folder).ok()?;
     let hidden = |part: &std::ffi::OsStr| part.as_encoded_bytes().starts_with(b".");
