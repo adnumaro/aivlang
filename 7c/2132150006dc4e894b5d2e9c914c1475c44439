@@ -1,0 +1,42 @@
+docs/guide/pages/typed-styles.md
+  s_1f216073481f8a::t_4aa82582cf0635 9,104,127,144,174,178-179,183-185
+  s_1f216073481f8a::t_22e23ed89c7d91 108
+  s_1f216073481f8a::t_c62e3a73bceb9e 11-17,31,33-38,41-44,47-51,128-143,145,172-173,175-177,180,182,186
+  s_1f216073481f8a::t_5557c3f572b884 70,72-73,79,103
+  s_1f216073481f8a::t_e0c35b7a77ddc4 82
+  s_1f216073481f8a::t_393918cb8a86a8 10,83,181
+tools/cli/tests/page_script/overlays.rs
+  s_1f216073481f8a::t_bdb34acf79f233 3,269,325,327-348,355-358,365-366
+  s_1f216073481f8a::t_eec59b8cb1ea7c 1-2,326,349-354,359-364
+  s_1f216073481f8a::t_9220bdf4f7653a 367
+docs/research/roadmap.md
+  s_1f216073481f8a::t_7e8aada72b78f0 31,45-49
+pages/render.mjs
+  s_1f216073481f8a::t_2518c157578c73 7
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_7773af1557e3fb 1
+tools/round-check.sh
+  s_1f216073481f8a::t_7e8aada72b78f0 37-38
+CHANGELOG.md
+  s_1f216073481f8a::t_7e8aada72b78f0 14-15
+tools/cli/tests/pages.rs
+  s_1f216073481f8a::t_7e8aada72b78f0 935-951
+examples/styled/static/plain/look.css
+  s_1f216073481f8a::t_f323d5396a25cf 23,30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7c2132150006dc4e894b5d2e9c914c1475c44439",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
