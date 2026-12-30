@@ -277,6 +277,43 @@ fn a_rule_with_the_same_spelling_does_not_load_the_dress() {
 }
 
 #[test]
+fn only_imports_at_the_start_of_a_stylesheet_load_the_dress() {
+    let dir = looked("HomeTitle", true);
+    let root = dir.path();
+    projects::edit(root, "src/main.aivl", "/look.css", "/site.css");
+    let write = |css: &str| projects::write(root, "static/site.css", css);
+    for css in [
+        r#"body { margin: 0 } @import "/look.css";"#,
+        "@media all { @import url(/look.css); }",
+        "@layer base {} @import url('/look.css');",
+        r#"@namespace "urn:example"; @import "/look.css";"#,
+    ] {
+        write(css);
+        let issue = check(root, false, false);
+        assert!(
+            issue.contains("H009") && issue.contains("does not load the generated stylesheet"),
+            "{css}\n{issue}"
+        );
+    }
+    // Ignoring an import for a look never exempts its address from the file check.
+    for css in [
+        r#"body {} @import "/missing.css";"#,
+        "@media all { @import url(/missing.css); }",
+    ] {
+        write(css);
+        let issue = check(root, false, false);
+        assert!(
+            issue.contains("H008") && issue.contains("/missing.css"),
+            "{css}\n{issue}"
+        );
+    }
+    write(r#"@import "/look.css"; body { margin: 0 }"#);
+    check(root, false, true);
+    write(r#"@charset "UTF-8"; @layer base, theme; @import url(/look.css); body { margin: 0 }"#);
+    check(root, false, true);
+}
+
+#[test]
 fn a_class_literal_cannot_stand_for_a_look_even_in_a_comparison() {
     let dir = looked("HomeTitle", true);
     let root = dir.path();

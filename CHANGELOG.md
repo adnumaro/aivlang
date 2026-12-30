@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- An [import](docs/guide/modules/aiv-style.md#the-stylesheet) inside a block or after a style rule no longer counts as loading the stylesheet.
+
 - Both [the browser check](docs/guide/pages/judging-a-page.md#text-and-background-colors) and the design comparison use the stylesheet generated for the page.
 
 - A form control with [a look](docs/guide/modules/aiv-style.md#the-stylesheet) keeps the surrounding font. A bold weight still applies.
