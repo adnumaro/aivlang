@@ -63,7 +63,7 @@ pub(crate) fn primitive(name: &str) -> Option<Primitive> {
         "aiv/privacy.reply" | "aiv/privacy.deny" | "aiv/$template.decimal" => {
             return Some(Primitive::Pure);
         }
-        "aiv/flow.run" | "aiv/text.length" | "aiv/text.bytes" | "aiv/text.trim"
+        "aiv/colors.pair" | "aiv/colors.dark" | "aiv/flow.run" | "aiv/text.length" | "aiv/text.bytes" | "aiv/text.trim"
         | "aiv/text.nonblank" | "aiv/text.matches" | "aiv/list.length" => {
             return Some(Primitive::Pure);
         }

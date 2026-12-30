@@ -2010,6 +2010,8 @@ fn infer_modules(
             || machine && *name == "aiv/json"
             || uses_protocol && *name == "aiv/tx"
             || fields && *name == "aiv/html"
+            // On takes a set of colors, even in a module that only imports the styles.
+            || *name == "aiv/colors" && policies.values().any(|p| p.imports.contains("aiv/style"))
             // The field of a date has its type.
             || *name == "aiv/day" && (fields || policies.values().any(|p| p.imports.contains("aiv/html"))))
         {
