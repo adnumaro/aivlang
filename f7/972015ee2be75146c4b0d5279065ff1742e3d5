@@ -1,0 +1,40 @@
+tools/cli/src/project.rs
+  s_1f216073481f8a::t_7ddae23b744033 497-500,502
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_d0e76b5f9849da 1
+tools/cli/tests/styles.rs
+  s_1f216073481f8a::t_7ddae23b744033 3,142-183,185
+  s_1f216073481f8a::t_40cf5dce75e3b3 184
+tools/cli/src/pages/style.rs
+  s_1f216073481f8a::t_7ddae23b744033 153-154,158,164-191
+  s_1f216073481f8a::t_f5158f66c6ba1a 192-193
+tools/cli/src/pages/css.rs
+  s_1f216073481f8a::t_7ddae23b744033 25-26,40,78-81,98-103,206-223,225-229,236-239,277
+tools/cli/src/pages.rs
+  s_1f216073481f8a::t_7ddae23b744033 35
+docs/research/status.md
+  s_1f216073481f8a::t_960448002b2d28 13-14
+CHANGELOG.md
+  s_1f216073481f8a::t_8ea5cc66702b18 7-8
+docs/guide/modules/aiv-style.md
+  s_1f216073481f8a::t_7ddae23b744033 24,45,76-93
+  s_1f216073481f8a::t_fccc7f4778beed 94
+tools/cli/tests/serve_site.rs
+  s_1f216073481f8a::t_7ddae23b744033 285-310
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f7972015ee2be75146c4b0d5279065ff1742e3d5",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
