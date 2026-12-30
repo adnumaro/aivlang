@@ -4,6 +4,8 @@
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit. Test whether [generating information on demand](principles.md#5-generate-information-on-demand) reduces total work without hiding a changed obligation.
 
+Track the wall time of [local and database checks](workspace.md#running-tests) separately from compiler build time. Keep real concurrent writers, interrupted connections and recovery in the acceptance criteria when tuning those checks.
+
 The roadmap says what comes next. It does not limit a design. The [principles](principles.md) do that.
 
 | Step | What it brings | What ends it |

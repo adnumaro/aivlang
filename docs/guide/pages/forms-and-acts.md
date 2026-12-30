@@ -255,7 +255,7 @@ for window in one two; do
   sh hidden.sh rename
   mv form $window
 done
-send() { curl -b jar --config $1 --data "title=$2" -o answer -w '%{http_code}' $site$(cat place); grep -o '<p role="alert" t[^<]*</p>' answer; }
+send() { curl -b jar --config $1 --data "title=$2" -o answer -w '%{http_code}' $site$(cat place); grep -o '<p role="alert" t[^<]*</p>' answer || test "$?" -eq 1; }
 send one 'Build two shelves'
 send one 'Build two shelves'
 send one 'Build three shelves'
@@ -354,7 +354,6 @@ The notes of a task are a `String` in the record and a `Result(String, Nil)` in 
 ```run
 sed '/Unknown -> /d' site.txt > shop/src/site.aivl
 aivk check shop
-cp site.txt shop/src/site.aivl
 ```
 
 ```output
@@ -370,7 +369,6 @@ A row with `_` would take what nobody has thought of, so these two may not have 
 ```run
 sed 's/^  Finish(..) ->/  _ ->/; /^  Add(..) ->/d' site.txt > shop/src/site.aivl
 aivk check shop
-cp site.txt shop/src/site.aivl
 ```
 
 ```output
@@ -378,6 +376,10 @@ H012 · This row also takes Finish and Add, so nobody has said what a person rea
   src/site.aivl:15:3
   |   _ -> html.done(page, "Finished.")
   |   ^
+```
+
+```run
+cp site.txt shop/src/site.aivl
 ```
 
 `Stale` is for a record that somebody else has changed, `SentBefore` for a form that comes again with something else in it, and `Unknown` for a request that nobody answered.
@@ -432,7 +434,6 @@ If a control stands alone, a person who hears the page gets its label and nobody
 cp shop/src/look.aivl look.txt
 sed 's/html.label_for(field, free)/free/' look.txt > shop/src/look.aivl
 aivk judge shop --page /
-cp look.txt shop/src/look.aivl
 ```
 
 ```output
@@ -441,6 +442,10 @@ Y011 · The label "Title" of this control shows nowhere, so whoever sees the pag
   |   box = html.input(field, label, [html.class("box"), ..settings])
   |                                   ^
 1 finding in 1 page
+```
+
+```run
+cp look.txt shop/src/look.aivl
 ```
 
 A control with a [`placeholder`](aiv-html.md#placeholder) shows its words in the box, so it can go without a label. In the function of a form `aivk build` writes `html.input` as `ui.input` if nothing else there is about the same field.

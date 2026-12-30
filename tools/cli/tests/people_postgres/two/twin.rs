@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
-    io::{BufRead, BufReader, Read, Write},
+    io::{Read, Write},
     net::TcpStream,
     os::unix::fs::{OpenOptionsExt, PermissionsExt},
     process::{Child, Command, Stdio},
@@ -394,13 +394,12 @@ impl World {
     pub(super) fn twins(&mut self, all: Vec<(Command, String)>) -> Vec<Twin> {
         let started: Vec<_> = all.into_iter().map(|(mut command, db)| {
             let told = self.folder.path().join(format!("{db}.told"));
-            command.env("AIV_TRACE", "1").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(fs::File::create(&told).unwrap());
-            (command.spawn().unwrap(), db, told)
+            command.env("AIV_TRACE", "1").stdin(Stdio::null()).stderr(fs::File::create(&told).unwrap());
+            (crate::startup::spawn(&mut command), db, told)
         }).collect();
-        started.into_iter().map(|(mut host, db, told)| {
-            let mut line = String::new();
-            BufReader::new(host.stdout.take().unwrap()).read_line(&mut line).unwrap();
-            let Some((_, address)) = line.trim().split_once("://") else { panic!("{}", fs::read_to_string(told).unwrap()) };
+        started.into_iter().map(|(host, db, told)| {
+            let (host, line) = host.wait("http://");
+            let address = line.trim().strip_prefix("http://").unwrap();
             let address = address.trim_end_matches('/').to_owned();
             Twin { host, address, db, told: fs::File::open(told).unwrap(), cookies: BTreeMap::new(), places: Vec::new(), random: BTreeMap::new() }
         }).collect()

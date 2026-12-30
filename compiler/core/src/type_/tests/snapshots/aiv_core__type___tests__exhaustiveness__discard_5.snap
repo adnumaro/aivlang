@@ -1,6 +1,6 @@
 ---
-source: core/compiler/src/type_/tests/exhaustiveness.rs
-expression: "\npub type Thing {\n  Thing(a: Bool, b: Bool)\n}\n\npub fn main(x) {\n  case x {\n    Thing(a: False, ..) -> 1\n  }\n}\n"
+source: compiler/core/src/type_/tests/exhaustiveness.rs
+expression: "\npub type Thing {\n  Thing(a: Bool, b: Bool)\n}\n\npub fn main(x) {\n  case x {\n    Thing(b: False, ..) -> 1\n  }\n}\n"
 ---
 ----- SOURCE CODE
 
@@ -10,7 +10,7 @@ pub type Thing {
 
 pub fn main(x) {
   case x {
-    Thing(a: False, ..) -> 1
+    Thing(b: False, ..) -> 1
   }
 }
 
@@ -20,7 +20,7 @@ error: Inexhaustive patterns
   ┌─ /src/one/two.gleam:7:3
   │  
 7 │ ╭   case x {
-8 │ │     Thing(a: False, ..) -> 1
+8 │ │     Thing(b: False, ..) -> 1
 9 │ │   }
   │ ╰───^
 
@@ -29,4 +29,4 @@ is run on one of the values without a pattern then it will crash.
 
 The missing patterns are:
 
-    Thing(a: True, b:)
+    Thing(a:, b: True)

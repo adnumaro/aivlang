@@ -21,7 +21,7 @@ delivery = "inbox"
 
 A file can also have the tables `identity`, for how people sign in, and `document`, for who can read each part. The [product file](https://github.com/adnumaro/aivlang/blob/v{{version}}/examples/review/product.toml) of an example in the repository has all three.
 
-```run
+```run exit=1
 aivk advise shop
 ```
 
@@ -69,7 +69,7 @@ author_vote = false
 delivery = "inbox"
 ```
 
-```run
+```run exit=1
 aivk advise shop --against before.toml
 ```
 

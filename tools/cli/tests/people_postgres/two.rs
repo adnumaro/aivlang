@@ -559,7 +559,8 @@ fn office() {
 #[test]
 #[ignore = "just two-check runs it"]
 fn others() {
-    let Ok(programs) = std::env::var("AIV_TEST_PROGRAMS") else { return };
+    let programs = std::env::var("AIV_TEST_PROGRAMS").expect("supply external programs with AIV_TEST_PROGRAMS");
+    assert!(programs.split(':').all(|name| !name.is_empty()), "empty external program path");
     let plan: Value = serde_json::from_str(&fs::read_to_string(std::env::var("AIV_TEST_PLAN").unwrap()).unwrap()).unwrap();
     for program in programs.split(':') {
         compared(program, program, plan.clone());

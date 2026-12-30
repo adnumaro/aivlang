@@ -693,7 +693,7 @@ pub type Thing {
 
 pub fn main(x) {
   case x {
-    Thing(a: True, ..) -> 1
+    Thing(b: True, ..) -> 1
   }
 }
 "#
@@ -710,7 +710,7 @@ pub type Thing {
 
 pub fn main(x) {
   case x {
-    Thing(a: False, ..) -> 1
+    Thing(b: False, ..) -> 1
   }
 }
 "#

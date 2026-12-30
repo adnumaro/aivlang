@@ -1414,27 +1414,67 @@ fn story(seed: u64, steps: usize) -> Result<BTreeMap<&'static str, usize>, Strin
     }
 }
 
-#[test]
-fn the_queue_keeps_its_promises_in_any_order() {
-    let seeds = std::env::var("AIV_PROMISES")
-        .unwrap_or("1..2,102,103,1001..1002,2001..2002,3002,3010,3020,3021,4001..4006".into());
-    let steps = std::env::var("AIV_PROMISES_STEPS").map_or(20, |n| n.parse().unwrap());
-    let seeds: Vec<u64> = seeds
-        .split(',')
+const DEFAULT_SEEDS: &str = "1..2,102,103,1001..1002,2001..2002,3002,3010,3020,3021,4001..4006";
+
+fn seeds(spec: &str) -> Vec<u64> {
+    spec.split(',')
         .flat_map(|part| {
             let (first, last) = part.split_once("..").unwrap_or((part, part));
-            first.parse().unwrap()..=last.parse().unwrap()
+            let first = first.parse::<u64>().expect("Invalid AIV_PROMISES seed");
+            let last = last.parse::<u64>().expect("Invalid AIV_PROMISES seed");
+            assert!(first <= last, "Descending AIV_PROMISES range: {part}");
+            first..=last
         })
-        .collect();
+        .collect()
+}
+
+#[test]
+fn promise_workers_are_bounded_without_truncating_the_seed_list() {
+    assert_eq!(seeds(DEFAULT_SEEDS).len(), 18);
+    assert_eq!(seeds("5,10..12"), [5, 10, 11, 12]);
+    assert_eq!(pool_size(8, 16, None, None), 8);
+    assert_eq!(pool_size(8, 16, Some(2), None), 2);
+    assert_eq!(pool_size(8, 16, Some(2), Some("1")), 1);
+    assert_eq!(pool_size(8, 16, None, Some("16")), 8);
+    assert_eq!(pool_size(8, 3, None, Some("8")), 3);
+    assert_eq!(pool_size(6, 1, Some(2), None), 1);
+}
+
+#[test]
+#[should_panic(expected = "Descending AIV_PROMISES range")]
+fn descending_seed_ranges_cannot_silently_skip_a_story() {
+    seeds("5,8..6");
+}
+
+#[test]
+#[should_panic(expected = "AIV_PROMISES_JOBS must be positive")]
+fn zero_workers_cannot_silently_skip_all_stories() {
+    pool_size(8, 8, None, Some("0"));
+}
+
+#[test]
+fn the_queue_keeps_its_promises_in_any_order() {
+    let seeds = seeds(
+        std::env::var("AIV_PROMISES")
+            .as_deref()
+            .unwrap_or(DEFAULT_SEEDS),
+    );
+    let steps = std::env::var("AIV_PROMISES_STEPS").map_or(20, |n| n.parse().unwrap());
+    assert!(steps > 0, "AIV_PROMISES_STEPS must be positive");
+    let workers = story_workers(8, std::env::var("AIV_PROMISES_JOBS").as_deref().ok());
     // The first broken promise is enough to read. Begin no story after it.
     let all = std::env::var_os("AIV_PROMISES_ALL").is_some();
     let (next, failed) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
+    let completed = AtomicUsize::new(0);
     thread::scope(|scope| {
-        for _ in 0..8 {
+        for _ in 0..workers.min(seeds.len()) {
             scope.spawn(|| {
                 while let Some(seed) = seeds.get(next.fetch_add(1, Ordering::Relaxed)) {
                     match story(*seed, steps) {
-                        Ok(reached) => println!("seed {seed}: {reached:?}"),
+                        Ok(reached) => {
+                            completed.fetch_add(1, Ordering::Relaxed);
+                            println!("seed {seed}: {reached:?}");
+                        }
                         Err(text) => {
                             if !all {
                                 next.store(seeds.len(), Ordering::Relaxed);
@@ -1452,4 +1492,5 @@ fn the_queue_keeps_its_promises_in_any_order() {
         "A promise is broken\n\n{}",
         failed.join("\n")
     );
+    assert_eq!(completed.into_inner(), seeds.len(), "Missing stories");
 }

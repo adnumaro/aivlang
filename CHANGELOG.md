@@ -2,6 +2,11 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- Run independent test groups concurrently, reuse generated modules in isolated PostgreSQL tests and bound waits for service startup. The [test settings](docs/research/workspace.md#running-tests) describe the worker limits and the serial option. Install Bash and jq for the PR checks.
+- Check command exit statuses in the guide, require selected tests to run and separate optional timings from assertions. Correct repeated compiler fixtures and exercise the Erlang prelude case.
+
 ## 0.3.1-dev.2
 
 This development build follows 0.3.1-dev.1. Before upgrading a site, review its form controls and styles. The stable release is still 0.3.0.

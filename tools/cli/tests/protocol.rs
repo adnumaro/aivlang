@@ -315,27 +315,42 @@ fn legitimate_drop_and_path_sensitive_cancellation_compile() {
     );
 }
 
-#[test]
-fn comparison_on_a_fixed_typed_vote() {
+fn typed_votes() -> [(TempDir, String); 4] {
     let direct = VOTE.replace("protocol.inspect(t,valid)", "valid(next)");
     let ordinary = direct
         .replace("  t = protocol.begin(next)\n", "")
         .replace("protocol.commit(t)", "Commit")
         .replace("protocol.cancel(t,", "Reject(");
     let explicit = loan().replace("protocol.inspect(t,valid)", "valid(protocol.read(b))");
+    [
+        (
+            fixture(&TX_MANIFEST.replace("aiv/protocol", "aiv/tx"), &ordinary),
+            ordinary,
+        ),
+        (fixture(TX_MANIFEST, &direct), direct),
+        (fixture(TX_MANIFEST, VOTE), VOTE.to_owned()),
+        (fixture(TX_MANIFEST, &explicit), explicit),
+    ]
+}
+
+#[test]
+fn comparison_on_a_fixed_typed_vote() {
+    for (project, _) in typed_votes() {
+        checked("check", project.path(), "");
+    }
+}
+
+#[test]
+#[ignore = "timing and token counts on a quiet machine"]
+fn measurement_of_a_fixed_typed_vote() {
     let labels = ["ordinary", "direct", "inspect", "loan"];
-    let projects = [
-        fixture(&TX_MANIFEST.replace("aiv/protocol", "aiv/tx"), &ordinary),
-        fixture(TX_MANIFEST, &direct),
-        fixture(TX_MANIFEST, VOTE),
-        fixture(TX_MANIFEST, &explicit),
-    ];
+    let projects = typed_votes();
     let mut costs: [Vec<u128>; 4] = std::array::from_fn(|_| Vec::new());
     for i in 0..14 {
         for offset in 0..4 {
             let j = (i + offset) % 4;
             let start = Instant::now();
-            checked("check", projects[j].path(), "");
+            checked("check", projects[j].0.path(), "");
             if i >= 2 {
                 costs[j].push(start.elapsed().as_micros())
             }
@@ -343,7 +358,7 @@ fn comparison_on_a_fixed_typed_vote() {
     }
     for (i, samples) in costs.iter_mut().enumerate() {
         samples.sort_unstable();
-        let source = [&ordinary, &direct, VOTE, &explicit][i];
+        let source = &projects[i].1;
         let tokens = tiktoken_rs::o200k_base_singleton()
             .encode_ordinary(source)
             .len();
@@ -409,13 +424,13 @@ fn checked_card(path: &Path) -> String {
 }
 
 #[test]
-fn operation_cards_include_resolved_callbacks_once_without_strengthening_intent() {
+#[ignore = "token counts for the two callback spellings"]
+fn measurement_of_callback_card_tokens() {
     let card = checked_card(Path::new("../../examples/protocol"));
     let signature = "valid(Reservation)->Bool";
-    assert_eq!(card.lines().filter(|line| *line == signature).count(), 1);
-    assert!(!card.contains("r.seats"));
     let tokens = |s: &str| tiktoken_rs::o200k_base_singleton().encode_ordinary(s).len();
     let previous = card.replace(&format!("{signature}\n"), "");
+    assert_ne!(card, previous);
     println!(
         "reservation card with callback {} bytes / {} tokens, without {} bytes / {} tokens",
         card.len(),
@@ -423,7 +438,14 @@ fn operation_cards_include_resolved_callbacks_once_without_strengthening_intent(
         previous.len(),
         tokens(&previous)
     );
+}
 
+#[test]
+fn operation_cards_include_resolved_callbacks_once_without_strengthening_intent() {
+    let card = checked_card(Path::new("../../examples/protocol"));
+    let signature = "valid(Reservation)->Bool";
+    assert_eq!(card.lines().filter(|line| *line == signature).count(), 1);
+    assert!(!card.contains("r.seats"));
     // A named callback and an ordinary direct call have different contracts.
     let manifest = format!("{TX_MANIFEST}\n[intent.'reserve.main']\nvia='reserve.valid'\n");
     expect(&manifest, VOTE, "D001");

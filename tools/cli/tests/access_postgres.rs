@@ -7,6 +7,8 @@ mod grant_load;
 mod issuer;
 mod observer;
 mod projects;
+#[path = "fixtures/startup.rs"]
+mod startup;
 #[path = "access_postgres/publication.rs"]
 mod publication;
 #[path = "access_postgres/recipient.rs"]
@@ -178,6 +180,7 @@ impl Fixture {
     }
     fn cli(&self, project: &Path, action: &str) -> Command {
         let mut c = Command::new(&self.kit);
+        projects::reuse_compiler(&mut c);
         c.arg(action)
             .arg(project)
             .args(["--postgres", &self.ns])
@@ -255,22 +258,8 @@ impl Fixture {
         self.start_command(command)
     }
     fn start_command(&self, mut command: Command) -> Host {
-        let mut child = command
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        let mut line = String::new();
-        BufReader::new(child.stdout.take().unwrap())
-            .read_line(&mut line)
-            .unwrap();
-        if !line.starts_with("http://127.0.0.1:") {
-            let _ = child.kill();
-            let e = child.wait_with_output().unwrap();
-            assert!(String::from_utf8_lossy(&e.stderr).contains("P411") || !e.status.success());
-            panic!("Guarded service failed to start");
-        }
+        let (child, line) = startup::spawn(command.stdin(Stdio::null()).stderr(Stdio::piped()))
+            .wait("http://127.0.0.1:");
         Host {
             child,
             address: line
@@ -552,9 +541,8 @@ fn active_audit_requires_a_guarded_entry_before_connecting() {
     assert_eq!(error["code"], "P422");
 }
 
-#[test]
-fn active_audit_requires_the_exact_enabled_directory_and_redacts_both_streams() {
-    let mut f = Fixture::new();
+fn changed_directory() -> (Fixture, PathBuf, Value, String, String) {
+    let f = Fixture::new();
     let (project, policy) = f.generate(2);
     output(&mut f.cli(&project, "deploy"), true);
     let directory = f.root.path().join("directory");
@@ -568,6 +556,13 @@ fn active_audit_requires_the_exact_enabled_directory_and_redacts_both_streams() 
     f.directory(&policy, 1, &[], true);
     let second = fingerprint(&fs::read(&directory).unwrap());
     assert!(first != second);
+    (f, project, policy, first, second)
+}
+
+#[test]
+fn active_audit_requires_the_exact_enabled_directory_and_redacts_both_streams() {
+    let (mut f, project, policy, first, second) = changed_directory();
+    let directory = f.root.path().join("directory");
     let check = |epoch: Option<u64>, deep: bool| {
         let mut command = f.cli(&project, "audit");
         command
@@ -624,20 +619,8 @@ fn active_audit_requires_the_exact_enabled_directory_and_redacts_both_streams() 
 
 #[test]
 fn evidence_checks_history_and_rejects_a_previously_active_directory() {
-    let mut f = Fixture::new();
-    let (project, policy) = f.generate(2);
-    output(&mut f.cli(&project, "deploy"), true);
+    let (mut f, project, policy, first, second) = changed_directory();
     let directory = f.root.path().join("directory");
-    f.directory(&policy, 1, &[], false);
-    let first = fingerprint(&fs::read(&directory).unwrap());
-    f.activate(&project, 0);
-    let host = f.start(&project);
-    post(&host.address, &f.owner, &draft("a"), 200);
-    drop(host);
-
-    f.directory(&policy, 1, &[], true);
-    let second = fingerprint(&fs::read(&directory).unwrap());
-    assert!(first != second);
     f.activate(&project, 1);
     for (name, current) in [("active.json", true), ("stale.json", false)] {
         if !current {

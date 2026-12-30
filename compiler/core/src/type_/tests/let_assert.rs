@@ -26,6 +26,7 @@ fn list_spread() {
 #[test]
 fn list_spread_discard() {
     assert_infer!("let assert [a, .._] = [1] a", "Int");
+    assert_infer!("let assert [a, .. _] = [1] a", "Int");
 }
 
 #[test]

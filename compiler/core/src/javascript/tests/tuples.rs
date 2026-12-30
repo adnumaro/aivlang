@@ -69,21 +69,6 @@ pub fn go() {
 }
 
 #[test]
-fn tuple_with_block_element1() {
-    assert_js!(
-        r#"
-pub fn go() {
-  #(
-    "1111111111111111111111111111111",
-    #("1111111111111111111111111111111", "2", "3"),
-    "3",
-  )
-}
-"#,
-    );
-}
-
-#[test]
 fn constant_tuples() {
     assert_js!(
         r#"

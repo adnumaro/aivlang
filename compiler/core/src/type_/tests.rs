@@ -1138,11 +1138,6 @@ fn bit_array() {
 }
 
 #[test]
-fn bit_array2() {
-    assert_infer!("let assert <<x>> = <<1>> x", "Int");
-}
-
-#[test]
 fn bit_array3() {
     assert_infer!("let assert <<x:float>> = <<1>> x", "Float");
 }
@@ -1153,17 +1148,7 @@ fn bit_array4() {
 }
 
 #[test]
-fn bit_array5() {
-    assert_infer!("let assert <<x:bytes>> = <<1>> x", "BitArray");
-}
-
-#[test]
 fn bit_array6() {
-    assert_infer!("let assert <<x:bits>> = <<1>> x", "BitArray");
-}
-
-#[test]
-fn bit_array7() {
     assert_infer!("let assert <<x:bits>> = <<1>> x", "BitArray");
 }
 
@@ -1451,20 +1436,6 @@ pub fn pair(x: a) -> Pair(a, a)
 
 #[test]
 fn infer_module_test22() {
-    assert_module_infer!(
-        "pub fn one() { 1 }
-         pub fn zero() { one() - 1 }
-         pub fn two() { one() + zero() }",
-        vec![
-            ("one", "fn() -> Int"),
-            ("two", "fn() -> Int"),
-            ("zero", "fn() -> Int"),
-        ],
-    );
-}
-
-#[test]
-fn infer_module_test23() {
     assert_module_infer!(
         "pub fn one() { 1 }
          pub fn zero() { one() - 1 }
@@ -2720,15 +2691,6 @@ fn early_function_generalisation2() {
 // https://github.com/gleam-lang/gleam/issues/970
 #[test]
 fn bit_array_pattern_unification() {
-    assert_module_infer!(
-        "pub fn m(x) { case x { <<>> -> Nil _ -> Nil} }",
-        vec![("m", "fn(BitArray) -> Nil")],
-    );
-}
-
-// https://github.com/gleam-lang/gleam/issues/970
-#[test]
-fn bit_array_pattern_unification2() {
     assert_module_infer!(
         "pub fn m(x) { case x { <<>> -> Nil _ -> Nil} }",
         vec![("m", "fn(BitArray) -> Nil")],

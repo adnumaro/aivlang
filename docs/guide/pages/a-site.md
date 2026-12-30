@@ -245,7 +245,7 @@ lost = frame("Nothing here")
 frame title = Html(lang: "en", title, head: [], before: [], main: [], after: [])
 ```
 
-```run
+```run exit=1
 aivk form pages/sitemap.Trips --remove --project shop
 aivk form pages/sitemap --project shop Town.path=/towns/{name}/
 aivk build shop

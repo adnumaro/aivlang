@@ -117,11 +117,9 @@ T001 · Unknown record field
 
 We cannot give the draft to that function either. Every query is open to members, so `aivk check` refuses it:
 
-```run
-cd shop
-aivk form queries/length reads=draft
-aivk check
-cd ..
+```run exit=1
+aivk form queries/length --project shop reads=draft
+aivk check shop
 ```
 
 ```output
@@ -342,12 +340,9 @@ A client that is reading a list in pages has to start again after the change. Th
 
 Services with a publication, columns for reports, lists inside a record, a queue, several databases or [records under a project](records.md) read their people from a file. With lists inside a record, each person can still own up to 64 of these records. The Kit refuses a form that needs the other place:
 
-```run
-cd shop
-aivk form access/task sql.plaintext=effort
-aivk check
-aivk form access/task sql.plaintext=none share.by=none
-cd ..
+```run exit=1
+aivk form access/task --project shop sql.plaintext=effort
+aivk check shop
 ```
 
 ```output
@@ -356,6 +351,13 @@ Only the owner reads notes.
 Written, and aivk check refuses it:
 ...
 U017 · contracts/access/task.aivf · sql.plaintext · A service whose people are in the database has no columns for reports yet. Write none.
+```
+
+```run
+aivk form access/task --project shop sql.plaintext=none share.by=none
+```
+
+```output
 access/task · 13 of 13 filled.
 Only the owner reads notes.
 ```
@@ -571,7 +573,7 @@ Before the review, the Kit looks at [who learns a field](walking-through-a-site.
 
 Alice repeats the command with the option from the last line. `DIGEST` stands for its value. The lines go into `contracts/project.seal`, which is text, and [her signature](contracts.md#signing) into `contracts/project.alice.sig`. Both files belong in the repository:
 
-```run
+```run exit=1
 AIV_TRUST_FILE=$PWD/trust.txt aivk contract seal shop --key alice.key --expect DIGEST
 aivk form access/chapter content=member --project shop
 AIV_TRUST_FILE=$PWD/trust.txt aivk build shop

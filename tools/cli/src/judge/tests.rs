@@ -39,27 +39,39 @@ fn texts(judged: &judged::Judged) -> Vec<String> {
 
 /// What aiv/html reads in these texts, and nothing for one that it did not write.
 fn trees(texts: &[String]) -> Vec<String> {
-    timed(texts).0
+    read_trees(texts, false).0
 }
 
-/// The same with the seconds that each one took, the best of five.
-fn timed(texts: &[String]) -> (Vec<String>, Vec<f64>) {
-    static READER: OnceLock<tempfile::TempDir> = OnceLock::new();
-    let dir = READER.get_or_init(|| {
+/// Compile the full reader once. Each batch gets its own files and VM.
+/// Only the scaling test needs the best time of five reads.
+fn read_trees(texts: &[String], measure: bool) -> (Vec<String>, Vec<f64>) {
+    static READER: OnceLock<Vec<u8>> = OnceLock::new();
+    let reader = READER.get_or_init(|| {
         let dir = tempfile::tempdir().unwrap();
         let source = "main!Print = page |> html.render print\npage = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [], after: [])\n";
-        runtime::compile(&checked(source), dir.path()).unwrap();
-        std::fs::write(dir.path().join("reads.escript"), READER_OF_TEXTS).unwrap();
-        dir
+        let app = checked(source);
+        let code = crate::backend::generate(&app.builtins["aiv/html"], &app.effects);
+        std::fs::write(dir.path().join("aiv@html.erl"), code).unwrap();
+        runtime::compile_erlang(&app, dir.path(), &["aiv@html.erl".into()]).unwrap();
+        std::fs::read(dir.path().join("aiv@html.beam")).unwrap()
     });
     let own = tempfile::tempdir().unwrap();
+    std::fs::write(own.path().join("aiv@html.beam"), reader).unwrap();
+    std::fs::write(own.path().join("reads.escript"), READER_OF_TEXTS).unwrap();
     std::fs::write(own.path().join("texts"), texts.join("\u{1}")).unwrap();
     let mut command = aivlang::beam_command("escript", &[]);
-    let command = command.current_dir(dir.path()).arg("reads.escript");
-    let out = command.arg(own.path()).output().unwrap();
+    let command = command.current_dir(own.path()).arg("reads.escript");
+    let out = command
+        .arg(if measure { "measure" } else { "once" })
+        .output()
+        .unwrap();
     assert!(out.status.success(), "{out:?}");
     let file = |name: &str| std::fs::read_to_string(own.path().join(name)).unwrap();
-    let trees = file("trees").split('\u{1}').map(str::to_owned).collect();
+    let trees: Vec<_> = file("trees").split('\u{1}').map(str::to_owned).collect();
+    assert_eq!(trees.len(), texts.len());
+    if !measure {
+        return (trees, Vec::new());
+    }
     let times = file("times");
     let times = times.lines().map(|time| time.parse::<f64>().unwrap() / 1e6);
     (trees, times.collect())
@@ -68,16 +80,22 @@ fn timed(texts: &[String]) -> (Vec<String>, Vec<f64>) {
 const READER_OF_TEXTS: &str = r##"#!/usr/bin/env escript
 %%! -noinput +fnu
 -mode(compile).
-main([Own]) ->
-    {ok, M, Beam} = compile:file("aiv@html.erl", [binary, report_errors]),
-    {module, M} = code:load_binary(M, "", Beam),
-    {ok, Texts} = file:read_file(filename:join(Own, "texts")),
-    Read = [begin
-        Times = [element(1, timer:tc(fun() -> 'aiv@html':read(Text) end)) || _ <- lists:seq(1, 5)],
-        {lists:min(Times), case 'aiv@html':read(Text) of {ok, {Lines, Parts}} -> [Lines, 0, Parts]; {error, nil} -> <<>> end}
-    end || Text <- binary:split(Texts, <<1>>, [global])],
-    ok = file:write_file(filename:join(Own, "times"), [[integer_to_list(Time), 10] || {Time, _} <- Read]),
-    ok = file:write_file(filename:join(Own, "trees"), lists:join(1, [Tree || {_, Tree} <- Read])).
+main([Mode]) ->
+    {module, 'aiv@html'} = code:load_abs("aiv@html"),
+    {ok, Texts} = file:read_file("texts"),
+    All = binary:split(Texts, <<1>>, [global]),
+    Read = case Mode of
+        "once" -> ['aiv@html':read(Text) || Text <- All];
+        "measure" ->
+            Timed = [lists:min([timer:tc(fun() -> 'aiv@html':read(Text) end)
+                                || _ <- lists:seq(1, 5)]) || Text <- All],
+            ok = file:write_file("times", [[integer_to_list(Time), 10] || {Time, _} <- Timed]),
+            [Tree || {_, Tree} <- Timed]
+    end,
+    ok = file:write_file("trees", lists:join(1, [tree(Tree) || Tree <- Read])).
+
+tree({ok, {Lines, Parts}}) -> [Lines, 0, Parts];
+tree({error, nil}) -> <<>>.
 "##;
 
 /// The site of the repository, and its pages for the judge.
@@ -1409,7 +1427,7 @@ rows n =
   _ -> [html.tr([html.class(\"row\"), html.td(f\"$n:d\"), html.td(html.a(html.path([\"people\", f\"$n:d\"]), f\"Name <$n:d> & Co\")), html.td(f\"person$n:d@example.org\"), html.td(\"12.50\")]), ..rows(n - 1)]
 ";
     let texts = pages(source, &["small".into(), "large".into()]);
-    let (trees, times) = timed(&texts);
+    let (trees, times) = read_trees(&texts, true);
     let time = |at: usize| {
         let once = |_| {
             let start = std::time::Instant::now();

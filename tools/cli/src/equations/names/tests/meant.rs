@@ -268,14 +268,7 @@ fn a_repair_never_moves_a_value_to_another_field() {
     let (mut kept, mut asked) = (0, 0);
     let twins = format!("{DOMAIN}Twin = One | Other\n");
     let mut programs = BTreeMap::from([(DOMAIN, vec![]), (twins.as_str(), vec![])]);
-    let found = std::thread::scope(|scope| {
-        let parts: Vec<_> = cases
-            .chunks(cases.len() / 8 + 1)
-            .map(|cases| scope.spawn(move || cases.iter().map(settled).collect::<Vec<_>>()))
-            .collect();
-        let parts = parts.into_iter().map(|part| part.join().unwrap());
-        parts.flatten().collect::<Vec<_>>()
-    });
+    let found = each(&cases, settled);
     for (case, (questions, rows)) in cases.iter().zip(found) {
         kept += usize::from(!questions);
         asked += usize::from(questions);
@@ -744,14 +737,7 @@ fn upgraded(old: &Old) -> Result<(Text, bool), Text> {
 #[test]
 fn an_old_program_keeps_its_answer_to_the_end() {
     let olds = olds();
-    let ended = std::thread::scope(|scope| {
-        let parts: Vec<_> = olds
-            .chunks(olds.len() / 8 + 1)
-            .map(|olds| scope.spawn(move || olds.iter().map(upgraded).collect::<Vec<_>>()))
-            .collect();
-        let parts = parts.into_iter().map(|part| part.join().unwrap());
-        parts.flatten().collect::<Vec<_>>()
-    });
+    let ended = each(&olds, upgraded);
     let (mut equations, mut expected) = (Vec::new(), Vec::new());
     let (mut asked, mut stopped) = (0, BTreeMap::new());
     let mut kinds = [0; KINDS];
@@ -809,9 +795,13 @@ fn an_old_program_keeps_its_answer_to_the_end() {
 
 /// Write each row that the refusal of a program with one fault prints. Each one has to give
 /// a program that checks. Returns what each row is for, and the program.
-fn followed(config: &str, sources: &Sources, beside: &project::Beside) -> Vec<(Text, Sources)> {
+fn followed(
+    config: &str,
+    sources: &Sources,
+    beside: &project::Beside,
+    error: Diagnostic,
+) -> Vec<(Text, Sources)> {
     let check = |sources: &Sources| project::check_config(config, &mut sources.clone(), beside);
-    let error = check(sources).err().expect("a program with a fault");
     let source = &sources[&error.module];
     let mut all = Vec::new();
     let mut next = sources.clone();
@@ -845,9 +835,12 @@ fn followed(config: &str, sources: &Sources, beside: &project::Beside) -> Vec<(T
 fn a_printed_row_is_accepted_at_its_place() {
     const HEAD: &str = "User(id String, by String)\nPair(left User, right Int)\nid = \"root\"\nlimit = 3\nmain!Print = f(User(id: \"root\", by: \"z\"), 4, [\"a\", \"b\"])\n";
     let mut rows = 0;
+    let form = config("");
     let mut try_one = |text: &str, wanted: usize| {
         let text = format!("{HEAD}{text}");
-        let found = followed(&config(""), &sources("", &text), &Default::default());
+        let sources = sources("", &text);
+        let error = check(&form, &sources).err().expect("a program with a fault");
+        let found = followed(&form, &sources, &Default::default(), error);
         assert_eq!(found.len(), wanted, "{text}");
         rows += found.len();
         found
@@ -913,7 +906,7 @@ fn a_printed_row_is_accepted_at_its_place() {
     println!("{rows} rows");
     assert!(rows > 230, "{rows}");
     // Guards that name a value beside a label, and before a binding that takes the name.
-    for (text, says) in [
+    let guards = [
         (
             "f u n xs!Print = u |> g print\ng u = case u\n  User(id: a, ..) if a == id -> \"yes\"\n  _ -> \"no\"\n",
             "yes",
@@ -943,13 +936,21 @@ fn a_printed_row_is_accepted_at_its_place() {
             "f u n xs!Print = n |> g print\ng n =\n  a = case n\n    limit2 if limit2 > limit -> 1\n    _ -> 0\n  b = case n\n    x if x > limit && a == 1 -> \"both\"\n    _ -> \"one\"\n  b\n",
             "both",
         ),
-    ] {
+    ];
+    let answers = each(&guards, |&(text, _)| {
         let sources = sources("", &format!("{HEAD}{text}"));
-        let app = check(&config(""), &sources).unwrap_or_else(|e| panic!("{text}{}", e.message));
+        let app = check(&form, &sources).unwrap_or_else(|e| panic!("{text}{}", e.message));
         let dir = tempfile::tempdir().unwrap();
         let program = runtime::compile(&app, dir.path()).unwrap();
-        let out = Command::new("escript").arg(program).output().unwrap();
-        assert_eq!(Text::from_utf8(out.stdout).unwrap().trim(), says, "{text}");
+        let out = aivlang::beam_command("escript", &[])
+            .arg(program)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{text}\n{out:?}");
+        Text::from_utf8(out.stdout).unwrap()
+    });
+    for ((text, expected), answer) in guards.into_iter().zip(answers) {
+        assert_eq!(answer.trim(), expected, "{text}");
     }
 }
 
@@ -968,11 +969,10 @@ pub(super) fn templates(config: &str, beside: &project::Beside, app: &Sources) -
             spoiled.get_mut(module).unwrap().remove(at);
             // `$0` names no value, so that String is one more program.
             let error = project::check_config(config, &mut spoiled.clone(), beside).err();
-            let asks = error.is_some_and(|e| e.message.starts_with("This String prints $"));
-            if !asks {
+            let Some(error) = error.filter(|e| e.message.starts_with("This String prints $")) else {
                 continue;
-            }
-            let found = followed(config, &spoiled, beside);
+            };
+            let found = followed(config, &spoiled, beside, error);
             assert_eq!(found[0].0.split(" of ").next(), Some("For the value"));
             assert_eq!(found[0].1[module], *source);
             asked += 1;

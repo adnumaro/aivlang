@@ -727,7 +727,7 @@ fn panic_with_echo_and_message() {
 
 #[test]
 fn echo_with_panic() {
-    assert_parse!("echo panic as \"a\"");
+    assert_parse!("echo panic");
 }
 
 #[test]

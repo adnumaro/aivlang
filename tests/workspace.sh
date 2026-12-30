@@ -21,6 +21,10 @@ kit_tree >"$work/server.tree"
 kit_tree --no-default-features >"$work/console.tree"
 kit_tree --no-default-features --features native >"$work/native.tree"
 kit_tree --no-default-features --features javascript >"$work/javascript.tree"
+if grep -q '^aiv-test-support ' "$work"/*.tree; then
+    echo 'Kit builds must not link integration fixtures.' >&2
+    exit 1
+fi
 grep -q '^aiv-javascript ' "$work/javascript.tree"
 if grep -q '^aiv-javascript ' "$work/console.tree" "$work/server.tree" "$work/native.tree"; then
     echo 'Only the JavaScript Kit should link the JavaScript backend.' >&2

@@ -228,6 +228,17 @@ name = "aiv-standard"
 version = "0.3.1-dev.2"
 
 [[package]]
+name = "aiv-test-support"
+version = "0.3.1-dev.2"
+dependencies = [
+ "aiv-transition",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
 name = "aiv-transition"
 version = "0.3.1-dev.2"
 dependencies = [
@@ -257,6 +268,7 @@ dependencies = [
  "aiv-runtime",
  "aiv-server",
  "aiv-standard",
+ "aiv-test-support",
  "aiv-transition",
  "camino",
  "clap",
