@@ -1,0 +1,112 @@
+.github/workflows/round.yml
+  h_24ea677fe7e1e8 22-23,25-29
+CHANGELOG.md
+  h_24ea677fe7e1e8 5,7,9-16,27
+CONTRIBUTING.md
+  h_24ea677fe7e1e8 12
+Cargo.lock
+  h_24ea677fe7e1e8 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243,256
+Cargo.toml
+  h_24ea677fe7e1e8 16
+README.md
+  h_24ea677fe7e1e8 11,132
+bench/pages/ebb/reference/README.md
+  h_24ea677fe7e1e8 3
+docs/guide/live.json
+  h_24ea677fe7e1e8 2-20
+docs/guide/modules/aiv-colors.md
+  h_24ea677fe7e1e8 20
+docs/guide/modules/aiv-style.md
+  h_24ea677fe7e1e8 5-14,40-41,73,87,110-112,114
+docs/guide/pages/forms-and-acts.md
+  h_24ea677fe7e1e8 449,451
+docs/guide/pages/judging-a-page.md
+  h_24ea677fe7e1e8 129,149,151,153-157,165,182
+docs/guide/pages/trust-and-known-limits.md
+  h_24ea677fe7e1e8 82
+docs/guide/pages/typed-styles.md
+  h_24ea677fe7e1e8 176
+docs/research/Aiv-tour.sha256
+  h_24ea677fe7e1e8 1
+docs/research/Aiv.sha256
+  h_24ea677fe7e1e8 1
+docs/research/current.md
+  h_24ea677fe7e1e8 3,5
+docs/research/roadmap.md
+  h_24ea677fe7e1e8 3,41,43-45,52-57,71
+docs/research/status.md
+  h_24ea677fe7e1e8 3,7,107-111,115
+docs/research/tour/adapter-evidence.json
+  h_24ea677fe7e1e8 2
+docs/research/tour/evidence.json
+  h_24ea677fe7e1e8 2-3
+docs/research/tour/native-evidence.json
+  h_24ea677fe7e1e8 2
+docs/research/workspace.md
+  h_24ea677fe7e1e8 103-104
+packages/postgres/README.md
+  h_24ea677fe7e1e8 3
+pages/render.mjs
+  h_24ea677fe7e1e8 5,7,184-185
+pages/versions.json
+  h_24ea677fe7e1e8 2
+runtime/beam/pages.escript
+  h_24ea677fe7e1e8 48,63-66,87-95
+tools/cli/src/cache.rs
+  h_24ea677fe7e1e8 35-57
+tools/cli/src/corrected.rs
+  h_24ea677fe7e1e8 581-594,742-755
+tools/cli/src/judge.rs
+  h_24ea677fe7e1e8 291-297,325,327,471,473-474,483,532-571,574,576-597,599,602,607,609,613-623,625,627,629
+tools/cli/src/judge/compare.rs
+  h_24ea677fe7e1e8 375-409,415-417,426-431,434-454,464-470,494-495,500-504,592,598,641-654
+tools/cli/src/judge/compare/browser.rs
+  h_24ea677fe7e1e8 83,110-135,303-304,312
+tools/cli/src/judge/compare/keyboard.mjs
+  h_24ea677fe7e1e8 40-41,47-57,59,79,81,83
+tools/cli/src/judge/compare/keyboard.rs
+  h_24ea677fe7e1e8 86-103
+tools/cli/src/judge/compare/layout.mjs
+  h_24ea677fe7e1e8 10-20,23
+tools/cli/src/judge/compare/layout.rs
+  h_24ea677fe7e1e8 65-79
+tools/cli/src/judge/compare/page.mjs
+  h_24ea677fe7e1e8 32-33,55-103,119-121,126
+tools/cli/src/main.rs
+  h_24ea677fe7e1e8 546-547,1107-1108,1314,1317,1325,1343-1344
+tools/cli/src/pages/build.rs
+  h_24ea677fe7e1e8 108-113,115,208-210
+tools/cli/src/pages/css.rs
+  h_24ea677fe7e1e8 55-59
+tools/cli/src/pages/style.rs
+  h_24ea677fe7e1e8 27-28,75,100,116,121-123,156,158-176,179-181,198-201
+tools/cli/src/project.rs
+  h_24ea677fe7e1e8 367-374,475,493-496,500-504,507,514
+tools/cli/src/teach.rs
+  h_24ea677fe7e1e8 1339,1618
+tools/cli/tests/access_postgres/acts.rs
+  h_24ea677fe7e1e8 169-193
+tools/cli/tests/compare.rs
+  h_24ea677fe7e1e8 8-9,121-124,232-234,274-277,337-431,489,529-530
+tools/cli/tests/compare/cache.rs
+  h_24ea677fe7e1e8 1-167
+tools/cli/tests/serve_site.rs
+  h_24ea677fe7e1e8 285,294-297,317-323,723,734
+tools/cli/tests/styles.rs
+  h_24ea677fe7e1e8 121,128,135,139-143,175,219,279-303,336,339-341,345-346
+tools/round-browser.sh
+  h_24ea677fe7e1e8 1-35
+tools/round-check.sh
+  h_24ea677fe7e1e8 60-61,67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b347be7631c3944a3b5c6992fed7df76e5dd38c2",
+  "prompts": {},
+  "humans": {
+    "h_24ea677fe7e1e8": {
+      "author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
