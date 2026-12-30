@@ -10,6 +10,8 @@ The [test runner](workspace.md#running-tests) checks the selected names of the c
 
 ## Interface support
 
+The [stylesheet check](../guide/modules/aiv-style.md#the-stylesheet) follows imports at the beginning of a sheet. A late or nested import still has its addresses checked.
+
 The [browser check](../guide/pages/judging-a-page.md#text-and-background-colors) and design comparison load the generated stylesheet, including through a local import.
 
 The [generated sheet](../guide/modules/aiv-style.md#the-stylesheet) lets styled form controls inherit the surrounding font before applying the weight of the look.

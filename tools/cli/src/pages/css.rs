@@ -424,6 +424,9 @@ impl Sheet {
         // The word after @ in this statement, and for each open ( or [ the function that it
         // belongs to, if there is one.
         let (mut rule, mut inside) = (String::new(), Vec::<String>::new());
+        // A block ends the imports of this sheet, even inside that block. Keep checking
+        // every address, including those in imports that the browser ignores.
+        let mut imports_open = true;
         let mut at = 0;
         let bytes = text.as_bytes();
         let unknown = |name: &str| {
@@ -452,7 +455,9 @@ impl Sheet {
                         // It gives a language its name, and nothing loads that.
                         "namespace" => None,
                         "import" => {
-                            sheet.imports.push(own.clone());
+                            if imports_open {
+                                sheet.imports.push(own.clone());
+                            }
                             Some(Ok(own))
                         }
                         "charset" if !own.eq_ignore_ascii_case("utf-8") => Some(Err("The Kit reads a stylesheet as UTF-8, and a browser would read this one in another way. Write @charset \"utf-8\"; or take the line out.".into())),
@@ -464,6 +469,7 @@ impl Sheet {
                     at = end;
                 }
                 b'{' => {
+                    imports_open = false;
                     // @media and @layer name no element. @scope does.
                     if !rule.is_empty() && rule != "scope" {
                         open.clear();
@@ -474,6 +480,9 @@ impl Sheet {
                     at += 1;
                 }
                 b'}' | b';' => {
+                    if started && !matches!(&*rule, "charset" | "layer" | "import") {
+                        imports_open = false;
+                    }
                     statements += usize::from(started);
                     started = false;
                     if byte == b'}'
@@ -530,7 +539,7 @@ impl Sheet {
                         let (own, end) = run(text, first, |c| c == ')');
                         if rule != "namespace" {
                             let own = own.trim_ascii_end().to_owned();
-                            if rule == "import" {
+                            if imports_open && rule == "import" {
                                 sheet.imports.push(own.clone());
                             }
                             sheet.addresses.push((at, Ok(own)));

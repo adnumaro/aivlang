@@ -95,7 +95,10 @@ The heading has the look `Cover`. To change its colors, change `ink` in `brand`.
 
 An empty list writes no rule. If a page uses that look, `aivk check` reports `H009` even if a separate stylesheet names the same class. Give the look a style or remove its use from the page.
 
-In a site with a form in `contracts/looks/`, leave the name `look.css` free at the root of `static/`. Other stylesheets can stand beside the generated one or import it with `@import "/look.css";`. A page that uses `html.look` must load the generated sheet, even if a rule in another sheet uses the same class name.
+In a site with a form in `contracts/looks/`, leave the name `look.css` free at the root of `static/`. Other stylesheets can stand beside the generated one or import it with `@import "/look.css";`. Put imports at the top of the stylesheet, outside any block, with only `@charset` or a layer order such as `@layer base, theme;` before them.
+
+A page that uses `html.look` must load the generated sheet, even if a rule in another sheet uses the same class name.
+
 A button with `html.look(Cover)` inherits the surrounding font just like a link with the same look. Then `Bold` sets the weight. The font rule applies only to a `button`, `input`, `select` or `textarea` whose look has at least one style.
 
 
