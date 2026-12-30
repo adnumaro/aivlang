@@ -1,6 +1,6 @@
 # Delivery status
 
-**Aiv 0.3.1-dev.2.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.1-dev.3.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 
@@ -104,7 +104,11 @@ A page has [icons, states and values](../guide/pages/icons-and-states.md): `html
 
 The number of a version [counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version), in JSON, in lists, on pages, in forms and in receipts. A change of something hidden moves nobody else's number and is no reason to refuse another change. Where a form asks for approvals, editors have the number of the owner. Somebody whose token was removed, and whose browser still has the cookie, gets the pages of a visitor and 401 for every form. `just two-check` runs two services whose databases differ in one hidden datum and compares every answer.
 
-## New in 0.3.1-dev.2
+## New in 0.3.1-dev.3
+
+The Kit [writes a stylesheet](../guide/modules/aiv-style.md) from Aiv and measures the colors a site declares. A [browser check](../guide/pages/judging-a-page.md#text-and-background-colors) measures a sample of the rendered page. A form or page can [position the message](../guide/modules/aiv-html.md#page-message) it receives. The [design trial](../../bench/pages/ebb/README.md) still has visible differences and missing local interactions.
+
+## In 0.3.1-dev.2
 
 [Form fields](../guide/pages/forms-and-acts.md#the-parts-of-a-field) can use a complete control from `aiv/ui` or put labels, hints and errors beside the control in a different order. Review styles that targeted a wrapper and rename any project module whose last name is `ui`. A choice belongs to the nearest group. The walk tries checkboxes one at a time.
 

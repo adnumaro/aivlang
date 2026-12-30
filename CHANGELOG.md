@@ -2,46 +2,18 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.1-dev.3
 
-- A [reply](docs/guide/pages/forms-and-acts.md) can reopen a section that the person closed. A menu stays open while it shows the confirmation of an act inside it.
+This development build follows 0.3.1-dev.2. The stable release is still 0.3.0. Before upgrading a site, check the page on which it uses each class. Empty CSS rules no longer satisfy `aivk check`. With Chromium installed, a check of styled pages can now report findings on the rendered page.
 
-- The [recipe example](examples/looks) changes its appearance in one Aiv module. It needs no handwritten CSS or JavaScript.
-
-- The [contrast check](docs/guide/pages/judging-a-page.md#text-and-background-colors) can measure opaque colors that Chromium returns as `color(srgb …)`.
-
-- An [import](docs/guide/modules/aiv-style.md#the-stylesheet) inside a block or after a style rule no longer counts as loading the stylesheet.
-
-- Both [the browser check](docs/guide/pages/judging-a-page.md#text-and-background-colors) and the design comparison use the stylesheet generated for the page.
-
-- A form control with [a look](docs/guide/modules/aiv-style.md#the-stylesheet) keeps the surrounding font. A bold weight still applies.
-
-- Use [`html.look`](docs/guide/modules/aiv-html.md#look) to put the site's styles on a part. A page can still load its own CSS.
-
-- The Kit writes [`/look.css`](docs/guide/modules/aiv-style.md) from the site's looks. Only a set with a dark pair gets a rule for a dark theme. Existing files keep their own names and contents.
-
-- A site can give the Kit a [function for all its looks](docs/guide/modules/aiv-style.md). `aivk check` reports the contrast of each pair, including an optional dark pair.
-
-- Describe a background and its text together with [`aiv/colors`](docs/guide/modules/aiv-colors.md). Use [`aiv/style`](docs/guide/modules/aiv-style.md) for color, weight, space and layout.
-
-- Place [`html.page_message`](docs/guide/modules/aiv-html.md#page-message) in the page to receive a confirmation or a refusal without a matching form.
-
-- Place [`html.form_error`](docs/guide/modules/aiv-html.md#form-error) where the whole form should show a refusal. A missing or repeated position keeps one alert at the start.
-
-- Long labels with emoji keep their [browser results](docs/guide/pages/judging-a-page.md#text-and-background-colors). An overflow with no source line names the page.
-
-- The browser check [samples the keyboard path](docs/guide/pages/judging-a-page.md#keyboard-focus). `Y027` identifies a control that takes focus and remains outside the viewport.
-
-- The Kit [tries longer text and the space available at 200%](docs/guide/pages/judging-a-page.md#longer-text-and-zoom). A difference in these trials is a measurement, separate from a finding on the original page.
-
-- The Kit [checks the width of the document](docs/guide/pages/judging-a-page.md#page-width) at 320, 390, 768 and 1440 CSS pixels. A wider document gives `Y026`.
-
-- On pages with a stylesheet the server Kit tries Chromium to [measure text contrast](docs/guide/pages/judging-a-page.md#text-and-background-colors). `aivk check --browser` requires it. `Y025` reports equal opaque text and background colors. Other measured ratios are shown without a general cutoff.
-
-- The [Ebb Press trial](bench/pages/ebb/README.md) compares a supplied design and its revision with an Aiv site. It records the missing local filter and printable slips.
-- `aivk check` reports `H009` when a [class](docs/guide/pages/html-pages.md#attributes) appears only in empty CSS rules. Whitespace and comments alone do not count. Add a declaration or remove the class. A rule that styles a descendant still counts.
-- Run independent test groups concurrently, reuse generated modules in isolated PostgreSQL tests and bound waits for service startup. The [test settings](docs/research/workspace.md#running-tests) describe the worker limits and the serial option. Install Bash and jq for the PR checks.
-- Check command exit statuses in the guide, require selected tests to run and separate optional timings from assertions. Correct repeated compiler fixtures and exercise the Erlang prelude case.
+- Write [a site's styles](docs/guide/modules/aiv-style.md) in Aiv. A finite `Look` and a function describe each part. The Kit writes `/look.css` and measures declared text and background colors, including a dark pair only when requested. A site with this contract needs the file name free at the root of `static/`.
+- Use [`html.look`](docs/guide/modules/aiv-html.md#look) for one look on a part. The page must load the generated stylesheet, directly or through an import before style rules. Each look in use needs a nonempty row. Controls with a nonempty look inherit the surrounding font. `html.class` and `html.stylesheet` remain available. The [recipe](examples/looks) changes its colors and layout in one Aiv module. [Plain](docs/guide/pages/typed-styles.md) remains an example with handwritten CSS.
+- Place [a form alert](docs/guide/modules/aiv-html.md#form-error) or [a page message](docs/guide/modules/aiv-html.md#page-message) in the page returned by the service. Missing or repeated positions keep one message at the start. A reply can reopen a closed section and a menu can stay open to show its confirmation. A warning the browser shows on its own after a lost reply keeps its existing position.
+- A [class](docs/guide/pages/html-pages.md#attributes) mentioned only in empty CSS rules gives `H009`. Add a declaration or remove the class. A rule for a descendant can still count.
+- Use [`aivk check --browser`](docs/guide/pages/judging-a-page.md#text-and-background-colors) to require Chromium. Equal opaque colors on text and its own solid fill give `Y025`. The report includes opaque sRGB mixtures and shows other measured ratios without imposing a general cutoff. It counts skipped text separately. Generated styles are available to both the check and the design comparison.
+- A document wider than the screen at 320, 390, 768 or 1440 CSS pixels gives [`Y026`](docs/guide/pages/judging-a-page.md#page-width). A keyboard sample can report focus off screen with [`Y027`](docs/guide/pages/judging-a-page.md#keyboard-focus). The Kit reports trials with longer text and the space available at 200% separately. Use `--json` for every view.
+- The [Ebb Press trial](bench/pages/ebb/README.md) compares a supplied design and a later change with an Aiv implementation. Differences remain, including a local filter and a printable form that needs no service.
+- Run independent test groups concurrently, reuse generated modules in isolated PostgreSQL tests and bound waits for service startup. The [test settings](docs/research/workspace.md#running-tests) describe the worker limits and the serial option. Install Bash and jq for the PR checks. The guide checks the exit status of each command block.
 
 ## 0.3.1-dev.2
 
