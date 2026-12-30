@@ -10,6 +10,8 @@ The [test runner](workspace.md#running-tests) checks the selected names of the c
 
 ## Interface support
 
+Use [`html.form_error`](../guide/modules/aiv-html.md#form-error) to position a refusal in a form, including inside a disclosure that opens to show it.
+
 The browser report names the page for a width finding without a source line. Its text samples preserve whole Unicode characters at the limit.
 
 The [keyboard sample](../guide/pages/judging-a-page.md#keyboard-focus) follows up to 32 Tab presses without activating a control. It does not certify the order or the visibility of the focus indicator.

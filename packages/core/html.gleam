@@ -202,6 +202,8 @@ pub opaque type Node(place) {
   Pick(Raw, List(Node(Anywhere)))
   /// A part that is about the field with this name.
   Beside(About, String, List(Node(Anywhere)))
+  /// Where to show the alert for the whole form.
+  FormError
   Hint(String)
   Placeholder(String)
   Autocomplete(String)
@@ -982,6 +984,11 @@ pub fn error_for(
   Beside(ErrorFor, same(field), placed(children))
 }
 
+/// Where the words about the whole form stand, if it comes back with any.
+pub fn form_error() -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm(group)))) {
+  FormError
+}
+
 /// Parts that show only if this field can stay empty.
 /// A control cannot stand here because the field might hide it.
 pub fn optional(
@@ -1262,7 +1269,7 @@ fn document(
       page,
       both(last, [
         "</head>",
-        ..node(Element("body", body), Context("", "", Outside, Error(Nil), Error(Nil), host), ["</html>"])
+        ..node(Element("body", body), Context("", "", Outside, "", Error(Nil), Error(Nil), host), ["</html>"])
       ])
     )
   ])
@@ -1357,6 +1364,7 @@ type Context {
     scope: String,
     id: String,
     form: Place,
+    form_error: String,
     box: Result(#(Box, String), Nil),
     group: Result(Group, Nil),
     host: Host,
@@ -1548,6 +1556,7 @@ fn node(node: Node(Anywhere), context: Context, rest: List(String)) -> List(Stri
         Error(_) -> rest
       }
     Beside(about, name, children) -> at_its_place(about, name, children, context, rest)
+    FormError -> alert(context.form_error, rest)
     Said(role, text) -> told(role, text, rest)
     Class(_) | Id(_) | Lang(_) | Data(_, _) | Label(_) | Own(_, _) -> rest
     Hint(_) | Placeholder(_) | Autocomplete(_) | Signed | Refill(_) -> rest
@@ -1833,7 +1842,7 @@ fn displayed(
           behind([name, label], offered_by(choices, name, entries, rest))
         }
         // The judge adds a class, and its page has the same ids. The others show nothing.
-        Class(_) | Id(_) | Signed | Refill(_) -> rest
+        Class(_) | Id(_) | Signed | Refill(_) | FormError -> rest
         Beside(_, _, own) -> show(own)
         Pick(value, own) ->
           case group {
@@ -1891,6 +1900,7 @@ fn comes_back(children: List(Node(Anywhere)), context: Context) -> Bool {
     _ -> False
   }
   field
+  || { context.form_error != "" && one_form_error(about_fields(children, []), False) }
   || case context.host.refused {
     Error(_) -> False
     Ok(own) -> {
@@ -1927,9 +1937,8 @@ fn form_of(
     True -> #(class, id, lang, data)
     False -> #(class, "", lang, data)
   }
-  let inside = fn(form, start) {
-    let content = nodes(children, Context(..context, form:), ["</form>", ..rest])
-    attributes(own, start(content))
+  let inside = fn(form, whole, start) {
+    attributes(own, form_content(children, form, whole, start, context, rest))
   }
   case asks {
     Search(path, _, entries) -> [
@@ -1937,7 +1946,7 @@ fn form_of(
       ..attribute(
         "action",
         path,
-        inside(Within(id, entries, Error(Nil), [], "", facts), hiddens(fixed, _)),
+        inside(Within(id, entries, Error(Nil), [], "", facts), "", hiddens(fixed, _)),
       )
     ]
     Ask(act, name, entries) -> {
@@ -1952,9 +1961,9 @@ fn form_of(
       }
       let start = fn(content) {
         let values = both(context.host.adds(act, fixed, open(filled)), fixed)
-        alert(whole, hidden("Act", name <> " " <> id, hiddens(values, content)))
+        hidden("Act", name <> " " <> id, hiddens(values, content))
       }
-      ["<form method=\"post\"", ..inside(form, start)]
+      ["<form method=\"post\"", ..inside(form, whole, start)]
     }
   }
 }
@@ -1983,10 +1992,35 @@ fn sign(
   }
   let entry = Entry(name: "token", kind: secret(), needed: True, kept: False, given: Ok([]))
   let form = Within(id, [entry], Error(Nil), [], "", facts(about_fields(children, []), id))
-  let content = nodes(children, Context(..context, form:), ["</form>", ..rest])
   let values = context.host.adds(same(SignInForm), [], [])
-  let start = attributes(#(class, id, lang, data), alert(whole, hiddens(values, content)))
+  let content = form_content(children, form, whole, hiddens(values, _), context, rest)
+  let start = attributes(#(class, id, lang, data), content)
   ["<form method=\"post\" action=\"/aiv/session\"", ..start]
+}
+
+/// The alert gets the focus once. Without a single place for it, it stands first.
+fn form_content(
+  children: List(Node(Anywhere)),
+  form: Place,
+  whole: String,
+  start: fn(List(String)) -> List(String),
+  context: Context,
+  rest: List(String),
+) -> List(String) {
+  let #(first, form_error) = case whole != "" && one_form_error(about_fields(children, []), False) {
+    True -> #("", whole)
+    False -> #(whole, "")
+  }
+  let content = nodes(children, Context(..context, form:, form_error:), ["</form>", ..rest])
+  alert(first, start(content))
+}
+
+fn one_form_error(parts: List(Node(Anywhere)), seen: Bool) -> Bool {
+  case parts {
+    [] -> seen
+    [FormError, ..rest] -> !seen && one_form_error(rest, True)
+    [_, ..rest] -> one_form_error(rest, seen)
+  }
 }
 
 /// The form of a submission that was refused, and the words for all of it. The focus goes
@@ -2078,7 +2112,7 @@ fn about_fields(children: List(Node(Anywhere)), rest: List(Node(Anywhere))) -> L
         Element(_, own) | Labelled(_, _, own) | Anchor(_, own) | Box(_, _, own) | Pick(_, own) ->
           about_fields(own, rest)
         Control(_, _, _, _, own) | Beside(_, _, own) -> [child, ..about_fields(own, rest)]
-        Choose(_, _, _) -> [child, ..rest]
+        Choose(_, _, _) | FormError -> [child, ..rest]
         _ -> rest
       }
     }

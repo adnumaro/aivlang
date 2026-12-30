@@ -385,7 +385,7 @@ It takes text, inline elements and links.
 
 Says where the words about a mistake in a field show, with the parts that stand before them, as in `html.error_for(title, html.class("error"))`.
 
-It shows only while something is wrong with the field, and holds no control. Without it these words stand at the start of the form.
+It shows only while something is wrong with the field, and holds no control. Without it the words go to the [alert for the whole form](#form-error).
 
 ### expect
 
@@ -416,6 +416,12 @@ It takes text and any element that is no part of a list, a table or a figure.
 A form for an act, or for the state of a page.
 
 The second value is the name of a function, which gets the fields of the first one in their order. The guide on [forms and acts](forms-and-acts.md#a-form-and-a-button) explains it.
+
+### form_error
+
+Places the alert for the whole form, as in `[ui.input(title, "Title", []), html.form_error, html.submit("Rename")]`. It stands where a paragraph can go in a `form` or `sign_in`. Without an alert it writes nothing.
+
+The alert gets the focus. If the form has no `form_error` or has several, the alert appears once at the start of the form.
 
 ### fragment
 

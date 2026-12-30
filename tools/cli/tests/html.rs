@@ -134,7 +134,7 @@ fn every_part_has_its_text() {
         // tools/cli/tests/page_cases.rs has what a case needs.
         let other = other || ["heard", "expect", "after_done", "after_refused"].contains(&name.as_str());
         // These need an act, and tools/cli/tests/acts.rs has them.
-        let form = "form button submit choose input textarea number date checkbox select radios checkboxes option choice label_for hint_for error_for optional required hint placeholder autocomplete signed pressed disabled wrong refused done go password sign_in sign_out";
+        let form = "form form_error button submit choose input textarea number date checkbox select radios checkboxes option choice label_for hint_for error_for optional required hint placeholder autocomplete signed pressed disabled wrong refused done go password sign_in sign_out";
         let form = form.split(' ').any(|own| own == name);
         assert!(other || form || words.contains(&name.as_str()), "{name}");
     }
