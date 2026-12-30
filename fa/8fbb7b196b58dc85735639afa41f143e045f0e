@@ -1,0 +1,38 @@
+tools/cli/tests/acts.rs
+  s_1f216073481f8a::t_1098f8f45a3c78 464-465,864
+docs/guide/modules/aiv-html.md
+  s_1f216073481f8a::t_1098f8f45a3c78 388,420-424
+  s_1f216073481f8a::t_9b6cfbcd549875 425
+docs/guide/pages/forms-and-acts.md
+  s_1f216073481f8a::t_1098f8f45a3c78 389-393,457,468
+packages/core/html.gleam
+  s_1f216073481f8a::t_1098f8f45a3c78 205-206,987-991,1272,1367,1559,1845,1903,1940-1941,1949,1964,1966,1996-1997,2001-2025,2115
+tools/cli/tests/html.rs
+  s_1f216073481f8a::t_1098f8f45a3c78 137
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_b276083b1a9424 1
+CHANGELOG.md
+  s_1f216073481f8a::t_b5e7e5a0c4808f 7-8
+tools/cli/src/pages/tests.rs
+  s_1f216073481f8a::t_1098f8f45a3c78 92-101,233,236-238,248-266
+docs/guide/pages/trust-and-known-limits.md
+  s_1f216073481f8a::t_3246acce872423 62
+docs/research/status.md
+  s_1f216073481f8a::t_e9f9fa458b092d 13-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fa8fbb7b196b58dc85735639afa41f143e045f0e",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
