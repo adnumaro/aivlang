@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- A [reply](docs/guide/pages/forms-and-acts.md) can reopen a section that the person closed. A menu stays open while it shows the confirmation of an act inside it.
+
 - The [recipe example](examples/looks) changes its appearance in one Aiv module. It needs no handwritten CSS or JavaScript.
 
 - The [contrast check](docs/guide/pages/judging-a-page.md#text-and-background-colors) can measure opaque colors that Chromium returns as `color(srgb …)`.

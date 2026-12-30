@@ -684,7 +684,7 @@ It goes away as soon as somebody types, so what they need to know stands in the 
 
 A button, and what opens beside it: a menu, or a short explanation.
 
-The first value is a `summary`, which becomes the button and gives the list its name. A second press, a press beside it, the Escape key and an [`html.close`](#close) close it, and so does an act from it. It goes where a `details` goes.
+The first value is a `summary`, which becomes the button and gives the list its name. A second press, a press beside it, the Escape key and an [`html.close`](#close) close it. A successful act from the menu closes it unless the [confirmation](#page-message) is inside. A refusal keeps it open. It goes where a `details` goes.
 
 The list takes text and any element that is no part of a list, a table or a figure, and `close`.
 

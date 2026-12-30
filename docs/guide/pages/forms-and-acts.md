@@ -392,6 +392,8 @@ To show the words of `html.refused` just before the button, write `[ui.input(tit
 
 To show "Renamed." below the heading, put [`html.page_message`](aiv-html.md#page-message) after `html.h1(title)` in `frame`. The same place shows a refusal when the form has gone. The message gets the focus and goes at the start of `main` if the page has no place for it or has several.
 
+If you close a [`details`](aiv-html.md#details) and send the form again, it opens again to show the message. A [menu](menus-and-dialogs.md#a-menu) stays open after a successful change if the confirmation is inside it.
+
 These places apply to the page the service sends back. The warning that the script shows on its own when a reply is lost still goes at the start of the form, or of the page if the form has gone.
 
 ## The parts of a field

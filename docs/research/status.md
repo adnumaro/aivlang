@@ -10,6 +10,8 @@ The [test runner](workspace.md#running-tests) checks the selected names of the c
 
 ## Interface support
 
+In [a menu](../guide/pages/menus-and-dialogs.md), a confirmation can keep the menu open. A second refusal shows the alert again after the person closes its section.
+
 The [recipe](../../examples/looks) uses the generated stylesheet. Its seven cases exercise the same views with two different sets of colors and layout choices.
 
 The [browser report](../guide/pages/judging-a-page.md#text-and-background-colors) includes opaque `color(srgb …)` values within the sRGB range.

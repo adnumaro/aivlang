@@ -102,7 +102,7 @@ Without a stylesheet a browser puts both in the middle of the window. A popover 
 
 ## When the page changes
 
-The script of the Kit puts a new version of the page over the open one. What is open stays open, also if other rows come or go. After an act from a menu or a dialog it closes, with everything that it stands in. If the service refuses the act, it stays open with the reason in it.
+The script of the Kit updates the open page. An open menu or dialog can stay open when other rows come or go. After a successful act, the menu or dialog and those around it normally close. A menu stays open if it contains the [confirmation](aiv-html.md#page-message). If the service refuses the act, the menu or dialog stays open with the reason in it.
 
 The Kit makes the `id` from what somebody can do in the list: each form with the values that it fixes, such as the key of a record, and where each link leads. At its end stands a number made of all that the list says. So two buttons open the same one only if both lists do the same and say the same. If a text changes, an open one stays open with the new text and with what somebody typed. It closes if a form or a link changes. It also closes when its text changes and nothing else tells it from another one, because both do the same or have no form and no link. An `html.id` in the list takes the place of all this.
 
