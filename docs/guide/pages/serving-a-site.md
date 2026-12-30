@@ -241,7 +241,7 @@ In `img` each site stands with `https://` and its name, and with its port if tha
 
 An address can also come from data, through [`html.url`](aiv-html.md#url). `aivk check` cannot see it. If the contract does not list the site, the policy stops it all the same: the browser does not ask for the image. [`aivk judge`](judging-a-page.md) and [`aivk walk`](walking-through-a-site.md) name such an image in the pages that they compute. `aivk build` refuses it in a page that it writes as a file, because the host of the files does not send this policy.
 
-A stylesheet can name only files of `static`, even if the contract lists a site. The rule below asks for its image only if the text of a field begins with a B, so it would tell the other site something about that text:
+A stylesheet can refer to files in `static` and, on a site that declares its looks, to [the generated stylesheet](aiv-style.md#the-stylesheet) at `/look.css`. Even if the contract allows images from another site, CSS cannot load them. The rule below would tell that site whether a field starts with B.
 
 ```css
 .menu { list-style: none }
