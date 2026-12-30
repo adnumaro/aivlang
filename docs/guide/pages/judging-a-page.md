@@ -136,7 +136,11 @@ Without drawing the pages, a check of a site with 500 simple pages took 11.5 sec
 aivk check examples/styled --browser
 ```
 
-The server Kit uses a local Chromium or Google Chrome. It opens the HTML that the judge has already written at 1280 × 800 pixels. The line for each pair gives its [contrast ratio](https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio), text color, background color, count and the places in the source and pages where it occurs. With `--json`, look in `judged.browser.pairs`.
+The server Kit uses a local Chromium or Google Chrome. It opens the HTML that the judge has already written at 1280 × 800 pixels.
+
+The browser applies the [generated stylesheet](aiv-style.md#the-stylesheet) when the page loads `/look.css` directly or through `@import`. The same holds when you [compare an equation with a design](comparing-with-a-design.md#which-page).
+
+The line for each pair gives its [contrast ratio](https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio), text color, background color, count and the places in the source and pages where it occurs. With `--json`, look in `judged.browser.pairs`.
 
 Black on white gives `21.00:1`. The gray `#777777` on white gives `4.48:1` and passes. Only identical opaque colors fail the check with [`Y025`](diagnostics.md#y025). It compares the colors themselves before rounding any number. Change the text or background color and check again.
 
