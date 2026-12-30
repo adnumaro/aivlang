@@ -354,8 +354,14 @@ function show({ page, ok, same }, act) {
     const first = act && focused === act.focus && document.querySelector("[autofocus]");
     sent.clear();
     remember();
+    // The person may have closed a section since the last reply. Show the new answer even if
+    // the server marked the same section open both times. Leave unrelated sections alone.
+    if (first) for (let node = parent(first); node instanceof Element; node = parent(node)) {
+        if (opened.get(node) && !node.open) node.open = true;
+    }
     // What the person did from a dialog or a menu is done, unless the answer still has it open.
     if (same && ok) for (const box of boxes) {
+        if (first && box.contains(first)) continue;
         if (box.matches(":popover-open")) box.hidePopover();
         else if (box.open && box instanceof HTMLDialogElement && !opened.get(box)) box.close();
     }

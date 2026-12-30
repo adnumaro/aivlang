@@ -518,7 +518,7 @@ fn the_focus_follows_the_message_inside_the_disclosure_that_opens() {
     let sent = AtomicUsize::new(0);
     let site = Site::start(move |request| {
         let current = if request.method == "POST" {
-            if sent.fetch_add(1, Ordering::Relaxed) == 1 {
+            if sent.fetch_add(1, Ordering::Relaxed) == 2 {
                 return see("/list");
             }
             1
@@ -534,7 +534,7 @@ fn the_focus_follows_the_message_inside_the_disclosure_that_opens() {
             format!("<details{open}><summary>Updates</summary><div>{words}</div></details>")
         };
         let alert = notice(1, "alert", "Try again.");
-        let status = notice(2, "status", "Saved.");
+        let status = notice(3, "status", "Saved.");
         let value = if current == 1 { "Shelves" } else { "" };
         let mut answer = html(page("List", &format!(
             r#"<form method="post" id="add"><label>Name<input name="name" id="name" value="{value}"></label>{alert}<button id="send">Add</button></form>{status}"#
@@ -546,13 +546,70 @@ fn the_focus_follows_the_message_inside_the_disclosure_that_opens() {
     let tab = browser.tab(LISTEN);
     tab.open(&site.at("/list"));
     tab.fill("#name", "Shelves");
-    tab.click("#send");
-    tab.wait("document.activeElement.matches('form details[open] [role=alert]')");
-    assert_eq!(tab.js("document.querySelector('#name').value"), "Shelves");
+    for attempt in 1..=2 {
+        if attempt == 2 {
+            // The same reply must show the alert again after the person closed it.
+            tab.click("form summary");
+            assert_eq!(tab.js("document.querySelector('form details').open"), false);
+        }
+        tab.click("#send");
+        tab.wait(&format!("window.told?.length === {attempt}"));
+        assert_eq!(
+            tab.js("[document.activeElement.matches('form details[open] [role=alert]'), \
+                document.querySelector('[role=alert]').checkVisibility(), document.querySelector('#name').value]"),
+            json!([true, true, "Shelves"])
+        );
+    }
     tab.click("#send");
     tab.wait("document.activeElement.matches('form + details[open] [role=status]')");
     assert_eq!(tab.js("document.querySelectorAll('[role=alert], [role=status]').length"), 1);
-    assert_eq!(site.count("POST", "/list"), 2);
+    assert_eq!(site.count("POST", "/list"), 3);
+}
+
+/// A menu stays open for a confirmation inside it, even when the person closed its details.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn the_focus_follows_the_message_inside_the_menu_that_sent_the_form() {
+    let sent = AtomicUsize::new(0);
+    let site = Site::start(move |request| {
+        if request.method == "POST" {
+            sent.fetch_add(1, Ordering::Relaxed);
+            return see("/list");
+        }
+        // The Kit leaves out the popover attribute when the answer opens the menu.
+        let (menu, open, status) = match sent.load(Ordering::Relaxed) {
+            1 | 2 => ("", " open", r#"<p role="status" tabindex="-1" autofocus>Saved.</p>"#),
+            _ => (" popover", "", ""),
+        };
+        html(page("List", &format!(
+            r#"<button popovertarget="menu">Edit</button><div id="menu" role="group"{menu}>
+            <details{open}><summary>Updates</summary>{status}</details>
+            <form method="post" id="edit"><button id="save">Save</button></form></div>"#
+        )))
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.click("[popovertarget]");
+    for attempt in 1..=2 {
+        if attempt == 2 {
+            tab.click("#menu summary");
+            assert_eq!(tab.js("document.querySelector('#menu details').open"), false);
+        }
+        tab.click("#save");
+        tab.wait(&format!("window.told?.length === {attempt}"));
+        assert_eq!(
+            tab.js("[document.activeElement.matches(':popover-open details[open] [role=status]'), \
+                document.querySelector('[role=status]').checkVisibility()]"),
+            json!([true, true])
+        );
+    }
+    // An answer without words closes the same menu as usual.
+    tab.click("#save");
+    tab.wait("window.told?.length === 3");
+    assert_eq!(tab.js("document.querySelector(':popover-open, [role=status]')"), Value::Null);
+    assert!(tab.same_document());
+    assert_eq!(site.count("POST", "/list"), 3);
 }
 
 /// Without the script the same mark moves the focus, so with it the words about a form are never
