@@ -3,6 +3,8 @@ pub const FLOW: &str = include_str!("../flow.gleam");
 pub const TX: &str = include_str!("../tx.gleam");
 pub const PRIVACY: &str = include_str!("../privacy.gleam");
 pub const HTML: &str = include_str!("../html.gleam");
+pub const COLORS: &str = include_str!("../colors.gleam");
+pub const STYLE: &str = include_str!("../style.gleam");
 /// The parts of a page that need no code of the Kit, in Aiv.
 pub const UI: &str = include_str!("../ui.aivl");
 pub const DAY: &str = include_str!("../day.gleam");

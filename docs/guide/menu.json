@@ -79,7 +79,7 @@
   ],
   "modules": [
     ["", [["kernel", "Kernel"], ["kernel-forms", "Kernel forms"]]],
-    ["Data", [["aiv-text", "aiv/text"], ["aiv-list", "aiv/list"], ["aiv-dict", "aiv/dict"], ["aiv-day", "aiv/day"], ["aiv-json", "aiv/json"], ["aiv-html", "aiv/html"], ["aiv-ui", "aiv/ui"]]],
+    ["Data", [["aiv-text", "aiv/text"], ["aiv-list", "aiv/list"], ["aiv-dict", "aiv/dict"], ["aiv-day", "aiv/day"], ["aiv-json", "aiv/json"], ["aiv-html", "aiv/html"], ["aiv-ui", "aiv/ui"], ["aiv-colors", "aiv/colors"], ["aiv-style", "aiv/style"]]],
     ["Effects", [["aiv-console", "aiv/console"], ["aiv-observe", "aiv/observe"], ["aiv-clock", "aiv/clock"], ["aiv-store", "aiv/store"], ["aiv-store-name", "aiv/store/NAME"]]],
     ["Streams and protocols", [["aiv-flow", "aiv/flow"], ["aiv-protocol", "aiv/protocol"], ["aiv-once-name", "aiv/once/NAME"]]],
     ["Services", [["aiv-tx", "aiv/tx"], ["aiv-person", "aiv/person"], ["aiv-privacy", "aiv/privacy"], ["aiv-outbound", "aiv/outbound"]]],

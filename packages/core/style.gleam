@@ -1,0 +1,11 @@
+import aiv/colors.{type Colors}
+
+/// One choice in the style of a part. All lengths are in rem.
+pub type Style {
+  On(Colors)
+  Bold
+  Padding(Float)
+  Round(Float)
+  Row(Float)
+  Grid(least: Float, gap: Float)
+}

@@ -7,6 +7,7 @@ use std::fmt::Write;
 /// What each module is for, and the lessons that go further. `name` stands for a store.
 const MODULES: &[(&str, &str)] = &[
     ("aiv/clock", "the current time"),
+    ("aiv/colors", "pairs of background and text colors"),
     ("aiv/console", "prints. See --print"),
     ("aiv/day", "a calendar day"),
     ("aiv/dict", "finds a value by its key, and counts different values. See --dict"),
@@ -26,6 +27,7 @@ const MODULES: &[(&str, &str)] = &[
     ("aiv/protocol", "values to use exactly once. See --protocol --transfer"),
     ("aiv/store", "keeps strings in memory"),
     ("aiv/store/name", "the same for one kind of data, with its own permissions"),
+    ("aiv/style", "choices for the style of a part of a page"),
     ("aiv/text", "measures, trims and matches strings. See --text"),
     ("aiv/tx", "the answer of a service to a change. See --transaction"),
     ("aiv/ui", "the fields of a form, written in Aiv. aiv/html brings it along"),

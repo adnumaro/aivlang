@@ -39,13 +39,16 @@ profile=--features=javascript
 # Build all targets once. dev_web has only Docker cases, run by just dev-check.
 echo 'dev_web: compile only (run just dev-check for the live tests)'
 set_round_targets() {
-    set -- --test judge --test twice --test pages
+    set -- --test judge --test twice --test pages --test styles
     for target in $first_group $second_group; do set -- "$@" --test "$target"; done
     "${CARGO:-cargo}" test --locked -p aivlang "$profile" "$@" --no-run
 }
 set_round_targets
 test_pair first_local second_local
 test_pair judge_choices twice_choices
+# Run all style tests and require both checks of the public value types.
+threads=1 filtered_tests styles '' \
+    a_dark_pair_belongs_only_to_the_set_that_asks_for_it a_style_takes_a_set_and_lengths_take_numbers
 # The plain example and the rule checks protect different mistakes.
 threads=1 filtered_tests pages a_class_needs_more_than_an_empty_rule a_class_needs_more_than_an_empty_rule
 threads=1 filtered_tests pages the_style_library \

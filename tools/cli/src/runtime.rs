@@ -90,6 +90,8 @@ pub fn uppercase(text: String) -> Result(String, Nil)
     (crate::protocol::MODULE, crate::protocol::LIBRARY),
     ("aiv/privacy", aiv_standard::PRIVACY),
     ("aiv/html", aiv_standard::HTML),
+    ("aiv/colors", aiv_standard::COLORS),
+    ("aiv/style", aiv_standard::STYLE),
     ("aiv/day", aiv_standard::DAY),
     ("aiv/tx", TX),
     (outbound::OUTCOME, aiv_outbound::OUTCOME),

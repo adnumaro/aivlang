@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- Describe a background and its text together with [`aiv/colors`](docs/guide/modules/aiv-colors.md). Use [`aiv/style`](docs/guide/modules/aiv-style.md) for color, weight, space and layout.
+
 - Place [`html.page_message`](docs/guide/modules/aiv-html.md#page-message) in the page to receive a confirmation or a refusal without a matching form.
 
 - Place [`html.form_error`](docs/guide/modules/aiv-html.md#form-error) where the whole form should show a refusal. A missing or repeated position keeps one alert at the start.
