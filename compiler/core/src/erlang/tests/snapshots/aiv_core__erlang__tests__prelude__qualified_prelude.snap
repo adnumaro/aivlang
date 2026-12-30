@@ -1,0 +1,22 @@
+---
+source: compiler/core/src/erlang/tests/prelude.rs
+expression: "import gleam\npub type X { X(gleam.Int) }\n\npub fn x() { gleam.Ok(1) }\n"
+---
+----- SOURCE CODE
+import gleam
+pub type X { X(gleam.Int) }
+
+pub fn x() { gleam.Ok(1) }
+
+
+----- COMPILED ERLANG
+-module(my@mod).
+-compile([no_auto_import, nowarn_ignored, nowarn_unused_vars, nowarn_unused_function, nowarn_nomatch, inline]).
+-export([x/0]).
+-export_type([x/0]).
+
+-type x() :: {x, integer()}.
+
+-spec x() -> {ok, integer()} | {error, any()}.
+x() ->
+    {ok, 1}.

@@ -57,7 +57,7 @@ frame title parts =
   Html(lang: "en", title, head: [], before: [], main: [html.h1(title), ..parts], after: start)
 ```
 
-```run
+```run exit=1
 aivk form modules/sitemap --project shop exports=none imports=aiv/store/task
 aivk form modules/asks --project shop exports=none imports=aiv/store/task,domain
 aivk form modules/site --project shop exports=view,done,refused,say,enter imports=aiv/html,aiv/store/task,asks,domain,sitemap 'grants=Read<task>'
@@ -152,7 +152,7 @@ The same holds for a control with choices. If a `select` shows three of the four
 
 The form of access says [who reads a field](access-and-roles.md). A program can still tell others what stands in it. In a copy of our service, a task can be finished only if its notes say `paid`:
 
-```run
+```run exit=0
 cp -R shop other
 sed 's/old.status == Open \&\&/old.notes == "paid" \&\& old.status == Open \&\&/' other/src/task.aivl > task.txt
 mv task.txt other/src/task.aivl
@@ -182,8 +182,9 @@ The message names everybody who learns it and what tells them, with two values a
 
 The walk accepts the program all the same, because a program can mean what it tells. In the shop of the repository the staff reads what was in a cart as soon as it is an order:
 
-```run
+```run exit=0
 cp -R $AIV/examples/shop order
+rm -f order/build/.told
 aivk walk order
 ```
 

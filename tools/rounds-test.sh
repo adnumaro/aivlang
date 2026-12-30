@@ -26,12 +26,10 @@ commit() { git -c commit.gpgSign=false commit -q --allow-empty -m "$1"; }
 record() { printf '%s\t%s\n' "$(git rev-parse HEAD)" "$1" >> merged; }
 expect() {
     result=$(sh "$script" HEAD)
-    printf '%s\n' "$result" | grep -F "· $1/4" >/dev/null || { echo "$result" >&2; exit 1; }
-    if [ "$1" -ge 4 ]; then
-        printf '%s\n' "$result" | grep -F 'Development release due. Run just release-check' >/dev/null
-    else
-        printf '%s\n' "$result" | grep -F "$((4 - $1)) more merged PR" >/dev/null
-    fi
+    printf '%s\n' "$result" | grep -E "· $1( #|$)" >/dev/null || { echo "$result" >&2; exit 1; }
+    printf '%s\n' "$result" | grep -F 'separate release PR' >/dev/null
+    printf '%s\n' "$result" | grep -F 'independent audit and explicit owner approval' >/dev/null
+    if printf '%s\n' "$result" | grep -F 'release due' >/dev/null; then exit 1; fi
 }
 
 commit stable

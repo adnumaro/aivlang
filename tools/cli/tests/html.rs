@@ -1007,44 +1007,51 @@ fn brackets(row: &str) -> (usize, usize, usize) {
 }
 
 /// Every source below a folder, and every program of the guide.
-fn sources(root: &Path) -> Vec<(&'static str, String)> {
-    fn read(folder: &Path, kind: &'static str, found: &mut Vec<(&'static str, String)>) {
+fn sources(folder: &Path, guide: bool) -> Vec<String> {
+    fn read(folder: &Path, guide: bool, found: &mut Vec<String>) {
         for entry in fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path()) {
             let name = entry.file_name().unwrap().to_str().unwrap().to_owned();
             if entry.is_dir() && !["target", "build"].contains(&name.as_str()) {
-                read(&entry, kind, found);
+                read(&entry, guide, found);
             } else if name.ends_with(".aivl") {
-                found.push((kind, fs::read_to_string(&entry).unwrap()));
-            } else if name.ends_with(".md") && kind == "guide" {
+                found.push(fs::read_to_string(&entry).unwrap());
+            } else if name.ends_with(".md") && guide {
                 let text = fs::read_to_string(&entry).unwrap();
                 let blocks = text.split("\n```").filter_map(|block| block.split_once('\n'));
                 let own = blocks.filter(|(name, _)| matches!(name.split(' ').next(), Some("aiv" | "built")));
-                found.extend(own.map(|(_, code)| (kind, code.to_owned() + "\n")));
+                found.extend(own.map(|(_, code)| code.to_owned() + "\n"));
             }
         }
     }
     let mut found = Vec::new();
-    for (kind, folder) in [("examples", "examples"), ("guide", "docs/guide"), ("bench", "bench")] {
-        read(&root.join(folder), kind, &mut found);
-    }
+    read(folder, guide, &mut found);
     found
 }
 
-/// What a view of the tree looks like. AIV_VIEWS names another tree, such as the one of an
-/// older version.
 #[test]
 fn no_row_of_a_view_ends_in_a_run_of_closers() {
+    let own = sources(Path::new("../../examples"), false);
+    let mut rows = own.iter().flat_map(|text| text.lines()).filter(|row| row.contains("html.")).peekable();
+    assert!(rows.peek().is_some(), "no example views");
+    for row in rows {
+        assert!(brackets(row).0 <= 2, "{row}");
+    }
+}
+
+/// AIV_VIEWS names another tree, such as the one of an older version.
+#[test]
+#[ignore = "measure the token and bracket counts of example, guide and benchmark sources"]
+fn measurement_view_sources() {
     let other = std::env::var_os("AIV_VIEWS");
     let root = other.clone().unwrap_or_else(|| "../..".into());
     let count = |text: &str| tiktoken_rs::o200k_base_singleton().encode_ordinary(text).len();
-    let all = sources(Path::new(&root));
-    for kind in ["examples", "guide", "bench"] {
-        let own: Vec<_> = all.iter().filter(|(own, _)| *own == kind).map(|(_, text)| text.as_str()).collect();
+    for (kind, folder) in [("examples", "examples"), ("guide", "docs/guide"), ("bench", "bench")] {
+        let own = sources(&Path::new(&root).join(folder), kind == "guide");
         let rows: Vec<_> = own.iter().flat_map(|text| text.lines()).filter(|row| row.contains("html.")).collect();
         let found: Vec<_> = rows.iter().map(|row| brackets(row)).collect();
         let ends = |n: usize| found.iter().filter(|(last, ..)| *last >= n).count();
         let deep = |n: usize| found.iter().filter(|(.., most)| *most >= n).count();
-        let pages: String = own.iter().filter(|text| text.contains("html.")).copied().collect();
+        let pages: String = own.iter().filter(|text| text.contains("html.")).map(String::as_str).collect();
         println!(
             "{kind}: {} rows of views, {} end in 3 closers or more, {} in 4 or more, {} open 4 at once or more, {} open 5 or more, at most {}, {} closers, o200k_base {} for the sources with a view, {} for all",
             rows.len(),
@@ -1113,6 +1120,8 @@ nest n =
         let text = String::from_utf8(out.stdout).unwrap();
         let runs: Vec<Vec<f64>> =
             text.lines().map(|line| line.split(' ').map(|n| n.parse().unwrap()).collect()).collect();
+        assert_eq!(runs.len(), 4, "{text}");
+        assert!(runs.iter().all(|row| row.len() == 2 && row.iter().all(|n| n.is_finite() && *n > 0.0)), "{text}");
         let grows = |pair: &[Vec<f64>]| (pair[1][0] / pair[0][0], pair[1][1] / pair[0][1]);
         assert!(runs.chunks(2).all(|pair| grows(pair).1 > 3.9), "{text}");
         // A busy computer can slow one run down, and not make a slow renderer fast.

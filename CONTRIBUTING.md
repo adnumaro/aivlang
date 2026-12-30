@@ -9,7 +9,7 @@ Search the [issues](https://github.com/adnumaro/aivlang/issues) first. Include t
 ## Work from a fork
 
 1. [Fork Aiv](https://github.com/adnumaro/aivlang/fork) and clone your fork. In the commands below, `origin` is your fork.
-2. Install the [build tools](README.md#build-and-run). For the PR checks use stable Rust, a C compiler, Git, just, Node.js 22 and Erlang/OTP 29 with OpenSSL 3.5 or newer. The tests use loopback sockets.
+2. Install the [build tools](README.md#build-and-run). For the PR checks use stable Rust, a C compiler, Git, just, Bash, jq, Node.js 22 and Erlang/OTP 29 with OpenSSL 3.5 or newer. The tests use loopback sockets.
 3. Add the upstream remote once. Start each change from its current `main`.
 
 ```sh
@@ -50,7 +50,7 @@ git push -u origin HEAD
 
 [Open a PR](https://github.com/adnumaro/aivlang/compare) from your fork to `adnumaro/aivlang:main`. Describe the problem, what changed, how you tested it and any remaining limits or upgrade steps. Link the issue if there is one.
 
-GitHub runs **Aiv round** on the proposed integration. Push follow-up commits to the same branch. Only the repository owner can integrate a passing PR into `main`. Each merged PR counts once toward the next development release, due after four integrations.
+GitHub runs **Aiv round** on the proposed integration. Push follow-up commits to the same branch. The lead integrates a passing PR into `main` through the owner's authorized session. A separate release PR brings the changes together for review. Each development release needs an independent audit and the owner's explicit approval.
 
 ## Licence
 

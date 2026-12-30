@@ -383,9 +383,9 @@ parse_range_fail_test!(and_whitespace_after, "!= 1.2.3 and== 1.0.1");
 parse_range_fail_test!(trailing_and, "1.1.1 and");
 parse_range_fail_test!(trailing_or, "1.1.1 or");
 parse_range_fail_test!(leading_and, "and 1.1.1");
-parse_range_fail_test!(leading_or, "and 1.1.1");
+parse_range_fail_test!(leading_or, "or 1.1.1");
 parse_range_fail_test!(just_and, "and");
-parse_range_fail_test!(just_or, "and");
+parse_range_fail_test!(just_or, "or");
 
 parse_range_fail_test!(duplicate_eq, "== ==");
 parse_range_fail_test!(just_eq, "==");
@@ -397,8 +397,8 @@ macro_rules! assert_order {
     ($name:ident, $left:expr, $ord:expr, $right:expr) => {
         #[test]
         fn $name() {
-            let left = Version::parse($left);
-            let right = Version::parse($right);
+            let left = Version::parse($left).unwrap();
+            let right = Version::parse($right).unwrap();
             assert_eq!(left.cmp(&right), $ord)
         }
     };

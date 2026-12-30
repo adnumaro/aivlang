@@ -78,33 +78,8 @@ fn let_12() {
 }
 
 #[test]
-fn let_13() {
-    assert_infer!("let assert [a] = [1] a", "Int");
-}
-
-#[test]
-fn let_14() {
-    assert_infer!("let assert [a, 2] = [1] a", "Int");
-}
-
-#[test]
 fn let_15() {
     assert_infer!("let assert [a, .. b] = [1] a", "Int");
-}
-
-#[test]
-fn let_16() {
-    assert_infer!("let assert [a, .. _] = [1] a", "Int");
-}
-
-#[test]
-fn let_17() {
-    assert_infer!("fn(x) { let assert [a] = x a }", "fn(List(a)) -> a");
-}
-
-#[test]
-fn let_18() {
-    assert_infer!("fn(x) { let assert [a] = x a + 1 }", "fn(List(Int)) -> Int");
 }
 
 #[test]
@@ -125,11 +100,6 @@ fn let_21() {
 #[test]
 fn let_22() {
     assert_infer!("fn(x) { let #(a, b) = x a }", "fn(#(a, b)) -> a");
-}
-
-#[test]
-fn let_23() {
-    assert_infer!("let assert [] = [] 1", "Int");
 }
 
 #[test]

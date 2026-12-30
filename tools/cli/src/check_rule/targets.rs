@@ -1612,8 +1612,8 @@ mod tests {
         assert_eq!(ended, (Some(0), "heard".to_string()));
     }
 
-    /// Run one Erlang function as if it were the program of a case.
-    fn erlang(main: &str, time: Duration) -> Result<BTreeMap<usize, Run>> {
+    /// Prepare one Erlang function as if it were the program of a case.
+    fn erlang_case(main: &str) -> tempfile::TempDir {
         let stage = tempfile::tempdir().unwrap();
         let modules = stage.path().join("modules");
         fs::create_dir(&modules).unwrap();
@@ -1624,6 +1624,11 @@ mod tests {
         write("aiv_value.erl", aiv_runtime::VALUE);
         let head = "-module(planted).\n-export([main/0]).\nmain() ->";
         write("planted.erl", &format!("{head} {main}.\n"));
+        stage
+    }
+
+    fn erlang(main: &str, time: Duration) -> Result<BTreeMap<usize, Run>> {
+        let stage = erlang_case(main);
         batch(Target::Otp, stage.path(), Instant::now() + time, &[0])
     }
 
@@ -1631,12 +1636,38 @@ mod tests {
     /// would sleep until the Kit kills it, and for ever if the Kit is gone.
     #[test]
     fn otp_ends_when_the_kit_lets_go() {
-        let time = Duration::from_secs(3);
-        let start = Instant::now();
-        let _ = within(time + 2 * GRACE, move || {
-            erlang("timer:sleep(infinity)", time).map(|_| ())
-        });
-        assert!(start.elapsed() < time + GRACE);
+        // Wait for the case itself. Closing the pipe while OTP is starting
+        // would test neither the program nor the runner's response to EOF.
+        let stage = erlang_case(r#"ok = file:write_file("waiting", <<>>), timer:sleep(infinity)"#);
+        let modules = stage.path().join("modules");
+        let mut child = aivlang::beam_command("escript", &[])
+            .env_remove("ERL_LIBS")
+            .current_dir(stage.path())
+            .arg(modules.join("targets.escript"))
+            .arg(&modules)
+            .arg("0")
+            .stdin(Stdio::piped())
+            .spawn()
+            .expect("OTP must start");
+        let mut until = soon();
+        loop {
+            if let Some(status) = child.try_wait().unwrap() {
+                assert!(child.stdin.is_none(), "OTP exited before EOF: {status}");
+                assert_eq!(status.code(), Some(1), "hold(eof) must stop the runner");
+                assert!(!stage.path().join("0.status").exists());
+                break;
+            }
+            if Instant::now() >= until {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("OTP did not start the case or stop after EOF");
+            }
+            if child.stdin.is_some() && stage.path().join("waiting").exists() {
+                drop(child.stdin.take());
+                until = Instant::now() + GRACE;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
     }
 
     /// The case waits for a value that never ends, so its own work does not grow.

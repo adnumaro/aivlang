@@ -7,8 +7,6 @@ import {fileURLToPath} from 'node:url';
 
 const home = fileURLToPath(new URL('../../', import.meta.url));
 const kit = join(home, 'bin/aivk');
-// A walk of the example keeps there what it has told, and a walk of its copy would not tell it again.
-rmSync(join(home, 'examples/shop/build/.told'), {force: true});
 /** A page with `@kit NAME` needs one of these besides, so its examples run only with --live. */
 export const kits = {javascript: join(home, 'bin/javascript/aivk'), native: join(home, 'bin/native/aivk'), packages: kit, chromium: kit};
 const kinds = ['aiv', 'output', 'built', 'values', 'types', 'sh', 'toml', 'forms', 'input', 'run', 'live', 'site', 'json', 'text', 'css'];
@@ -25,7 +23,11 @@ export function extract(id, source) {
   for (const [i, {kind, name}] of blocks.entries()) {
     const at = `${id}, block ${i + 1}`, before = blocks[i - 1], after = blocks[i + 1];
     const joined = text.includes(`@@${i - 1}@@\n\n@@${i}@@`);
-    if (!kinds.includes(kind) || name && !file(blocks[i]) || ['json', 'text'].includes(kind) && !name) problems.push(`${at} has the unknown kind "${kind}"`);
+    if (commanded(kind) && name && /^exit=[01]$/.test(name)) {
+      blocks[i].exit = Number(name.slice(-1));
+      delete blocks[i].name;
+    } else if (!kinds.includes(kind) || name && !file(blocks[i]) || ['json', 'text'].includes(kind) && !name) problems.push(`${at} has the unknown kind "${kind}"`);
+    if (commanded(kind) && !blocks[i].code.trim()) problems.push(`${at} has no command`);
     if (kind === 'output' && !(joined && (before.kind === 'input' || commanded(before.kind) || before.kind === 'aiv' && !before.name))
       || kind === 'input' && !(joined && before.kind === 'aiv')) problems.push(`${at} does not follow a program`);
     if (kind === 'built' && !(joined && before.kind === 'output' && !refused(before.code)
@@ -51,7 +53,8 @@ export function programs(id, blocks, problems = []) {
     if (commanded(kind)) {
       // A command without an output block prints nothing.
       const output = blocks[i + 1]?.kind === 'output' ? blocks[i + 1] : null;
-      step({at, command: code, live: kind === 'live', ...kind === 'site' && {site: true}, output, expected: output?.code ?? ''}), idle = null;
+      step({at, command: code, live: kind === 'live', ...kind === 'site' && {site: true}, output, expected: output?.code ?? '',
+        ...blocks[i].exit !== undefined && {exit: blocks[i].exit}}), idle = null;
     }
     else if (file(blocks[i]) && kind !== 'aiv') step({path: name, code});
     else if (kind === 'toml') {
@@ -100,7 +103,7 @@ function start(program, args, input = '', cwd, PATH = process.env.PATH) {
     child.stdout.on('data', data => out += data);
     child.stderr.on('data', data => err += data);
     child.on('error', reject);
-    child.on('close', status => resolve({status, out, err}));
+    child.on('close', (status, signal) => signal ? reject(Error(`${program} stopped by ${signal}`)) : resolve({status, out, err}));
     child.stdin.on('error', () => {});
     child.stdin.end(input);
   });
@@ -119,6 +122,7 @@ async function write(project, {manifest, forms, css, modules}) {
     mkdirSync(dirname(file), {recursive: true});
     writeFileSync(file, code + '\n');
   }
+  if (!forms) return null;
   const filled = await fill(project, forms);
   return filled.status ? filled : null;
 }
@@ -182,7 +186,10 @@ export async function play({steps, kit: other = 'packages'}, check, live = false
         service = null;
       }
       const setup = `aivk() { '${kits[other]}' "$@"; }\ncurl() { command curl -s "$@" && echo; }\n${served ? service.names : ''}`;
-      const {out} = await start('sh', ['-c', `${setup}{ ${copied(command)}\n} 2>&1`], '', place);
+      // Stop on an unhandled failure, including a failed producer in a pipeline.
+      const {status, out, err} = await start('bash', ['-eo', 'pipefail', '-c', `${setup}{ ${copied(command)}\n} 2>&1`], '', place);
+      const exit = rest.exit ?? Number(refused(rest.expected) || /^\{"code":"[A-Z]+\d+"/.test(rest.expected));
+      if (status !== exit) return `${rest.at} exited with ${status}, expected ${exit}\n${(out + err).replace(/^/gm, '    ')}`;
       for (const [, name, value] of out.matchAll(/"(base|id|revision|key)": ?"([^"]+)"/g)) last[name.toUpperCase()] = value;
       last.DIGEST = out.match(/--expect ([0-9a-f]+)/)?.[1] ?? last.DIGEST;
       last.PUBLIC = out.match(/^Public half.* ([0-9a-f]+)$/m)?.[1] ?? last.PUBLIC;
@@ -206,11 +213,61 @@ export function fits(expected, actual) {
 }
 
 /** Run `work` over `items`, a few at a time. */
-export async function each(items, work, atOnce = 6) {
-  const queue = [...items];
-  await Promise.all(Array.from({length: atOnce}, async () => {
-    for (let item; item = queue.shift();) await work(item);
+export async function each(items, work, atOnce = 6, budget = process.env.AIV_TEST_JOBS ?? '16') {
+  if (!/^(?:[1-9]|1[0-6])$/.test(budget)) throw Error('AIV_TEST_JOBS must be an integer from 1 to 16');
+  const pending = items[Symbol.iterator]();
+  await Promise.all(Array.from({length: Math.min(atOnce, Number(budget))}, async () => {
+    for (const item of pending) await work(item);
   }));
+}
+
+export const needsLive = item => item.kit || item.steps?.some(step => step.live);
+const withoutLocation = ({at, ...fields}) => fields;
+
+/** Reuse only identical programs, including all inputs and expectations. A session is one job:
+ * its commands must run in order, and a live session cannot stand in for a cached local run. */
+export async function checkExamples(list, {live = false, passed, keyFor, check = wrong}) {
+  const jobs = new Map(), now = new Set(), problems = [];
+  const counts = {run: 0, cached: 0, shared: 0, deferred: 0};
+  for (const program of list) {
+    const service = live && Boolean(needsLive(program));
+    const commands = program.steps?.filter(step => step.command);
+    const total = commands?.length ?? 1;
+    const count = service ? total : program.kit ? 0 : commands?.filter(step => !step.live).length ?? 1;
+    counts.deferred += total - count;
+    if (!count) continue;
+    const example = withoutLocation(program);
+    if (example.steps) example.steps = example.steps.map(withoutLocation);
+    const key = keyFor(JSON.stringify(example));
+    if (passed.has(key)) {
+      now.add(key);
+      if (!service) {
+        counts.cached += count;
+        continue;
+      }
+    }
+    if (jobs.has(key)) {
+      counts.shared += count;
+      jobs.get(key).also.push(program.at);
+    } else {
+      counts.run += count;
+      jobs.set(key, {key, program, service, also: []});
+    }
+  }
+  for (const service of [true, false]) {
+    await each([...jobs.values()].filter(job => job.service === service), async job => {
+      // Finish the other sessions (including their service cleanup) if one process fails.
+      let problem;
+      try {
+        problem = await check(job.program, service);
+      } catch (error) {
+        problem = `${job.program.at}: ${error.message}`;
+      }
+      if (problem) problems.push(problem + (job.also.length ? '\nAlso used at ' + job.also.join(', ') : ''));
+      else if (!service) now.add(job.key);
+    }, service ? 3 : 6);
+  }
+  return {counts, now, problems};
 }
 
 /** The Kit corrects some programs and runs them. A page shows what `aivk build` leaves of such a program in a
@@ -221,9 +278,11 @@ async function corrected({at, manifest = plain, forms = single, css, modules, bu
   const project = mkdtempSync(join(tmpdir(), 'aiv-guide-'));
   const file = name => join(project, source(name));
   try {
-    await write(project, {manifest, forms, css, modules});
+    const failure = await write(project, {manifest, forms, css, modules});
+    if (failure) return `${at} fills no form\n${failure.out + failure.err}`;
     // Without Erlang the build stops after the files.
-    await start(kit, ['build', project], '', undefined, '');
+    const {status, out, err} = await start(kit, ['build', project], '', undefined, '');
+    if (status !== 0 && !/^B001 · Could not run escript\./m.test(err)) return `${at} failed to build\n${out + err}`;
     for (const [name, code] of Object.entries(modules)) {
       const left = readFileSync(file(name), 'utf8');
       if (left !== (name === entry ? built ?? code : code) + '\n') return `${at} has another text after aivk build\n${left.replace(/^/gm, '    ')}`;
@@ -237,8 +296,8 @@ async function corrected({at, manifest = plain, forms = single, css, modules, bu
 /** Each line of a types block has a value and its type, which the Kit works out again. */
 async function mistyped({at, types}) {
   const main = ['main = 0', ...types.map(([value], i) => `v${i} = ${value}`)].join('\n');
-  const {out, err} = await execute({manifest: plain, forms: 'aivk form modules/main exports=main', modules: {main}}, ['context', 'main', '--json']);
-  const local = out ? JSON.parse(out).local : null;
+  const {status, out, err} = await execute({manifest: plain, forms: 'aivk form modules/main exports=main', modules: {main}}, ['context', 'main', '--json']);
+  const local = !status && out ? JSON.parse(out).local : null;
   if (!local) return `${at} has a value that Aiv refuses\n${err}`;
   const bad = types.filter(([, type], i) => local[`main.v${i}`].signature !== `fn() -> ${type}`);
   return bad.length ? `${at} shows another type for ${bad.map(([value]) => value).join(' and ')}` : null;

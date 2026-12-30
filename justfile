@@ -234,23 +234,13 @@ acceptance:
     {{ CARGO }} test --locked --offline --test decision --test decision_scale --test review_cover --test seal_lookup -- --nocapture
     {{ CARGO }} test --locked --offline --test kit_revision --test kit_sources --test review_delta --test role_filter --test derived_text --test vote_delta --test priority --test access_offline --test assurance --test witness --test witness_cost --test witness_synthesis -- --nocapture
 
-# Run the compiler and local-only Kit suites with cached crates and no database or sockets.
+# Cached crates, OTP and loopback for delivery. No database or external service.
 offline:
-    #!/bin/sh
-    set -eu
-    export INSTA_UPDATE=no
-    # These tests of the PostgreSQL package open loopback sockets. `just test` runs them.
-    {{ CARGO }} test --workspace --locked --offline --exclude aivlang -- --skip http::tests
-    set -- --lib --bins
-    for file in tools/cli/tests/*.rs; do
-        name=$(basename "$file" .rs)
-        case "$name" in
-            infra_*|outbound_tls|delivery_postgres|access_postgres|embedded_postgres|dispatch|entity_storage|native_host|people_postgres|privacy_postgres|history_import|shards|shard_load|shard_moves|rebalance|move_rooms|transfer|page_script|serve_site) continue ;;
-        esac
-        set -- "$@" --test "$name"
-    done
-    {{ CARGO }} test -p aivlang --locked --offline "$@"
-    {{ CARGO }} test -p aivlang --locked --offline --no-default-features --features javascript --test javascript --test kit_sources --test prepare
+    sh tools/offline.sh
+
+# Keep optional measurements out of the functional protocol and view checks.
+test-measurements:
+    {{ CARGO }} test --locked --offline -p aivlang --test html --test protocol -- --ignored --nocapture --test-threads=1 measurement_
 
 # Ask a site for its pages and files over loopback, with and without a certificate. Needs OTP,
 # curl and openssl, and no database.

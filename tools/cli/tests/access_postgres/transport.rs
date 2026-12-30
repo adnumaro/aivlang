@@ -205,30 +205,21 @@ fn start_https(f: &Fixture, project: &Path, config: &Path, bundled: bool) -> Hos
 }
 
 fn serve_https(mut command: Command, config: &Path) -> Host {
-    let child = command
+    command
         .arg("--https")
         .arg(config)
         .env("AIV_TRACE", "1")
         .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
+        .stderr(Stdio::piped());
+    let (child, line) = startup::spawn(&mut command)
+        .wait_for("https://localhost:", Duration::from_secs(30))
+        .expect("HTTPS service failed to start");
     let mut host = Host {
         child,
         address: String::new(),
     };
-    let stdout = host.child.stdout.take().unwrap();
-    let (tx, rx) = std::sync::mpsc::channel();
-    thread::spawn(move || {
-        let _ = tx.send(BufReader::new(stdout).lines().next());
-    });
-    let line = rx
-        .recv_timeout(Duration::from_secs(30))
-        .unwrap()
-        .expect("HTTPS service failed to start")
-        .unwrap();
     let port: u16 = line
+        .trim_end_matches(['\r', '\n'])
         .strip_prefix("https://localhost:")
         .unwrap()
         .strip_suffix('/')

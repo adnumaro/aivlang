@@ -2,6 +2,7 @@
 # Use a caller-designated test database or a disposable loopback-only cluster.
 set -eu
 mode=workspace
+container=
 if [ "$#" -ne 0 ]; then
     if [ "$#" -eq 1 ] && [ "$1" = "--grant-load" ]; then
         mode=load
@@ -68,7 +69,7 @@ if [ "$mode" = cutover ]; then
     exit
 fi
 if [ "$mode" = deliveries ]; then
-    "${CARGO:-cargo}" test -p aivlang --locked --test delivery_postgres
+    sh tools/test-beam.sh "${CARGO:-cargo}" test -p aivlang --locked --test delivery_postgres
     exit
 fi
 if [ "$mode" = dispatch ]; then
@@ -110,6 +111,14 @@ if [ "$mode" = observe ]; then
     "${CARGO:-cargo}" test --workspace --locked --test access_postgres -- --ignored --exact observer::run_cases --nocapture
     exit
 fi
-"${CARGO:-cargo}" test --workspace --locked --no-fail-fast
+sh tools/test-beam.sh "${CARGO:-cargo}" test --workspace --locked --no-fail-fast
 # The tests with two databases are ignored above, because the script starts both itself.
-for what in check moves; do sh packages/postgres/shards.sh "$what"; done
+# Release the workspace primary before starting four independent primaries.
+if [ -n "${container:-}" ]; then
+    docker stop "$container" >/dev/null
+    trap - EXIT
+fi
+. tools/test-groups.sh
+shards_check() { sh packages/postgres/shards.sh check; }
+shards_moves() { sh packages/postgres/shards.sh moves; }
+test_pair shards_check shards_moves

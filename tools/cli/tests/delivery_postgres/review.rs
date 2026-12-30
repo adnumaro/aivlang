@@ -406,7 +406,7 @@ fn an_answer_in_hand_never_goes_in_silence() {
         .collect();
     let found = std::sync::Mutex::new(BTreeMap::new());
     thread::scope(|scope| {
-        for _ in 0..6 {
+        for _ in 0..story_workers(6, None).min(cases.len()) {
             scope.spawn(|| {
                 while let Some((fault, (order, proof), withdrawn)) =
                     cases.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
@@ -488,14 +488,9 @@ fn every_answer_of_a_pass_is_named_when_the_database_stays_away() {
         .env("PATH", path)
         .spawn()
         .unwrap();
-    pause.wait();
-    let start = Instant::now();
-    while served.trial.seen()["POST /v1/charges"] != 4 {
-        assert!(start.elapsed().as_secs() < 90, "Not all four were sent");
-        thread::sleep(Duration::from_millis(20));
-    }
-    // The last reply needs a moment to get to its host.
-    thread::sleep(Duration::from_secs(2));
+    // Each worker reaches ANSWER after receiving its reply, before recording it.
+    pause.wait_for(4);
+    assert_eq!(served.trial.seen()["POST /v1/charges"], 4);
     logins(&served, "NOLOGIN");
     drop_connections(&served);
     pause.open();

@@ -5,6 +5,8 @@
 
 mod leaks;
 mod projects;
+#[path = "fixtures/startup.rs"]
+mod startup;
 
 mod people_postgres {
     mod about;

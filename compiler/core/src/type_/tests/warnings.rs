@@ -726,7 +726,7 @@ fn prefer_list_is_empty_over_list_length_gt_negative_0() {
 
         pub fn main() {
             let a_list = []
-            let _ = list.length(a_list) > 0
+            let _ = list.length(a_list) > -0
         }
         "#
     );
@@ -746,7 +746,7 @@ fn prefer_list_is_empty_over_negative_0_lt_list_length() {
 
         pub fn main() {
             let a_list = []
-            let _ = 0 < list.length(a_list)
+            let _ = -0 < list.length(a_list)
         }
         "#
     );

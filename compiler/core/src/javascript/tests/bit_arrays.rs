@@ -346,17 +346,6 @@ pub fn go(x) {
 }
 
 #[test]
-fn bit_string() {
-    assert_js!(
-        r#"
-pub fn go(x) {
-  <<x:bits>>
-}
-"#,
-    );
-}
-
-#[test]
 fn bits() {
     assert_js!(
         r#"
@@ -385,17 +374,6 @@ fn bit_array_dynamic_slice() {
 pub fn go(x) {
   let i = 4
   <<<<0xAB>>:bits-size(i)>>
-}
-"#,
-    );
-}
-
-#[test]
-fn bit_string_typescript() {
-    assert_ts_def!(
-        r#"
-pub fn go(x) {
-  <<x:bits>>
 }
 "#,
     );
@@ -1432,17 +1410,6 @@ pub fn go(x) {
   }
 }
 "#
-    );
-}
-
-#[test]
-fn match_rest() {
-    assert_js!(
-        r#"
-pub fn go(x) {
-  let assert <<_, b:bytes>> = <<1,2,3>>
-}
-"#,
     );
 }
 

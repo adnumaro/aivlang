@@ -309,9 +309,9 @@ impl Plans {
         };
         thread::scope(|scope| {
             for _ in 1..workers {
-                scope.spawn(|| server.run(&listener));
+                scope.spawn(|| server.run(&listener, DEADLINE));
             }
-            server.run(&listener)
+            server.run(&listener, DEADLINE)
         })
     }
 }
@@ -341,11 +341,11 @@ struct Host<'a> {
 
 impl Host<'_> {
     /// One failed connection ends nothing but itself.
-    fn run(&self, listener: &TcpListener) -> Result<()> {
+    fn run(&self, listener: &TcpListener, header_timeout: Duration) -> Result<()> {
         let mut vm = None;
         let mut db = None;
         for socket in listener.incoming() {
-            let until = Instant::now() + DEADLINE;
+            let until = Instant::now() + header_timeout;
             let Ok(mut socket) = socket else {
                 // Without file descriptors every accept fails at once.
                 thread::sleep(Duration::from_millis(10));
@@ -496,6 +496,10 @@ mod tests {
     /// A listener with one worker. A path outside its mount needs neither the
     /// program nor a database.
     fn listen() -> String {
+        listen_with_timeout(DEADLINE)
+    }
+
+    fn listen_with_timeout(header_timeout: Duration) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         let address = base[7..].to_owned();
@@ -518,7 +522,7 @@ mod tests {
                 worker: Path::new("none"),
                 base: &base,
             };
-            let _ = host.run(&listener);
+            let _ = host.run(&listener, header_timeout);
         });
         address
     }
@@ -579,19 +583,31 @@ mod tests {
     /// A client that sends a byte now and then has as long as any other.
     #[test]
     fn slow_bytes_do_not_extend_the_time_of_a_request() {
-        let address = listen();
-        let slow = TcpStream::connect(&address).unwrap();
+        let timeout = Duration::from_millis(500);
+        let address = listen_with_timeout(timeout);
         let start = Instant::now();
-        let mut writer = slow.try_clone().unwrap();
-        thread::spawn(move || {
-            while writer.write_all(b"x").is_ok() {
-                thread::sleep(Duration::from_millis(500));
+        let mut slow = TcpStream::connect(&address).unwrap();
+        slow.write_all(b"GET /").unwrap();
+        let writer = thread::spawn(move || {
+            let mut sent = 0;
+            while start.elapsed() < Duration::from_secs(5) && slow.write_all(b"x").is_ok() {
+                sent += 1;
+                thread::sleep(Duration::from_millis(25));
             }
+            sent
         });
         // The only worker is free again after the deadline of the slow client.
         let host = format!("Host: {address}\r\n");
         assert_eq!(get(&address, &host), "404");
-        assert!(start.elapsed() < DEADLINE + Duration::from_secs(4));
+        let elapsed = start.elapsed();
+        assert!(
+            (timeout..timeout + Duration::from_secs(2)).contains(&elapsed),
+            "{elapsed:?}"
+        );
+        assert!(
+            writer.join().unwrap() >= 2,
+            "the slow client must keep sending"
+        );
     }
 
     /// On macOS a socket that its client reset takes no options any more.

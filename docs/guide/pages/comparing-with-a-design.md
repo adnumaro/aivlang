@@ -62,7 +62,7 @@ frame parts = Html(lang: "en", title: "Boats", head: html.stylesheet("/site.css"
 
 The command takes the folder of the design, and after it which page belongs to which part of the design:
 
-```run
+```run exit=1
 aivk form pages/sitemap --project shop view=main.view Boats.path=/ Boats.state='counted false'
 aivk compare design Boats=/ --project shop
 ```

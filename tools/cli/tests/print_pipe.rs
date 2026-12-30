@@ -1,4 +1,6 @@
 //! Offline row, effect, source-span and token checks for print and pipe.
+#[path = "fixtures/print_binding.rs"]
+mod print_binding;
 mod projects;
 use serde_json::Value;
 use std::{fs, process::Command};
@@ -172,9 +174,8 @@ fn redundant_forms_of_a_chain_become_the_one_that_says_it() {
 
 #[test]
 fn bind_then_print_returns_the_text_and_evaluates_the_producer_once() {
-    let short = "main!Print =\n  s = \"Aiv\" |> print";
-    run(short, "Aiv\n");
-    run("main!Print =\n  s = \"Aiv\"\n  print(s)", "Aiv\n");
+    run(print_binding::DIRECT, "Aiv\n");
+    run(print_binding::SEPARATE, "Aiv\n");
     run(
         r#"main!Print = case announce()
   "Aiv" -> print("done")

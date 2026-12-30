@@ -1,4 +1,6 @@
 //! Independent, offline black-box comparisons. See bench/edition5/acceptance.md.
+#[path = "fixtures/print_binding.rs"]
+mod print_binding;
 mod projects;
 use serde_json::{Value, json};
 use std::{
@@ -110,7 +112,7 @@ fn an_old_spelling_runs_as_the_same_program() {
             "All aboard",
         ),
         (
-            "main!Print =\n  s = \"Aiv\"\n  print(s)".to_string(),
+            print_binding::SEPARATE.to_string(),
             "main!Print =\n  s = \"Aiv\"\n  ~p(s)".to_string(),
             "Aiv",
         ),
@@ -152,9 +154,8 @@ fn interpolation_is_distinct_from_grouping_and_plain_literal_data() {
 
 #[test]
 fn a_named_binding_prints_the_string_and_a_terminal_print_returns_it() {
-    let direct = "main!Print =\n  s = \"Aiv\" |> print";
-    console(direct).run("Aiv");
-    console("main!Print =\n  s = \"Aiv\"\n  print(s)").run("Aiv");
+    console(print_binding::DIRECT).run("Aiv");
+    console(print_binding::SEPARATE).run("Aiv");
     console("main!Print =\n  s = \"Aiv\"").reject("P007", 2);
     console(
         r#"main!Print = case emit()
@@ -195,7 +196,7 @@ s!Print =
 
 #[test]
 fn a_binding_print_preserves_type_and_authority_checks_at_the_word() {
-    let source = "main!Print =\n  s = \"Aiv\" |> print";
+    let source = print_binding::DIRECT;
     for (app, code) in [
         (console(&source.replace("!Print", "")), "E201"),
         (App::new(source, &CONSOLE.replace("'Print'", "")), "E301"),

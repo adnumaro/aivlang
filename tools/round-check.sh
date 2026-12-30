@@ -26,16 +26,30 @@ fi
 
 export INSTA_UPDATE=no
 sh tools/rounds-test.sh
+sh tools/test-groups-test.sh
+sh tools/web-standards/test.sh
+bash bench/qwen/parity/capture-test.sh
 node --check packages/http/page.mjs
+node --test docs/guide/run.test.mjs
 "${CARGO:-cargo}" test --locked --workspace --exclude aivlang --lib
-"${CARGO:-cargo}" test --locked -p aivlang --features javascript \
-    --test lists --test beam --test target_edges --test guard_behavior \
-    --test access_offline --test access_roles --test delivery --test kit_sources \
-    --test web --test web_service --test dev_web --test typed_records
-# Compare the values submitted by selects, radio buttons and checkboxes on every PR.
-"${CARGO:-cargo}" test --locked -p aivlang --features javascript --test judge --test twice -- choice
+"${CARGO:-cargo}" test --locked -p aiv-test-support --example test-escript
+sh tools/test-beam.sh sh tools/test-beam-test.sh
+. tools/test-groups.sh
+profile=--features=javascript
+# Build all targets once. dev_web has only Docker cases, run by just dev-check.
+echo 'dev_web: compile only (run just dev-check for the live tests)'
+set_round_targets() {
+    set -- --test judge --test twice --test pages
+    for target in $first_group $second_group; do set -- "$@" --test "$target"; done
+    "${CARGO:-cargo}" test --locked -p aivlang "$profile" "$@" --no-run
+}
+set_round_targets
+test_pair first_local second_local
+test_pair judge_choices twice_choices
 # Check the copyable style library, including the diagnostic for each missing tone.
-"${CARGO:-cargo}" test --locked -p aivlang --features javascript --test pages -- the_style_library
+threads=1 filtered_tests pages the_style_library \
+    the_style_library_keeps_the_words_of_a_page the_style_library_reports_each_missing_tone \
+    the_style_library_moves_to_another_site
 
 if [ "$#" -ne 0 ]; then
     [ "$branch" = "$(git symbolic-ref --short HEAD)" ] && [ "$parent" = "$(git rev-parse HEAD)" ] &&

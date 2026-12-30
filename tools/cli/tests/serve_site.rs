@@ -1,6 +1,8 @@
 #![cfg(all(unix, feature = "server"))]
 //! The host of pages over loopback. It needs OTP and no database, and `just site-check` runs it.
 mod projects;
+#[path = "fixtures/startup.rs"]
+mod startup;
 use std::{
     fs,
     io::{BufRead, BufReader, Read, Write},
@@ -88,15 +90,48 @@ impl Site {
         let mut kit = Command::new(projects::KIT);
         kit.arg("serve").arg(root).args(["--port", "0"]).args(more);
         let errors = fs::File::create(&log).unwrap();
-        let process = kit.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(errors);
-        let mut process = process.spawn().unwrap();
-        let mut line = String::new();
-        let output = process.stdout.take().unwrap();
-        BufReader::new(output).read_line(&mut line).unwrap();
+        let scheme = if more.contains(&"--https") { "https://" } else { "http://" };
+        let (process, line) = startup::spawn(kit.stdin(Stdio::null()).stderr(errors))
+            .wait_for(scheme, Duration::from_secs(90))
+            .unwrap_or_else(|why| panic!("{why}: {}", fs::read_to_string(&log).unwrap()));
         let url = line.trim_end().trim_end_matches('/').to_owned();
-        let site = Site { process, url, log };
-        assert!(site.url.starts_with("http"), "{}", site.said());
+        Site { process, url, log }
+    }
+
+    fn dev(root: &Path, kit: &mut Command) -> Site {
+        let log = root.join("operator.log");
+        kit.arg("dev").arg(root).stdin(Stdio::null()).stderr(fs::File::create(&log).unwrap());
+        let (process, line) = startup::spawn(kit).wait("");
+        let mut site = Site { process, url: String::new(), log };
+        let told: serde_json::Value = serde_json::from_str(&line).unwrap_or_default();
+        let url = told["url"].as_str().unwrap_or_default();
+        if url.is_empty() || told != serde_json::json!({"url": url}) {
+            // The host runs in its own process group. Let dev stop it before failing.
+            site.terminate_dev();
+            panic!("Invalid development site announcement: {line:?}");
+        }
+        site.url = url.into();
         site
+    }
+
+    /// The dev process needs time to stop its host, even after it receives TERM.
+    fn terminate_dev(&mut self) {
+        let ended = Command::new("kill").arg("-TERM").arg(self.process.id().to_string()).status().unwrap();
+        assert!(ended.success());
+        let start = Instant::now();
+        loop {
+            if let Some(status) = self.process.try_wait().unwrap() {
+                assert!(status.success(), "{}", self.said());
+                break;
+            }
+            assert!(start.elapsed() < Duration::from_secs(10), "dev did not stop");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    fn stop_dev(mut self) {
+        self.terminate_dev();
+        assert!(TcpStream::connect(self.host()).is_err());
     }
 
     fn said(&self) -> String {
@@ -138,6 +173,22 @@ fn status(head: &str) -> &str {
 fn header<'a>(head: &'a str, name: &str) -> &'a str {
     let found = head.lines().find_map(|line| line.strip_prefix(&format!("{name}: ")));
     found.unwrap_or_else(|| panic!("no {name}\n{head}"))
+}
+
+#[test]
+fn a_bad_dev_announcement_stops_the_service_before_failing() {
+    let dir = tempfile::tempdir().unwrap();
+    for line in ["{", "{}"] {
+        let failed = std::panic::catch_unwind(|| {
+            let mut kit = Command::new("sh");
+            let script = r#"trap 'echo stopped >&2; exit 0' TERM
+            echo "$1"
+            for i in 1 2 3 4 5; do sleep 0.2; done"#;
+            Site::dev(dir.path(), kit.args(["-c", script, "kit", line]))
+        });
+        assert!(failed.is_err());
+        assert_eq!(fs::read_to_string(dir.path().join("operator.log")).unwrap(), "stopped\n");
+    }
 }
 
 #[test]
@@ -432,16 +483,9 @@ fn a_program_with_a_main_of_its_own_has_a_site_too() {
     projects::fill(root, "modules/sitemap", &["exports=none"]);
     projects::fill(root, "modules/site", &["exports=view", "imports=aiv/html,sitemap", "calls=none"]);
     projects::fill(root, "pages/sitemap", &["view=site.view", "Home.path=/", "Odd.path=/odd/{n}/"]);
-    let mut kit = Command::new(projects::KIT);
-    let mut process = kit.arg("dev").arg(root).stdin(Stdio::null()).stdout(Stdio::piped()).spawn().unwrap();
-    let mut line = String::new();
-    BufReader::new(process.stdout.take().unwrap()).read_line(&mut line).unwrap();
-    let told: serde_json::Value = serde_json::from_str(&line).unwrap();
-    let site = Site { process, url: told["url"].as_str().unwrap().into(), log: root.join("none") };
+    let site = Site::dev(root, &mut Command::new(projects::KIT));
     assert!(site.get("/odd/7/").1.contains("<h1>7</h1>"));
-    // aivk dev ends the host with itself, and a kill gives it no time for that.
-    Command::new("kill").arg("-TERM").arg(site.process.id().to_string()).status().unwrap();
-    std::thread::sleep(Duration::from_secs(1));
+    site.stop_dev();
 }
 
 /// Whoever sends too much hears it, also while they are still sending. A browser shows an answer
@@ -568,14 +612,7 @@ say trouble _ = case trouble
 fn a_change_during_development_starts_the_next_version() {
     let dir = project();
     let root = dir.path();
-    let log = root.join("operator.log");
-    let mut kit = Command::new(projects::KIT);
-    let kit = kit.arg("dev").arg(root).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(fs::File::create(&log).unwrap());
-    let mut process = kit.spawn().unwrap();
-    let mut line = String::new();
-    BufReader::new(process.stdout.take().unwrap()).read_line(&mut line).unwrap();
-    let told: serde_json::Value = serde_json::from_str(&line).unwrap();
-    let site = Site { process, url: told["url"].as_str().unwrap().into(), log };
+    let site = Site::dev(root, &mut Command::new(projects::KIT));
     let until = |what: &str, times: usize| {
         for _ in 0..300 {
             if site.said().matches(what).count() == times {
@@ -624,9 +661,7 @@ fn a_change_during_development_starts_the_next_version() {
     fs::write(root.join("src/site.aivl"), good.join("\n").replace("Changed", "Again") + "\n").unwrap();
     until("Built again", 4);
     assert!(site.get("/").1.contains("<h1>Again</h1>"));
-    Command::new("kill").arg("-TERM").arg(site.process.id().to_string()).status().unwrap();
-    std::thread::sleep(Duration::from_secs(1));
-    assert!(TcpStream::connect(site.host()).is_err());
+    site.stop_dev();
     // A site that runs for others has none of this.
     let deployed = Site::start(root, &[]);
     assert_eq!(status(&deployed.get("/aiv/changes").0), "404");
@@ -641,20 +676,10 @@ fn a_site_needs_no_docker_and_travels_as_one_file() {
     let erl = Command::new("sh").args(["-c", "dirname \"$(command -v escript)\""]).output().unwrap();
     let path = format!("{}:/usr/bin:/bin", String::from_utf8(erl.stdout).unwrap().trim());
     let mut kit = Command::new(projects::KIT);
-    let process = kit.arg("dev").arg(root).env("PATH", path).env("DOCKER_HOST", "unix:///nowhere");
-    let mut process = process.stdin(Stdio::null()).stdout(Stdio::piped()).spawn().unwrap();
-    let mut line = String::new();
-    BufReader::new(process.stdout.take().unwrap()).read_line(&mut line).unwrap();
-    let told: serde_json::Value = serde_json::from_str(&line).unwrap();
-    let url = told["url"].as_str().unwrap();
-    assert_eq!(told, serde_json::json!({"url": url}));
-    let mut stream = TcpStream::connect(url.trim_start_matches("http://")).unwrap();
-    write!(stream, "GET / HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n", url.trim_start_matches("http://")).unwrap();
-    let mut answer = String::new();
-    stream.read_to_string(&mut answer).unwrap();
-    assert!(answer.starts_with("HTTP/1.1 200 OK"), "{answer}");
-    let ended = Command::new("kill").arg("-TERM").arg(process.id().to_string()).status().unwrap();
-    assert!(ended.success() && process.wait().unwrap().success());
+    let site = Site::dev(root, kit.env("PATH", path).env("DOCKER_HOST", "unix:///nowhere"));
+    let (head, _) = site.get("/");
+    assert!(head.starts_with("HTTP/1.1 200 OK"), "{head}");
+    site.stop_dev();
     // The archive has everything, wherever it is.
     let away = tempfile::tempdir().unwrap();
     let out = Command::new(projects::KIT).arg("bundle").arg(root).arg("--out").arg(away.path().join("site"))
@@ -662,9 +687,7 @@ fn a_site_needs_no_docker_and_travels_as_one_file() {
     assert!(out.status.success(), "{out:?}");
     fs::remove_dir_all(root.join("static")).unwrap();
     let mut app = Command::new(away.path().join("site/app.escript"));
-    let mut app = app.args(["--site", "--port", "0"]).current_dir("/").stdout(Stdio::piped()).spawn().unwrap();
-    let mut line = String::new();
-    BufReader::new(app.stdout.take().unwrap()).read_line(&mut line).unwrap();
+    let (app, line) = startup::spawn(app.args(["--site", "--port", "0"]).current_dir("/")).wait("http://");
     let site = Site { process: app, url: line.trim_end().trim_end_matches('/').into(), log: root.join("none") };
     let (head, body) = site.get("/images/it's%20a.svg");
     assert_eq!((status(&head), body.as_str()), ("200", "<svg/>"));

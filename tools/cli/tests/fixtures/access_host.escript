@@ -72,7 +72,13 @@ kept(Path) ->
             <<"records">>=>#{<<"doc">>=>#{<<"owner">>=>Owner}}})),
         ok = file:change_mode(File,8#600)
     end,
-    Settle = fun() -> timer:sleep(3000) end,
+    %% gate_directory caches a stamp when Changed < Now - 1, in whole seconds.
+    %% Wait for that boundary on this file, allowing for timer resolution.
+    Settle = fun() ->
+        {ok,#file_info{ctime=Changed}} = file:read_file_info(Path,[{time,posix}]),
+        Left = (Changed + 2) * 1000 - erlang:system_time(millisecond),
+        timer:sleep(min(3000,max(0,Left + 10)))
+    end,
     %% A file that has just changed is read each time.
     Write(Path,<<"a">>),
     [{<<"a">>,1},{<<"a">>,1}] = [Look(),Look()],

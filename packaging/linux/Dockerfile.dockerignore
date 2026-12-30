@@ -4,6 +4,8 @@
 !Cargo.lock
 !Cargo.toml
 !tools/cli/Cargo.toml
+# Cargo resolves the fixture workspace member even for a release build.
+!tools/cli/tests/support/Cargo.toml
 !tools/cli/build.rs
 !tools/cli/src/**/*.rs
 tools/cli/src/arm64/**

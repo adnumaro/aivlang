@@ -38,20 +38,15 @@ impl Served {
         directory(&trial, &app, &[(&owner, "alice"), (&member, "reader")]);
         grant(&trial, &app, &["--expect", "0"]);
         assert_eq!(trial.install(&[])["skipped"], 0);
-        let mut host = trial
-            .command("serve", &app)
+        let mut command = trial.command("serve", &app);
+        command
             .args(["--port", "0"])
             .env_remove("AIV_DISPATCH_DATABASE_URL")
             .env_remove("AIV_DISPATCH_KEY")
             .env_remove("GATEWAY_KEY")
             .env_remove("AIV_OUTBOUND_CA_FILE")
-            .env("AIV_IDENTITY_FILE", trial.dir.path().join("directory"))
-            .spawn()
-            .unwrap();
-        let mut line = String::new();
-        BufReader::new(host.stdout.take().unwrap())
-            .read_line(&mut line)
-            .unwrap();
+            .env("AIV_IDENTITY_FILE", trial.dir.path().join("directory"));
+        let (host, line) = startup::spawn(&mut command).wait("http://127.0.0.1:");
         let address = line
             .trim()
             .split_once("://")
@@ -533,7 +528,13 @@ fn seed_102_an_answer_that_was_seen_and_closed_does_not_return() {
         let said = String::from_utf8_lossy(&out.stderr);
         let end = if order == "good-1" { "Q502 " } else { "Q505 " };
         assert_eq!(said.starts_with(end), replaced, "{said}");
-        let last = serde_json::from_slice(&out.stdout).ok();
+        let last = if replaced {
+            assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
+            None
+        } else {
+            assert!(out.status.success(), "{out:?}");
+            Some(serde_json::from_slice::<Value>(&out.stdout).unwrap())
+        };
         for report in last.into_iter().chain([served.trial.dispatch(&next)]) {
             let review = report["review"].as_array().unwrap();
             if order == "good-1" {

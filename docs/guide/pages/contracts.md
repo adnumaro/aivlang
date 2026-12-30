@@ -86,7 +86,7 @@ If a part of the path changes from call to call, write a name in braces there. T
 
 A `%` is refused, because the host already encodes what needs it:
 
-```run
+```run exit=1
 aivk form outbound/gateway shop charge.path=/v1/charges%3Anew
 ```
 
@@ -286,11 +286,14 @@ A signature has 7,920 bytes that say nothing to a reader, and a comparison in gi
 ```run
 mv shop/contracts/outbound/gateway.alice.sig .
 AIV_TRUST_FILE=$PWD/trust.txt aivk build shop
-mv gateway.alice.sig shop/contracts/outbound
 ```
 
 ```output
 U011 · contracts/outbound/gateway.seal · 0 of 1 approvals. No signature lies beside it, as contracts/outbound/gateway.NAME.sig. An operator reviews the program and signs with aivk contract seal gateway --key FILE.
+```
+
+```run
+mv gateway.alice.sig shop/contracts/outbound
 ```
 
 The other forms of a project have [one signature together](access-and-roles.md#signing-the-rules). Here that is only the form of `main`. The same command without the name of a service shows what it grants:
@@ -318,7 +321,7 @@ Signed contracts/project.seal · alice …
 
 The signature covers the contract and the program. Here somebody changes the address afterwards:
 
-```run
+```run exit=1
 aivk form outbound/gateway shop host=pay.example.org
 AIV_TRUST_FILE=$PWD/trust.txt aivk build shop
 ```

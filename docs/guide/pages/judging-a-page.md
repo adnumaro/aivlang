@@ -28,7 +28,7 @@ lost = frame("Nothing here", html.p("No page is at this address."))
 frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1(title), ..parts], after: [])
 ```
 
-```run
+```run exit=1
 aivk form pages/sitemap --project shop view=main.view write=main.towns missing=main.lost Home.path=/ Town.path=/towns/{name}/
 aivk judge shop
 ```

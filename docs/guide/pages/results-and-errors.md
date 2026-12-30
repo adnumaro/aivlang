@@ -144,7 +144,7 @@ half n!Abort =
 
 ```run
 aivk build shop
-escript shop/build/main.escript; echo "status $?"
+escript shop/build/main.escript || echo "status $?"
 ```
 
 ```output

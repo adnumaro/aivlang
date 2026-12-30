@@ -79,18 +79,10 @@ impl Issuer {
 
     fn start(&mut self) {
         assert!(self.child.is_none());
-        let mut child = self.command("serve").arg(&self.socket).spawn().unwrap();
-        let mut pipe = BufReader::new(child.stdout.take().unwrap());
+        let (child, _) = startup::spawn(self.command("serve").arg(&self.socket))
+            .wait_for("ready\n", Duration::from_secs(8))
+            .expect("issuer did not become ready");
         self.child = Some(child);
-        let (tx, rx) = std::sync::mpsc::channel();
-        thread::spawn(move || {
-            let mut ready = String::new();
-            let _ = tx.send(pipe.read_line(&mut ready).is_ok() && ready == "ready\n");
-        });
-        assert!(
-            rx.recv_timeout(Duration::from_secs(8)).unwrap_or(false),
-            "issuer did not become ready"
-        );
     }
 
     fn unlink_socket(&self) {

@@ -32,7 +32,7 @@ And this fills in the form with one call, `place`:
 ```run
 cd shop
 aivk form outbound/shop host=localhost port=8443 test_loopback=true timeout_ms=2000 max_bytes=4096 secret_env=SHOP_TOKEN body=json fixed=none error=Problem
-aivk form outbound/shop place.method=POST place.path=/v1/orders place.reply=Order place.accept=200 place.refuse=409 PlaceInput.key="header idempotency-key" | head -1
+aivk form outbound/shop place.method=POST place.path=/v1/orders place.reply=Order place.accept=200 place.refuse=409 PlaceInput.key="header idempotency-key" | sed -n '1p'
 ```
 
 ```output

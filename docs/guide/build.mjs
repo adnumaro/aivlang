@@ -9,7 +9,7 @@ import {extname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {escape, renderCurrent} from '../research/portal/current.mjs';
 import {siteHeader, siteStyles} from '../../pages/shell.mjs';
-import {aivk, declaration, each, extract, kits, library, programs, refused, signature, source, wrong, commanded} from './run.mjs';
+import {aivk, checkExamples, declaration, each, extract, kits, library, needsLive, programs, refused, signature, source, commanded} from './run.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const here = join(root, 'docs/guide');
@@ -51,7 +51,12 @@ for (const tab of Object.keys(menu)) for (const file of readdirSync(join(here, t
 const origins = ['principles', 'product'].map(name => read(`docs/research/${name}.md`)).join('\n').replaceAll('**', '');
 const written = [...pages.values()];
 
-assert.equal((await aivk(['--version'])).out.trim(), 'aivk ' + version, 'Run just build. The Kit has another version');
+async function kitOutput(args) {
+  const {status, out, err} = await aivk(args);
+  assert(status === 0 && out.trim(), `aivk ${args.join(' ')} failed. ${err}`);
+  return out;
+}
+assert.equal((await kitOutput(['--version'])).trim(), 'aivk ' + version, 'Run just build. The Kit has another version');
 
 // The page of a module explains each function under its name. The Kit supplies the rest,
 // so the page cannot miss a function, invent one or show an old signature.
@@ -87,14 +92,17 @@ function describe(page) {
 
 // Commands and diagnostics describe themselves. A page only puts them in groups, with lines such as
 // `@commands new check` and `@diagnostics T`, and has to name every one of them.
-const listing = async command => (await aivk([...command, '--help'])).out;
+const listing = command => kitOutput([...command, '--help']);
 const commands = [...(await listing([])).split('Options:')[0].matchAll(/^  ([a-z][a-z-]*) /gm)].map(match => match[1]).filter(name => name !== 'help');
 const sources = path => readdirSync(join(root, path), {recursive: true}).filter(file => extname(file) === '.rs').map(file => path + '/' + file);
 const codes = new Map([...new Set(['tools/cli/src', 'compiler/transition/src', 'compiler/core/src', 'compiler/frontend/src'].flatMap(sources)
   .flatMap(file => Array.from(read(file).matchAll(/"([A-Z]{1,4}\d{2,3})"/g), match => match[1])))].sort().map(code => [code, null]));
 await each(codes.keys(), async code => {
-  const {status, out} = await aivk(['teach', '--error', code]);
-  status ? codes.delete(code) : codes.set(code, out.split('\n').slice(1).join('\n').trim());
+  const {status, out, err} = await aivk(['teach', '--error', code]);
+  if (status === 1 && err.startsWith('C001 · Unknown diagnostic.')) return codes.delete(code);
+  const explanation = out.split('\n').slice(1).join('\n').trim();
+  assert(status === 0 && explanation, `aivk teach --error ${code} failed. ${err}`);
+  codes.set(code, explanation);
 });
 // A page about a service names the checks of the repository that exercise it. They have to exist.
 const recipes = new Set(Array.from(read('justfile').matchAll(/^([a-z][a-z0-9-]*)(?: [^:]*)?:/gm), match => match[1]));
@@ -154,24 +162,13 @@ const digest = (...parts) => parts.reduce((hash, part) => hash.update(part), cre
 const same = digest(readFileSync(join(root, 'bin/aivk')), read('docs/guide/run.mjs'));
 const memory = join(root, 'pages/build/guide-passed.json');
 const passed = new Set(!checkOnly && existsSync(memory) ? JSON.parse(readFileSync(memory, 'utf8')) : []);
-const now = new Set();
 // The examples with a live service ran with this version, or somebody has to run them again.
-const services = list.filter(item => item.kit || item.steps?.some(step => step.live));
+const services = list.filter(needsLive);
 const stamp = item => digest(version, JSON.stringify(item.kit ? item : item.steps));
-if (live) {
-  await each(services, async item => {
-    const problem = await wrong(item, true);
-    if (problem) problems.push(problem);
-  }, 3);
-  if (!problems.length) writeFileSync(join(here, 'live.json'), JSON.stringify(services.map(stamp), null, 2) + '\n');
-}
 const recorded = JSON.parse(read('docs/guide/live.json'));
 for (const item of services) if (!recorded.includes(stamp(item)) && !live) problems.push(`${item.at} has examples with a service or another Kit that did not run with this version. Use just guide-live`);
-await each(list, async program => {
-  const {at, ...rest} = program, key = digest(same, JSON.stringify(rest).replace(/"at":"[^"]*"/g, ''));
-  const problem = passed.has(key) ? null : await wrong(program);
-  problem ? problems.push(problem) : now.add(key);
-});
+const {counts, now, problems: failures} = await checkExamples(list, {live, passed, keyFor: text => digest(same, text)});
+problems.push(...failures);
 mkdirSync(join(root, 'pages/build'), {recursive: true});
 writeFileSync(memory, JSON.stringify([...now]));
 
@@ -297,4 +294,5 @@ if (!checkOnly) {
   for (const [name, text] of html) writeFileSync(join(target, name), text);
   for (const name of ['guide.css', 'guide.js']) writeFileSync(join(target, name), readFileSync(join(here, name)));
 }
-console.log(`OK · ${pages.size} pages · ${list.flatMap(item => item.steps?.filter(step => step.command) ?? item).length} examples run with aivk ${version}`);
+if (live) writeFileSync(join(here, 'live.json'), JSON.stringify(services.map(stamp), null, 2) + '\n');
+console.log(`OK · ${pages.size} pages · ${counts.run} examples run with aivk ${version} · ${counts.cached} cached · ${counts.shared} repeated · ${counts.deferred} require --live`);

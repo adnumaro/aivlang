@@ -133,20 +133,26 @@ Nobody writes these rules, and a new page is in them by itself. Chromium follows
 
 A browser asks for a page whenever it likes: twice, or before the person has pressed the link. So a view may look at something, and it may not change anything. Aiv refuses a view that does:
 
-```run
+```run exit=1
 cp shop/src/main.aivl main.txt
 sed 's/-> "Lima"/-> noted("Lima")/; s/^view page!Clock/view page!Clock,Write/' main.txt > shop/src/main.aivl
 printf 'noted name =\n  _ = store.put("last", name)\n  name\n' >> shop/src/main.aivl
 aivk form modules/main --project shop imports+=aiv/store grants+=Write
 aivk check shop
-cp main.txt shop/src/main.aivl
-aivk form modules/main --project shop imports-=aiv/store grants-=Write
 ```
 
 ```output
 modules/main · 5 of 5 filled.
 H011 · main.view has the effect Write for the page Town (main.view → main.noted → aiv/store.put), and a browser can ask for a page at any time, also twice. A view only reads. Take it out.
 ...
+```
+
+```run
+cp main.txt shop/src/main.aivl
+aivk form modules/main --project shop imports-=aiv/store grants-=Write
+```
+
+```output
 modules/main · 5 of 5 filled.
 ```
 

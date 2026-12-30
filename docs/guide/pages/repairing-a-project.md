@@ -104,7 +104,7 @@ label total = f"$total:d euros"
 
 `aivk repair` checks the project and proposes corrections for what the Kit does not correct itself. It does not change anything yet:
 
-```run
+```run exit=1
 aivk repair shop
 ```
 
@@ -147,7 +147,7 @@ total seats member =
 discount price = price - 5
 ```
 
-```run
+```run exit=1
 aivk repair shop
 ```
 
