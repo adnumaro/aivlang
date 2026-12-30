@@ -20,6 +20,7 @@ use std::{
 };
 
 mod browser;
+mod layout;
 mod server;
 #[cfg(test)]
 mod tests;
@@ -394,6 +395,7 @@ pub(super) fn contrast(
     let (mut checked, mut skipped) = (0usize, 0usize);
     let mut drawn = Vec::new();
     let mut known = BTreeMap::new();
+    let mut overflows = BTreeMap::new();
     let mut run = || -> Result<(), Diagnostic> {
         let browser = Browser::page()?;
         for &at in &pages {
@@ -401,16 +403,35 @@ pub(super) fn contrast(
             let html = BTreeMap::from([("/".to_owned(), looked.judged.text(at))]);
             let server = Server::pages(html, root.join(pages::DIR))
                 .map_err(|why| fail(shown!["The local server for Chromium could not start. ", Foreign(&why.to_string())]))?;
-            let draw = || -> Result<Value, Failure> {
+            let draw = || -> Result<_, Failure> {
                 let tab = browser.tab()?;
                 tab.size(1280, 800, 1)?;
                 tab.still()?;
                 tab.open(&format!("http://127.0.0.1:{}/", server.port))?;
-                ask(&tab, json!({"do":"contrast"}))
+                let colors = ask(&tab, json!({"do":"contrast"}))?;
+                let actual = layout::overflow(&tab)?;
+                Ok((colors, actual))
             };
-            let answer = draw().map_err(|why| fail(shown![
+            let (answer, actual) = draw().map_err(|why| fail(shown![
                 "Chromium could not check ", Name(name), ". ", Foreign(&why.why())
             ]))?;
+            for layout::Overflow { width, scroll_width, place } in actual {
+                let key = (place.clone(), width, scroll_width);
+                let index = *overflows.entry(key).or_insert_with(|| {
+                    looked.found.push(Defect {
+                        code: "Y026",
+                        rule: "page-overflow",
+                        place,
+                        message: shown![
+                            "At ", width as usize, " CSS pixels the document is ", scroll_width as usize,
+                            " pixels wide. Let the content wrap or scroll inside its own box."
+                        ].into(),
+                        pages: BTreeSet::new(),
+                    });
+                    looked.found.len() - 1
+                });
+                looked.found[index].pages.insert(name.clone());
+            }
             let Some(measured) = answer["measured"].as_array() else {
                 return Err(fail("Chromium gave no contrast report."));
             };
@@ -484,7 +505,10 @@ pub(super) fn contrast(
             " · ", count, " × · ", Shown::list(places, " · ")
         ]);
     }
-    let detail = json!({"pages":drawn, "expected":pages.len(), "checked":checked, "skipped":skipped,
+    if !drawn.is_empty() {
+        lines.push(shown!["Page width · 320, 390, 768 and 1440 CSS pixels · ", overflows.len(), " findings"]);
+    }
+    let detail = json!({"widths":layout::WIDTHS,"pages":drawn, "expected":pages.len(), "checked":checked, "skipped":skipped,
         "reason":reason, "walked_excluded":looked.walked, "width":1280, "height":800, "pairs":pairs});
     Ok((lines, detail))
 }

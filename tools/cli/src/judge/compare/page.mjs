@@ -9,13 +9,17 @@ async (ask) => {
 
   // The judge's build writes the place of each part into its class. The stylesheet must not see it.
   const places = new WeakMap();
+  // Later measurements share this isolated world. No source marker enters the page's CSS.
+  globalThis.aivSource = (node) => {
+    for (let e = node; e; e = e.parentElement) if (places.has(e)) return places.get(e);
+  };
   for (const e of document.querySelectorAll(`[class*="${PLACE}"]`)) {
     const own = [...e.classList];
     const marker = own.find((name) => name.startsWith(PLACE));
     if (!marker) continue;
     const place = marker.slice(PLACE.length);
-    if (ask.do === "contrast") places.set(e, place);
-    else e.dataset.aivPlace = place;
+    places.set(e, place);
+    if (ask.do !== "contrast") e.dataset.aivPlace = place;
     const rest = own.filter((name) => !name.startsWith(PLACE)).join(" ");
     if (rest) e.className.baseVal === undefined ? (e.className = rest) : e.setAttribute("class", rest);
     else e.removeAttribute("class");

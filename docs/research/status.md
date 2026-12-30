@@ -10,6 +10,8 @@ The [test runner](workspace.md#running-tests) checks the selected names of the c
 
 ## Interface support
 
+The [page width check](../guide/pages/judging-a-page.md#page-width) measures the document at four widths. It does not report a table that scrolls only within its container.
+
 The module [aiv/html](../guide/modules/aiv-html.md) builds a page as a value and writes its HTML. It has the elements of pages that people read, forms and buttons, and [menus and dialogs](../guide/pages/menus-and-dialogs.md) that the browser opens by itself, and [icons, states and values](../guide/pages/icons-and-states.md) for a design. [The count](evidence.md#the-words-of-a-design) says which words two studies of designs asked for. Nothing in it runs in a browser. Its types refuse a part where the parser of a browser would move it, and [the check](evidence.md#a-page-as-a-value) compared the value with what two parsers read. It works on Erlang only.
 
 The pages of a program are the constructors of one type, and [a form in contracts/pages](../guide/pages/a-site.md) gives each one its address. The Kit derives both directions. It checks every address and class that the source writes, against the pages, the files of `static` and the rules of its stylesheets. Nothing checks an address with a name from data, such as the one of an uploaded picture. `aivk build` writes the pages without effects and without a state as files, and follows their links. `aivk inspect` lists the effects of each page. [The evidence](evidence.md#the-pages-of-a-site) has the checks.

@@ -110,6 +110,34 @@ fn check_says_when_chromium_is_missing() {
 
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
+fn check_reports_the_page_width_and_the_source_of_the_wide_box() {
+    let dir = projects::example("styled");
+    let root = dir.path();
+    let sheet = root.join("static/plain/look.css");
+    let original = fs::read_to_string(&sheet).unwrap();
+    let run = |css: &str| {
+        fs::write(&sheet, format!("{original}\n{css}")).unwrap();
+        let out = Command::new(projects::KIT)
+            .arg("check").arg(root).args(["--browser", "--json"]).output().unwrap();
+        let json: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(json["ok"], out.status.success());
+        json
+    };
+    let bad = run("@media(max-width:350px){.plain-frame{width:490px}}");
+    assert_eq!(bad["judged"]["browser"]["widths"], json!([320, 390, 768, 1440]));
+    let failed = bad["judged"]["findings"].as_array().unwrap();
+    assert!(!failed.is_empty(), "{bad:#}");
+    for issue in failed {
+        assert_eq!(issue["code"], "Y026");
+        assert_eq!(issue["file"], "src/main.aivl");
+        assert!(issue["message"].as_str().unwrap().contains("320 CSS pixels"));
+    }
+    let good = run(".plain-frame{overflow:auto} .plain-frame h1{width:1800px}");
+    assert_eq!(good["ok"], true, "{good:#}");
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
 fn check_reads_the_colors_of_the_text_that_the_browser_gets() {
     let dir = projects::example("styled");
     let root = dir.path();

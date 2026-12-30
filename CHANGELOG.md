@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- The Kit [checks the width of the document](docs/guide/pages/judging-a-page.md#page-width) at 320, 390, 768 and 1440 CSS pixels. A wider document gives `Y026`.
+
 - On pages with a stylesheet the server Kit tries Chromium to [measure text contrast](docs/guide/pages/judging-a-page.md#text-and-background-colors). `aivk check --browser` requires it. `Y025` reports equal opaque text and background colors. Other measured ratios are shown without a general cutoff.
 
 - The [Ebb Press trial](bench/pages/ebb/README.md) compares a supplied design and its revision with an Aiv site. It records the missing local filter and printable slips.
