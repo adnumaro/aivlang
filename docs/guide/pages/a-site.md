@@ -129,7 +129,9 @@ H008 · "/style.css" is no page and no file of this program. Put the file at sta
   |                                         ^
 ```
 
-In the page, the address of the stylesheet had `?v=` and twelve characters after it. They come from the content of the file. So a server can tell the browser to keep the file for ever: if the file changes, its address changes too. The addresses in a stylesheet stay as they are. Each of them has to lead to a file of the folder `static`, and Aiv refuses any other, [also one of another site](serving-a-site.md#images-of-another-site).
+The page adds `?v=` and twelve characters from the stylesheet’s content to its address. If the file changes, so does its address. The browser can keep the old file without using it for the new address.
+
+Addresses inside a stylesheet stay as written. They must lead to files in `static` or to [the generated stylesheet](aiv-style.md#the-stylesheet) at `/look.css` when the site declares its looks. The Kit refuses [addresses on another site](serving-a-site.md#images-of-another-site).
 
 Write the value of a page or the address of a file wherever you can, because Aiv checks both. You need `html.path` only for something in the site that is no page and whose name comes from data, such as a picture that a visitor uploaded: `html.path(["uploads", name])`.
 
