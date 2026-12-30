@@ -1,0 +1,84 @@
+Workshop(number Int, day String, weekday String, slug String, title String, time String, price String, places Places, heading String, about String, practical String)
+Places = Available | TwoLeft | Waiting
+
+view page = case page
+  Programme ->
+    skip = html.fragment("main"), [html.class("skip sr"), html.text("Skip to programme")] |> html.a
+    body = [html.id("main"), html.class("wrap"), exhibition, workshops]
+    Html(lang: "en", title: "Ebb Press — Water Memory & September workshops", head: html.stylesheet("/site.css"), before: [html.id("top"), skip, mast], main: body, after: visit)
+
+brand =
+  waves = [html.shape("M1 8Q7 1 13 8T25 8T37 8T49 8"), html.shape("M1 18Q7 11 13 18T25 18T37 18T49 18"), html.shape("M1 28Q7 21 13 28T25 28T37 28T49 28")]
+  mark = html.svg(48, 36, Decoration, waves)
+  html.fragment("top"), [html.class("brand"), html.label("Ebb Press home"), mark, html.text("Ebb Press")] |> html.a
+mast =
+  descriptor = [html.class("descriptor micro"), html.text("Independent print studio"), html.br, html.text("& gallery · Bell Quay")] |> html.div
+  links = [jump("exhibition", "Exhibition"), jump("workshops", "Workshops"), jump("visit", "Visit")]
+  [html.class("wrap mast"), brand, descriptor, html.nav("Main", links)] |> html.header
+jump id words = id |> html.fragment html.a(words)
+september number = Day(year: 2027, month: 9, day: number)
+exhibition =
+  eyebrow = [html.class("eyebrow micro"), html.text("Next exhibition")] |> html.p
+  title = [html.id("exhibition-title"), html.text("Water "), html.em("Memory")] |> html.h1
+  dates = [html.class("show-date"), html.time(september(3), "3"), html.text("–"), html.time(september(26), "26 September 2027")] |> html.p
+  deck = [html.class("deck"), html.text("At low tide, Etta Moss returns to the same bend in the estuary. Each of her twelve monotypes lifts a little less ink from the plate.")] |> html.p
+  arrow = html.svg(18, 18, Decoration, html.shape("M9 1v15M2 9l7 7 7-7"))
+  go = html.fragment("visit"), [html.class("pill"), html.text("Plan a visit"), arrow] |> html.a
+  free = [html.class("free"), html.text("Free entry")] |> html.span
+  action = [html.class("hero-action"), go, free] |> html.div
+  copy = [html.class("hero-copy"), eyebrow, title, dates, deck, action] |> html.div
+  [html.class("hero"), html.id("exhibition"), copy, artwork] |> html.section
+artwork =
+  alt = Alt("Afterwater III, an estuary at low tide. A vermilion sun hangs over a peach sky. Sweeping layers of petrol blue and green ink surround a winding ribbon of pale water, broken by red reflections.")
+  art = html.img("/afterwater.svg", alt, html.class("art"))
+  artist = [html.em("Afterwater III"), html.text(" · Etta Moss, 2027")] |> html.span
+  size = [html.class("micro"), html.text("Monotype · 42 × 54 cm")] |> html.span
+  figcaption = [artist, html.text(" "), size] |> html.figcaption
+  [html.class("print"), art, figcaption] |> html.figure
+
+workshops =
+  month = [html.class("micro"), html.text("September 2027 · In the studio")] |> html.p
+  title = [html.id("programme-title"), html.text("Workshops")] |> html.h2
+  div = [month, title] |> html.div
+  heading = [html.class("section-head"), div] |> html.div
+  events = [html.id("events"), html.class("events"), ..map([first, cut, inks], workshop)] |> html.div
+  note = [html.class("programme-note"), html.span("↳"), html.text(" Open a workshop for details. Paper copies are also available at the desk.")] |> html.p
+  [html.class("programme"), html.id("workshops"), heading, events, note] |> html.section
+workshop one Workshop =
+  label = [html.class("micro"), html.text(one.weekday), html.br, html.text(" Sep")] |> html.span
+  date = september(one.number), [html.class("day"), html.strong(one.day), html.text(" "), label] |> html.time
+  thumb = html.img(html.path([one.slug <> ".svg"]), Decoration, html.class("thumb"))
+  name = [html.class("event-title"), html.text(one.title)] |> html.span
+  meta = [html.class("event-meta"), html.text(one.time)] |> html.span
+  info = [html.class("event-info"), name, html.text(" "), meta] |> html.span
+  fee = [html.class("fee"), html.text(one.price)] |> html.span
+  toggle = "toggle" |> html.class html.span
+  what = [html.class("sr"), html.text("Workshop details")] |> html.span
+  summary = [date, thumb, html.text(" "), info, html.text(" "), fee, html.text(" "), availability(one.places), toggle, html.text(" "), what] |> html.summary
+  link = jump("visit", "Studio access and directions ↓")
+  description = [html.class("description"), html.h3(one.heading), html.p(one.about), html.p(one.practical), link] |> html.div
+  body = [html.class("event-body"), description] |> html.div
+  kind = case one.places
+    Waiting -> html.class("event full")
+    _ -> html.class("event")
+  summary, [kind, html.id(one.slug), html.name("workshop"), body] |> html.details
+availability places = case places
+  Available -> [html.class("availability"), html.text("Places available")] |> html.span
+  TwoLeft -> [html.class("availability limited"), html.text("Two places left")] |> html.span
+  Waiting -> [html.class("availability"), html.text("Waiting list")] |> html.span
+first = Workshop(number: 4, day: "04", weekday: "Sat", slug: "first", title: "First impressions", time: "10 am–1 pm · Beginners", price: "£38", places: Available, heading: "A morning in monotype", about: "Join Etta Moss to roll out an ink field, draw into it with cloth and card, then pull a one-off print. Try a second, paler impression from the ink left behind.", practical: "Take home three prints. We provide paper, inks and an apron. Eight places, ages 16 and up.")
+cut = Workshop(number: 12, day: "12", weekday: "Sun", slug: "cut", title: "Cut a coastline", time: "11 am–4 pm · All levels", price: "£56", places: TwoLeft, heading: "From shore sketch to linocut", about: "Turn a coastal drawing into a small edition with printmaker Kit Ames. Learn to simplify a silhouette, cut a block and print by hand with a wooden spoon.", practical: "Bring a packed lunch and a photograph of a place you know. All tools and materials are included. Six places, ages 16 and up.")
+inks = Workshop(number: 18, day: "18", weekday: "Sat", slug: "inks", title: "Two inks, three colours", time: "1–5 pm · Some experience", price: "£48", places: Waiting, heading: "Make colour by overlapping ink", about: "Studio printer Nell Ford demonstrates how to align two paper stencils and mix transparent inks. Print a set of small posters on our tabletop screen bed.", practical: "Best for anyone who has pulled a screen print before. Materials included. Six places, ages 16 and up.")
+
+visit =
+  title = [html.id("visit-title"), html.text("Visit us")] |> html.h2
+  address = [html.text("Ebb Press"), html.br, html.text("6 Bell Quay"), html.br, html.text("Brindle Harbour")] |> html.p
+  hours = [html.text("Thursday–Sunday"), html.br, html.text("10 am–5 pm"), html.br, html.text("Free entry")] |> html.p
+  access = [html.class("access"), heading("Getting inside"), html.p("Look for the blue doors facing the water. Step-free entrance, seating and an accessible toilet.")] |> html.div
+  links = [brand, jump("top", "Back to top ↑")]
+  foot = [html.class("footline"), ..links] |> html.div
+  div = [heading("Find us"), address] |> html.div
+  div2 = [heading("Gallery hours"), hours] |> html.div
+  wrap = [html.class("wrap"), title, div, div2, access, foot] |> html.div
+  [html.class("visit"), html.id("visit"), wrap] |> html.footer
+heading words = [html.class("micro"), html.text(words)] |> html.h3

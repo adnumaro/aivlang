@@ -13,7 +13,7 @@ The roadmap says what comes next. It does not limit a design. The [principles](p
 | Step | What it brings | What ends it |
 |---|---|---|
 | [0.3.0](#0-3-0-security-by-default-and-the-base-of-the-ui) | Security by default and the base of the UI | Released on 29 December 2026 |
-| [0.3.1](#0-3-1-the-style-library) | A closed library of styles on that base, what 0.3.0 left open, and more operations on data | A page takes its look from the library, another one brings a stylesheet of its own, and a complete audit of the language |
+| [0.3.1](#0-3-1-interface-and-local-interaction) | Fidelity to a supplied design, typed styles and local interaction | Two applications, the storage format, a root key file and independent acceptance |
 | [The study again](#the-branching-stories-study-again) | Branching Stories on 0.3.1, with a functional test | Its result, and an announcement that follows it |
 | [0.4.0](#0-4-0-concurrency-and-recovery) | Concurrency and recovery | Every job explained after failures and under continuous load |
 | [Without a version](#later-0-x-work) | Types and lifetimes, adapters and deployment, a versioned specification | The exit test of each |
@@ -28,7 +28,7 @@ It went out before the [complete audit](#the-complete-audit) of the language, an
 
 ### Security by default
 
-These parts work: [images and stylesheets only from the own site](../guide/pages/serving-a-site.md#images-of-another-site) unless the contract lists another one for images, [two signatures](../guide/pages/contracts.md#signing) under an approval, a [key exchange](../guide/pages/deployment.md#the-connection-to-the-database) that the Kit names and can insist on, [who learns a field that they may not read](../guide/pages/walking-through-a-site.md#who-learns-a-field-that-they-may-not-read), [random keys of the service](../guide/pages/storage-keys-and-audit.md#the-key), a key for each person, [whom a record is about](../guide/pages/access-and-roles.md#whom-a-record-is-about), the [length of a session](../guide/pages/pages-of-a-service.md#signing-in-with-a-browser), a [number of a version that counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version) and the [erasure of a person](../guide/pages/erasing-a-person.md), with a notice when an act copies what is about somebody. Two parts are missing, and [0.3.1](#0-3-1-the-style-library) brings them: the root key in a file and the last change of the stored format.
+These parts work: [images and stylesheets only from the own site](../guide/pages/serving-a-site.md#images-of-another-site) unless the contract lists another one for images, [two signatures](../guide/pages/contracts.md#signing) under an approval, a [key exchange](../guide/pages/deployment.md#the-connection-to-the-database) that the Kit names and can insist on, [who learns a field that they may not read](../guide/pages/walking-through-a-site.md#who-learns-a-field-that-they-may-not-read), [random keys of the service](../guide/pages/storage-keys-and-audit.md#the-key), a key for each person, [whom a record is about](../guide/pages/access-and-roles.md#whom-a-record-is-about), the [length of a session](../guide/pages/pages-of-a-service.md#signing-in-with-a-browser), a [number of a version that counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version) and the [erasure of a person](../guide/pages/erasing-a-person.md), with a notice when an act copies what is about somebody. Two parts are missing, and [0.3.1](#0-3-1-interface-and-local-interaction) brings them: the root key in a file and the last change of the stored format.
 
 ### The base of the UI
 
@@ -36,11 +36,11 @@ The base is [pages](../guide/pages/html-pages.md), [forms](../guide/pages/forms-
 
 The style of a page is a stylesheet of the application. The compiler understands only Aiv.
 
-## 0.3.1 The style library
+## 0.3.1 Interface and local interaction
 
-The version starts with a closed library of styles on the base of the UI. An application that wants another look writes it in Aiv with a stylesheet of its own. The library is a choice and no limit.
+The [plain example](../guide/pages/typed-styles.md) uses hand-written CSS. The planned Kit mechanism takes sets of colors and styles from Aiv, writes the stylesheet and reports contrast for every pair. A dark theme requires an explicit request. An application can still bring its own CSS with `html.class` and `html.stylesheet`.
 
-**Exit test.** Build one application with the library alone, and another one from a design that the library does not have. `aivk check` accepts both, and neither needs a change of the Kit.
+**Exit test.** Compare an Aiv implementation with [an independent design and a later change](../../bench/pages/ebb/README.md). Keep the original inputs and record anything the language cannot express. A second application must change its appearance using only the generated styles, with its page structure unchanged.
 
 ### What 0.3.0 left open
 
@@ -58,9 +58,13 @@ A complete audit of the language covers security by default and the base of the 
 
 **Exit test.** This test is a part of the audit. Give an agent a new requirement followed by an unannounced change, including the quorum revision and a response to a reopened view. Require a plan, checked implementation, tests, formatted artifact and a report connecting each requirement to an observation. A business clarification is allowed. A manual code repair disqualifies the run. A confidently generated service that contradicts the prose must fail independent acceptance.
 
-### More operations on data
+### Planned interface work
 
-What follows has no fixed order.
+Check layout, long text, reflow, color pairs and the keyboard path in the Kit. Let the author place a general form message while preserving field errors, values and focus. The filter and printable slips in the first design are cases for local interaction before the stable build.
+
+## After 0.3.1
+
+Record evolution, removal, paginated searches and atomic operations belong to the following version. Removal and search need a data safety review with the owner before design starts.
 
 - **New fields in stored records.** A new field that every record has needs a value for the old ones. Without one an operator has to give the old records up.
 - **Large lists and finding records by a field.** A list has the order of creation, so a shop cannot show one category. The owner decides how, after a measurement, because it settles what the database can read.
@@ -68,7 +72,6 @@ What follows has no fixed order.
 - **One change of several records.** Taking a piece from the stock and storing the order together. All of them go to the rule of their kind, and all or none is stored.
 - **A queue** for one of the kinds of a service that has several.
 - **Lists that people edit item by item, documents, rooms, approvals and several databases** in a service with several kinds. They work with one kind and its people in a file.
-- **The words about a whole form.** [They stand at the start of the page or of the form](../guide/pages/trust-and-known-limits.md#pages). A program should be able to put them in another place.
 
 ### Next development builds
 
@@ -76,7 +79,7 @@ Each development build carries one checked piece and the small corrections that 
 
 ## The Branching Stories study again
 
-A smaller form of the [Branching Stories study](https://adnumaro.github.io/aivlang/branching-stories/index.html) runs on 0.3.1, the first version with the style library, so that what it builds stands beside the other stacks. The published one used 0.3.0-dev.2 and compared what authoring costs. This one adds a functional test, so it also says whether each application does what the brief asks. An announcement of Aiv follows its result.
+A smaller form of the [Branching Stories study](https://adnumaro.github.io/aivlang/branching-stories/index.html) runs on stable 0.3.1 after the owner completes the study design, so that what it builds stands beside the other stacks. The published one used 0.3.0-dev.2 and compared what authoring costs. This one adds a functional test, so it also says whether each application does what the brief asks. An announcement of Aiv follows its result.
 
 **Exit test.** Fix the brief, the functional test and the budget before the first author starts. Report every build, also those that do not finish or fail the test.
 

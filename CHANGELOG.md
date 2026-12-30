@@ -4,6 +4,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- The [Ebb Press trial](bench/pages/ebb/README.md) compares a supplied design and its revision with an Aiv site. It records the missing local filter and printable slips.
 - `aivk check` reports `H009` when a [class](docs/guide/pages/html-pages.md#attributes) appears only in empty CSS rules. Whitespace and comments alone do not count. Add a declaration or remove the class. A rule that styles a descendant still counts.
 - Run independent test groups concurrently, reuse generated modules in isolated PostgreSQL tests and bound waits for service startup. The [test settings](docs/research/workspace.md#running-tests) describe the worker limits and the serial option. Install Bash and jq for the PR checks.
 - Check command exit statuses in the guide, require selected tests to run and separate optional timings from assertions. Correct repeated compiler fixtures and exercise the Erlang prelude case.
@@ -17,7 +18,7 @@ This development build follows 0.3.1-dev.1. Before upgrading a site, review its 
 - Radio buttons and groups of checkboxes take `html.choice`, which can hold text and images. A select still takes `html.option`. The judge checks where labels and hints appear. The walk compares the values of choices as well as what their labels show.
 - Each choice belongs to the nearest group. A group can contain another group or a separate checkbox without taking its labels or values. The [walk](docs/guide/pages/walking-through-a-site.md) names the choice when it reports that a submitted value reveals a field. It tries one box at a time.
 - [`aivk compare`](docs/guide/pages/comparing-with-a-design.md) draws a design and an Aiv page in the same local Chromium browser. It reports differences in appearance and behavior and points to the source of the affected parts. It accepts HTML, design artifacts and pictures. A service needs a sample page. Install Chromium or Google Chrome to use the command. The new codes are `Y021` to `Y024`.
-- A site can copy the optional [`plain` library](docs/guide/pages/typed-styles.md) from `examples/styled`. Its Aiv types give a page rows, grids, panels, badges and actions with paired text and background colors. A page chooses the library stylesheet, its own, both or neither.
+- A site can copy the [`plain` example](docs/guide/pages/typed-styles.md) from `examples/styled`. Its Aiv types name rows, grids, panels, badges, actions and tones. Hand-written CSS sets the colors. A page chooses the example stylesheet, its own, both or neither.
 - If you copied an earlier draft of `plain`, update `static/plain/look.css`. Buttons and links with `Action` inherit the same font and line height. Removing a tone rule from this sheet now lets `aivk check` report the missing class where the page uses it.
 - The site, wordmark and illustration use a rosier terracotta. The published guide uses the same palette for its notes.
 
