@@ -2,8 +2,12 @@
 async (ask) => {
   const PLACE = "aiv-part:";
   // Whatever comes back has a limit, because a design may be made to have none.
-  const short = (text, most = 200) => String(text ?? "").slice(0, most);
-  const flat = (text) => short(text, 20000).replace(/\s+/g, " ").trim().slice(0, 200);
+  const short = (text, most = 200) => {
+    const value = String(text ?? "");
+    // Keep both halves of a UTF-16 pair together, or Chromium's reply cannot be read.
+    return value.slice(0, value.codePointAt(most - 1) > 0xffff ? most - 1 : most);
+  };
+  const flat = (text) => short(short(text, 20000).replace(/\s+/g, " ").trim());
   const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   const box = (r) => [r.x + scrollX, r.y + scrollY, r.width, r.height].map((n) => Math.round(n * 10) / 10);
 

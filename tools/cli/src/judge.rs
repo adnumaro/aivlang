@@ -216,6 +216,11 @@ fn tell_named(
         if *rule == "same-color" {
             entry["contrast_ratio"] = json!(1);
         }
+        let page = |holder: Option<&str>| match (defect.pages.first(), defect.pages.len()) {
+            (Some(first), 1) if Some(first.as_str()) != holder => shown![" · ", named(first)],
+            (Some(first), more @ 2..) => shown![" · ", named(first), " and ", more - 1, " more"],
+            _ => "".into(),
+        };
         let mut lines = Vec::new();
         if let Some((module, offset)) = place
             && let Some(source) = sources.get(module)
@@ -232,12 +237,6 @@ fn tell_named(
             entry["file"] = json!(file);
             entry["line"] = json!(row);
             entry["column"] = json!(column);
-            // What is wrong with a rule shows on no page.
-            let page = match (defect.pages.first(), defect.pages.len()) {
-                (Some(first), 1) if *first != holder => shown![" · ", named(first)],
-                (Some(first), more @ 2..) => shown![" · ", named(first), " and ", more - 1, " more"],
-                _ => "".into(),
-            };
             lines.push(shown![
                 "  ",
                 Name(&file),
@@ -247,7 +246,7 @@ fn tell_named(
                 column,
                 " · ",
                 Name(&holder),
-                page
+                page(Some(&holder))
             ]);
             if !quiet {
                 show::refusal(code, message, None);
@@ -256,6 +255,12 @@ fn tell_named(
             }
         } else if !quiet {
             show::refusal(code, message, None);
+            // Generated content can widen a page without a source position to point to.
+            if matches!(*rule, "same-color" | "page-overflow" | "focus-outside")
+                && !defect.pages.is_empty()
+            {
+                show::warn(shown!["  Page", page(None)]);
+            }
         }
         report.push(entry);
     }

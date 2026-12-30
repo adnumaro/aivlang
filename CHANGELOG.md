@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- Long labels with emoji keep their [browser results](docs/guide/pages/judging-a-page.md#text-and-background-colors). An overflow with no source line names the page.
+
 - The browser check [samples the keyboard path](docs/guide/pages/judging-a-page.md#keyboard-focus). `Y027` identifies a control that takes focus and remains outside the viewport.
 
 - The Kit [tries longer text and the space available at 200%](docs/guide/pages/judging-a-page.md#longer-text-and-zoom). A difference in these trials is a measurement, separate from a finding on the original page.

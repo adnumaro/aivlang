@@ -399,10 +399,10 @@ pub(super) fn contrast(
     let mut known = BTreeMap::new();
     let mut overflows = BTreeMap::new();
     let mut simulations = Vec::new();
-    let mut notes = Vec::new();
+    let mut notes = BTreeMap::new();
     let mut keys = BTreeMap::new();
     let mut offscreen = BTreeMap::new();
-    let mut key_lines = Vec::new();
+    let mut key_lines = BTreeMap::new();
     let mut run = || -> Result<(), Diagnostic> {
         let browser = Browser::page()?;
         for &at in &pages {
@@ -445,12 +445,9 @@ pub(super) fn contrast(
                 looked.found[index].pages.insert(name.clone());
             }
             if focus["controls"] != 0 || focus["partial"] == true {
-                let scope = if focus["partial"] == true { " · partial" } else { "" };
-                key_lines.push(shown![
-                    "Tab · ", Name(name), " · reached ", focus["reached"].as_u64().unwrap_or_default() as usize,
-                    " of ", focus["controls"].as_u64().unwrap_or_default() as usize, " sampled controls · boxes measured ",
-                    focus["boxes"].as_u64().unwrap_or_default() as usize, scope
-                ]);
+                let count = |key: &str| focus[key].as_u64().unwrap_or_default() as usize;
+                let key = (count("reached"), count("controls"), count("boxes"), focus["partial"] == true);
+                key_lines.entry(key).or_insert_with(BTreeSet::new).insert(name.as_str());
             }
             keys.insert(name.clone(), focus);
             for reflow::Simulation { kind, overflow } in stress {
@@ -461,10 +458,7 @@ pub(super) fn contrast(
                     Some(format!("src/{module}.{}:{line}:{column}", crate::EXT))
                 });
                 simulations.push(json!({"page":name, "kind":kind, "width":width, "scroll_width":scroll_width, "location":location}));
-                notes.push(shown![
-                    "  ", Name(kind), " · ", Name(name), " · ", Name(location.as_deref().unwrap_or("page")),
-                    " · ", scroll_width as usize, " CSS pixels on a screen of ", width as usize
-                ]);
+                notes.entry((kind, location, width, scroll_width)).or_insert_with(BTreeSet::new).insert(name.as_str());
             }
             for layout::Overflow { width, scroll_width, place } in actual {
                 let key = (place.clone(), width, scroll_width);
@@ -556,12 +550,31 @@ pub(super) fn contrast(
             " · ", count, " × · ", Shown::list(places, " · ")
         ]);
     }
+    // Keep every measurement in JSON, but show repeated results only once in the terminal.
+    let views = |names: BTreeSet<&str>| {
+        let first = Name(names.first().expect("a measurement has a page"));
+        match names.len() {
+            1 => Shown::from(first),
+            n => shown![first, " and ", n - 1, " more"],
+        }
+    };
     if !drawn.is_empty() {
-        lines.push(shown!["Page width · 320, 390, 768 and 1440 CSS pixels · ", overflows.len(), " findings"]);
-        lines.push(shown!["Simulated reflow · 200% and longer text where the original fits · ", notes.len(), " overflows"]);
-        lines.extend(notes);
+        let unit = if overflows.len() == 1 { " finding" } else { " findings" };
+        lines.push(shown!["Page width · 320, 390, 768 and 1440 CSS pixels · ", overflows.len(), unit]);
+        let unit = if simulations.len() == 1 { " overflow" } else { " overflows" };
+        lines.push(shown!["Simulated reflow · 200% and longer text where the original fits · ", simulations.len(), unit]);
+        for ((kind, location, width, scroll_width), pages) in notes {
+            lines.push(shown![
+                "  ", Name(kind), " · ", views(pages), " · ", Name(location.as_deref().unwrap_or("page")),
+                " · ", scroll_width as usize, " CSS pixels on a screen of ", width as usize
+            ]);
+        }
     }
-    lines.extend(key_lines);
+    for ((reached, controls, boxes, partial), pages) in key_lines {
+        let scope = if partial { " · partial" } else { "" };
+        lines.push(shown!["Tab · ", views(pages), " · reached ", reached,
+            " of ", controls, " sampled controls · boxes measured ", boxes, scope]);
+    }
     let detail = json!({"keyboard":keys,"simulated_overflow":simulations,"widths":layout::WIDTHS,"pages":drawn, "expected":pages.len(), "checked":checked, "skipped":skipped,
         "reason":reason, "walked_excluded":looked.walked, "width":1280, "height":800, "pairs":pairs});
     Ok((lines, detail))
