@@ -1,0 +1,25 @@
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_4b5184f1f73d4f 1
+bench/pages/ebb/reference/README.md
+  s_1f216073481f8a::t_4db425c06e73d8 1-26
+bench/pages/ebb/reference/Programme.html
+  s_1f216073481f8a::t_6f937c31537a4f 1-830
+bench/pages/ebb/reference/waiting-list.patch
+  s_1f216073481f8a::t_88b7c1b14c9415 1-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cd05a717ca7c8d9442725a6e72193bad7b4d8d93",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
