@@ -1,7 +1,7 @@
 // Run with playwright-cli run-code --filename=pages/browser-check.js on the local site.
 async page => {
   const home = await page.evaluate(() => new URL('/aivlang/', location.href).href)
-  const verify = (ok, message) => { if (!ok) throw Error(message + ' at ' + page.url()) }
+  const verify = (ok, message, tab = page) => { if (!ok) throw Error(message + ' at ' + tab.url()) }
   verify(/^http:\/\/127\.0\.0\.1:\d+\/aivlang\/$/.test(home), 'Open the local Pages preview first')
   const errors = []
   page.setDefaultTimeout(7500)
@@ -55,7 +55,7 @@ async page => {
   }
 
   // A message quotes a line of the program and marks the place below it. A quoted line that wraps moves the mark.
-  const marks = () => page.evaluate(() => [...document.querySelectorAll('.result code')].every(code => {
+  const marks = (tab = page) => tab.evaluate(() => [...document.querySelectorAll('.result code')].every(code => {
     const quotes = [...code.querySelectorAll('.quote')]
     return quotes.length === (code.textContent.match(/\n *\| *\^/g) ?? []).length && quotes.every(quote => {
       const lines = document.createRange()
@@ -143,14 +143,32 @@ async page => {
   await landed('main h1')
   const pages = await page.locator('#tab-pages li > a, #tab-pages li > div > a, #tab-modules li > a, #tab-modules li > div > a')
     .evaluateAll(links => [...new Set(links.map(a => a.href.split('#')[0]))])
-  for (const url of pages) {
-    await page.goto(url)
-    for (const width of [320, 390, 801]) {
-      await resize(width)
-      verify(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Overflow at ' + width)
-      verify(await marks(), 'A quoted line wraps at ' + width)
+  // The package manifest is independent of the menu. A missing link must not shrink the check.
+  const files = await page.evaluate(async url => (await fetch(url)).text(), home + 'SHA256SUMS')
+  const expectedPages = files.split('\n').map(line => line.slice(66)).filter(path => /^docs\/[^/]+\.html$/.test(path))
+  verify(pages.length && pages.length === expectedPages.length && expectedPages.every(path => pages.includes(home + path)),
+    'Documentation menu differs from the package')
+  const pending = pages.values()
+  async function checkPages() {
+    const tab = await page.context().newPage()
+    tab.on('pageerror', error => errors.push(tab.url() + ': ' + error.message))
+    try {
+      for (const url of pending) {
+        const response = await tab.goto(url)
+        verify(response?.ok() && tab.url() === url && await tab.locator('main h1').count() === 1,
+          'Missing documentation page', tab)
+        for (const width of [320, 390, 801]) {
+          await tab.setViewportSize({width, height: 844})
+          verify(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Overflow at ' + width, tab)
+          verify(await marks(tab), 'A quoted line wraps at ' + width, tab)
+        }
+      }
+    } finally {
+      await tab.close()
     }
   }
+  const checks = await Promise.allSettled([checkPages(), checkPages()])
+  for (const result of checks) if (result.status === 'rejected') throw result.reason
   await resize(390)
 
   await visit(HOME)

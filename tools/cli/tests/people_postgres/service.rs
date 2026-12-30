@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
     fs,
-    io::{BufRead, BufReader, Read, Write},
+    io::{Read, Write},
     net::TcpStream,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
@@ -114,6 +114,7 @@ impl App {
 
     pub(super) fn command(&self, action: &[&str]) -> Command {
         let mut command = Command::new(KIT);
+        projects::reuse_compiler(&mut command);
         command.args(action).arg(self.project());
         command
             .args(["--postgres", &self.space.ns])
@@ -188,19 +189,14 @@ impl App {
     }
 
     fn serve_with(&self, more: &[&str]) -> Host {
-        let mut child = self
-            .kit("serve")
+        let mut command = self.kit("serve");
+        command
             .args(["--port", "0"])
             .args(more)
             .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(self.told.as_ref().map_or(Stdio::inherit(), |path| fs::File::create(path).unwrap().into()))
-            .spawn()
-            .unwrap();
-        let mut line = String::new();
-        BufReader::new(child.stdout.take().unwrap())
-            .read_line(&mut line)
-            .unwrap();
+            .stderr(self.told.as_ref().map_or(Stdio::inherit(), |path| fs::File::create(path).unwrap().into()));
+        let scheme = if more.contains(&"--https") { "https://" } else { "http://" };
+        let (child, line) = crate::startup::spawn(&mut command).wait(scheme);
         let address = line.trim().split_once("://").expect("an address").1;
         let address = address.trim_end_matches('/').to_owned();
         Host(child, address)
@@ -940,10 +936,9 @@ fn a_browser_signs_in_with_a_certificate() {
     std::fs::write(&file, r#"{"host":"desk.example"}"#).unwrap();
     std::fs::set_permissions(&file, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
     let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    let mut behind = app.kit("serve").args(["--port", &port.to_string(), "--https"]).arg(&file)
-        .stdin(Stdio::null()).stdout(Stdio::piped()).spawn().unwrap();
-    let mut line = String::new();
-    BufReader::new(behind.stdout.take().unwrap()).read_line(&mut line).unwrap();
+    let mut command = app.kit("serve");
+    command.args(["--port", &port.to_string(), "--https"]).arg(&file).stdin(Stdio::null());
+    let (mut behind, line) = crate::startup::spawn(&mut command).wait("https://desk.example/\n");
     assert_eq!(line, "https://desk.example/\n");
     let send = |origin: &str| {
         let mut socket = TcpStream::connect(("127.0.0.1", port)).unwrap();

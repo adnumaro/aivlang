@@ -35,7 +35,7 @@ Each list gets a form of its own, with the name of the list:
 
 ```run
 cd shop
-aivk form access/board title=member columns=member cards=member | head -1
+aivk form access/board title=member columns=member cards=member | sed -n '1p'
 aivk form web/boards list=true
 aivk form collections/columns limit=8 write=editor
 aivk form collections/cards limit=64 write=editor refs="column columns"
@@ -126,7 +126,7 @@ main next Board = next.title != ""
 
 ```run
 cd shop
-aivk form access/board title=member columns=member cards=member | head -1
+aivk form access/board title=member columns=member cards=member | sed -n '1p'
 aivk form web/boards list=true
 aivk form collections/columns limit=8 write=editor document=true rooms=true
 aivk form collections/cards limit=64 write=editor refs="column columns"

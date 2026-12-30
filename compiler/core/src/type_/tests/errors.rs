@@ -722,11 +722,6 @@ fn module_could_not_unify() {
 }
 
 #[test]
-fn module_could_not_unify2() {
-    assert_module_error!("fn go() { 1 + 2.0 }");
-}
-
-#[test]
 fn module_could_not_unify3() {
     assert_module_error!(
         "

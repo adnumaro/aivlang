@@ -3,7 +3,16 @@
 # it takes the time of some requests in place of the comparison.
 set -eu
 case "${1:-check}" in
-    check) set -- --skip two::times two:: ;;
+    check)
+        set -- --skip two::times two::
+        if [ -z "${AIV_TEST_PROGRAMS:-}" ] && [ -z "${AIV_TEST_PLAN:-}" ]; then
+            echo 'Skipping two::others. No external programs were supplied.'
+            set -- "$@" --skip two::others
+        elif [ -z "${AIV_TEST_PROGRAMS:-}" ] || [ -z "${AIV_TEST_PLAN:-}" ]; then
+            echo 'Supply both AIV_TEST_PROGRAMS and AIV_TEST_PLAN.' >&2
+            exit 64
+        fi
+        ;;
     times) set -- two::times ;;
     *) echo 'Expected check or times.' >&2; exit 64 ;;
 esac

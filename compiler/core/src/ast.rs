@@ -2167,7 +2167,6 @@ impl TypedClause {
     /// - `n -> n`, `1 -> 1`, `Ok(1) -> Ok(1)` all return `Some(0)`
     /// - `"a", n -> n`, `n, m if n == m -> a` all return `Some(1)`
     /// - `_ -> 1`, `Ok(1), _ -> Ok(2)` all return `None`
-    /// ```
     ///
     pub fn returned_subject(&self) -> Option<usize> {
         // The pattern must not have any alternative patterns.

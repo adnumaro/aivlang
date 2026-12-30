@@ -50,3 +50,4 @@ sha2 = "0.11.3"
 
 [dev-dependencies]
 tiktoken-rs = "0.12.1"
+aiv-test-support = { path = "tests/support" }

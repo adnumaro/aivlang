@@ -1,12 +1,39 @@
 //! Every example as it stands: the reader of refused bodies gives it back, a spoiled
 //! annotation is repaired by the printed lines, and two faults are both named.
 use super::*;
-use std::{fs, path::Path};
+use std::{fs, path::Path, sync::Mutex, thread};
 
 mod finished;
 mod meant;
 
 type Sources = BTreeMap<String, String>;
+
+/// Cases vary greatly in size. Take the next one as soon as a worker is free,
+/// but write its result in input order for comparison with the expected answers.
+fn each<T: Sync, R: Send>(items: &[T], check: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let workers = match std::env::var("AIV_TEST_JOBS") {
+        Err(std::env::VarError::NotPresent) => thread::available_parallelism()
+            .map_or(1, usize::from)
+            .min(4),
+        value => value
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .filter(|n| (1..=16).contains(n))
+            .expect("AIV_TEST_JOBS must be an integer from 1 to 16"),
+    };
+    let mut results: Vec<_> = items.iter().map(|_| None).collect();
+    let jobs = Mutex::new(items.iter().zip(&mut results));
+    thread::scope(|scope| {
+        for _ in 0..workers.min(items.len()) {
+            scope.spawn(|| {
+                for (item, result) in std::iter::from_fn(|| jobs.lock().unwrap().next()) {
+                    *result = Some(check(item));
+                }
+            });
+        }
+    });
+    results.into_iter().map(Option::unwrap).collect()
+}
 
 /// The reader of refused bodies must never change what an equation says. It gives a
 /// correct body back as it is, and a mangled one as it was or not at all.
@@ -62,39 +89,57 @@ fn the_reader_gives_bindings_below_an_arrow_back() {
     assert_eq!(read[0], 3, "{read:?}");
 }
 
+#[derive(Default)]
+struct Counts {
+    read: [usize; 3],
+    obeyed: [usize; 3],
+    pairs: usize,
+    templates: usize,
+}
+
+fn example(root: &Path) -> Option<Counts> {
+    let config = project::config(root).unwrap();
+    let sources = project::load(root).unwrap();
+    let beside = project::Beside::read(root).unwrap();
+    // Native programs need another Kit. One example intentionally fails.
+    let app = project::check_config(&config, &mut sources.clone(), &beside).ok()?;
+    let mut counts = Counts::default();
+    let clauses = |name: &str| app.policies.get(name).is_some_and(|p| p.generated);
+    for (name, text) in sources.iter().filter(|(name, _)| !clauses(name)) {
+        faithful(name, text, &mut counts.read);
+    }
+    if app.transitions.is_empty() {
+        finished::obeyed(&config, &beside, &sources, &app, &mut counts.obeyed);
+        counts.pairs = finished::both_named(&config, &beside, &sources);
+        counts.templates = meant::templates(&config, &beside, &sources);
+    }
+    Some(counts)
+}
+
 #[test]
 fn every_example_survives_what_a_refusal_prints() {
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let mut roots: Vec<_> = fs::read_dir(examples)
         .unwrap()
         .map(|e| e.unwrap().path())
+        .filter(|root| root.join("aiv.toml").is_file())
         .collect();
     roots.sort();
     let (mut read, mut obeyed) = ([0; 3], [0; 3]);
     let (mut checked, mut pairs, mut templates) = (0, 0, 0);
     let mut skipped = Vec::new();
-    for root in roots {
-        if !root.join("aiv.toml").is_file() {
-            continue;
-        }
-        // The manifest with what contracts/ declares.
-        let config = project::config(&root).unwrap();
-        let sources = project::load(&root).unwrap();
-        let beside = project::Beside::read(&root).unwrap();
-        // Native programs need another Kit. One example intentionally fails.
-        let Ok(app) = project::check_config(&config, &mut sources.clone(), &beside) else {
+    let results = each(&roots, |root| example(root));
+    for (root, counts) in roots.iter().zip(results) {
+        let Some(counts) = counts else {
             skipped.push(root.file_name().unwrap().to_owned());
             continue;
         };
-        let clauses = |name: &str| app.policies.get(name).is_some_and(|p| p.generated);
-        for (name, text) in sources.iter().filter(|(name, _)| !clauses(name)) {
-            faithful(name, text, &mut read);
+        for i in 0..3 {
+            read[i] += counts.read[i];
+            obeyed[i] += counts.obeyed[i];
         }
-        if app.transitions.is_empty() {
-            finished::obeyed(&config, &beside, &sources, &app, &mut obeyed);
-            pairs += finished::both_named(&config, &beside, &sources);
-            templates += meant::templates(&config, &beside, &sources);
-        }
+        pairs += counts.pairs;
+        templates += counts.templates;
         checked += 1;
     }
     let native = cfg!(feature = "native");

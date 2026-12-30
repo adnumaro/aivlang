@@ -146,7 +146,7 @@ label title =
   "To " <> title
 ```
 
-```run
+```run exit=0
 aivk check shop
 ```
 

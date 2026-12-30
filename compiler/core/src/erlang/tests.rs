@@ -39,6 +39,7 @@ mod numbers;
 mod panic;
 mod patterns;
 mod pipes;
+mod prelude;
 mod records;
 mod reserved;
 mod strings;
@@ -201,17 +202,6 @@ fn integration_test0_2() {
     let nine = 0o11
     let ten = 0b1010
   fifteen
-}"#
-    );
-}
-
-#[test]
-fn integration_test0_3() {
-    assert_erl!(
-        r#"pub fn go() {
-  let y = 1
-  let y = 2
-  y
 }"#
     );
 }

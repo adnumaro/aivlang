@@ -1,6 +1,6 @@
 ---
-source: core/compiler/src/type_/tests/warnings.rs
-expression: "\n        import gleam/list\n\n        pub fn main() {\n            let a_list = []\n            let _ = list.length(a_list) > 0\n        }\n        "
+source: compiler/core/src/type_/tests/warnings.rs
+expression: "\n        import gleam/list\n\n        pub fn main() {\n            let a_list = []\n            let _ = list.length(a_list) > -0\n        }\n        "
 ---
 ----- SOURCE CODE
 -- gleam/list.gleam
@@ -12,7 +12,7 @@ pub fn length(_list: List(a)) -> Int { 0 }
 
         pub fn main() {
             let a_list = []
-            let _ = list.length(a_list) > 0
+            let _ = list.length(a_list) > -0
         }
         
 
@@ -20,8 +20,8 @@ pub fn length(_list: List(a)) -> Int { 0 }
 warning: Inefficient use of `list.length`
   ┌─ /src/warning/wrn.gleam:6:21
   │
-6 │             let _ = list.length(a_list) > 0
-  │                     ^^^^^^^^^^^^^^^^^^^^^^^
+6 │             let _ = list.length(a_list) > -0
+  │                     ^^^^^^^^^^^^^^^^^^^^^^^^
 
 The `list.length` function has to iterate across the whole list to
 calculate the length, which is wasteful if you only need to know if the

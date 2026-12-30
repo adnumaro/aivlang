@@ -70,7 +70,7 @@ show n = f"$n:d"
 
 ```run
 aivk build shop --target aarch64-linux --freestanding
-docker run --rm --platform linux/arm64 -v "$PWD/shop/build:/app" postgres:19-alpine /app/main.elf; echo "status $?"
+docker run --rm --platform linux/arm64 -v "$PWD/shop/build:/app" postgres:19-alpine /app/main.elf || echo "status $?"
 ```
 
 ```output

@@ -33,8 +33,8 @@ Problem(code String)
 
 ```run
 cd shop
-aivk form outbound/gateway host=localhost port=8443 test_loopback=true timeout_ms=3000 max_bytes=16384 secret_env=GATEWAY_KEY body=json fixed=none error=Problem | head -1
-aivk form outbound/gateway charge.method=POST charge.path=/v1/charges charge.reply=Charge charge.accept=200 charge.refuse=402 ChargeInput.key="header idempotency-key" | head -1
+aivk form outbound/gateway host=localhost port=8443 test_loopback=true timeout_ms=3000 max_bytes=16384 secret_env=GATEWAY_KEY body=json fixed=none error=Problem | sed -n '1p'
+aivk form outbound/gateway charge.method=POST charge.path=/v1/charges charge.reply=Charge charge.accept=200 charge.refuse=402 ChargeInput.key="header idempotency-key" | sed -n '1p'
 ```
 
 ```output

@@ -12,7 +12,8 @@ use std::{
     io::{BufRead, BufReader, Read, Write},
     os::unix::{fs::PermissionsExt, process::CommandExt},
     path::{Path, PathBuf},
-    process::{Child, ChildStdin, ChildStdout, Command, Output, Stdio},
+    process::{Child, ChildStdin, Command, Output, Stdio},
+    sync::{Mutex, mpsc},
     thread,
     time::{Duration, Instant},
 };
@@ -32,14 +33,53 @@ mod sequence;
 mod served;
 
 mod projects;
+#[path = "fixtures/startup.rs"]
+mod startup;
 use projects::KIT;
 
+// Each trial runs a provider and several hosts. Leave CPU for the other
+// trials and keep two schedulers for races inside each OTP process.
+const TEST_OTP: &str = "+S 2:2 +A 1";
 const TOKEN: &str = "synthetic-gateway-key";
 /// What the host sends to a provider that aiv.toml declares, where no approval
 /// can stand.
 const HELD: &str = "aiv-test-credential";
 /// The credential of a second approved provider.
 const SECOND: &str = "synthetic-warehouse-token-81d4";
+
+/// Bound the two pools of independent stories. The number of participants in
+/// each race is part of the scenario and never depends on this budget.
+fn story_workers(limit: usize, requested: Option<&str>) -> usize {
+    let budget = match std::env::var("AIV_TEST_JOBS") {
+        Err(std::env::VarError::NotPresent) => limit,
+        value => value
+            .ok()
+            .and_then(|n| n.parse().ok())
+            .filter(|n| (1..=16).contains(n))
+            .expect("AIV_TEST_JOBS must be an integer from 1 to 16"),
+    };
+    let threads = std::env::var("RUST_TEST_THREADS")
+        .ok()
+        .and_then(|n| n.parse().ok());
+    pool_size(limit, budget, threads, requested)
+}
+
+fn pool_size(
+    limit: usize,
+    budget: usize,
+    threads: Option<usize>,
+    requested: Option<&str>,
+) -> usize {
+    let workers = match requested {
+        Some(value) => value
+            .parse::<std::num::NonZeroUsize>()
+            .expect("AIV_PROMISES_JOBS must be positive")
+            .get(),
+        None if matches!(threads, Some(0..=2)) => 2,
+        None => limit,
+    };
+    workers.min(limit).min(budget)
+}
 
 thread_local! {
     /// Each text that an edit of a variant looks for, and whether a file had it.
@@ -113,7 +153,7 @@ fn random() -> String {
 struct Trial {
     provider: Child,
     input: ChildStdin,
-    output: BufReader<ChildStdout>,
+    output: Mutex<mpsc::Receiver<String>>,
     dir: TempDir,
     port: String,
     owner_url: String,
@@ -142,6 +182,90 @@ impl Drop for Trial {
     }
 }
 
+#[test]
+fn service_startup_rejects_a_missing_address_and_bounds_a_stalled_host() {
+    let address = "http://127.0.0.1:";
+    let missing = startup::spawn(&mut Command::new("true"));
+    assert_eq!(
+        missing
+            .wait_for(address, Duration::from_secs(5))
+            .unwrap_err(),
+        "Missing or unexpected service address"
+    );
+    let stalled = startup::spawn(Command::new("sleep").arg("60"));
+    assert_eq!(
+        stalled
+            .wait_for(address, Duration::from_millis(100))
+            .unwrap_err(),
+        "Service startup timed out"
+    );
+    let failed = startup::spawn(
+        Command::new("sh")
+            .args(["-c", "echo 'P421 private marker' >&2"])
+            .stderr(Stdio::piped()),
+    );
+    assert_eq!(
+        failed
+            .wait_for(address, Duration::from_secs(5))
+            .unwrap_err(),
+        "Missing or unexpected service address (P421)"
+    );
+    let noisy = startup::spawn(
+        Command::new("sh")
+            .args([
+                "-c",
+                "head -c 1048576 /dev/zero >&2 && echo http://127.0.0.1:123/ && echo after >&2",
+            ])
+            .stderr(Stdio::piped()),
+    );
+    let (child, line) = noisy.wait_for(address, Duration::from_secs(10)).unwrap();
+    assert_eq!(line, "http://127.0.0.1:123/\n");
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success());
+    assert_eq!(out.stderr.len(), 1048576 + 6);
+    assert!(out.stderr[..1048576].iter().all(|b| *b == 0));
+    assert_eq!(&out.stderr[1048576..], b"after\n");
+}
+
+/// Only cache text read from the immutable examples. Each trial still applies
+/// its own substitutions and edits to every listing, even when nothing changes.
+fn listings(example: &Path) -> std::sync::Arc<[(String, String)]> {
+    use std::sync::Arc;
+    type Forms = Arc<[(String, String)]>;
+    static EXAMPLES: Mutex<BTreeMap<PathBuf, Forms>> = Mutex::new(BTreeMap::new());
+    let mut examples = EXAMPLES.lock().unwrap();
+    examples
+        .entry(example.to_owned())
+        .or_insert_with(|| {
+            projects::forms(example)
+                .into_iter()
+                .filter(|form| !form.starts_with("learns/"))
+                .map(|form| {
+                    let text = projects::listing(example, &form);
+                    (form, text)
+                })
+                .collect()
+        })
+        .clone()
+}
+
+#[test]
+fn copying_unchanged_delivery_forms_matches_refilling_them_with_the_kit() {
+    for name in ["payments", "checkout", "feed"] {
+        let project = projects::example(name);
+        let root = project.path();
+        let forms = listings(&Path::new("../../examples").join(name));
+        assert!(!forms.is_empty(), "{name}");
+        for (form, text) in forms.iter() {
+            let file = root.join(format!("contracts/{form}.aivf"));
+            let original = fs::read(&file).unwrap();
+            assert_eq!(projects::listing(root, form), *text, "{name}/{form}");
+            projects::refill(root, form, text);
+            assert_eq!(fs::read(file).unwrap(), original, "{name}/{form}");
+        }
+    }
+}
+
 impl Trial {
     /// Nobody signs for the provider of most trials, so the host makes a credential
     /// up and never reads the one that the form names.
@@ -150,7 +274,7 @@ impl Trial {
         let app = trial.variant("app", |text| text);
         trial.operator("deploy", &app, &[]);
         assert_eq!(trial.install(&[])["skipped"], 0);
-        let built = trial.quiet(Command::new(KIT).arg("build").arg(&app).output().unwrap());
+        let built = trial.quiet(Command::new(KIT).env("ERL_FLAGS", TEST_OTP).arg("build").arg(&app).output().unwrap());
         assert!(built.status.success());
         trial
     }
@@ -179,6 +303,7 @@ impl Trial {
         let (service_url, sender_url) = (login(&service), login(&sender));
         let dir = tempdir().unwrap();
         let mut provider = Command::new("escript")
+            .env("ERL_FLAGS", TEST_OTP)
             .arg("tests/outbound_tls/double.escript")
             .arg(dir.path().join("roots.pem"))
             .arg(credential)
@@ -186,9 +311,18 @@ impl Trial {
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
+        let stdout = provider.stdout.take().unwrap();
+        let (tx, output) = mpsc::sync_channel(1);
+        thread::spawn(move || {
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                if tx.send(line).is_err() {
+                    break;
+                }
+            }
+        });
         let mut trial = Self {
             input: provider.stdin.take().unwrap(),
-            output: BufReader::new(provider.stdout.take().unwrap()),
+            output: Mutex::new(output),
             provider,
             port: String::new(),
             service_url,
@@ -298,7 +432,8 @@ impl Trial {
         let wait = format!(
             "(fun Stop() -> case filelib:is_file({gate:?}) of true -> ok; false -> true = filelib:is_dir({home:?}), timer:sleep(10), Stop() end end)()"
         );
-        let with = format!("begin ok = file:write_file({reached:?},<<>>), {wait} end, {line}");
+        let with =
+            format!("begin ok = file:write_file({reached:?},<<1>>,[append]), {wait} end, {line}");
         let path = self.changed_host(name, base, line, &with);
         (path, Pause { reached, gate })
     }
@@ -351,13 +486,14 @@ impl Trial {
             edited |= changed != text;
             fs::write(root.join(file), changed).unwrap();
         }
-        // An edit sees a form as the Kit lists it, and the Kit fills it again.
-        // Nobody fills learns/, which the Kit writes from the program, so it stays as it was copied.
-        for form in projects::forms(&root).into_iter().filter(|form| !form.starts_with("learns/")) {
-            let text = own(projects::listing(&root, &form));
+        // The Kit only needs to refill changed forms. Leave generated learns/ alone.
+        for (form, original) in listings(&example).iter() {
+            let text = own(original.clone());
             let changed = edit(text.clone());
             edited |= changed != text;
-            projects::refill(&root, &form, &changed);
+            if changed != *original {
+                projects::refill(&root, form, &changed);
+            }
         }
         assert!(edited, "{name} is the example itself");
         for (text, found) in LOOKED.take() {
@@ -388,7 +524,9 @@ impl Trial {
 
     fn command(&self, action: &str, root: &Path) -> Command {
         let mut command = Command::new(KIT);
+        projects::reuse_compiler(&mut command);
         command
+            .env("ERL_FLAGS", TEST_OTP)
             .arg(action)
             .arg(root)
             .args(["--postgres", &self.ns])
@@ -446,6 +584,7 @@ impl Trial {
     /// Talk to the ordinary transaction host. It knows nothing about delivery.
     fn ask(&self, lines: &[Value]) -> Vec<Value> {
         let mut host = Command::new("escript")
+            .env("ERL_FLAGS", TEST_OTP)
             .arg(self.dir.path().join("app/build/payment.escript"))
             .args(["--postgres", &self.ns])
             .env_remove("ERL_LIBS")
@@ -457,17 +596,23 @@ impl Trial {
             .spawn()
             .unwrap();
         let mut input = host.stdin.take().unwrap();
-        for line in lines {
-            writeln!(input, "{line}").unwrap();
-        }
-        drop(input);
-        let out = host.wait_with_output().unwrap();
+        // A large batch can fill both pipes. Drain replies as we send.
+        let out = thread::scope(|scope| {
+            scope.spawn(move || {
+                for line in lines {
+                    writeln!(input, "{line}").unwrap();
+                }
+            });
+            host.wait_with_output().unwrap()
+        });
         assert!(out.status.success(), "{out:?}");
-        String::from_utf8(out.stdout)
+        let replies: Vec<_> = String::from_utf8(out.stdout)
             .unwrap()
             .lines()
             .map(|line| serde_json::from_str(line).unwrap())
-            .collect()
+            .collect();
+        assert_eq!(replies.len(), lines.len(), "Expected one reply per request");
+        replies
     }
 
     /// The order name tells the provider how to behave.
@@ -498,8 +643,12 @@ impl Trial {
     }
 
     fn line(&mut self) -> Value {
-        let mut line = String::new();
-        self.output.read_line(&mut line).unwrap();
+        let line = self
+            .output
+            .get_mut()
+            .unwrap()
+            .recv_timeout(Duration::from_secs(90))
+            .expect("Provider did not reply");
         serde_json::from_str(&line).unwrap()
     }
 
@@ -554,9 +703,16 @@ struct Pause {
 
 impl Pause {
     fn wait(&self) {
+        self.wait_for(1);
+    }
+
+    fn wait_for(&self, workers: u64) {
         let start = Instant::now();
-        while !self.reached.exists() {
-            assert!(start.elapsed().as_secs() < 90, "The host did not stop");
+        while fs::metadata(&self.reached).map_or(0, |info| info.len()) < workers {
+            assert!(
+                start.elapsed().as_secs() < 90,
+                "Expected {workers} paused workers"
+            );
             thread::sleep(Duration::from_millis(5));
         }
     }

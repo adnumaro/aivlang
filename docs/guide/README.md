@@ -26,7 +26,9 @@ A known counterexample goes next to the statement that it limits.
 | `just guide-check` | Runs every example that needs no service and no other Kit. It writes no pages |
 | `just guide-live` | Runs the examples with a service, another Kit or installed packages, and records them in `live.json`. It needs Docker, Node.js, Chromium and the results of `just javascript-kit`, `just native-kit` and `just beam-libs` |
 
-All of them need `just build` and Erlang. A new version, or a change in an example that `just guide-live` runs, needs that command again. `node pages/build.mjs` builds the whole site and includes these pages.
+All of them need `just build`, Bash and Erlang. A new version, or a change in an example that `just guide-live` runs, needs that command again. `node pages/build.mjs` builds the whole site and includes these pages.
+
+The guide runs up to six local examples or three service sessions at once. Set `AIV_TEST_JOBS=1` to run them in sequence on a busy machine. Values from 1 through 16 cap the worker count. Run `node --test docs/guide/run.test.mjs` to check the runner itself. It needs no Kit. The builder counts commands in a session separately, but runs the session in order. It runs identical examples once per build and reports repetitions, cached examples and examples left for `--live` separately. A cached local check never replaces a live run.
 
 ## Blocks
 
@@ -49,6 +51,8 @@ All of them need `just build` and Erlang. A new version, or a change in an examp
 | `sh` | A command for the reader. Nothing runs it |
 
 After a `run`, a `live` or a `site` block, `…` in the output stands for a part of a line, and a line `...` for any number of lines. A long JSON object can take several lines, and all but the first start with a space.
+
+The builder runs each command block in Bash with `-e` and `pipefail`. A failed command stops the block, including a failure in a pipeline. Put any commands that follow an expected refusal in a new block. The builder expects exit status 0 unless the output starts with a diagnostic such as `T001 ·` or `{"code":"T001"`, in which case it expects 1. Use `run exit=0` for a notice. Use `run exit=1` when the last command fails after a previous command printed something. The same applies to `live` and `site`.
 
 Some lines give an order to the builder.
 

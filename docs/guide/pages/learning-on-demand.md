@@ -46,7 +46,7 @@ abs n =
 
 If there is no lesson with one of the names, you still get the others. The last line says which one is missing, and the command fails:
 
-```run
+```run exit=1
 aivk teach --string --number
 ```
 

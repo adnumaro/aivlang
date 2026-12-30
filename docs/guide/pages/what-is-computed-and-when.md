@@ -169,7 +169,7 @@ pick n =
 moon = tide <> "!"
 ```
 
-```run
+```run exit=1
 aivk run shop
 ```
 

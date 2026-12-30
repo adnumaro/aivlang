@@ -13,6 +13,13 @@ work=$(cd "${TMPDIR:-/tmp}" && mktemp -d "$PWD/aiv-workspace.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 
+# The Linux build resolves the workspace before selecting a Kit. The fixture
+# sources stay outside the build context, but Cargo must see their manifest.
+if ! grep -Fxq '!tools/cli/tests/support/Cargo.toml' packaging/linux/Dockerfile.dockerignore; then
+    echo 'The Linux build context needs the aiv-test-support manifest.' >&2
+    exit 1
+fi
+
 kit_tree() {
     CARGO_TERM_COLOR=never "${CARGO:-cargo}" tree -p aivlang --locked --offline \
         --edges normal,build --prefix none --format '{p}' "$@"
@@ -21,6 +28,10 @@ kit_tree >"$work/server.tree"
 kit_tree --no-default-features >"$work/console.tree"
 kit_tree --no-default-features --features native >"$work/native.tree"
 kit_tree --no-default-features --features javascript >"$work/javascript.tree"
+if grep -q '^aiv-test-support ' "$work"/*.tree; then
+    echo 'Kit builds must not link integration fixtures.' >&2
+    exit 1
+fi
 grep -q '^aiv-javascript ' "$work/javascript.tree"
 if grep -q '^aiv-javascript ' "$work/console.tree" "$work/server.tree" "$work/native.tree"; then
     echo 'Only the JavaScript Kit should link the JavaScript backend.' >&2

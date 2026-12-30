@@ -429,11 +429,16 @@ fn an_encoded_term_is_not_found() {
     }
 }
 
-/// A copy of this checkout with the Kit under test, in a repository of its own.
-fn checkout() -> TempDir {
+const DOCS: [&str; 1] = ["docs/research/portal/pack.mjs"];
+const SITE: [&str; 1] = ["pages/build.mjs"];
+const SITE_CHECK: [&str; 2] = [SITE[0], "--check"];
+
+/// A copy of the selected files (all by default) with the Kit under test.
+fn checkout(paths: &[&str]) -> TempDir {
     let source = Path::new("../..");
     let files = Command::new("git")
-        .args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+        .args(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--"])
+        .args(paths)
         .current_dir(source)
         .output()
         .unwrap();
@@ -452,102 +457,140 @@ fn checkout() -> TempDir {
     dir
 }
 
-/// Needs what `just docs-check` needs: Node, Git and current tour evidence.
+/// A declaration or source refusal must precede rendering. Include only the
+/// generators, their startup inputs and the files whose contents we change.
 #[test]
-fn the_book_and_the_site_ask_the_kit() {
-    let dir = checkout();
+fn the_book_and_site_refuse_before_writing() {
+    let dir = checkout(&[
+        "Cargo.toml",
+        "CHANGELOG.md",
+        "docs/research/current.md",
+        "docs/research/access.md",
+        "docs/research/portal/*.mjs",
+        "docs/research/tour/*.mjs",
+        "docs/guide/pages/introduction.md",
+        "pages/*.mjs",
+        "pages/aiv-integrated.svg",
+        "pages/current.json",
+    ]);
     let root = dir.path();
     let (_keep, terms) = list(TERM);
     let node = |terms: Option<&Path>, args: &[&str]| command("node", terms).args(args).current_dir(root).output().unwrap();
-    let docs = ["docs/research/portal/pack.mjs"];
-    let site = ["pages/build.mjs"];
     let book = root.join("docs/research/Aiv.html");
     let index = root.join("pages/build/aivlang/index.html");
 
-    // Neither generator writes before the operator has declared the terms.
-    refused(&node(None, &docs), &["P429", NONE]);
+    refused(&node(None, &DOCS), &["P429", NONE]);
     assert!(!book.exists());
-    // A declaration without a list is no search. The book says so, and the site refuses it.
-    const LOUD: &str = "NOT SEARCHED for private terms";
-    let check = ["docs/research/portal/pack.mjs", "--check"];
-    assert!(accepted(&node(Some(Path::new("none")), &docs)).contains(LOUD));
-    assert!(accepted(&node(None, &check)).contains(LOUD));
-    refused(&node(Some(&terms), &site), &["This book was not searched"]);
-    assert!(!accepted(&node(Some(&terms), &docs)).contains(LOUD));
-    assert!(!accepted(&node(None, &check)).contains(LOUD));
-    let written = fs::read(&book).unwrap();
-    // Only a chapter that is not frozen shows the current version above its title.
-    let text = String::from_utf8_lossy(&written);
-    let above = |id: &str| text.split_once(&format!("<article id=\"{id}\" data-live")).unwrap().1.split_once("</span>").unwrap().0.contains(" Aiv ");
-    assert!(above("evidence") && !above("contracts"));
-    for args in [&site[..], &["pages/build.mjs", "--check"]] {
+    for args in [&SITE[..], &SITE_CHECK] {
         refused(&node(Some(Path::new("none")), args), &["cannot be none"]);
     }
-    refused(&node(None, &site), &["P429", NONE]);
+    refused(&node(None, &SITE), &["P429", NONE]);
     assert!(!index.exists());
-    accepted(&node(Some(&terms), &site));
-    accepted(&node(Some(&terms), &["pages/build.mjs", "--check"]));
-    refused(&node(None, &["pages/build.mjs", "--check"]), &["P429", NONE]);
-    // The Kit runs in other directories than the one where the caller wrote the path.
-    let beside = tempdir().unwrap();
-    fs::write(beside.path().join("list.txt"), TERM).unwrap();
-    let stage = tempdir().unwrap();
-    let relative = |term: &str| {
-        fs::write(beside.path().join("list.txt"), term).unwrap();
-        command("node", Some(Path::new("list.txt"))).arg(root.join(docs[0]))
-            .current_dir(beside.path()).env("TMPDIR", stage.path()).output().unwrap()
-    };
-    accepted(&relative(TERM));
-    // The copy that the Kit searched is gone, also after a refusal of a page.
-    assert_eq!(fs::read_dir(stage.path()).unwrap().count(), 0);
 
+    let previous = b"previous edition";
+    fs::create_dir_all(index.parent().unwrap()).unwrap();
+    fs::write(&book, previous).unwrap();
+    fs::write(&index, previous).unwrap();
+    refused(&node(None, &SITE_CHECK), &["P429", NONE]);
     // The recorded failure: the name of a file in the source inventory.
     let named = root.join(format!("docs/research/precursor/{TERM}.gleam"));
+    fs::create_dir_all(named.parent().unwrap()).unwrap();
     fs::write(&named, "").unwrap();
-    refused(&node(Some(&terms), &docs), &["P428", "docs/research/precursor/[hidden] · part 4 of the path itself"]);
+    refused(&node(Some(&terms), &DOCS), &["P428", "docs/research/precursor/[hidden] · part 4 of the path itself"]);
     // Another guard reads the text of the sources and names the file. It comes later.
     fs::write(&named, ["pass", "word = 'not-a-real-one'"].concat()).unwrap();
-    refused(&node(Some(&terms), &docs), &["P428", "[hidden]"]);
+    refused(&node(Some(&terms), &DOCS), &["P428", "[hidden]"]);
     fs::remove_file(named).unwrap();
     // A chapter.
     let chapter = root.join("docs/research/access.md");
     let before = fs::read_to_string(&chapter).unwrap();
-    let place = append(&chapter, &format!("\nAbout {}.", TERM.to_ascii_uppercase()));
-    assert!(place.starts_with(':'));
+    append(&chapter, &format!("\nAbout {}.", TERM.to_ascii_uppercase()));
     let line = before.lines().count() + 2;
-    refused(&node(Some(&terms), &docs), &["P428", &format!("docs/research/access.md:{line} · ")]);
+    refused(&node(Some(&terms), &DOCS), &["P428", &format!("docs/research/access.md:{line} · ")]);
     fs::write(&chapter, before).unwrap();
-    assert_eq!(fs::read(&book).unwrap(), written);
+    assert_eq!(fs::read(&book).unwrap(), previous);
     // A page of the site.
     let studies = root.join("pages/current.json");
     let before = fs::read_to_string(&studies).unwrap();
-    let home = fs::read(&index).unwrap();
     fs::write(&studies, before.replacen("\"title\": \"", &format!("\"title\": \"{TERM} "), 1)).unwrap();
-    refused(&node(Some(&terms), &site), &["P428", "pages/current.json:"]);
+    refused(&node(Some(&terms), &SITE), &["P428", "pages/current.json:"]);
     fs::write(&studies, before).unwrap();
-    assert_eq!(fs::read(&index).unwrap(), home);
+    assert_eq!(fs::read(&index).unwrap(), previous);
     // A page of the documentation, which the site includes.
     let guide = root.join("docs/guide/pages/introduction.md");
-    assert!(root.join("pages/build/aivlang/docs/introduction.html").is_file());
     let before = fs::read_to_string(&guide).unwrap();
     append(&guide, &format!("\nAbout {TERM}."));
-    refused(&node(Some(&terms), &site), &["P428", "docs/guide/pages/introduction.md:"]);
+    refused(&node(Some(&terms), &SITE), &["P428", "docs/guide/pages/introduction.md:"]);
     fs::write(&guide, before).unwrap();
-
-    // Text that a generator puts together exists in no source.
-    let (_keep, anchor) = list(&["source", "tests", "terms", "rs"].join("-"));
-    refused(&node(Some(&anchor), &docs), &["P428", "Aiv.html:"]);
-    refused(&relative(&["source", "tests", "terms", "rs"].join("-")), &["P428", "Aiv.html:"]);
-    assert_eq!(fs::read_dir(stage.path()).unwrap().count(), 0);
-    let style = fs::read_to_string(root.join("docs/research/portal/tour.css")).unwrap();
-    let (_keep, tour) = list(&format!("<style>body{{margin:0}}{}", style.lines().next().unwrap()));
-    refused(&node(Some(&tour), &docs), &["P428", "Aiv-tour.html:"]);
-    refused(&node(Some(&anchor), &site), &["P428", "Aiv.html:"]);
 
     // Without the Kit nobody searched.
     fs::remove_file(root.join("bin/aivk")).unwrap();
-    for args in [&docs[..], &site] {
+    for args in [&DOCS[..], &SITE] {
         refused(&node(Some(&terms), args), &["just build"]);
+    }
+    assert_eq!(fs::read(book).unwrap(), previous);
+    assert_eq!(fs::read(index).unwrap(), previous);
+}
+
+/// Needs what `just docs-check` needs: Node, Git and current tour evidence.
+#[test]
+fn the_book_and_the_site_ask_the_kit() {
+    let dir = checkout(&[]);
+    let root = dir.path();
+    let (_keep, terms) = list(TERM);
+    let node = |terms: Option<&Path>, args: &[&str]| command("node", terms).args(args).current_dir(root).output().unwrap();
+    let book = root.join("docs/research/Aiv.html");
+    let index = root.join("pages/build/aivlang/index.html");
+
+    // A declaration without a list is no search. The book says so, and the site refuses it.
+    const LOUD: &str = "NOT SEARCHED for private terms";
+    let check = [DOCS[0], "--check"];
+    assert!(accepted(&node(Some(Path::new("none")), &DOCS)).contains(LOUD));
+    assert!(accepted(&node(None, &check)).contains(LOUD));
+    refused(&node(Some(&terms), &SITE), &["This book was not searched"]);
+    assert!(!index.exists());
+
+    // The Kit runs in other directories than the one where the caller wrote the path.
+    let beside = tempdir().unwrap();
+    let stage = tempdir().unwrap();
+    let relative = |term: &str| {
+        fs::write(beside.path().join("list.txt"), term).unwrap();
+        let out = command("node", Some(Path::new("list.txt"))).arg(root.join(DOCS[0]))
+            .current_dir(beside.path()).env("TMPDIR", stage.path()).output().unwrap();
+        // The copy that the Kit searched is gone, including after a refusal.
+        assert_eq!(fs::read_dir(stage.path()).unwrap().count(), 0);
+        out
+    };
+    assert!(!accepted(&relative(TERM)).contains(LOUD));
+    assert!(!accepted(&node(None, &check)).contains(LOUD));
+    // Only a chapter that is not frozen shows the current version above its title.
+    let text = fs::read_to_string(&book).unwrap();
+    let above = |id: &str| text.split_once(&format!("<article id=\"{id}\" data-live")).unwrap().1.split_once("</span>").unwrap().0.contains(" Aiv ");
+    assert!(above("evidence") && !above("contracts"));
+    accepted(&node(Some(&terms), &SITE));
+    accepted(&node(Some(&terms), &SITE_CHECK));
+    assert!(root.join("pages/build/aivlang/docs/introduction.html").is_file());
+
+    // Text that a generator puts together exists in no source.
+    let anchor = ["source", "tests", "terms", "rs"].join("-");
+    let (_keep, site_list) = list(&anchor);
+    let previous = b"previous edition";
+    fs::write(&index, previous).unwrap();
+    refused(&node(Some(&site_list), &SITE), &["P428", "Aiv.html:"]);
+    assert_eq!(fs::read(index).unwrap(), previous);
+
+    // Check both generated pages in one search. Make an accidental rewrite
+    // visible even if the generator would have written identical bytes.
+    let outputs = ["Aiv.html", "Aiv.sha256", "Aiv-tour.html", "Aiv-tour.sha256"]
+        .map(|name| root.join("docs/research").join(name));
+    for path in &outputs {
+        fs::write(path, previous).unwrap();
+    }
+    let style = fs::read_to_string(root.join("docs/research/portal/tour.css")).unwrap();
+    let tour = format!("<style>body{{margin:0}}{}", style.lines().next().unwrap());
+    refused(&relative(&format!("{anchor}\n{tour}")), &["P428", "Aiv.html:", "Aiv-tour.html:"]);
+    for path in &outputs {
+        assert_eq!(fs::read(path).unwrap(), previous);
     }
 }
 

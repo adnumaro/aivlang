@@ -119,50 +119,37 @@ fn pub_const_equal_to_record_with_nested_private_function_field() {
     );
 }
 
+const MAPPERS: &str = "
+fn identity(a) { a }
+pub type Mapper(b) { Mapper(fn(b) -> b) }
+pub const id = identity
+pub const id_mapper = Mapper(identity)
+";
+
 #[test]
 fn use_unqualified_pub_const_equal_to_private_function() {
     assert_erl!(
-        r#"
-              fn identity(a) {
-                a
-              }
-
-              pub const id = identity
-        "#
+        ("mappers", "mappers", MAPPERS),
+        "import mappers.{id}
+pub fn main() { id(1) }"
     );
 }
 
 #[test]
 fn use_unqualified_pub_const_equal_to_record_with_private_function_field() {
     assert_erl!(
-        r#"
-              fn identity(a) {
-                a
-              }
-
-              pub type Mapper(b) {
-                Mapper(fn(b) -> b)
-              }
-
-              pub const id_mapper = Mapper(identity)
-        "#
+        ("mappers", "mappers", MAPPERS),
+        "import mappers.{id_mapper}
+pub fn main() { id_mapper }"
     );
 }
 
 #[test]
 fn use_qualified_pub_const_equal_to_record_with_private_function_field() {
     assert_erl!(
-        r#"
-              fn identity(a) {
-                a
-              }
-
-              pub type Mapper(b) {
-                Mapper(fn(b) -> b)
-              }
-
-              pub const id_mapper = Mapper(identity)
-        "#
+        ("mappers", "mappers", MAPPERS),
+        "import mappers
+pub fn main() { mappers.id_mapper }"
     );
 }
 

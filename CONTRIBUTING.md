@@ -9,7 +9,7 @@ Search the [issues](https://github.com/adnumaro/aivlang/issues) first. Include t
 ## Work from a fork
 
 1. [Fork Aiv](https://github.com/adnumaro/aivlang/fork) and clone your fork. In the commands below, `origin` is your fork.
-2. Install the [build tools](README.md#build-and-run). For the PR checks use stable Rust, a C compiler, Git, just, Node.js 22 and Erlang/OTP 29 with OpenSSL 3.5 or newer. The tests use loopback sockets.
+2. Install the [build tools](README.md#build-and-run). For the PR checks use stable Rust, a C compiler, Git, just, Bash, jq, Node.js 22 and Erlang/OTP 29 with OpenSSL 3.5 or newer. The tests use loopback sockets.
 3. Add the upstream remote once. Start each change from its current `main`.
 
 ```sh

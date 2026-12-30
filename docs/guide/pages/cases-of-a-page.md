@@ -160,8 +160,7 @@ If somebody shows the wrong words, the case says which ones are there:
 ```run
 cp desk/src/site.aivl site.txt
 sed 's/"At least one hour."/"Fill this in."/' site.txt > desk/src/site.aivl
-aivk judge desk 2>&1 | head -5
-cp site.txt desk/src/site.aivl
+aivk judge desk
 ```
 
 ```output
@@ -170,6 +169,11 @@ Y019 · Nobody hears "text At least one hour." inside "textbox Hours". What a pe
   wrong
   value 0
   text Fill this in.
+...
+```
+
+```run
+cp site.txt desk/src/site.aivl
 ```
 
 ## What a case does not see

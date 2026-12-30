@@ -2,6 +2,8 @@
 
 **0.3.1-dev.2 · 29 December 2026**
 
+**Unreleased work** · Independent groups of [tests](workspace.md#running-tests) can run together. The guide checks the exit status of each command block. Install jq and Bash for the round checks.
+
 **New in this build** · A form can use the complete fields in [`aiv/ui`](../guide/modules/aiv-ui.md) or place the parts of each field separately. The walk distinguishes the choices of nested groups and reports which value a box submits when it reveals a field. [`aivk compare`](../guide/pages/comparing-with-a-design.md) compares a design with a page in Chromium. Sites can copy the optional [typed styles](../guide/pages/typed-styles.md) from `examples/styled`.
 
 **In the stable release** · An operator can [erase a person](../guide/pages/erasing-a-person.md), or a record that stands for one: `aivk people erase` destroys the key under which everything about them is encrypted. Whoever is being erased is closed first for some days, and `--undo` takes them back. After a restore of a backup, a list that lies outside the database says who has to be erased again. `aivk walk` names an act that copies a field about somebody into one that an erasure leaves. Nothing here says that this fulfils a law. A namespace with its people in the database that an earlier version deployed does not open any more, and no command brings its records over. `aivk check` [judges the pages](../guide/pages/judging-a-page.md#the-check-judges-too) of a site, and those of a service as each person gets them, so a finding of the judge fails the check. The whole repository is licensed under the [Apache License 2.0](../../LICENSE), with a [notice](../../NOTICE) that names Gleam as the origin of the compiler core.

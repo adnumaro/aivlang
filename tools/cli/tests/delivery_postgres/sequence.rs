@@ -325,9 +325,20 @@ fn a_reply_that_repeats_the_credential_leaves_no_copy() {
 fn the_next_page_waits_for_the_scan_of_another_pass() {
     let mut served = feed(|text| text.swap("sequence=5", "sequence=100"));
     read(&served, "p1", "long-12");
+    // The host uses pg_try_advisory_xact_lock, so PostgreSQL never lists it
+    // as a waiter. Count its actual retries while leaving the retry loop intact.
+    let retries = served.trial.dir.path().join("scan-retries");
+    let retry = "timer:sleep(200), lock(Queue,S)";
+    let path = served.trial.changed_host(
+        "retry",
+        &std::env::var("PATH").unwrap(),
+        retry,
+        &format!("ok = file:write_file({retries:?},<<1>>,[append]), {retry}"),
+    );
     let child = served
         .trial
         .command("dispatch", &served.app)
+        .env("PATH", path)
         .spawn()
         .unwrap();
     let pages = |served: &mut Served| served.trial.seen()["pages long-12"].as_u64().unwrap_or(0);
@@ -345,10 +356,17 @@ fn the_next_page_waits_for_the_scan_of_another_pass() {
     )
     .unwrap();
     // One page may already be staged. After it nothing moves.
-    thread::sleep(Duration::from_secs(5));
+    let wait = |attempt| {
+        let start = Instant::now();
+        while fs::metadata(&retries).map_or(0, |info| info.len()) < attempt {
+            assert!(start.elapsed().as_secs() < 10, "No scan retry {attempt}");
+            thread::sleep(Duration::from_millis(10));
+        }
+    };
+    wait(1);
     let held = pages(&mut served);
     assert!(held < 12, "The pass ended before the lock");
-    thread::sleep(Duration::from_secs(5));
+    wait(2);
     assert_eq!(pages(&mut served), held);
     scan.commit().unwrap();
     let report = served.trial.report(child);

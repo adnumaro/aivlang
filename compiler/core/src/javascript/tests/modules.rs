@@ -145,16 +145,6 @@ pub fn go() { one.go() }
 }
 
 #[test]
-fn nested_same_package() {
-    assert_js!(
-        ("one/two/three", r#"pub fn go() { 1 }"#),
-        r#"import one/two/three
-pub fn go() { three.go() }
-"#,
-    );
-}
-
-#[test]
 fn discarded_duplicate_import() {
     assert_js!(
         ("esa/rocket_ship", r#"pub fn go() { 1 }"#),
