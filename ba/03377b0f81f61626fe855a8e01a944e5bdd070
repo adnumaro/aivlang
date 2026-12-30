@@ -1,0 +1,53 @@
+tools/round-check.sh
+  s_1f216073481f8a::t_20a006cf5a4852 42,49-51
+docs/research/status.md
+  s_1f216073481f8a::t_e074582b82a318 13-14
+docs/guide/modules/aiv-colors.md
+  s_1f216073481f8a::t_c00e9a0c450e13 1-48
+packages/core/style.gleam
+  s_1f216073481f8a::t_c00e9a0c450e13 1-11
+packages/core/src/lib.rs
+  s_1f216073481f8a::t_c00e9a0c450e13 6-7
+tools/cli/src/project.rs
+  s_1f216073481f8a::t_c00e9a0c450e13 2013-2014
+docs/guide/menu.json
+  s_1f216073481f8a::t_c00e9a0c450e13 82
+docs/guide/modules/aiv-style.md
+  s_1f216073481f8a::t_c00e9a0c450e13 1-39
+docs/research/tour/evidence.json
+  s_1f216073481f8a::t_cf5201661e0b6c 3
+tools/cli/src/runtime.rs
+  s_1f216073481f8a::t_c00e9a0c450e13 93-94
+packages/core/colors.gleam
+  s_1f216073481f8a::t_c00e9a0c450e13 1-20
+docs/research/tour/adapter-evidence.json
+  s_1f216073481f8a::t_59a8737c6f3565 3
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_6b3f6cbf0a0138 1
+CHANGELOG.md
+  s_1f216073481f8a::t_d6285f27a641b0 7-8
+tools/cli/src/effects.rs
+  s_1f216073481f8a::t_c00e9a0c450e13 66
+tools/cli/tests/styles.rs
+  s_1f216073481f8a::t_c00e9a0c450e13 1-52
+tools/cli/src/library.rs
+  s_1f216073481f8a::t_c00e9a0c450e13 10,30
+docs/guide/run.mjs
+  s_1f216073481f8a::t_c00e9a0c450e13 324
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ba03377b0f81f61626fe855a8e01a944e5bdd070",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
