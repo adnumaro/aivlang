@@ -36,14 +36,21 @@ async (ask) => {
     if (!document.querySelector("main") || [...links].some((e) => !e.sheet))
       throw Error("The page or a stylesheet did not load.");
     await document.fonts.ready;
-    const opaque = (color) => /^rgb\(\d+, \d+, \d+\)$/.test(color);
-    // Relative luminance in sRGB, https://www.w3.org/TR/WCAG22/#dfn-relative-luminance
-    const color = (rgb) => {
-      const channels = rgb.match(/\d+/g).map(Number);
-      const hex = "#" + channels.map((n) => n.toString(16).padStart(2, "0")).join("");
-      const [r, g, b] = channels.map((n) => n / 255).map((v) =>
+    const opaque = (value) => {
+      const rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(value);
+      const match = rgb ?? /^color\(srgb (\S+) (\S+) (\S+)\)$/.exec(value);
+      if (!match) return;
+      const channels = match.slice(1).map((n) => Number(n) / (rgb ? 255 : 1));
+      if (!channels.every((v) => v >= 0 && v <= 1)) return;
+      // The Kit compares these names for equality. Never round a channel to fit a byte.
+      const bytes = channels.map((v) => v * 255);
+      const name = bytes.every(Number.isInteger)
+        ? "#" + bytes.map((n) => n.toString(16).padStart(2, "0")).join("")
+        : `color(srgb ${channels.join(" ")})`;
+      // Relative luminance in sRGB, https://www.w3.org/TR/WCAG22/#dfn-relative-luminance
+      const [r, g, b] = channels.map((v) =>
         v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-      return { hex, light: 0.2126 * r + 0.7152 * g + 0.0722 * b };
+      return { name, light: 0.2126 * r + 0.7152 * g + 0.0722 * b };
     };
     const measured = [];
     let skipped = 0;
@@ -78,17 +85,17 @@ async (ask) => {
           [...e.getClientRects()].some((box) => box.left <= r.left && r.right <= box.right
             && box.top <= r.top && r.bottom <= box.bottom));
       };
-      if (altered || !opaque(css.color) || !opaque(css.backgroundColor) || !plain(css)
+      const ink = opaque(css.color), paper = opaque(css.backgroundColor);
+      if (altered || !ink || !paper || !plain(css)
           || css.backgroundClip !== "border-box"
           || ["::before", "::after"].some((part) => getComputedStyle(e, part).content !== "none")
           || special("::first-letter") || special("::first-line") || !texts.every(inside)) {
         skipped++;
         continue;
       }
-      const ink = color(css.color), paper = color(css.backgroundColor);
       const ratio = (Math.max(ink.light, paper.light) + 0.05) / (Math.min(ink.light, paper.light) + 0.05);
-      measured.push({color: ink.hex, background: paper.hex, ratio, place,
-        text: ink.hex === paper.hex ? flat(texts[0].data) : undefined});
+      measured.push({color: ink.name, background: paper.name, ratio, place,
+        text: ink.name === paper.name ? flat(texts[0].data) : undefined});
     }
     return {measured, skipped};
   }

@@ -10,6 +10,8 @@ The [test runner](workspace.md#running-tests) checks the selected names of the c
 
 ## Interface support
 
+The [browser report](../guide/pages/judging-a-page.md#text-and-background-colors) includes opaque `color(srgb …)` values within the sRGB range.
+
 The [stylesheet check](../guide/modules/aiv-style.md#the-stylesheet) follows imports at the beginning of a sheet. A late or nested import still has its addresses checked.
 
 The [browser check](../guide/pages/judging-a-page.md#text-and-background-colors) and design comparison load the generated stylesheet, including through a local import.
