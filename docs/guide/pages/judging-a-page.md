@@ -144,6 +144,14 @@ The check measures visible HTML elements with text directly inside them and a so
 
 Without `--browser`, the server Kit tries Chromium only for pages and cases that load a stylesheet. If it cannot draw them, the report says how far it got and why it stopped. That alone does not fail the check. With `--browser`, the check requires a site, at least one rendered page or case and a working Chromium for each of them. Even then, some text can remain unmeasured.
 
+## Page width
+
+The same browser check measures the document at 320, 390, 768 and 1440 CSS pixels, with an 800 pixel height. Run `aivk check --browser` to require Chromium. The JSON result lists the widths in `judged.browser.widths`.
+
+If the document scrolls horizontally, [`Y026`](diagnostics.md#y026) gives the screen width and the width of the document. For example, an image can be wider than a phone. Give it a maximum width or let the surrounding layout wrap. For a table, make its container scroll without widening the page.
+
+A visible box or text at the outer edge can give the finding a source line. A rule that draws something by itself can widen the document without such a line. An element that is cut off inside a container can escape this check.
+
 ## Pages without a site
 
 A program can build a page without being a site, such as one that a command writes into a file. Then the Kit judges only equations: every one without parameters and without effects that gives an `Html`. For a function such as `page` we write one that calls it with example values. The case without data is worth one of its own. Here that is `empty`:
