@@ -125,6 +125,8 @@ The command ends with an error as long as there is a finding, so a script can st
 
 ## What it presses
 
+For a [local checkbox](aiv-html.md#toggle), include a visible checkbox with the same label in the design. Compare the initial page and name the checked state explicitly when a difference earlier in the path would stop the visit. A control on the Aiv page alone does not add a visit.
+
 `aivk compare` finds everything in the design that somebody can press: links, buttons, menus and choices. It presses each of them in the design and on the page. It takes the control with the same words, or the one at the same place if the words differ. Into a text field it writes a few letters. What a press brings, such as the items of a menu, is pressed too. A state that differs is not pressed any further, because everything after it would differ as well.
 
 If one part of the design has several pages in a command, a later one presses only what is new there.

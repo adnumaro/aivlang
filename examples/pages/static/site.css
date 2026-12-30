@@ -18,4 +18,5 @@ form label { display: block; font-weight: 700 }
 .tonight progress { width: 100% }
 .bar { display: block; height: .5rem; border-radius: .25rem; background: #17324d; width: calc(attr(data-part type(<number>), 0) * 1%) }
 section[role=group] a { margin-right: 1rem }
+main:has(#titles:checked) #results span { display: none }
 a[aria-current] { font-weight: 700 }

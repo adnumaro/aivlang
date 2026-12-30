@@ -192,7 +192,8 @@ fn parts(random: &mut Random, place: &str, depth: usize) -> String {
         fitting(place)
     };
     // They need the acts of a program. `forms` has them.
-    fits.retain(|(name, _)| !ASKS.contains(name));
+    // A toggle needs its own target and can only appear once. Add the pair in generated.
+    fits.retain(|(name, _)| !ASKS.contains(name) && *name != "toggle");
     let mut chosen: Vec<_> = (0..if depth == 0 || fits.is_empty() {
         0
     } else {
@@ -280,7 +281,10 @@ fn generated(count: usize, seed: u64) -> (String, Vec<String>) {
     // A blank text for a person does not compile where it stands in the source.
     source += "  \"\"\nsame text = text\n";
     for name in &names {
-        let [before, main, after] = [2, 6, 2].map(|depth| parts(&mut random, BODY, depth));
+        let [before, mut main, after] = [2, 6, 2].map(|depth| parts(&mut random, BODY, depth));
+        if name == "page0" {
+            main = format!(r#"[html.toggle("titles", "rows", "Titles only"), html.div(html.id("rows")), ..{main}]"#);
+        }
         let title = literal(random.pick(WORDS));
         source += &format!(
             "{name} = Html(lang: \"en\", title: {title}, head: [], before: {before}, main: {main}, after: {after})\n"
@@ -1241,7 +1245,7 @@ fn the_judge_reads_the_page_that_the_program_writes() {
         assert_eq!(unmarked(&text), written);
         let page = tree::read(&parts).unwrap();
         // Every element that takes a list says where it was built.
-        let placed = |node: &tree::Node| node.place.is_some() || NO_LIST.contains(&node.tag);
+        let placed = |node: &tree::Node| node.place.is_some() || NO_LIST.contains(&node.tag) || node.toggle();
         let body = page.find("body").unwrap();
         assert!(page.nodes[body..].iter().all(placed), "{text}");
         seen.extend(page.nodes.iter().map(|node| node.tag.to_owned()));
@@ -1316,6 +1320,7 @@ pending = Html(lang: "en", title: "T", head: [], before: [], main: [html.p("A"),
             "popover" => "div",
             "close" => "button",
             "group" => "section",
+            "toggle" => "input",
             "shape" => "path",
             name => name,
         };

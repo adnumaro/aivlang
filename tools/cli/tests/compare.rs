@@ -106,6 +106,46 @@ fn dressed() -> TempDir {
 
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
+fn both_states_of_a_local_toggle_are_checked_and_compared() {
+    let style = "main:has(#short:checked) #list { display:none }";
+    let dir = folder(
+        "view page = case page\n  Home(..) -> sample\nsample = frame([html.h1(\"Boats\"), html.toggle(\"short\", \"list\", \"Titles only\"), html.p([html.id(\"list\"), html.text(\"Kept.\")])])\n",
+        style,
+    );
+    let root = dir.path().join("site");
+    let run = || {
+        let out = Command::new(projects::KIT)
+            .args(["check", "--json"]).arg(&root).output().unwrap();
+        let mut report: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
+        report["judged"].take()
+    };
+    let checked = run();
+    assert_eq!(checked["ok"], true, "{checked:#}");
+    let pages = checked["browser"]["pages"].as_array().unwrap();
+    assert_eq!(pages.len(), 2, "{checked:#}");
+    assert!(pages[1].as_str().unwrap().ends_with("[short checked]"));
+    assert_eq!(run(), checked);
+    let design = html(style, r#"<main><h1>Boats</h1><label><input type="checkbox" id="short" aria-controls="list"> Titles only</label><p id="list">Kept.</p></main>"#);
+    projects::write(dir.path(), "design/Main.html", design);
+    let (report, out) = compared(dir.path(), &["Main=site.sample"]);
+    assert!(out.status.success(), "{report:#}");
+    same(&report);
+    // The initial view, the checked view, hovering and keyboard focus.
+    assert_eq!(report["states"], 4, "{report:#}");
+    projects::write(&root, "static/site.css", format!("{CSS}main:has(#short:checked) #list {{ width:1600px }}"));
+    let broken = run();
+    assert_eq!(broken["findings"][0]["code"], "Y026", "{broken:#}");
+    assert!(broken["findings"][0]["pages"].to_string().contains("[short checked]"));
+    let (different, out) = compared(dir.path(), &["Main=site.sample"]);
+    assert!(!out.status.success());
+    assert_eq!(different["ok"], false, "{different:#}");
+    assert_eq!(different["states"], 4, "{different:#}");
+    assert_eq!(different["same"], 3, "{different:#}");
+    assert_eq!(different["different"][0]["state"], "Main > Titles only");
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
 fn check_measures_the_generated_stylesheet_in_chromium() {
     let dir = dressed();
     let root = dir.path().join("site");

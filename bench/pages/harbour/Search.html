@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- Regression reference for Harbour's empty search, based on the example sources. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Search · Harbour</title>
+  <style>
+    body { margin: 0 auto; max-width: 46rem; padding: 0 1rem; font: 1.05rem/1.6 system-ui, sans-serif; color: #17324d }
+    nav ul { display: flex; gap: 1.5rem; padding: 0; list-style: none }
+    .brand { font-weight: 700; text-decoration: none }
+    form { display: grid; gap: .75rem; justify-items: start }
+    form label { display: block; font-weight: 700 }
+    form svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round }
+    section a { margin-right: 1rem }
+    label:has(input:checked) + ul span { display: none }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">Harbour</a>
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="/#pricing">Pricing</a></li>
+        <li><a href="/blog/how-we-count-berths/">Blog</a></li>
+        <li><a href="/wiki/lighthouses/">Wiki</a></li>
+        <li><a href="/search/">Search</a></li>
+      </ul>
+    </nav>
+  </header>
+  <main>
+    <h1>Search</h1>
+    <form action="/search/" method="get">
+      <div>
+        <label for="words">Words</label>
+        <small id="hint">Leave it empty to see everything.</small><input type="text" name="words" id="words" aria-describedby="hint" placeholder="Lights on the coast">
+      </div>
+      <button type="submit" aria-label="Search">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="7" cy="7" r="5"/>
+          <path d="M11 11l3.5 3.5"/>
+        </svg>
+      </button>
+    </form>
+    <section role="group" aria-label="Quick searches"><a href="/search/?words=berth">Berths</a><a href="/search/?words=light">Lights</a></section>
+    <output>These pages have these words.</output><label><input type="checkbox" aria-controls="results"> Titles only</label>
+    <ul id="results">
+      <li><a href="/blog/how-we-count-berths/">How we count berths</a><span>. Why "free" is &lt;harder&gt; than it sounds &amp; what we do.</span></li>
+      <li><a href="/wiki/lighthouses/">Lighthouses</a><span>. Towers with a light that ships can see.</span></li>
+    </ul>
+  </main>
+  <footer><p><small>Harbour, since 2019. <a href="mailto:hello@harbour.example">Write to us</a>.</small></p></footer>
+</body>
+</html>

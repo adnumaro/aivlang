@@ -61,6 +61,7 @@ threads=1 filtered_tests styles '' \
     inspecting_a_dress_reuses_only_complete_rows_from_the_current_program
 # The plain example and the rule checks protect different mistakes.
 threads=1 filtered_tests pages a_class_needs_more_than_an_empty_rule a_class_needs_more_than_an_empty_rule
+threads=1 filtered_tests pages a_toggle_belongs_to_a_page_and_names_the_part_it_controls a_toggle_belongs_to_a_page_and_names_the_part_it_controls
 threads=1 filtered_tests pages the_style_library \
     the_style_library_keeps_the_words_of_a_page the_style_library_reports_each_missing_tone \
     the_style_library_moves_to_another_site

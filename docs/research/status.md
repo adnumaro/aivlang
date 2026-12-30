@@ -10,6 +10,8 @@ The [test runner](workspace.md#running-tests) checks the selected names of the c
 
 ## Interface support
 
+**Unreleased.** One [toggle](../guide/modules/aiv-html.md#toggle) on a sample page has two states. A local stylesheet can respond to the browser's checked state. The browser check visits both. No application script runs.
+
 In [a menu](../guide/pages/menus-and-dialogs.md), a confirmation can keep the menu open. A second refusal shows the alert again after the person closes its section.
 
 The [recipe](../../examples/looks) uses the generated stylesheet. Its seven cases exercise the same views with two different sets of colors and layout choices.

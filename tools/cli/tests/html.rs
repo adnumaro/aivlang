@@ -81,6 +81,7 @@ fn every_part_has_its_text() {
         ("current label", r##"html.a(html.fragment("x"), [html.current(True), html.current(False), html.label("b & c"), html.current(True), html.text("b")])"##, r##"<a href="#x" aria-label="b &amp; c" aria-current="true">b</a>"##.to_owned()),
         ("data", r#"html.p([html.data("part", "1"), html.class("x"), html.data("tone-2", "a \"b\""), html.data("part", 62)])"#, r#"<p class="x" data-part="62" data-tone-2="a &quot;b&quot;"></p>"#.to_owned()),
         ("group", r#"html.group("Days", [html.class("x"), html.text("a")])"#, r#"<section role="group" aria-label="Days" class="x">a</section>"#.to_owned()),
+        ("toggle", r#"html.toggle("x&y", "results", "Titles only")"#, r#"<label><input type="checkbox" id="x&amp;y" aria-controls="results"> Titles only</label>"#.to_owned()),
         ("output", r#"html.output("3")"#, "<output>3</output>".to_owned()),
         ("progress", r#"html.progress("Taken", 3, 4)"#, r#"<progress aria-label="Taken" value="3" max="4"></progress>"#.to_owned()),
         // Nobody has more than all or less than nothing, and of nothing all is taken by nobody.
@@ -800,7 +801,9 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
     says("teach --library=html", &[
         "html.ELEMENT(List(Node))->Node for each element without a line of its own.",
         "One part, or one text, stands without a list, as in html.p(html.br) and html.p(\"a\").",
-        "html.a takes what its own place takes, except these: a, button, details, dialog, figcaption, form, page_message, popover, sign_in, sign_out",
+        "html.a takes what its own place takes, except these: a, button, details, dialog, figcaption, form, page_message, popover, sign_in, sign_out, toggle",
+        "html.toggle(String,String,List(Node))->Node",
+        "html.toggle takes these parts: br, cite, code, em, img, kbd, mark, q, small, span, strong, sub, sup, svg, text, time",
         "html.colspan rowspan go in html.td or html.th",
         "html.img takes html.lazy or html.size",
         "html.close goes in the list of html.dialog or html.popover",

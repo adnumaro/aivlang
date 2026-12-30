@@ -589,6 +589,18 @@ pub fn figcaption(
   Element("figcaption", placed(children))
 }
 
+/// A local choice outside a form. Its label cannot contain another control.
+/// The browser keeps the checked state. No field or submission carries it.
+pub fn toggle(
+  id: String,
+  controls: String,
+  children: List(Node(Inside(PhrasingContent, NoCaption, Around(NoLinks, NoForm)))),
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), NoForm))) {
+  let end = attribute("aria-controls", controls, ["> "])
+  let input = Drawn(join(["<input type=\"checkbox\"", ..attribute("id", id, end)]))
+  Element("label", [input, ..placed(children)])
+}
+
 /// A browser shows only the first summary as one, and writes a word of its own without any.
 /// So there is exactly one, and nothing in it can be pressed.
 pub fn details(

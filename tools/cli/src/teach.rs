@@ -430,6 +430,7 @@ An element has its name in HTML. It takes one part or text, as html.h1("People")
 Text, inline elements and links stand in p h1 h2 h3 h4 h5 h6 pre dt caption, and in the inline elements span strong em small mark cite q code kbd sub sup. html.time(day, [...]) is one too, with a Day of aiv/day.
 Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td. figcaption goes in figure.
 html.summary("More"), [...] |> html.details shows its list once somebody presses the summary.
+html.toggle("titles", "results", "Titles only") puts one checkbox outside a form. Give its target html.id("results") and use :checked in CSS.
 html.nav("Contents", [...]) and html.aside("Tips", [...]) take first the name that a person hears.
 ul and ol take li. dl takes dt and dd. table takes caption, thead, tbody and tfoot, these three take tr, and tr takes th and td. A cell also takes html.colspan(2) and html.rowspan(2).
 html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.size(640, 480), html.lazy]), or Decoration in place of Alt. html.br, html.hr and html.lazy are values.
@@ -1334,6 +1335,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "Y024" => {
             "A page loads fonts only from its own site. Put the files of the font into static/, one for each weight or one with all of them, and name them in an @font-face of the stylesheet. aivk compare then draws the design with them too. Do not take another font without asking, because the design names this one."
+        }
+        "Y028" => {
+            "Give the page one html.toggle with a visible label and two distinct IDs, its own and that of the part it controls. The browser check tries the page with the box empty and ticked."
         }
         "Y027" => {
             "The control took keyboard focus but stayed off screen or the link stayed clipped to one CSS pixel or less. Reveal it on focus. Follow the links and controls with Tab to check the result."

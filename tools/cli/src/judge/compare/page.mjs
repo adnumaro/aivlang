@@ -32,6 +32,11 @@ async (ask) => {
   // Follow transparent boxes to the first solid fill. Do not guess at composited colors
   // or whether a shadow or separate stroke makes the letters readable.
   if (ask.do === "contrast") {
+    if (ask.toggle) {
+      const box = document.querySelector("input[type=checkbox]:not([name])");
+      box.click();
+      if (!box.checked) throw Error("The local control did not change state.");
+    }
     const links = document.querySelectorAll('link[rel="stylesheet"]');
     if (!document.querySelector("main") || [...links].some((e) => !e.sheet))
       throw Error("The page or a stylesheet did not load.");

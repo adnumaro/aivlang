@@ -757,6 +757,29 @@ fn another_target_refuses_the_pages() {
     );
 }
 
+#[test]
+fn a_toggle_belongs_to_a_page_and_names_the_part_it_controls() {
+    let panel = r#"html.div([html.id("list"), html.text("Boats")])"#;
+    for (control, code) in [
+        (r#"html.toggle("short", "missing", "Titles")"#, "Y028"),
+        (r#"html.toggle("short", "short", "Titles")"#, "Y028"),
+        (r#"html.toggle("two ids", "list", "Titles")"#, "Y028"),
+        (r#"html.toggle("short", "list", "")"#, "Y011"),
+        (r#"html.toggle("short", "list", html.progress("Taken", 1, 5))"#, "Y028"),
+        (r#"html.toggle("short", "list", "One"), html.toggle("other", "list", "Two")"#, "Y028"),
+        (r#"html.a(Home, html.toggle("short", "list", "Titles"))"#, "T001"),
+    ] {
+        let dir = site(&format!("{control}, {panel}"), "");
+        let message = refused(&["check", "--no-browser"], dir.path());
+        assert!(message.starts_with(code), "{control}: {message}");
+    }
+    let dir = projects::example("pages");
+    projects::edit(dir.path(), "src/search.aivl", "ui.input(words, \"Words\", settings)",
+        "html.input(words, \"Words\", settings), html.hint_for(words, titles)");
+    let message = refused(&["check", "--no-browser"], dir.path());
+    assert!(message.starts_with("T001"), "{message}");
+}
+
 /// The example of the repository: three pages, and every link between them.
 #[test]
 fn a_site_of_three_pages() {

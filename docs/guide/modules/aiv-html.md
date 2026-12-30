@@ -949,6 +949,20 @@ opening day = html.time(day, "the first Monday of the year")
 
 It takes text, inline elements and links. Aiv does not compare the words with the day.
 
+### toggle
+
+Put a checkbox in a block outside a form. Its label takes inline text and images. A link or a second control cannot be part of the label. Give it its own ID, the ID of the part it controls and its visible label. The browser keeps the checked state. Ticking the box does not submit a form or navigate. CSS may load assets when the state changes. A stylesheet can use `:checked` to change what shows.
+
+```aiv
+main!Print = "titles", "results", "Titles only" |> html.toggle show.part print
+```
+
+```output
+<label><input type="checkbox" id="titles" aria-controls="results"> Titles only</label>
+```
+
+In the page, give the list `html.id("results")`. For example, `main:has(#titles:checked) #results span { display: none }` hides the summaries in its spans. A class in the list of the toggle goes on its label. A page can have one toggle. A missing target or a second toggle gives [Y028](diagnostics.md#y028). The browser check draws the page once with the box empty and once with it ticked.
+
 ### tr
 
 A `tr`, a row of a table. It takes `th` and `td`.

@@ -271,8 +271,10 @@ fn tell_named(
 struct Looked {
     judged: pages::Judged,
     names: Vec<String>,
-    /// Pages and cases that load a stylesheet, by their index in judged.
+    /// Pages and cases that load a stylesheet or have a local state.
     styled: Vec<usize>,
+    /// The second state of a sample, named by its local control.
+    toggled: Vec<(usize, String)>,
     found: Vec<Defect>,
     /// What a screen reader gets from each page, if somebody asked for it.
     trees: Vec<String>,
@@ -332,6 +334,7 @@ fn look(app: &Checked, functions: &Functions, page: Option<&str>, tree: bool) ->
     let judged = judged(app, functions, page)?;
     let names = judged.names();
     let mut styled = Vec::new();
+    let mut toggled = Vec::new();
     let mut trees = Vec::new();
     let mut forms = false;
     let mut found = Vec::<Defect>::new();
@@ -342,7 +345,10 @@ fn look(app: &Checked, functions: &Functions, page: Option<&str>, tree: bool) ->
     for (at, name) in names.iter().enumerate() {
         let text = judged.tree(at);
         let page = tree::read(&text).ok_or_else(|| unread(name))?;
-        if page.nodes.iter().any(|node| node.get("rel") == Some("stylesheet")) {
+        if let Some(node) = page.nodes.iter().find(|node| node.toggle()) {
+            toggled.push((at, format!("{name} [{} checked]", node.get("id").unwrap_or_default())));
+            styled.push(at);
+        } else if page.nodes.iter().any(|node| node.get("rel") == Some("stylesheet")) {
             styled.push(at);
         }
         if let Some(missing) = judged.missing(at) {
@@ -390,7 +396,7 @@ fn look(app: &Checked, functions: &Functions, page: Option<&str>, tree: bool) ->
         None => unheld(functions, &names),
         Some(_) => Vec::new(),
     };
-    Ok(Looked { judged, names, styled, found, trees, forms, unheld, walked: None, partly: Vec::new() })
+    Ok(Looked { judged, names, styled, toggled, found, trees, forms, unheld, walked: None, partly: Vec::new() })
 }
 
 /// The same with the pages of a service that need a request, as `aivk walk` gets them.
@@ -531,7 +537,7 @@ fn partly(report: &serde_json::Value) -> Option<Vec<Shown>> {
 
 #[derive(clap::Args)]
 pub(crate) struct Drawing {
-    /// Require a fresh Chromium check of all rendered pages. By default the server Kit checks pages with stylesheets.
+    /// Require a fresh Chromium check of all rendered pages. By default the server Kit checks pages with stylesheets or html.toggle.
     #[arg(long)]
     pub browser: bool,
     /// Judge the pages without starting Chromium or reading earlier browser measurements.
@@ -544,6 +550,7 @@ pub(crate) struct Drawing {
 struct Judgment {
     report: serde_json::Value,
     styled: usize,
+    toggled: usize,
     walked: Option<usize>,
 }
 
@@ -554,6 +561,7 @@ impl Judgment {
         if report["ok"] != true || !report["findings"].as_array()?.is_empty()
             || report.get("browser").is_some() || report["walked"] != json!(saved.walked)
             || saved.styled > report["pages"].as_array()?.len()
+            || saved.toggled > saved.styled
         {
             return None;
         }
@@ -565,7 +573,7 @@ impl Judgment {
         let report = json!({"ok":true, "pages":looked.names, "cases":looked.judged.cases(), "walked":looked.walked,
             "findings":[], "not_judged":looked.left(),
             "partly_judged":looked.partly.iter().map(|(page, judged, known)| json!({"page":page, "judged":judged, "known":known})).collect::<Vec<_>>()});
-        Self { report, styled: looked.styled.len(), walked: looked.walked }
+        Self { report, styled: looked.styled.len(), toggled: looked.toggled.len(), walked: looked.walked }
     }
 }
 

@@ -91,6 +91,7 @@ pub(crate) fn judge<'a>(
         judge.links();
         judge.forms();
         judge.parts();
+        judge.toggles();
         judge.landmarks();
         judge.kept(STATE);
         judge.images(site);
@@ -558,6 +559,33 @@ impl<'a> Judge<'_, 'a> {
                     named(name)
                 ),
             );
+        }
+    }
+
+    /// A native toggle does not have a form to check its name and target.
+    fn toggles(&mut self) {
+        let mut seen = false;
+        for at in self.each("input") {
+            let node = &self.page.nodes[at];
+            if !node.toggle() {
+                continue;
+            }
+            if std::mem::replace(&mut seen, true) {
+                self.say("Y028", "another-toggle", at, "A page can have one html.toggle. Keep one so both states can be checked.".into());
+            }
+            if blank(&self.page.name(at)) {
+                self.say("Y011", "empty-label", at, "Give html.toggle a visible label.".into());
+            }
+            if self.page.inside(node.parent).any(|part| self.page.nodes[part].tag == "progress") {
+                self.say("Y028", "toggle-label", at, "Move html.progress out of the label of html.toggle. A label can only name one control.".into());
+            }
+            let id = node.get("id").unwrap_or_default();
+            let target = node.get("aria-controls").unwrap_or_default();
+            if blank(id) || blank(target) || id == target || id.chars().chain(target.chars()).any(char::is_whitespace)
+                || !self.page.nodes.iter().any(|part| part.get("id") == Some(target))
+            {
+                self.say("Y028", "toggle-target", at, "Give html.toggle its own ID and the ID of another part on the same page. Neither ID can contain spaces.".into());
+            }
         }
     }
 

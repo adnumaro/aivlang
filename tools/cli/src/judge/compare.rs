@@ -423,7 +423,7 @@ pub(super) fn contrast(
         count: usize,
         locations: BTreeMap<String, BTreeSet<String>>,
     }
-    let expected = if required {
+    let expected = judged.toggled + if required {
         judged.report["pages"].as_array().expect("judged pages").len()
     } else {
         judged.styled
@@ -464,11 +464,12 @@ pub(super) fn contrast(
     let run = || -> Result<(), Diagnostic> {
         let browser = browser?;
         let looked = rendered.as_mut().expect("rendered pages");
-        for at in 0..looked.names.len() {
+        let initial = looked.names.iter().enumerate().map(|(at, name)| (at, name, false));
+        let changed = looked.toggled.iter().map(|(at, name)| (*at, name, true));
+        for (at, name, toggle) in initial.chain(changed) {
             if !required && looked.styled.binary_search(&at).is_err() {
                 continue;
             }
-            let name = &looked.names[at];
             let html = BTreeMap::from([("/".to_owned(), looked.judged.text(at))]);
             let server = Server::pages(html, root.join(pages::DIR), app.statics.as_ref())
                 .map_err(|why| fail(shown!["The local server for Chromium could not start. ", Foreign(&why.to_string())]))?;
@@ -477,7 +478,7 @@ pub(super) fn contrast(
                 tab.size(1280, 800, 1)?;
                 tab.still()?;
                 tab.open(&format!("http://127.0.0.1:{}/", server.port))?;
-                let colors = ask(&tab, json!({"do":"contrast"}))?;
+                let colors = ask(&tab, json!({"do":"contrast", "toggle":toggle}))?;
                 let actual = layout::overflow(&tab)?;
                 let stress = reflow::simulated(&tab, &actual)?;
                 let focus = keyboard::sample(&tab)?;
@@ -644,7 +645,7 @@ pub(super) fn contrast(
     let detail = json!({"keyboard":keys,"simulated_overflow":simulations,"widths":layout::WIDTHS,"pages":drawn, "expected":expected, "checked":checked, "skipped":skipped,
         "reason":reason, "walked_excluded":judged.walked, "width":1280, "height":800, "pairs":pairs});
     if let (Some(key), Some(version)) = (key, version)
-        && reason.is_none() && drawn.len() == expected && expected == judged.styled
+        && reason.is_none() && drawn.len() == expected && expected == judged.styled + judged.toggled
         && rendered.as_ref().is_some_and(super::Looked::good)
         && drawing_key(root, app, made).as_ref() == Some(&key)
     {

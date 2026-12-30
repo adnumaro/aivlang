@@ -49,6 +49,10 @@ The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Ki
 1. **The root key in a file.** The key of the operator [arrives in an environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys), which other programs of the same account can read on some systems. A file takes its place.
 2. **The last change of the stored format.** A namespace gets a number for its format, so a later version can tell which one it opens.
 
+### Work towards 0.3.1-dev.4
+
+A [local choice](../guide/modules/aiv-html.md#toggle) outside a form can select what a page shows. Test the choice on two sites. Compare delivery on demand, in advance and in the page itself. Test a pure compiled function separately before considering integration with the browser. The target for Ebb is all nine original states of each delivery, including the illustrations. Report additional states separately.
+
 ### Available in 0.3.1-dev.3
 
 - [Style values](../guide/modules/aiv-style.md) and a generated stylesheet.

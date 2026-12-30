@@ -722,6 +722,13 @@ impl Module {
                             short,
                         )
                     }
+                    // The judge excludes other labelable controls anywhere in the label.
+                    (_, Some(place)) if short == "toggle" => {
+                        let label: Vec<_> = self.fitting(place).into_iter()
+                            .filter(|part| part.name != "progress")
+                            .collect();
+                        add(takes, named(&label, "", "these parts"), true, short)
+                    }
                     (_, Some(place)) => add(takes, self.taken(place), true, short),
                     (Some(stands), None) if stands.open() => {
                         add(goes, self.goes_in(stands), true, short)

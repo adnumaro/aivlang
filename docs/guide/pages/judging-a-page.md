@@ -150,7 +150,7 @@ The check measures visible HTML elements with text directly inside them. Through
 
 The check counts elements it skips. Gradients, translucent fills, shadows, transforms and some positioned elements can prevent a measurement. It also skips an element if any rectangle that Chromium reports for its text extends outside the element's box. A small `line-height` can cause this even when both colors are identical. Overlapping content can change what a reader sees. Inspect the skipped count before relying on the result.
 
-By default the server Kit tries Chromium only for pages and cases that load a stylesheet. A browser finding fails the check. If Chromium is missing, the report says so and the same project can pass. Drawing the pages adds time on the first run.
+By default the server Kit tries Chromium for pages and cases that load a stylesheet or have an [`html.toggle`](aiv-html.md#toggle). The browser check visits the initial page and the state with the box checked. In `--json`, `judged.browser.pages` names the second visit with the ID of the box and `checked`. Both visits include the width, text and keyboard checks. A browser finding fails the check. If Chromium is missing, the report says so and the same project can pass. Drawing the pages adds time on the first run.
 
 - Use `aivk check --browser` to require a fresh measurement of every rendered page or case. This needs a site, at least one such view and a working Chromium. Even then, some text can remain unmeasured.
 - Use `aivk check --no-browser` to skip Chromium and its saved measurements. The Kit still judges the pages and checks declared pairs.

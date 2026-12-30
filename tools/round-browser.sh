@@ -11,6 +11,7 @@ set -- \
     cache::service_css_keeps_the_exclusion_on_a_cache_hit \
     cache::automatic_measurements_follow_the_browser_and_static_files \
     check_says_when_chromium_is_missing \
+    both_states_of_a_local_toggle_are_checked_and_compared \
     check_measures_the_generated_stylesheet_in_chromium \
     check_reports_the_page_width_and_the_source_of_the_wide_box \
     check_names_the_page_when_generated_content_has_no_source_position \
