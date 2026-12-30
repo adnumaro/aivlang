@@ -4,7 +4,7 @@ import { siteHeader, siteIcon, siteStyles } from './shell.mjs'
 export const homeRelease = {
   version: '0.3.1-dev.2',
   status: 'Development build',
-  notesDigest: 'd1f1ddc1d28ab24de39dfef28e818752e95b4cc94c5194439ee3067900561e57'
+  notesDigest: '157bbbcf8ee4865d55f239e87e12b9a6662dd719862826470a39bd8d9bcab87b'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')

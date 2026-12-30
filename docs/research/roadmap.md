@@ -28,7 +28,7 @@ These parts work: [images and stylesheets only from the own site](../guide/pages
 
 ### The base of the UI
 
-The base is [pages](../guide/pages/html-pages.md), [forms](../guide/pages/forms-and-acts.md), [menus and dialogs](../guide/pages/menus-and-dialogs.md), [icons, states and values](../guide/pages/icons-and-states.md), and the [judge](../guide/pages/judging-a-page.md) of what somebody gets who hears a page. `aivk check` [judges the pages](../guide/pages/judging-a-page.md#the-check-judges-too), so an author gets the findings without asking for them. Two parts are missing, and [0.3.1](#0-3-1-the-style-library) brings them: `aivk compare` and the parts of a form field.
+The base is [pages](../guide/pages/html-pages.md), [forms](../guide/pages/forms-and-acts.md), [menus and dialogs](../guide/pages/menus-and-dialogs.md), [icons, states and values](../guide/pages/icons-and-states.md), and the [judge](../guide/pages/judging-a-page.md) of what somebody gets who hears a page. `aivk check` [judges the pages](../guide/pages/judging-a-page.md#the-check-judges-too), so an author gets the findings without asking for them. [0.3.1-dev.2](#available-in-0-3-1-dev-2) adds design comparison and the parts of a form field.
 
 The style of a page is a stylesheet of the application. The compiler understands only Aiv.
 
@@ -42,8 +42,11 @@ The version starts with a closed library of styles on the base of the UI. An app
 
 1. **The root key in a file.** The key of the operator [arrives in an environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys), which other programs of the same account can read on some systems. A file takes its place.
 2. **The last change of the stored format.** A namespace gets a number for its format, so a later version can tell which one it opens.
-3. **`aivk compare`.** It puts a design beside the page of the program in a browser and names each difference.
-4. **The parts of a form field.** A program can place the label, the control and the words about a mistake itself. They come from `aiv/ui`, a module of the Kit that is written in Aiv.
+
+### Available in 0.3.1-dev.2
+
+- [`aivk compare`](../guide/pages/comparing-with-a-design.md) compares a design with an Aiv page in a local Chromium browser. It reports differences in appearance and behavior. A service needs a sample page.
+- [The parts of a form field](../guide/pages/forms-and-acts.md#the-parts-of-a-field) let a program place the control, label, hint and error message separately with `aiv/html`. The nine controls in `aiv/ui` put those parts together in Aiv.
 
 ### The complete audit
 

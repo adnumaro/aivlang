@@ -6,7 +6,15 @@ In this guide we give a link a style from an Aiv library and keep a stylesheet o
 
 The site in `examples/styled` lists three workshops. It gives a full workshop a gold badge and says "Full" in words. The three [cases](cases-of-a-page.md) check the places left, the links and the directions for a workshop.
 
-Set `AIV` to the root of the Aiv repository.
+Start at the root of the Aiv repository with `bin/aivk` built. We save the path to the repository in `AIV` and work in an empty directory.
+
+```sh
+AIV="$PWD"
+export PATH="$AIV/bin:$PATH"
+cd "$(mktemp -d)"
+```
+
+Check the example from there.
 
 ```run
 aivk judge "$AIV/examples/styled"
@@ -20,20 +28,27 @@ The list and the three workshop pages use the library. The page for an unknown a
 
 ## Use the library in another site
 
-We start with a site called `shop` that has a page of its own for prices.
+We start with a site called `shop` that has a page of its own for prices. Run all the commands from the directory above `shop`.
 
-```forms
-aivk form modules/sitemap exports=none
-aivk form modules/main exports=view imports=aiv/html,sitemap
-aivk form pages/sitemap view=main.view Home.path=/ Prices.path=/prices/
+```run
+mkdir -p shop/src shop/static
+printf 'entry = "main"\n' > shop/aiv.toml
+aivk form modules/sitemap --project shop exports=none
+aivk form modules/main --project shop exports=view imports=aiv/html,sitemap
+aivk form pages/sitemap --project shop view=main.view Home.path=/ Prices.path=/prices/
 ```
 
-```aiv sitemap
-Page = Home | Prices
+```output
+modules/sitemap · 5 of 5 filled.
+modules/main · 5 of 5 filled.
+pages/sitemap · 11 of 11 filled.
 ```
 
-```css
-h1 { font-family: system-ui, sans-serif }
+Write the type of the pages and our own stylesheet.
+
+```run
+printf 'Page = Home | Prices\n' > shop/src/sitemap.aivl
+printf 'h1 { font-family: system-ui, sans-serif }\n' > shop/static/site.css
 ```
 
 The library consists of two Aiv modules, their [contracts](modules-and-permissions.md) and a stylesheet. To install it, copy the three `plain` folders into your project. Check that the destination folders do not already contain a `plain` folder, and create `static` if it does not exist.
@@ -52,15 +67,19 @@ modules/main · 5 of 5 filled.
 
 You can edit these files in your project. To update the library, compare them with the same folders in a newer copy of the repository.
 
-Here is `shop/src/main.aivl`. The start page takes both stylesheets. The page of prices takes only our own.
+Write the view in `shop/src/main.aivl`. The start page takes both stylesheets. The prices page takes only our own.
 
-```aiv main
+```run
+cat > shop/src/main.aivl <<'END'
 view page = case page
   Home -> frame("Fares", [look.head, html.stylesheet("/site.css")], link)
   Prices -> frame("Prices", html.stylesheet("/site.css"), html.p("All trips cost 90 euros."))
 frame title head part = Html(lang: "en", title, head, before: [], main: [html.h1(title), part], after: [])
 link = Prices, [look.style(Action(Ink)), html.text("See prices")] |> html.a
+END
 ```
+
+Build the site and check the link on the start page and the stylesheet on the prices page.
 
 ```run
 aivk build shop
@@ -81,12 +100,12 @@ Built · shop/build/main · 2 pages · 2 other files
 
 | Style | What it does |
 |---|---|
-| `Frame` | Sets a maximum width, margins and font for the content inside it |
-| `Row` | Puts parts side by side and lets them wrap |
+| `Frame` | Sets a white background, dark text, a system font, automatic side margins and a maximum width of `64rem` |
+| `Row` | Distributes spare space between items (`justify-content: space-between`) and lets them wrap onto more lines (`flex-wrap: wrap`) |
 | `Grid` | Fits columns into the width available |
 | `Panel(Ink)` | Gives a section or another part space and a border |
 | `Badge(Mint)` | Marks a few words with a rounded background |
-| `Action(Gold)` | Makes a link or button stand out |
+| `Action(Gold)` | Gives a link or button a border and padding. Both inherit the surrounding font and line height and use a weight of 600 |
 
 The last three take a `Tone`, one of `Paper`, `Ink`, `Mint` and `Gold`. Each gives a pair of colors for the text and its background. We can change the link to `Action(Mint)` without changing the address.
 
@@ -104,6 +123,25 @@ Built · shop/build/main · 2 pages · 2 other files
 ```
 
 ## What the types check
+
+A link can take two styles. We give the same link both `Action(Mint)` and `Badge(Gold)`.
+
+```run
+sed 's/, html.text/, look.style(Badge(Gold)), html.text/' main.txt > shop/src/main.aivl
+aivk check shop
+aivk build shop
+grep -o '<a [^>]*>[^<]*</a>' shop/build/main/index.html
+```
+
+```output
+OK · 4 modules · 7 functions · types, architecture, and effects
+Judged · 2 pages
+Built · shop/build/main · 2 pages · 2 other files
+...
+<a href="/prices/" class="plain-action plain-mint plain-badge plain-gold">See prices</a>
+```
+
+The Kit writes all four classes without warning about the two tones. CSS decides which rules take effect. Use one style per element to avoid competing tones.
 
 A string cannot take the place of a `Tone`.
 
@@ -131,6 +169,20 @@ H009 · The class "plain-action" does nothing, because this page does not load s
 ...
 ```
 
-Putting `look.head` back gives the same link as the repair in the message. The Kit checks the names of the classes. It does not measure contrast or decide which style suits an element. Another stylesheet can change the result.
+The Kit checks class names in the stylesheets the page loads. It does not check which CSS properties take effect, measure contrast or decide which style suits an element.
+
+Restore the view with `look.head` and just the mint action, then rebuild the site.
+
+```run
+cp main.txt shop/src/main.aivl
+aivk build shop
+grep -o '<a [^>]*>[^<]*</a>' shop/build/main/index.html
+```
+
+```output
+Built · shop/build/main · 2 pages · 2 other files
+...
+<a href="/prices/" class="plain-action plain-mint">See prices</a>
+```
 
 In the next guide we [serve a site](serving-a-site.md).
