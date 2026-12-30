@@ -1,0 +1,1 @@
+main:has(#titles:checked) #results p { display: none }

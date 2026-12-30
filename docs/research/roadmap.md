@@ -51,7 +51,7 @@ The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Ki
 
 ### Work towards 0.3.1-dev.4
 
-A [local choice](../guide/modules/aiv-html.md#toggle) outside a form can select what a page shows. Test the choice on two sites. Compare delivery on demand, in advance and in the page itself. Test a pure compiled function separately before considering integration with the browser. The target for Ebb is all nine original states of each delivery, including the illustrations. Report additional states separately.
+A [local choice](../guide/modules/aiv-html.md#toggle) outside a form can select what a page shows. Test the choice on two sites. A [comparison of three deliveries](../../bench/pages/state-delivery/README.md) favors a local checkbox for three public rows at one address. With 80 ms added latency the first change took 90.5 ms on demand, 8.6 ms after a successful hover and 0.5 ms locally. The local page cost 58 extra bytes on entry. Test a pure compiled function separately before considering integration with the browser. The target for Ebb is all nine original states of each delivery, including the illustrations. Report additional states separately.
 
 ### Available in 0.3.1-dev.3
 

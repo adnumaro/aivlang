@@ -1,0 +1,15 @@
+view page = case page
+  Full -> frame(html.a(Titles, "Titles only"), False)
+  Titles -> frame(html.a(Full, "Show details"), True)
+  Local -> frame(html.toggle("titles", "results", "Titles only"), False)
+
+frame control short =
+  first = workshop("First impressions", "Pull a print from an inked plate.", short)
+  cut = workshop("Cut a coastline", "Carve and print a coastal scene.", short)
+  inks = workshop("Two inks, three colours", "Layer colours with two stencils.", short)
+  results = [html.id("results"), first, cut, inks] |> html.div
+  Html(lang: "en", title: "Workshops", head: html.stylesheet("/site.css"), before: [], main: [html.h1("Workshops"), control, results], after: [])
+
+workshop title details short =
+  short -> html.h2(title)
+  _ -> [html.h2(title), html.p(details)] |> html.div
