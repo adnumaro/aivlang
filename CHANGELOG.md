@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- Place [`html.form_error`](docs/guide/modules/aiv-html.md#form-error) where the whole form should show a refusal. A missing or repeated position keeps one alert at the start.
+
 - Long labels with emoji keep their [browser results](docs/guide/pages/judging-a-page.md#text-and-background-colors). An overflow with no source line names the page.
 
 - The browser check [samples the keyboard path](docs/guide/pages/judging-a-page.md#keyboard-focus). `Y027` identifies a control that takes focus and remains outside the viewport.

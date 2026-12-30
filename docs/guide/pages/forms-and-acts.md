@@ -386,7 +386,11 @@ cp site.txt shop/src/site.aivl
 
 `refused` cannot change a decision, only explain it. Its second value is `Ok` with the text of the `Reject` in [the rule](transactions-and-votes.md), and `Error(Nil)` if something else refused, such as the rights of the person. The text goes to the program and not to the person. So the condition `effort <= 0` stands only in the rule, and here are the words for it.
 
-A refused form comes back with the text that the person typed. `html.wrong` puts its words beside the control of that field, and `html.refused` at the start of the form. The first control with something wrong gets the focus, so a screen reader says its label and what is wrong with it.
+A refused form comes back with the text that the person typed. `html.wrong` puts its words beside the control of that field. The first control with something wrong gets the focus, so a screen reader says its label and what is wrong with it.
+
+To show the words of `html.refused` just before the button, write `[ui.input(title, "Title", []), html.form_error, html.submit("Rename")]` in `renaming`. The alert gets the focus. Without [`html.form_error`](aiv-html.md#form-error), or with several of them, it appears once at the start of the form.
+
+This places the alert in the page the service sends back. The warning that the script shows on its own when a reply is lost still goes at the start of the form, or of the page if the form has gone.
 
 ## The parts of a field
 
@@ -450,7 +454,7 @@ cp look.txt shop/src/look.aivl
 
 A control with a [`placeholder`](aiv-html.md#placeholder) shows its words in the box, so it can go without a label. In the function of a form `aivk build` writes `html.input` as `ui.input` if nothing else there is about the same field.
 
-The words of a mistake show also if no part has a place for them. Then they stand at the start of the form.
+If the field has no place for its error, the words go to the alert for the whole form.
 
 ## Styling a form
 
@@ -461,7 +465,7 @@ The Kit says what state a control and a form are in, and a stylesheet finds it b
 | What | Selector |
 |---|---|
 | a control with something wrong | `[aria-invalid]` |
-| words about the whole form | `form > [role=alert]` |
+| words about the whole form | `form [role=alert]` |
 | a form that waits for its answer | `form[aria-busy]` |
 
 `html.radios` and `html.checkboxes` write a `fieldset` around their choices, and a browser gives it a border, a padding, a margin and a least width. A design takes them away with `fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0 }`.

@@ -89,10 +89,16 @@ Name = Name(String)
 #[cfg(feature = "server")]
 const SITE: &str = "view which!Read<note> = case which
   Home -> Ok(shown(note.get(note.key(\"9\"))))
-shown _ = [html.div([html.id(\"a\"), row(\"1\")]), html.div([html.id(\"b\"), row(\"2\")]), html.button(Mark(note.key(\"9\")), \"Mark\")] |> frame
-enter _ = frame([])
-row key = html.form(Rename(key, title: \"old\"), renaming)
-renaming _ title = [ui.input(title, \"Title\", []), html.submit(\"Rename\")]
+shown _ = [html.div([html.id(\"a\"), row(\"1\")]), html.div([html.id(\"b\"), row(\"2\")]), row(\"3\"), html.button(Mark(note.key(\"9\")), \"Mark\")] |> frame
+enter _ = frame(html.sign_in(\"Unknown key\", signing))
+signing token = [ui.password(token, \"Key\", []), html.form_error, html.submit(\"Sign in\")]
+row key = html.form(Rename(key, title: \"old\"), renaming(key))
+renaming _ title key =
+  notice = case key
+    \"1\" -> []
+    \"2\" -> [html.details(html.summary(\"Help\"), html.div(html.form_error))]
+    _ -> [html.form_error, html.div(html.form_error)]
+  [ui.input(title, \"Title\", []), ..notice, html.submit(\"Rename\")]
 done act _ _ = case act
   Mark(_) -> html.done(Home, \"Published.\")
   Rename(..) -> html.go(Home)
@@ -224,9 +230,12 @@ main(_) ->
     Fresh = Answer({error, nil}),
     [Has(Fresh, Part) || Part <- [<<"name=\"Version\" value=\"v1\"">>, <<"<meta name=\"aiv-unknown\" content=\"unknown\"></head>">>]],
     0 = Count(Fresh, <<"aria-invalid">>),
+    0 = Count(Fresh, <<"role=\"alert\"">>),
     Empty = Answer({ok, P:refused(P:sent(<<"Act=rename+b-rename&key=2&title=+">>), home)}),
     Has(Empty, <<"<strong id=\"b-rename-title-error\">empty</strong><input type=\"text\" id=\"b-rename-title\" name=\"title\" aria-required=\"true\" aria-describedby=\"b-rename-title-error\" aria-invalid=\"true\" autofocus=\"\" value=\" \">">>),
-    {1, 1, 1} = {Count(Empty, <<"aria-invalid">>), Count(Empty, <<"autofocus">>), Count(Empty, <<"value=\"old\"">>)},
+    {1, 1, 2} = {Count(Empty, <<"aria-invalid">>), Count(Empty, <<"autofocus">>), Count(Empty, <<"value=\"old\"">>)},
+    Has(Empty, <<"<details><summary>Help</summary><div></div></details>">>),
+    0 = Count(Empty, <<"role=\"alert\"">>),
     Sent = [{<<"key">>, <<"1">>}, {<<"title">>, <<"<new>">>}],
     Taken = Answer({ok, P:refused({{wrong, <<"title">>, <<"taken">>}, <<"rename">>, <<"a-rename">>, Sent}, home)}),
     [Has(Taken, Part) || Part <- [<<"<strong id=\"a-rename-title-error\">taken</strong>">>, <<"value=\"&lt;new&gt;\"">>]],
@@ -236,6 +245,25 @@ main(_) ->
         Has(Whole, <<"id=\"a-rename\"><p role=\"alert\" tabindex=\"-1\" autofocus=\"\">", Words/binary, "</p>">>),
         {0, 1, 1} = {Count(Whole, <<"aria-invalid">>), Count(Whole, <<"autofocus">>), Count(Whole, <<"&lt;new&gt;">>)}
     end || {Why, Words} <- [{{refused, <<"closed">>}, <<"closed">>}, {{wrong, <<"key">>, <<"gone">>}, <<"gone">>}, {stale, <<"stale">>}]],
+    %% The second form has a place for its alert, inside a closed section.
+    Second = [{<<"key">>, <<"2">>}, {<<"title">>, <<"my <edit>">>}],
+    [begin
+        Placed = Answer({ok, P:refused({Why, <<"rename">>, <<"b-rename">>, Second}, home)}),
+        Has(Placed, <<"value=\"my &lt;edit&gt;\"></div><details open=\"\"><summary>Help</summary><div><p role=\"alert\" tabindex=\"-1\" autofocus=\"\">", Words/binary, "</p></div></details><button>Rename</button>">>),
+        {1, 1, 2} = {Count(Placed, <<"role=\"alert\"">>), Count(Placed, <<"autofocus">>), Count(Placed, <<"value=\"old\"">>)}
+    end || {Why, Words} <- [{{refused, <<"<closed> &">>}, <<"&lt;closed&gt; &amp;">>}, {{wrong, <<"key">>, <<"gone">>}, <<"gone">>}, {stale, <<"stale">>}]],
+    %% A page case hears one alert inside the same group, with the original words.
+    Example = 'aiv@html':after_refused(Page, P:asked({rename, <<"2">>, <<"edit">>}), {refused, <<"<closed> &">>}),
+    Heard = 'aiv@html':heard(Example),
+    1 = Count(Heard, <<"alert\n">>),
+    Has(Heard, <<"summary Help\n    alert\n     text <closed> &">>),
+    %% A sign-in has its own alert. Two places in another form leave one alert at its start.
+    Unknown = P:refused({unknown, <<>>, <<>>, []}, home),
+    Login = 'aiv@html':answer('aivapp@@site':enter(home), fun(_) -> true end, fun(_, _, _) -> [] end, <<>>, {ok, Unknown}, <<>>),
+    Has(Login, <<"autocomplete=\"current-password\"></div><p role=\"alert\" tabindex=\"-1\" autofocus=\"\">Unknown key</p><button>Sign in</button>">>),
+    Twice = Answer({ok, P:refused({stale, <<"rename">>, <<"rename">>, [{<<"key">>, <<"3">>}]}, home)}),
+    Has(Twice, <<"id=\"rename\"><p role=\"alert\" tabindex=\"-1\" autofocus=\"\">stale</p>">>),
+    [{1, 1} = {Count(Html, <<"role=\"alert\"">>), Count(Html, <<"autofocus">>)} || Html <- [Login, Twice]],
     %% A form that the page does not have any more gets nothing, and no neighbour does. The words
     %% stand at the start of the page then, as those about an act that is done.
     [begin
