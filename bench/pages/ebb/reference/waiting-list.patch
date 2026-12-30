@@ -1,0 +1,19 @@
+--- a/Programme.html
++++ b/Programme.html
+@@ -703 +703 @@
+-      <details class="event" name="workshop">
++      <details class="event full" name="workshop">
+@@ -720 +720 @@
+-          <span class="availability limited">Two places left</span>
++          <span class="availability">Waiting list</span>
+@@ -722 +722 @@
+-          <span class="sr">Workshop details and interest form</span>
++          <span class="sr">Workshop details and waiting list form</span>
+@@ -731 +731 @@
+-          <form class="slip" method="dialog" autocomplete="off" aria-label="Register interest in Cut a coastline">
++          <form class="slip" method="dialog" autocomplete="off" aria-label="Waiting list for Cut a coastline">
+@@ -734,2 +734,2 @@
+-              <legend>Register interest</legend>
+-              <p class="instructions" id="cut-help">Fill in both fields, then print this slip and leave it at the gallery desk. Nothing is sent online. A slip doesn’t reserve a place.</p>
++              <legend>Waiting list slip</legend>
++              <p class="instructions" id="cut-help">Fill in both fields, then print this slip and leave it at the gallery desk. We’ll email if a place opens. Nothing is sent online.</p>
