@@ -1,0 +1,33 @@
+docs/guide/pages/forms-and-acts.md
+  s_1f216073481f8a::t_bf263f40e49268 395-396
+docs/guide/pages/menus-and-dialogs.md
+  s_1f216073481f8a::t_d3d6ee6122c705 105
+docs/research/status.md
+  s_1f216073481f8a::t_4f5dda90ebcae0 13-14
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_8b4e07cb9ac4bf 1
+CHANGELOG.md
+  s_1f216073481f8a::t_67ab19be17dc7a 7-8
+tools/cli/tests/page_script.rs
+  s_1f216073481f8a::t_bf263f40e49268 521,537,549-562,566-612
+docs/guide/modules/aiv-html.md
+  s_1f216073481f8a::t_2b1ced752d04b9 687
+packages/http/page.mjs
+  s_1f216073481f8a::t_bf263f40e49268 357-361,364
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "77b56df0bc8fc35cdc58666f6e2441f6f245b7e0",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
