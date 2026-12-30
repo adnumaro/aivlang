@@ -46,6 +46,15 @@ set_round_targets() {
 set_round_targets
 test_pair first_local second_local
 test_pair judge_choices twice_choices
+# Compare the judge with a built site, an empty message position and generated pages.
+judge_case=judge::tests::the_judge_reads_the_page_that_the_program_writes
+output=$("${CARGO:-cargo}" test --locked -p aivlang "$profile" --bin aivk "$judge_case" -- --exact --format pretty) ||
+    { printf '%s\n' "$output"; exit 1; }
+printf '%s\n' "$output"
+require_passes "$output" "$judge_case"
+threads=1 filtered_tests html every_part_has_its_text every_part_has_its_text
+threads=1 filtered_tests lessons lessons_and_discovery_use_the_checked_program lessons_and_discovery_use_the_checked_program
+threads=1 filtered_tests needs the_lessons_for_each_kind_of_program_stay_small the_lessons_for_each_kind_of_program_stay_small
 # Run all style tests and require both checks of the public value types.
 threads=1 filtered_tests styles '' \
     a_dark_pair_belongs_only_to_the_set_that_asks_for_it a_style_takes_a_set_and_lengths_take_numbers

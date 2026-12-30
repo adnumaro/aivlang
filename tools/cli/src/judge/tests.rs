@@ -1274,6 +1274,17 @@ fn the_judge_reads_the_page_that_the_program_writes() {
             &std::fs::read_to_string(built.folder.join(file)).unwrap(),
         );
     }
+    // A message position has no tag of its own. Without a reply it must
+    // leave the surrounding nodes adjacent in the judged and shipped pages.
+    let app = checked(
+        r#"main!Print = pending |> html.render print
+pending = Html(lang: "en", title: "T", head: [], before: [], main: [html.p("A"), html.page_message, html.p("B")], after: [])
+"#,
+    );
+    let judged = judged::judged(&app, None, &equations(&["pending".into()], false)).unwrap();
+    let written = printed(&app);
+    assert!(written.contains("<p>A</p><p>B</p>"), "{written}");
+    read(&judged, 0, written.trim_end_matches('\n'));
     let (source, names) = generated(150, 7);
     let app = checked(&source);
     let judged = judged::judged(&app, None, &equations(&names, false)).unwrap();
@@ -1301,6 +1312,7 @@ fn the_judge_reads_the_page_that_the_program_writes() {
         .filter(|(name, _)| *name != "text" && !ASKS.contains(name))
     {
         let tag = match name {
+            "page_message" => continue, // Checked between the two paragraphs above.
             "popover" => "div",
             "close" => "button",
             "group" => "section",
