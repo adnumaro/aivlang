@@ -2,9 +2,9 @@ import { siteHeader, siteIcon, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.1-dev.1',
+  version: '0.3.1-dev.2',
   status: 'Development build',
-  notesDigest: '72a073a73d2a7be5e3fb01b99d5497e1e7da2aa97d16de385698326ffc9c6b9a'
+  notesDigest: '157bbbcf8ee4865d55f239e87e12b9a6662dd719862826470a39bd8d9bcab87b'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -181,8 +181,8 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>Calculations, record versions and forms</h3>
-        <p>Division and list rewrites preserve the order of the work a program asks for. Editors and owners get distinct version numbers on records that an operator can transfer. A form keeps an uncertain submission if the connection drops. Reopen versioned forms after upgrading.</p>
+        <h3>Form fields, designs and styles</h3>
+        <p>Use a complete field or place its label, hint and error where they belong. Compare your page with a design in Chromium. Try the optional library of typed styles on one page at a time. Review form controls and styles before upgrading.</p>
       </div>
       <div>
         <h3>Limits</h3>
