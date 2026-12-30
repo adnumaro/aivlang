@@ -932,6 +932,23 @@ fn the_style_library_keeps_the_words_of_a_page() {
     assert!(!missing.contains("stylesheet") && !missing.contains("plain-"), "{missing}");
 }
 
+/// A selector for links inside a panel must not stand in for a missing tone.
+#[test]
+fn the_style_library_reports_each_missing_tone() {
+    let dir = projects::example("styled");
+    let root = dir.path();
+    let file = root.join("static/plain/look.css");
+    let sheet = fs::read_to_string(&file).unwrap();
+    for tone in ["paper", "ink", "mint", "gold"] {
+        let class = format!("plain-{tone}");
+        let (before, rule) = sheet.split_once(&format!(".{class} {{")).unwrap();
+        let (_, after) = rule.split_once('}').unwrap();
+        fs::write(&file, format!("{before}{after}")).unwrap();
+        let issue = refused(&["check"], root);
+        assert!(issue.starts_with(&format!("H009 · The class \"{class}\"")), "{issue}");
+    }
+}
+
 /// A different site copies only the library. It can keep its own sheet everywhere and
 /// use a typed style on just one page.
 #[test]

@@ -1,6 +1,6 @@
-//! The menus and the confirmation of `examples/desk` in a browser. The pages are those that the
-//! views of the example give, taken from its cases, and nothing here writes HTML of its own.
-use super::{Browser, LISTEN, SCRIPT, Site, Tab, html, reply, see};
+//! Menus and dialogs in a browser. Aiv renders each page, including the cases of
+//! `examples/desk` and the styled popover button in a copy of `examples/styled`.
+use super::{Browser, LISTEN, SCRIPT, Site, Tab, html, projects, reply, see};
 use std::{
     fs,
     process::Command,
@@ -266,7 +266,7 @@ fn a_refusal_shows_what_was_open_without_the_script_too() {
 #[ignore = "requires Chromium and loopback sockets"]
 fn a_design_reaches_the_button_the_menu_and_what_closes_it() {
     let dir = tempfile::tempdir().unwrap();
-    super::projects::modules(
+    projects::modules(
         dir.path(),
         "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/console','aiv/html']\ngrants=['Print']\n",
     );
@@ -321,4 +321,47 @@ sure = html.summary("Delete"), [html.class("sure"), html.close("Keep it")] |> ht
         color(".sure", "::backdrop", "backgroundColor"),
         "rgb(7, 8, 9)"
     );
+}
+
+/// A browser gives buttons their own font. An Action uses the font of the frame.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn an_action_link_and_button_have_the_same_font_and_line_up() {
+    let dir = projects::example("styled");
+    projects::edit(
+        dir.path(),
+        "src/main.aivl",
+        r#"  back = html.a(Home, "All workshops")"#,
+        r#"  link = Home, [look.style(Action(Ink)), html.text("All workshops")] |> html.a
+  more = [look.style(Action(Ink)), html.text("Hours")] |> html.summary
+  hours = html.popover(more, html.p("Open until five."))
+  back = [look.style(Row), link, hours] |> html.div"#,
+    );
+    let out = Command::new(projects::KIT)
+        .arg("build")
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let built = dir.path().join("build/main");
+    let page = fs::read(built.join("books/index.html")).unwrap();
+    let style = fs::read(built.join("plain/look.css")).unwrap();
+    let site = Site::start(move |request| {
+        if request.path.starts_with("/plain/look.css") {
+            reply(200, "text/css", style.clone())
+        } else {
+            html(page.clone())
+        }
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/books/"));
+    let controls = tab.js("['a', 'button'].map(tag => {
+        const control = document.querySelector('.plain-row > ' + tag + '.plain-action');
+        const {fontFamily, fontSize, fontWeight, lineHeight} = getComputedStyle(control);
+        const {top, height} = control.getBoundingClientRect();
+        return {fontFamily, fontSize, fontWeight, lineHeight, top, height};
+    })");
+    assert!(controls[0]["height"].as_f64().unwrap() > 0.0);
+    assert_eq!(controls[0], controls[1]);
 }

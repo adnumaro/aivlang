@@ -34,6 +34,8 @@ node --check packages/http/page.mjs
     --test web --test web_service --test dev_web --test typed_records
 # Compare the values submitted by selects, radio buttons and checkboxes on every PR.
 "${CARGO:-cargo}" test --locked -p aivlang --features javascript --test judge --test twice -- choice
+# Check the copyable style library, including the diagnostic for each missing tone.
+"${CARGO:-cargo}" test --locked -p aivlang --features javascript --test pages -- the_style_library
 
 if [ "$#" -ne 0 ]; then
     [ "$branch" = "$(git symbolic-ref --short HEAD)" ] && [ "$parent" = "$(git rev-parse HEAD)" ] &&
