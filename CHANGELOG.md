@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- The Kit writes [`/look.css`](docs/guide/modules/aiv-style.md) from the site's looks. Only a set with a dark pair gets a rule for a dark theme. Existing files keep their own names and contents.
+
 - A site can give the Kit a [function for all its looks](docs/guide/modules/aiv-style.md). `aivk check` reports the contrast of each pair, including an optional dark pair.
 
 - Describe a background and its text together with [`aiv/colors`](docs/guide/modules/aiv-colors.md). Use [`aiv/style`](docs/guide/modules/aiv-style.md) for color, weight, space and layout.

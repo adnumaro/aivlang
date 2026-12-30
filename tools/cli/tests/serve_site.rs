@@ -282,6 +282,32 @@ fn the_headers_follow_from_the_page() {
     assert_eq!((status(&head), header(&head, "Content-Security-Policy")), ("200", &*strict.replace("img-src 'self'", "img-src 'self' https://a.example https://pictures.example:8443")));
 }
 
+#[test]
+fn the_site_serves_the_generated_sheet_by_the_digest_of_its_bytes() {
+    use sha2::{Digest, Sha256};
+    let dir = project();
+    let root = dir.path();
+    projects::edit(root, "src/site.aivl", "/site.css", "/look.css");
+    projects::write(root, "src/looks.aivl", "Look = Card\n");
+    projects::write(root, "src/brand.aivl", "dress look = case look\n  Card -> [Padding(0.75), Bold]\n");
+    projects::fill(root, "modules/looks", &["exports=none"]);
+    projects::fill(root, "modules/brand", &["exports=dress", "imports=looks,aiv/style"]);
+    projects::fill(root, "looks/looks", &["dress=brand.dress"]);
+    let site = Site::start(root, &[]);
+    let (_, page) = site.get("/");
+    let css = ".aiv-look-card { padding: 0.75rem; font-weight: bold; }\n";
+    let digest: String = Sha256::digest(css.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+    let address = format!("/look.css?v={}", &digest[..12]);
+    assert!(page.contains(&format!("href=\"{address}\"")), "{page}");
+    let (head, body) = site.get(&address);
+    assert_eq!(status(&head), "200");
+    assert_eq!(header(&head, "Content-Type"), "text/css; charset=utf-8");
+    assert_eq!(header(&head, "Cache-Control"), "public, max-age=31536000, immutable");
+    assert_eq!(body, css);
+    let (head, _) = site.get("/look.css?v=000000000000");
+    assert_eq!(header(&head, "Cache-Control"), "no-cache");
+}
+
 /// While a new version starts, the old host can get the address of a new file.
 #[test]
 fn a_browser_keeps_a_file_only_by_its_digest() {

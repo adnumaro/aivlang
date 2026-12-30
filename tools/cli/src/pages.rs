@@ -32,7 +32,7 @@ pub(crate) use css::encoded;
 #[cfg(feature = "server")]
 pub(crate) use reach::behind;
 pub(crate) use reach::{function, said};
-pub(crate) use style::measure;
+pub(crate) use style::prepare_styles;
 #[cfg(feature = "server")]
 pub(crate) use host::{host, sited, stage};
 use std::{

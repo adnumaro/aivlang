@@ -494,12 +494,12 @@ pub(crate) fn whole(mut app: Checked, beside: &Beside) -> Result<Checked, Diagno
     app.replies = crate::samples::check(&beside.samples, &app.outbound)?;
     app.contracts = beside.contracts.verdict(&app)?;
     // A hole can stand where the text of an address or of a class goes.
-    if let Some(files) = beside.statics.as_ref().filter(|_| app.holes.is_empty()) {
-        crate::pages::measure(&mut app)?;
-        app.addresses = crate::pages::addresses(&app, files)?;
-        crate::pages::classes(&app, files)?;
+    if let Some(mut files) = beside.statics.as_ref().filter(|_| app.holes.is_empty()).cloned() {
+        crate::pages::prepare_styles(&mut app, &mut files)?;
+        app.addresses = crate::pages::addresses(&app, &files)?;
+        crate::pages::classes(&app, &files)?;
         crate::pages::shapes(&app)?;
-        app.statics = Some(files.clone());
+        app.statics = Some(files);
     }
     Ok(app)
 }

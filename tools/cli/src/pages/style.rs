@@ -150,13 +150,45 @@ fn validate(design: &Design, rows: &[Vec<Style>]) -> Result<Vec<Pair>, Diagnosti
     Ok(pairs)
 }
 
-pub(crate) fn measure(app: &mut Checked) -> Result<(), Diagnostic> {
+/// The same checked rows give both the measurements and the file served by the site.
+pub(crate) fn prepare_styles(app: &mut Checked, files: &mut super::Files) -> Result<(), Diagnostic> {
     let Some(design) = app.pages.as_ref().and_then(|site| site.looks.as_ref()) else { return Ok(()) };
     let rows = read(app, design)?;
     let pairs = validate(design, &rows)?;
+    files.stylesheet(sheet(design, &rows))?;
     let design = app.pages.as_mut().and_then(|site| site.looks.as_mut()).expect("the design above");
     design.pairs = pairs;
     Ok(())
+}
+
+/// Keep all declarations scoped to their look. Only an explicit second pair needs a media query.
+fn sheet(design: &Design, rows: &[Vec<Style>]) -> String {
+    use std::fmt::Write;
+    let (mut text, mut dark) = (String::new(), String::new());
+    for (name, row) in design.names.iter().zip(rows) {
+        let selector = format!(".aiv-look-{}", super::word(name));
+        write!(text, "{selector} {{").unwrap();
+        for choice in row {
+            match choice {
+                Style::On(fill, ink, night) => {
+                    write!(text, " background-color: {fill}; color: {ink};").unwrap();
+                    if let Some((fill, ink)) = night {
+                        writeln!(dark, "  {selector} {{ background-color: {fill}; color: {ink}; }}").unwrap();
+                    }
+                }
+                Style::Bold => text.push_str(" font-weight: bold;"),
+                Style::Padding(n) => write!(text, " padding: {n}rem;").unwrap(),
+                Style::Round(n) => write!(text, " border-radius: {n}rem;").unwrap(),
+                Style::Row(gap) => write!(text, " display: flex; flex-wrap: wrap; gap: {gap}rem;").unwrap(),
+                Style::Grid(least, gap) => write!(text, " display: grid; grid-template-columns: repeat(auto-fit, minmax(min({least}rem, 100%), 1fr)); gap: {gap}rem;").unwrap(),
+            }
+        }
+        text.push_str(" }\n");
+    }
+    if !dark.is_empty() {
+        writeln!(text, "@media (prefers-color-scheme: dark) {{\n{dark}}}").unwrap();
+    }
+    text
 }
 
 /// Relative luminance of an opaque sRGB color, after undoing the transfer function.
