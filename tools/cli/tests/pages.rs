@@ -370,7 +370,7 @@ fn every_class_stands_in_a_stylesheet() {
     fs::write(dir.path().join("static/site.css"), "").unwrap();
     assert!(refused(&["check"], dir.path()).contains(none));
     // Only a stylesheet that a page loads counts, and what that one imports.
-    fs::write(dir.path().join("static/images/other.css"), ".lead {}").unwrap();
+    fs::write(dir.path().join("static/images/other.css"), ".lead { color: red }").unwrap();
     let says = "because no page loads static/images/other.css, which has a rule for it. Put html.stylesheet(\"/images/other.css\") into head of Html, or take the class out.";
     assert!(refused(&["check"], dir.path()).contains(says));
     for import in ["@import \"images/other.css\";", "@import url(/images/third.css) layer(a);"] {
@@ -381,6 +381,27 @@ fn every_class_stands_in_a_stylesheet() {
     fs::remove_dir_all(dir.path().join("static")).unwrap();
     projects::edit(dir.path(), "src/site.aivl", "html.stylesheet(\"/site.css\")", "[]");
     assert!(refused(&["check"], dir.path()).contains("because there is no stylesheet in static/. Write one, as static/site.css with a rule for the class, or take the class out."));
+}
+
+#[test]
+fn a_class_needs_more_than_an_empty_rule() {
+    let dir = site("html.p(html.class(\"lead\"))", "");
+    let root = dir.path();
+    let file = root.join("static/site.css");
+    let empty = "H009 · The class \"lead\" does nothing, because its rules in static/site.css are empty. Add a declaration, or take the class out.";
+    for css in [".lead {}", ".lead { \t\r\n }", ".lead { /* color: red } */ } .lead:hover { /**/ }"] {
+        fs::write(&file, css).unwrap();
+        let (ok, text) = asked(&["check"], root);
+        assert!(!ok && text.starts_with(&format!("{empty}\n  src/site.aivl:3:9\n")), "{css}\n{text}");
+    }
+    fs::write(&file, "/* .lead { color: red } */ .other { content: '.lead' }").unwrap();
+    assert!(refused(&["check"], root).contains("static/site.css has no rule for it"));
+    fs::write(&file, "@import 'images/other.css';").unwrap();
+    let imported = root.join("static/images/other.css");
+    fs::write(&imported, ".lead { }").unwrap();
+    assert_eq!(refused(&["check"], root), empty.replace("site.css", "images/other.css"));
+    fs::write(&imported, ".lead {} .lead a { color: inherit }").unwrap();
+    accepted(&["check"], root);
 }
 
 /// The class of one library on a page that loads the other one. The source shows only that some page
@@ -401,6 +422,9 @@ fn a_page_has_the_rules_for_its_own_classes() {
     write("plain.css", "[data-part] { color: red }");
     let plain = says("site.plain");
     assert!(plain.starts_with("H009 · The class \"wide\" does nothing, because this page does not load static/site.css, which has a rule for it."), "{plain}");
+    // The useful rule is still on the other page.
+    write("plain.css", ".wide { /* width: 100% */ } [data-part] { color: red }");
+    assert_eq!(says("site.plain"), plain);
 }
 
 /// A browser draws a path up to the first character that it does not know, and nobody sees why

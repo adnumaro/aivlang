@@ -259,7 +259,7 @@ It takes text, inline elements and links.
 
 Gives one or more classes to the element whose list it stands in.
 
-With several of them in one list, the element has all the classes. An empty string adds none. Each class needs a rule in a stylesheet of the folder `static`, and each text for it stands in the program, also in the rows of a `case` or as the value of a parameter. Aiv refuses a class without a rule and one that is made of data. Names that begin with `aiv-` belong to the Kit.
+With several of them in one list, the element has all the classes. An empty string adds none. Each class needs [a nonempty rule](html-pages.md#attributes) in a stylesheet the page loads from `static`. Each name stands in the program, also in the rows of a `case` or as the value of a parameter. Aiv refuses a class made from data. Names that begin with `aiv-` belong to the Kit.
 
 ```values
 show.part(html.p([html.class("lead"), html.class("wide")])) == "<p class=\"lead wide\"></p>"
