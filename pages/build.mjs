@@ -109,7 +109,9 @@ const example = '<div class="pair">' + named + refusal + '</div>'
 site.set('.nojekyll', '')
 site.set('site.css', read(join(root, 'site.css')))
 site.set('archive.js', read(join(root, 'archive.js')))
-for (const name of ['aiv-sloth.svg', 'aiv-hero.svg', 'aiv-wordmark.svg']) site.set(name, read(join(root, name)))
+for (const name of ['aiv-sloth.svg', 'aiv-hero.svg']) site.set(name, read(join(root, name)))
+// Keep the public footer URL while sharing the header's drawing.
+site.set('aiv-wordmark.svg', read(join(root, 'aiv-integrated.svg')))
 for (const [name, page] of [['index.html', 'home'], ['research.html', 'research'], ['version-notes.html', 'notes']]) {
   site.set(name, render(page, { versions, topics, entries, pilot: !preview, example }))
 }

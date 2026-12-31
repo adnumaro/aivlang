@@ -25,6 +25,12 @@ async page => {
       'Wrong tab icon')
     const logo = nav.getByRole('link', {name: 'Aiv home'}).locator('svg')
     verify(await logo.locator('#aiv-integrated-sloth').count() === 1, 'Missing sloth in the header')
+    verify(await logo.evaluate(svg => {
+      const droid = svg.querySelector('#aiv-integrated-droid')?.getBoundingClientRect()
+      const stem = svg.querySelector('#aiv-integrated-i')?.getBoundingClientRect()
+      return droid && stem && droid.bottom < stem.top &&
+        Math.abs(droid.left + droid.width / 2 - stem.left - stem.width / 2) < stem.width / 8
+    }), 'The droid must sit above the i')
     const current = nav.locator('a[aria-current]')
     verify(await current.count() === Number(!!active), 'Wrong number of highlighted entries')
     if (active) verify(await current.getAttribute('aria-current') === (pilot ? 'location' : 'page') &&
@@ -64,9 +70,19 @@ async page => {
     })
   }))
 
-  // A standalone image keeps the loop local to the artwork and respects the reader's settings.
+  // The tab icon crops in on the face. The home illustration keeps the laptop scene.
   await page.emulateMedia({reducedMotion: 'no-preference'})
+  await page.goto(home + 'aiv-sloth.svg')
+  verify(await page.evaluate(() => {
+    const box = document.documentElement.viewBox.baseVal
+    const face = document.getElementById('aiv-sloth-face-patch')
+    return box.width === box.height && face.getBBox().width > box.width * .65 && !document.getAnimations().length
+  }), 'Expected a square close-up of the sloth')
+
   await page.goto(home + 'aiv-hero.svg')
+  const chevron = await page.locator('#aiv-sloth-chevron').getAttribute('d')
+  verify(await page.locator('#notebook').count() === 1 &&
+    !await page.locator('#aiv-integrated-wordmark, #aiv-sloth-smile').count(), 'Check the laptop scene')
   verify(await page.evaluate(() => {
     const loop = document.getElementById('head').getAnimations()[0]
     const call = document.getElementById('call').getAnimations()[0]
@@ -98,6 +114,8 @@ async page => {
 
   await page.goto(home)
   await checkHeader(HOME)
+  verify(await nav.locator('#aiv-integrated-chevron').getAttribute('d') === chevron,
+    'Different greater-than signs in the logo and home illustration')
   const illustration = page.locator('.hero img.figure')
   verify(await illustration.evaluate(img => img.naturalWidth > 0 && img.src.endsWith('/aiv-hero.svg')),
     'Missing home illustration')

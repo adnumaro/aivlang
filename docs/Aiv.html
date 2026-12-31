@@ -787,12 +787,17 @@ body:has(#tour[data-live]:not([hidden])) :is(#rail, .skip) {display:none}
 <a class="skip" href="#main">Skip to content</a>
 <header class="aiv-site-header">
   <nav class="aiv-site-nav" aria-label="Main">
-    <a class="aiv-site-brand" href="index.html" aria-label="Aiv home"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="96" height="54" viewBox="627 147 1024 576" aria-hidden="true">
+    <a class="aiv-site-brand" href="index.html" aria-label="Aiv home"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="998" height="576" viewBox="627 147 998 576" aria-hidden="true">
+  <style>
+    /* Only the standalone image follows the README theme. The site header is always light. */
+    @media (prefers-color-scheme: dark) {
+      svg:root #aiv-integrated-wordmark, svg:root #aiv-integrated-perch, svg:root #aiv-droid-housing { fill: #FAF0E4 }
+      svg:root #aiv-droid-antenna, svg:root #aiv-droid-sensors { stroke: #FAF0E4 }
+      svg:root #aiv-droid-screen { fill: #1A1A1A }
+    }
+  </style>
   <defs>
-    <path id="aiv-integrated-chevron" d="M0 0 H105 L326 166 105 332 H0 V284 L165 166 0 48 Z"/>
-    <clipPath id="aiv-integrated-perch-clearance">
-      <path transform="translate(-12 -9)" d="M0 0 H379 V500 L411.5 516.5 C377.6 546 368 595 387 621 L410 585 H600 V930 H0 Z"/>
-    </clipPath>
+    <path id="aiv-integrated-chevron" d="M0 0 H105 L412 166 105 332 H0 V272 L199 166 0 60 Z"/>
   </defs>
   <g id="aiv-integrated-wordmark" fill="#1A1A1A">
     <path id="aiv-integrated-a" fill-rule="evenodd" d="
@@ -803,30 +808,36 @@ body:has(#tour[data-live]:not([hidden])) :is(#rail, .skip) {display:none}
       C862.5 349 895.5 360.7 923 382.5 Z
       M914 523 A80 80 0 1 1 754 523 A80 80 0 1 1 914 523 Z"/>
     <rect id="aiv-integrated-i" x="1054" y="357" width="103" height="332"/>
-    <circle id="aiv-integrated-dot" cx="1105.5" cy="278" r="59" fill="#BC5859"/>
+    <g id="aiv-integrated-droid" transform="translate(1105.5 278)" fill="none">
+      <g transform="rotate(8)" stroke-linecap="round">
+        <path id="aiv-droid-antenna" d="M-12 -43V-78" stroke="#1A1A1A" stroke-width="6"/>
+        <circle id="aiv-droid-lamp" cx="-12" cy="-79" r="14" fill="#BC5859"/>
+        <path id="aiv-droid-housing" d="M-70 -12Q-70 -48 -30 -48H19Q70 -48 70 0V46H-33Q-70 46 -70 8Z" fill="#1A1A1A"/>
+        <path id="aiv-droid-screen" d="M-48 -9Q-48 -30 -25 -30H18Q52 -30 52 1V26H-28Q-48 26 -48 6Z" fill="#FAF0E4"/>
+        <path id="aiv-droid-sensors" d="M-3 -7V5 M28 -7V5" stroke="#1A1A1A" stroke-width="10"/>
+      </g>
+    </g>
   </g>
   <g id="aiv-integrated-final-symbol" transform="translate(1043 -54)">
-    <g id="aiv-integrated-perch" fill="#1A1A1A" clip-path="url(#aiv-integrated-perch-clearance)">
+    <g id="aiv-integrated-perch" fill="#1A1A1A">
       <use xlink:href="#aiv-integrated-chevron" transform="translate(142 411)"/>
     </g>
-    <g id="aiv-integrated-sloth" transform="translate(-12 -9)">
+    <g id="aiv-integrated-sloth" transform="translate(-24 -9)">
       <path id="aiv-integrated-coat" fill="#BC5859" d="
         M186.3 398.7
         C175.8 358.5 179.1 321.6 207.8 284.3
         C230 255.5 263 240.6 294 240.6
         C335 240.6 375.7 262 401 294.9
-        C513 311.5 593.3 398.7 593.3 502
-        C593.3 569.1 552.4 624.5 504.6 624.5
-        C484.1 624.5 478.9 610.8 464 610.8
-        C446.9 610.8 427.4 630.3 408.7 630.3
-        C391.2 630.3 382.1 620.7 382.1 604.6
-        C382.1 551.1 424 503.4 474.4 503.4
-        C496.6 503.4 520.7 513.3 535 525.4
-        C516.4 495.4 471.9 481.6 434.4 499
-        C451.5 475.9 460.1 453.8 461.3 432.3
-        C442.6 481.8 401.4 523.7 352.4 523.7
-        C298.5 523.7 273.8 474.5 224.9 459.1
-        C198 450.6 164 455.1 164 425.5
+        C501 310 563 395 563 478
+        C563 537 541 570 509 570
+        C489 570 438 545 414 534
+        C401 528 397 521 401 508
+        C415 471 476 459 529 504
+        C510 473 461 451 427 470
+        C441 450 453 428 453 406
+        C440 448 394 472 393 508
+        C352 531 281 475 222 463
+        C195 457 164 454 164 425.5
         C164 412 173.7 402.3 186.3 398.7 Z"/>
       <g id="aiv-integrated-claws" fill="#FAF0E4">
         <path d="M188.2 320.3
@@ -870,11 +881,6 @@ body:has(#tour[data-live]:not([hidden])) :is(#rail, .skip) {display:none}
             C285.2 365.3 306.2 354.6 317.6 359.2
             C328.9 363.8 323.3 379.2 310.1 383.4
             C301.1 386.3 288.8 384.2 287.4 376.8 Z"/>
-          <path id="aiv-integrated-smile" d="M283.3 399.6
-            C280.8 397.8 283 393.8 286 395.1
-            C296 399.9 307.9 398.5 318.3 394.7
-            C321.2 393.7 320.1 397.3 318.4 399.1
-            C312.7 405.4 292.8 407.2 283.3 399.6 Z"/>
         </g>
         <g id="aiv-integrated-eyes" transform="translate(250 378) rotate(-18.6)">
           <g fill="#FAF0E4">
@@ -2576,7 +2582,7 @@ bin/aivk derive examples/review --change &quot;Require 3 approvals.&quot; --revi
 </article>
 <article id="setup" data-live data-label="Get started" tabindex="-1">
 <header class="trail"><span>Build <i>/</i> Aiv 0.3.1-dev.3</span><details class="contents"><summary>On this page</summary><div><a href="#setup-a-function-says-what-it-does">A function says what it does</a><a href="#setup-documentation">Documentation</a><a href="#setup-build-and-run">Build and run</a><a href="#setup-scope-of-the-prototype">Scope of the prototype</a><a href="#setup-two-independent-checks">Two independent checks</a><a href="#setup-try-one-scoped-change">Try one scoped change</a><a href="#setup-run-a-postgresql-service">Run a PostgreSQL service</a><a href="#setup-contributing">Contributing</a><a href="#setup-inspect-and-test">Inspect and test</a><a href="#setup-inside-the-repository">Inside the repository</a><a href="#setup-acknowledgments">Acknowledgments</a><a href="#setup-licence">Licence</a></div></details></header>
-<h1 id="setup-aiv">Aiv</h1>
+<h1 id="setup-aiv-programming-languaje">aiv programming languaje</h1>
 <p class="intro"><a href="https://img.shields.io/github/v/release/adnumaro/aivlang?label=stable">![Latest stable release</a>](https://github.com/adnumaro/aivlang/releases/latest) <a href="https://github.com/adnumaro/aivlang/actions/workflows/round.yml/badge.svg?event=pull_request">![Pull request checks</a>](https://github.com/adnumaro/aivlang/actions/workflows/round.yml) <a href="https://img.shields.io/github/license/adnumaro/aivlang">![Apache License 2.0</a>](LICENSE) <a href="https://img.shields.io/badge/docs-guide-006b7a">![Documentation</a>](https://adnumaro.github.io/aivlang/) <a href="https://img.shields.io/badge/PRs-welcome-brightgreen">![Pull requests welcome</a>](CONTRIBUTING.md)</p>
 <p>Aiv is an experimental programming language for software that an AI agent writes from the requirements of a person. It has static types and runs on the Erlang virtual machine. Its compiler checks which modules may call each other, and what each function may do besides computing a value, such as printing or writing to a database.</p>
 <p><strong>Aiv 0.3.1-dev.3</strong> is a development build. <a href="https://github.com/adnumaro/aivlang/releases/tag/v0.3.0">Aiv 0.3.0</a> is the stable release. The language is still an experiment. A later version can refuse a program that this one accepts, and it may not open the data that this one stores. See the <a href="#changelog">changelog</a> for changes and upgrade steps.</p>
@@ -28364,13 +28370,15 @@ copyright in these lines:
   SPDX-FileCopyrightText: 2025 The Gleam contributors
   SPDX-FileCopyrightText: 2026 The Gleam contributors
 </code></pre></div></details>
-<details data-path="README.md" id="source-README-md" data-label="Get started"><summary>README.md</summary><div class="snippet"><div class="codehead">Get started<button class="copy js">Copy</button></div><pre tabindex="0"><code># Aiv
+<details data-path="README.md" id="source-README-md" data-label="Get started"><summary>README.md</summary><div class="snippet"><div class="codehead">Get started<button class="copy js">Copy</button></div><pre tabindex="0"><code># aiv programming languaje
 
 [![Latest stable release](https://img.shields.io/github/v/release/adnumaro/aivlang?label=stable)](https://github.com/adnumaro/aivlang/releases/latest)
 [![Pull request checks](https://github.com/adnumaro/aivlang/actions/workflows/round.yml/badge.svg?event=pull_request)](https://github.com/adnumaro/aivlang/actions/workflows/round.yml)
 [![Apache License 2.0](https://img.shields.io/github/license/adnumaro/aivlang)](LICENSE)
 [![Documentation](https://img.shields.io/badge/docs-guide-006b7a)](https://adnumaro.github.io/aivlang/)
 [![Pull requests welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
+
+&lt;p align=&quot;center&quot;&gt;&lt;img src=&quot;pages/aiv-integrated.svg&quot; alt=&quot;Aiv&quot; width=&quot;480&quot;&gt;&lt;/p&gt;
 
 Aiv is an experimental programming language for software that an AI agent writes from the requirements of a person. It has static types and runs on the Erlang virtual machine. Its compiler checks which modules may call each other, and what each function may do besides computing a value, such as printing or writing to a database.
 
@@ -130385,6 +130393,12 @@ fn the_book_and_the_site_ask_the_kit() {
     let text = fs::read_to_string(&amp;book).unwrap();
     let above = |id: &amp;str| text.split_once(&amp;format!(&quot;&lt;article id=\&quot;{id}\&quot; data-live&quot;)).unwrap().1.split_once(&quot;&lt;/span&gt;&quot;).unwrap().0.contains(&quot; Aiv &quot;);
     assert!(above(&quot;evidence&quot;) &amp;&amp; !above(&quot;contracts&quot;));
+    // The offline chapter must not show the README logo as literal HTML.
+    let setup = text.split_once(&quot;&lt;article id=\&quot;setup\&quot;&quot;).unwrap().1.split_once(&quot;&lt;/article&gt;&quot;).unwrap().0;
+    let readme = fs::read_to_string(root.join(&quot;README.md&quot;)).unwrap();
+    let title = readme.lines().next().unwrap().strip_prefix(&quot;# &quot;).unwrap();
+    assert!(setup.contains(&quot;&lt;h1 id=\&quot;setup-&quot;) &amp;&amp; setup.contains(&amp;format!(&quot;&gt;{title}&lt;/h1&gt;&quot;)));
+    assert!(!setup.contains(&quot;pages/aiv-integrated.svg&quot;));
     accepted(&amp;node(Some(&amp;terms), &amp;SITE));
     accepted(&amp;node(Some(&amp;terms), &amp;SITE_CHECK));
     assert!(root.join(&quot;pages/build/aivlang/docs/introduction.html&quot;).is_file());
@@ -584730,7 +584744,12 @@ function link(href, origin) {
 
 function chapterPage({id, file, group, label}, index) {
   if (id === 'tour') return tour.book;
-  const {contents, body} = renderCurrent(read(file), href =&gt; link(href, file), id);
+  // Keep the GitHub logo in the source listing. The offline chapter renders raw HTML as text.
+  const source = read(file);
+  const markdown = file === 'README.md'
+    ? source.replace(/^&lt;p align=&quot;center&quot;&gt;&lt;img src=&quot;pages\/aiv-integrated\.svg&quot; [^&gt;]+&gt;&lt;\/p&gt;$/m, '')
+    : source;
+  const {contents, body} = renderCurrent(markdown, href =&gt; link(href, file), id);
   // A frozen chapter names its own version under the title.
   const current = /^# .+\n\n&gt; \*\*Frozen at /.test(read(file)) ? '' : ` &lt;i&gt;/&lt;/i&gt; Aiv ${version}`;
   const next = chapters[index+1] ?? {id:'archive',label:'Source and evidence'};
