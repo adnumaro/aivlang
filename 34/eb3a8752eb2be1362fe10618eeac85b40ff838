@@ -1,0 +1,94 @@
+tools/cli/tests/compare/local.rs
+  s_8ffedc2c25acb0::t_76cdf02ab70a0b 1-22,33-63,65-72,75-225
+  s_8ffedc2c25acb0::t_a65979d4aa9177 23-32,64,73-74
+bench/pages/ebb/site/static/ebb.svg
+  s_8ffedc2c25acb0::t_9d93a72a042940 1-8
+tools/cli/src/pages.rs
+  s_8ffedc2c25acb0::t_582bbfdd3aac43 7,44,1150-1154,1157-1162
+  s_8ffedc2c25acb0::t_08c311eb36d44a 1155-1156
+tools/cli/src/judge/compare/local.mjs
+  s_8ffedc2c25acb0::t_08c54bb775a2bb 1-75
+tools/cli/src/project.rs
+  s_8ffedc2c25acb0::t_582bbfdd3aac43 516
+tools/cli/src/judge/compare/page.mjs
+  s_8ffedc2c25acb0::t_08c54bb775a2bb 175-188
+tools/cli/src/pages/css.rs
+  s_8ffedc2c25acb0::t_582bbfdd3aac43 3,26,28-30,33-35,49,54-55,102,123,230,233-240,242,245-261,265-289,291-292,355-356
+tools/cli/tests/pages/local.rs
+  s_8ffedc2c25acb0::t_76cdf02ab70a0b 88
+  s_8ffedc2c25acb0::t_1ccf2e60359469 1-3,5-23,25-31,36,38-39,41-46,53-64,66-68,70-81,84,86-87,89-106,108-111,114,116-171,173-183,185-186,188-204
+  s_8ffedc2c25acb0::t_115e02d2b5d460 4,24,69
+  s_8ffedc2c25acb0::t_95a9dffbd693be 32-35,47-52,65,82-83,85,107,112-113,115,172,184,187
+  s_8ffedc2c25acb0::t_07a09838a9b50e 37,40
+bench/pages/ebb/site/src/main.aivl
+  s_8ffedc2c25acb0::t_9d93a72a042940 1,3,12,25,30,33,45,47-48,58,62-63,68-70,76-98,110
+tools/cli/src/acts.rs
+  s_8ffedc2c25acb0::t_0bf0d530c995e4 1001-1004,1032,1082-1150
+  s_8ffedc2c25acb0::t_95a9dffbd693be 1174-1175
+packages/http/page.mjs
+  s_8ffedc2c25acb0::t_b1396eaccf3a11 45-49,508-511,609
+bench/pages/ebb/site/static/site.css
+  s_8ffedc2c25acb0::t_9d93a72a042940 73,149,523-524
+tools/cli/tests/page_script.rs
+  s_8ffedc2c25acb0::t_aef21078245858 2109-2144
+bench/pages/ebb/site/static/down.svg
+  s_8ffedc2c25acb0::t_9d93a72a042940 1
+packages/core/pages.erl
+  s_8ffedc2c25acb0::t_55d148f87b81ad 3,49-51,143-149
+  s_8ffedc2c25acb0::t_985f6c495e2c02 150-151
+tools/cli/src/pages/texts.rs
+  s_8ffedc2c25acb0::t_582bbfdd3aac43 600-632
+tools/cli/src/judge/compare.rs
+  s_8ffedc2c25acb0::t_08c54bb775a2bb 25,436,477-481,488,492-495,500,502,505-507,596-614,678,689-710
+  s_8ffedc2c25acb0::t_5dc351d652d9d3 711-712
+tools/cli/tests/pages.rs
+  s_8ffedc2c25acb0::t_1ccf2e60359469 3-4
+tools/cli/src/judge/rules.rs
+  s_8ffedc2c25acb0::t_07a09838a9b50e 336
+  s_8ffedc2c25acb0::t_0eb6b060aaf5cb 94,117-122,130,321-323,329-333,365-425,516-519,523,533,666-667,720-725,1002
+bench/pages/ebb/site/static/first.svg
+  s_8ffedc2c25acb0::t_9d93a72a042940 1-10
+bench/pages/ebb/site/static/cut.svg
+  s_8ffedc2c25acb0::t_9d93a72a042940 1-12
+tools/cli/src/judge/tree.rs
+  s_8ffedc2c25acb0::t_0eb6b060aaf5cb 45-49
+tools/cli/tests/compare.rs
+  s_8ffedc2c25acb0::t_76cdf02ab70a0b 12-13
+bench/pages/ebb/site/src/cases.aivl
+  s_8ffedc2c25acb0::t_9d93a72a042940 3-5
+tools/cli/src/equations/forms.rs
+  s_8ffedc2c25acb0::t_0bf0d530c995e4 18-19,25-26,47-52,63,231,235,611-612,614,617,619,625,649-661,677-680,687-690
+  s_8ffedc2c25acb0::t_115e02d2b5d460 267
+packages/core/form.gleam
+  s_8ffedc2c25acb0::t_55d148f87b81ad 3,28-31
+tools/cli/src/pages/drawing.rs
+  s_8ffedc2c25acb0::t_582bbfdd3aac43 1-14,16-17,19-103,105-210,216-356,365-368,371-385,390-402,404-444,446-507,513-514,522-524,526-530,538-539,543,545-547,549,552-553,559-578,580-586,588,590-650,652-671
+  s_8ffedc2c25acb0::t_08c311eb36d44a 15,18,104,211-215,357-364,369-370,386-389,403,445,508-512,515-521,525,531-537,540-542,544,548,550-551,554-558,579,587,589,651
+tools/cli/src/judge/compare/local.rs
+  s_8ffedc2c25acb0::t_08c54bb775a2bb 1-57
+bench/pages/ebb/site/static/inks.svg
+  s_8ffedc2c25acb0::t_9d93a72a042940 1-15
+tools/cli/src/judge.rs
+  s_8ffedc2c25acb0::t_08c54bb775a2bb 278-279,340,351-352,354-359,407,548,562,573,585
+  s_8ffedc2c25acb0::t_582bbfdd3aac43 496-497
+packages/core/html.gleam
+  s_8ffedc2c25acb0::t_08c311eb36d44a 1399-1400,1402,1409-1411
+  s_8ffedc2c25acb0::t_cac0936d7ac344 151-155,257-258,261-264,408-412,428-437,618-619,905-913,927-947,1057-1058,1249,1352,1366-1398,1401,1403-1408,1412-1421,1523,1544-1545,1553,1620-1621,1626-1627,1635,1699,1703,1725,1754,1808,1888,1918,1986,1993,2041,2093-2094,2102,2105-2109,2116,2118,2152,2155,2212,2229,2628,2630,2672-2688,2724-2726,2738,2752-2756,2770-2773,2797-2801,2821,2840-2849,3221-3223,3232,3376-3380,3435,3465-3466,3506-3510,3512,3556-3557,3565-3567,3622-3626,3659,3892-3894,3897,4028,4136,4143
+  s_8ffedc2c25acb0::t_8446c2b834e7c3 3558-3564
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "34eb3a8752eb2be1362fe10618eeac85b40ff838",
+  "prompts": {},
+  "sessions": {
+    "s_8ffedc2c25acb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15dc05d6-6978-44b5-b941-4622c6abea13",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
