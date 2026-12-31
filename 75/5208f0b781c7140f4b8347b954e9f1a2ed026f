@@ -1,0 +1,62 @@
+packages/core/html.gleam
+  s_1f216073481f8a::t_4e70083d894c2d 410-411,1902,2229-2231,2238,2241,2244-2252,2254,3224-3225,3234,3554,3569,3575-3586,3605,3633-3643,3908
+tools/cli/tests/pages/local.rs
+  s_1f216073481f8a::t_f3f4491a070b31 72,76-78,80-82,110-116,124-125
+  s_1f216073481f8a::t_bbcfc25634cb93 79,133-135
+docs/guide/modules/aiv-html.md
+  s_1f216073481f8a::t_a62fc02cdac943 641,643,815
+docs/guide/pages/icons-and-states.md
+  s_1f216073481f8a::t_a62fc02cdac943 64-67
+tools/round-browser.sh
+  s_1f216073481f8a::t_a62fc02cdac943 14-15
+tools/round-check.sh
+  s_1f216073481f8a::t_77d2593ac9cace 61-63,68-69
+tools/cli/src/equations/html.rs
+  s_1f216073481f8a::t_77d32c0d860d99 212,613-621,634-641,749,751,767,779,782,909-910,951,967,1228
+tools/cli/src/judge/compare/local.mjs
+  s_1f216073481f8a::t_13862d1a8563b7 44-52,54
+tools/cli/src/judge/rules.rs
+  s_1f216073481f8a::t_2cb4c5d046d942 117-124,349-350,356,394-398,415-417,419-420,436-437,440-441,680
+  s_1f216073481f8a::t_4e70083d894c2d 418
+tools/cli/tests/html.rs
+  s_1f216073481f8a::t_cf891dea3498f5 442-443,505-508,816-817
+tools/cli/tests/compare.rs
+  s_1f216073481f8a::t_cdd9ae38cc3385 1792-1800,1803-1804
+  s_1f216073481f8a::t_8b5093abf592c3 1755-1791,1801-1802,1805-1809
+tools/cli/tests/compare/local.rs
+  s_1f216073481f8a::t_ee5e242ca1d5ac 203-228
+docs/guide/pages/what-stays-in-the-browser.md
+  s_1f216073481f8a::t_a62fc02cdac943 17,47,53
+docs/guide/pages/comparing-with-a-design.md
+  s_1f216073481f8a::t_a62fc02cdac943 155
+tools/cli/src/pages/drawing.rs
+  s_1f216073481f8a::t_ce9d90abcebb24 258-264,517-536,612-615,682-689
+  s_1f216073481f8a::t_19c27eb58de206 752-795
+tools/cli/src/judge/compare/page.mjs
+  s_1f216073481f8a::t_8b5093abf592c3 164-167,178-179,182-184,226
+CHANGELOG.md
+  s_1f216073481f8a::t_a62fc02cdac943 10,17
+  s_1f216073481f8a::t_057bdd666c6b86 18
+docs/guide/pages/judging-a-page.md
+  s_1f216073481f8a::t_cdd9ae38cc3385 153
+  s_1f216073481f8a::t_a62fc02cdac943 154
+tools/cli/src/judge/compare.rs
+  s_1f216073481f8a::t_8b5093abf592c3 401,728-749,751,756-757,948
+  s_1f216073481f8a::t_cdd9ae38cc3385 754-755
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "755208f0b781c7140f4b8347b954e9f1a2ed026f",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
