@@ -401,6 +401,40 @@ fn configure(tx: &mut Transaction<'_>) -> Result<(), String> {
     tx.batch_execute(&SETUP.join("; ")).map_err(failure)
 }
 
+/// Read the declaration alone. Do not select from a relation whose policies,
+/// columns and ownership have not yet passed the full audit.
+pub fn declared_format(db: &mut Client, namespace: &str, role: &str) -> Result<Option<i32>, String> {
+    let schema = checked_schema(namespace, role)?;
+    let mut tx = db.build_transaction().read_only(true).start().map_err(failure)?;
+    configure(&mut tx)?;
+    let number = format_declaration(&mut tx, &schema)?;
+    tx.commit().map_err(failure)?;
+    Ok(number)
+}
+
+fn format_declaration(tx: &mut Transaction<'_>, schema: &str) -> Result<Option<i32>, String> {
+    let rows = tx.query(
+        "SELECT a.attnum, pg_get_expr(k.conbin, k.conrelid)
+         FROM pg_namespace n JOIN pg_class c ON c.relnamespace=n.oid
+         LEFT JOIN pg_attribute a ON a.attrelid=c.oid AND a.attname='storage_format'
+             AND a.attnum>0 AND NOT a.attisdropped
+         LEFT JOIN pg_constraint k ON k.conrelid=c.oid AND k.contype='c'
+             AND k.convalidated AND k.conkey=ARRAY[a.attnum]
+             AND a.atttypid='integer'::regtype AND a.attnotnull AND a.attgenerated=''
+         WHERE n.nspname=$1 AND c.relname='contract' AND c.relkind='r'",
+        &[&schema],
+    ).map_err(failure)?;
+    let invalid = "Missing contract table or ambiguous storage format declaration.";
+    let [row] = rows.as_slice() else { return Err(invalid.into()) };
+    if row.get::<_, Option<i16>>(0).is_none() {
+        return Ok(None);
+    }
+    row.get::<_, Option<&str>>(1)
+        .and_then(|check| check.strip_prefix("(storage_format = ")?.strip_suffix(')')?.parse().ok())
+        .map(Some)
+        .ok_or_else(|| invalid.into())
+}
+
 /// Only whether something has the name of the table. The audit says whether it is the table.
 fn has(tx: &mut Transaction<'_>, schema: &str, table: &str) -> Result<bool, String> {
     tx.query_one(

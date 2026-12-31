@@ -750,6 +750,35 @@ fn wait_for(mut condition: impl FnMut() -> bool) {
 }
 
 #[test]
+fn postgres_format_inventory_reads_only_the_declaration_without_a_key() {
+    let mut db = Database::new(VOTER);
+    let inspect = |db: &mut Database, expected: Option<Value>| {
+        let before = db.snapshot();
+        let out = db.cli("audit").args(["--format-only", "--json"])
+            .env_remove("AIV_SECRET").output().unwrap();
+        db.assert_redacted(&out);
+        assert_eq!(db.snapshot(), before);
+        assert_eq!(out.status.success(), expected.is_some(), "{out:?}");
+        if let Some(number) = expected {
+            let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+            assert_eq!(report.get("declared_storage_format"), Some(&number));
+            assert!(report.get("ok").is_none());
+            assert_eq!(report["namespace"], db.ns);
+        }
+    };
+    inspect(&mut db, Some(Value::Null));
+    db.admin.batch_execute("ALTER TABLE contract ADD COLUMN storage_format integer NOT NULL
+        DEFAULT 77 CHECK (storage_format = 77)").unwrap();
+    inspect(&mut db, Some(json!(77)));
+    db.admin.batch_execute("ALTER TABLE contract DROP CONSTRAINT contract_storage_format_check").unwrap();
+    inspect(&mut db, None);
+    for mode in ["--deep", "--active", "--erased=missing"] {
+        let out = db.cli("audit").args(["--format-only", mode]).output().unwrap();
+        assert_eq!(out.status.code(), Some(2), "{out:?}");
+    }
+}
+
+#[test]
 fn postgres_two_independent_hosts_serialize_and_recover_around_kills() {
     let mut db = Database::new(VOTER);
     let mut a = Host::postgres(&db, true);
