@@ -1,5 +1,5 @@
 // Run every program of the documentation, then write one HTML file per page.
-// Usage: node docs/guide/build.mjs [--check | --live | --to DIRECTORY]. It needs just build and Erlang.
+// Usage: node docs/guide/build.mjs [--check | --live | --publish | --to DIRECTORY]. It needs just build and Erlang.
 // --live runs the examples that need a service, with Docker, and records that they passed.
 // --to writes the pages to an empty directory. The build of the site uses it.
 import assert from 'node:assert/strict';
@@ -7,16 +7,24 @@ import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {extname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {escape, renderCurrent} from '../research/portal/current.mjs';
+import {escape, renderCurrent} from './markdown.mjs';
+import {refusePrivate, refusePrivateOutput} from '../../pages/terms.mjs';
 import {siteHeader, siteStyles} from '../../pages/shell.mjs';
 import {aivk, checkExamples, declaration, each, extract, kits, library, needsLive, programs, refused, signature, source, commanded} from './run.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const here = join(root, 'docs/guide');
 const [mode, stage, ...rest] = process.argv.slice(2);
-const checkOnly = mode === '--check', live = mode === '--live';
-assert(!rest.length && (mode === '--to' ? stage : !stage && (!mode || checkOnly || live)), 'Usage: node docs/guide/build.mjs [--check | --live | --to DIRECTORY]');
-const target = stage ?? join(root, 'pages/build/aivlang/docs');
+const checkOnly = mode === '--check', live = mode === '--live', publish = mode === '--publish';
+assert(!rest.length && (mode === '--to' ? stage : !stage && (!mode || checkOnly || live || publish)), 'Usage: node docs/guide/build.mjs [--check | --live | --publish | --to DIRECTORY]');
+if (publish) {
+  const sources = ['docs/guide', 'pages/shell.mjs', 'pages/versions.json', 'Cargo.toml', 'CHANGELOG.md',
+    'docs/research/principles.md', 'docs/research/product.md'];
+  assert(refusePrivate(root, sources), 'Publication requires a search. AIV_PRIVATE_TERMS cannot be none.');
+}
+// The Pages package has its own theme and manifest. Neither an author preview
+// nor a separate Docs publication may replace a part of that package.
+const target = stage ?? join(root, 'pages/build', publish ? 'docs' : 'guide');
 const read = file => readFileSync(join(root, file), 'utf8');
 const version = read('Cargo.toml').match(/\[workspace\.package\]\s+version\s*=\s*"([^"]+)"/)[1];
 const slug = title => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -291,10 +299,11 @@ ${page.body}
 `];
 }));
 if (!checkOnly) {
+  for (const name of ['guide.css', 'guide.js']) html.set(name, readFileSync(join(here, name)));
+  if (publish) assert(refusePrivateOutput(html), 'Publication requires a search of the generated documentation.');
   if (!stage) rmSync(target, {recursive: true, force: true});
   mkdirSync(target, {recursive: true});
   for (const [name, text] of html) writeFileSync(join(target, name), text);
-  for (const name of ['guide.css', 'guide.js']) writeFileSync(join(target, name), readFileSync(join(here, name)));
 }
 if (live) writeFileSync(join(here, 'live.json'), JSON.stringify(services.map(stamp), null, 2) + '\n');
 console.log(`OK · ${pages.size} pages · ${counts.run} examples run with aivk ${version} · ${counts.cached} cached · ${counts.shared} repeated · ${counts.deferred} require --live`);
