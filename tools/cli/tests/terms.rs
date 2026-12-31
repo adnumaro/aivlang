@@ -567,12 +567,18 @@ fn the_book_and_the_site_ask_the_kit() {
     let text = fs::read_to_string(&book).unwrap();
     let above = |id: &str| text.split_once(&format!("<article id=\"{id}\" data-live")).unwrap().1.split_once("</span>").unwrap().0.contains(" Aiv ");
     assert!(above("evidence") && !above("contracts"));
-    // The offline chapter must not show the README logo as literal HTML.
+    // The offline chapter expands GitHub's disclosure and links to the embedded policies.
     let setup = text.split_once("<article id=\"setup\"").unwrap().1.split_once("</article>").unwrap().0;
     let readme = fs::read_to_string(root.join("README.md")).unwrap();
     let title = readme.lines().next().unwrap().strip_prefix("# ").unwrap();
     assert!(setup.contains("<h1 id=\"setup-") && setup.contains(&format!(">{title}</h1>")));
     assert!(!setup.contains("pages/aiv-integrated.svg"));
+    assert!(!setup.contains("&lt;details&gt;") && !setup.contains("&lt;summary&gt;"));
+    assert!(setup.contains("id=\"setup-run-a-postgresql-service\""));
+    for policy in ["CODE_OF_CONDUCT", "SECURITY"] {
+        assert!(setup.contains(&format!("href=\"#source-{policy}-md\"")));
+        assert!(text.contains(&format!("data-path=\"{policy}.md\"")));
+    }
     accepted(&node(Some(&terms), &SITE));
     accepted(&node(Some(&terms), &SITE_CHECK));
     assert!(root.join("pages/build/aivlang/docs/introduction.html").is_file());
