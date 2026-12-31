@@ -147,7 +147,7 @@ footer{padding:1.7rem 0 3rem}
   --aiv-line: #e9d8d2;
   --aiv-result: #322826;
 }
-/* The offline documents style all nav elements, including the book's sidebar. */
+/* Isolate the site navigation from the styles of each report. */
 .aiv-site-header, .aiv-site-nav, .aiv-site-nav > a { all: revert; box-sizing: border-box }
 .aiv-site-header {
   display: block; position: sticky; top: 0; z-index: 8; height: var(--aiv-site-height);
@@ -191,8 +191,7 @@ footer{padding:1.7rem 0 3rem}
 }
 </style><style>
 @media screen {
-  /* The embedded tour sets its own palette, even inside the book. */
-  :root, #tour {
+  :root {
     --ink: var(--aiv-ink);
     --green: var(--aiv-link);
     --sea: var(--aiv-link);
