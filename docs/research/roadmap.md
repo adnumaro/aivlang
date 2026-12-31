@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.1-dev.4.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.1-dev.5.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit. Test whether [generating information on demand](principles.md#5-generate-information-on-demand) reduces total work without hiding a changed obligation.
 
@@ -24,11 +24,13 @@ The [targets, the Kit and the storage](#regular-work-of-the-development-line) ge
 
 This version is released, on 29 December 2026. It has security by default, and a base on which the design of an application is written in Aiv. The whole repository is licensed under the [Apache License 2.0](../../LICENSE).
 
-It went out before the [complete audit](#the-complete-audit) of the language, and nobody repeated the [independent acceptance](#0-2-authority-and-acceptance) of 0.2.0 for it. Both belong to 0.3.1, with the parts that are missing below.
+It went out before the [complete audit](#the-complete-audit) of the language, and nobody repeated the [independent acceptance](#0-2-authority-and-acceptance) of 0.2.0 for it. Both belong to 0.3.1.
 
 ### Security by default
 
-These parts work: [images and stylesheets only from the own site](../guide/pages/serving-a-site.md#images-of-another-site) unless the contract lists another one for images, [two signatures](../guide/pages/contracts.md#signing) under an approval, a [key exchange](../guide/pages/deployment.md#the-connection-to-the-database) that the Kit names and can insist on, [who learns a field that they may not read](../guide/pages/walking-through-a-site.md#who-learns-a-field-that-they-may-not-read), [random keys of the service](../guide/pages/storage-keys-and-audit.md#the-key), a key for each person, [whom a record is about](../guide/pages/access-and-roles.md#whom-a-record-is-about), the [length of a session](../guide/pages/pages-of-a-service.md#signing-in-with-a-browser), a [number of a version that counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version) and the [erasure of a person](../guide/pages/erasing-a-person.md), with a notice when an act copies what is about somebody. Two parts are missing, and [0.3.1](#0-3-1-interface-and-local-interaction) brings them: the root key in a file and the last change of the stored format.
+These parts work: [images and stylesheets only from the own site](../guide/pages/serving-a-site.md#images-of-another-site) unless the contract lists another one for images, [two signatures](../guide/pages/contracts.md#signing) under an approval, a [key exchange](../guide/pages/deployment.md#the-connection-to-the-database) that the Kit names and can insist on, [who learns a field that they may not read](../guide/pages/walking-through-a-site.md#who-learns-a-field-that-they-may-not-read), [random keys of the service](../guide/pages/storage-keys-and-audit.md#the-key), a key for each person, [whom a record is about](../guide/pages/access-and-roles.md#whom-a-record-is-about), the [length of a session](../guide/pages/pages-of-a-service.md#signing-in-with-a-browser), a [number of a version that counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version) and the [erasure of a person](../guide/pages/erasing-a-person.md), with a notice when an act copies what is about somebody.
+
+Two changes remained for 0.3.1. [Dev.5](#available-in-031-dev5) gives the storage format a number. The root key file still awaits security review.
 
 ### The base of the UI
 
@@ -48,10 +50,15 @@ The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Ki
 
 Each development build carries one checked piece and the small corrections that belong to the same code. Review the release separately, record an independent audit and ask the owner before publishing it.
 
-1. **0.3.1-dev.5, the storage format.** Inspect a namespace without changing it. Give each new namespace a number for the Kit's storage format. This number is independent of the application's record definitions. Accept only the current format. Refuse an unnumbered or unknown format without changing it, including one created by 0.3.0. Check at startup. Test simultaneous first deployments, two services sharing a namespace and a reader from an earlier build.
-2. **0.3.1-dev.6, the root key.** Wait for the security review before designing the file that replaces the [environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys). Run the full database suite without competing builds for each change to what deployment accepts.
-3. **0.3.1-dev.7, the style library.** Develop it in parallel on a separate branch. Start with a reusable theme written in Aiv. Add navigation, tables and states in separate changes. An author without a supplied design must be able to build a second application and change its brand without editing the view or writing CSS. The Kit generates the stylesheet. A dark theme requires an explicit request.
-4. **0.3.1-rc.1, independent acceptance.** Run the [complete audit](#the-complete-audit) and independently check both applications against their requirements before the stable release.
+1. **0.3.1-dev.6, the root key.** Wait for the security review before designing the file that replaces the [environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys). Run the full database suite without competing builds for each change to what deployment accepts.
+2. **0.3.1-dev.7, the style library.** Develop it in parallel on a separate branch. Start with a reusable theme written in Aiv. Add navigation, tables and states in separate changes. An author without a supplied design must be able to build a second application and change its brand without editing the view or writing CSS. The Kit generates the stylesheet. A dark theme requires an explicit request.
+3. **0.3.1-rc.1, independent acceptance.** Run the [complete audit](#the-complete-audit) and independently check both applications against their requirements before the stable release.
+
+### Available in 0.3.1-dev.5
+
+New PostgreSQL transaction namespaces declare [Kit storage format 1](../guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format) separately from the application's record definitions. You can inspect the declaration without opening the data. A service checks every primary at startup. Deployment refuses other numbers and unnumbered namespaces without changing them.
+
+The [concurrency checks](../../tools/cli/tests/native_host.rs) cover two first deployments and two services sharing a namespace. In a [separate check](status.md#new-in-031-dev5) the dev.4 reader refused to open a format 1 namespace. The Kit offers no conversion of old data. Adding fields to stored records remains [later work](#after-031).
 
 ### Available in 0.3.1-dev.4
 
