@@ -1,0 +1,48 @@
+pages/browser-check.js
+  s_8277925190c3d2::t_6ded539b687ef0 151-152
+  s_8277925190c3d2::t_b84c9a6ab0ec4c 202-205,207,210-212,262-263
+docs/guide/pages/access-and-roles.md
+  s_8277925190c3d2::t_9202391facaa33 538
+pages/render.mjs
+  s_8277925190c3d2::t_1aca1108672080 10-11,33,268,270-272
+  s_8277925190c3d2::t_4debfc4c0fbe3e 12,32
+pages/shell.mjs
+  s_8277925190c3d2::t_4debfc4c0fbe3e 3,42
+pages/interiors.mjs
+  s_8277925190c3d2::t_4debfc4c0fbe3e 1,15-19,24-25,30
+pages/services.json
+  s_8277925190c3d2::t_0fac8a2ed378ac 10,20,30,40,50,60,70,80
+pages/current.json
+  s_8277925190c3d2::t_0fac8a2ed378ac 10,20,30,40,50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200,210
+pages/history.json
+  s_8277925190c3d2::t_0fac8a2ed378ac 10,20,30,40,50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200,210,220,230,240,250,260,270,280,290,300,310,320,330,340,350,360,370,380,390,400,410,420,430,440,450,460,470,480,490,500,510,520,530,540,550,560,570,580,590,600,610,620,630
+docs/research/Aiv.sha256
+  s_8277925190c3d2::t_805fb9ea2f78c5 1
+pages/build.mjs
+  s_8277925190c3d2::t_4debfc4c0fbe3e 1,9,11,107,144-145
+  s_8277925190c3d2::t_1aca1108672080 59-62
+docs/guide/build.mjs
+  s_8277925190c3d2::t_9abb37c0561307 34-35
+pages/README.md
+  s_8277925190c3d2::t_58a86b73a404d3 3,5,7,9,11,19,43,57,68,72,75-76,91,97,101
+tools/cli/tests/terms.rs
+  s_8277925190c3d2::t_476ea0f0857ef5 474,512-517,545-559,564,600,603,608
+pages/experiments.json
+  s_8277925190c3d2::t_0fac8a2ed378ac 10,20,30,40,50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200,210,220,230,240,250,260,270,280,290,300,310,320,330,340,350,360,370,380,390,400,410,420,430
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c8272d4b165c724a319038a792b71ddbdddd0d0d",
+  "prompts": {},
+  "sessions": {
+    "s_8277925190c3d2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cbf0-5e83-7112-b6ec-a0c1f3ccfd28",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
