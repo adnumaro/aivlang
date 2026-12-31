@@ -572,6 +572,7 @@ impl<'a> Judge<'_, 'a> {
             }
             if std::mem::replace(&mut seen, true) {
                 self.say("Y028", "another-toggle", at, "A page can have one html.toggle. Keep one so both states can be checked.".into());
+                continue;
             }
             if blank(&self.page.name(at)) {
                 self.say("Y011", "empty-label", at, "Give html.toggle a visible label.".into());
@@ -581,10 +582,13 @@ impl<'a> Judge<'_, 'a> {
             }
             let id = node.get("id").unwrap_or_default();
             let target = node.get("aria-controls").unwrap_or_default();
+            // Include the IDs a form generates for its fields, even when parts() leaves them out.
+            let unique = |value: &str| self.page.nodes.iter()
+                .filter(|part| part.get("id") == Some(value)).take(2).count() == 1;
             if blank(id) || blank(target) || id == target || id.chars().chain(target.chars()).any(char::is_whitespace)
-                || !self.page.nodes.iter().any(|part| part.get("id") == Some(target))
+                || !unique(id) || !unique(target)
             {
-                self.say("Y028", "toggle-target", at, "Give html.toggle its own ID and the ID of another part on the same page. Neither ID can contain spaces.".into());
+                self.say("Y028", "toggle-target", at, "Give html.toggle its own ID and the ID of another part on the same page. Each ID must occur once and contain no spaces.".into());
             }
         }
     }

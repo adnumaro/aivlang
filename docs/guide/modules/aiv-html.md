@@ -961,7 +961,7 @@ main!Print = "titles", "results", "Titles only" |> html.toggle show.part print
 <label><input type="checkbox" id="titles" aria-controls="results"> Titles only</label>
 ```
 
-In the page, give the list `html.id("results")`. For example, `main:has(#titles:checked) #results span { display: none }` hides the summaries in its spans. A class in the list of the toggle goes on its label. A page can have one toggle. A missing target or a second toggle gives [Y028](diagnostics.md#y028). The browser check draws the page once with the box empty and once with it ticked.
+In the page, give the list `html.id("results")`. For example, `main:has(#titles:checked) #results span { display: none }` hides the summaries in its spans. A class in the list of the toggle goes on its label. A page can have one toggle. Both IDs must be unique on the page, including IDs generated for form fields. A missing target, a repeated ID or a second toggle gives [Y028](diagnostics.md#y028). The browser check draws the page once with the box empty and once with it ticked.
 
 ### tr
 

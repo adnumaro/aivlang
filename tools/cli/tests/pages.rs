@@ -773,6 +773,19 @@ fn a_toggle_belongs_to_a_page_and_names_the_part_it_controls() {
         let message = refused(&["check", "--no-browser"], dir.path());
         assert!(message.starts_with(code), "{control}: {message}");
     }
+    // A field with a generated ID can precede either end of aria-controls.
+    for id in ["titles", "results"] {
+        let dir = projects::example("pages");
+        let file = "src/search.aivl";
+        projects::edit(dir.path(), file, "[ui.input(words,", r#"[html.id("find"), ui.input(words,"#);
+        let source = fs::read_to_string(dir.path().join(file)).unwrap();
+        let changed = source.replace(&format!(r#""{id}""#), r#""find-words""#);
+        assert_ne!(source, changed);
+        projects::write(dir.path(), file, changed);
+        // A duplicate control ID can also change the words of the checkbox case.
+        let (ok, message) = asked(&["check", "--no-browser"], dir.path());
+        assert!(!ok && message.lines().any(|line| line.starts_with("Y028 ")), "{id}: {message}");
+    }
     let dir = projects::example("pages");
     projects::edit(dir.path(), "src/search.aivl", "ui.input(words, \"Words\", settings)",
         "html.input(words, \"Words\", settings), html.hint_for(words, titles)");

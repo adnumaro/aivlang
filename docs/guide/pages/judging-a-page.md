@@ -278,6 +278,7 @@ No browser runs for this. The module aiv/html reads the HTML that it writes and 
 | [`Y011`](diagnostics.md#y011) | A control, a group, a button, a choice, a `summary` or an `html.progress` without words, an `html.label` that leaves out a word that shows, two controls with the same words in one form, a label or a hint that [nothing shows](forms-and-acts.md#the-parts-of-a-field), nothing to choose from, or a purpose that no browser knows |
 | [`Y012`](diagnostics.md#y012) | A form without a button, with two controls or two labels for one field, or with a field that nothing fills, or a dialog without an `html.close` |
 | [`Y015`](diagnostics.md#y015) | A view that takes more than a second or too much memory |
+| [`Y028`](diagnostics.md#y028) | A second [local checkbox](aiv-html.md#toggle), another control in its label, or a missing, repeated or invalid ID for the checkbox or its target. Include IDs that a form gives its fields. |
 | [`H008`](diagnostics.md#h008) | An image or an icon whose address comes from data and leads to a site that [the contract does not list](serving-a-site.md#images-of-another-site) |
 | [`H009`](diagnostics.md#h009) | The stylesheets of this page lack [a nonempty rule for a class](html-pages.md#attributes) or a rule that reads [a value](icons-and-states.md#a-value-for-the-stylesheet) |
 
