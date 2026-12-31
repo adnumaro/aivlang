@@ -535,7 +535,7 @@ The service has no address for approving. The operator collects the approvals an
 
 Then they activate the directory with `aivk grants`, as after any change of roles. If the text changes, there is a new version, and the approvals of the old one do not count.
 
-The repository also has an optional program, the *issuer*, with which a second person issues the directory. The service then answers only while the operator, who activates the directory, and that second person, who issues it, agree on the same one. A [chapter of the product book](https://github.com/adnumaro/aivlang/blob/v{{version}}/docs/research/issuer.md) describes it.
+The repository also has an optional program, the *issuer*, with which a second person issues the directory. The service then answers only while the operator, who activates the directory, and that second person, who issues it, agree on the same one.
 
 ## Signing the rules
 

@@ -31,6 +31,8 @@ function changelog() {
     `Earlier versions are in the [complete changelog](${files}CHANGELOG.md). ` +
     'What we asked and measured for a version is in the [version notes](../version-notes.html).\n\n' +
     entries.join('').replace(/^## (\S+)$/gm, (line, name) => dates[name] ? `${line} (${dates[name]})` : line)
+      // Preserve the release history without sending readers back to retired guides.
+      .replace(/\[([^\]]+)\]\(docs\/research\/(?:README|tour)\.md(?:#[^)]*)?\)/g, '$1')
       .replace(/\]\((?!https?:)/g, '](' + files);
 }
 
