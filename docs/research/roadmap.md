@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.1-dev.3.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.1-dev.4.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit. Test whether [generating information on demand](principles.md#5-generate-information-on-demand) reduces total work without hiding a changed obligation.
 
@@ -49,7 +49,7 @@ The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Ki
 1. **The root key in a file.** The key of the operator [arrives in an environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys), which other programs of the same account can read on some systems. A file takes its place.
 2. **The last change of the stored format.** A namespace gets a number for its format, so a later version can tell which one it opens.
 
-### Work towards 0.3.1-dev.4
+### Available in 0.3.1-dev.4
 
 A [local choice](../guide/modules/aiv-html.md#toggle) outside a form can select what a page shows. [Harbour search](../../bench/pages/harbour/README.md) hides summaries and [Ebb Press](../../bench/pages/ebb/README.md) filters out full workshops. A [comparison of three deliveries](../../bench/pages/state-delivery/README.md) favors a local checkbox for three public rows at one address. With 80 ms added latency the first change took 90.5 ms on demand, 8.6 ms after a successful hover and 0.5 ms locally. The local page cost 58 extra bytes on entry. In an [offline browser prototype](../../bench/pages/browser-function/README.md), a pure Aiv function received two validity flags and chose the three messages of a printable slip. Keep page integration for dev.5. Review the event binding, public code and data flows with the security team before enabling it by default. The target for Ebb is all nine original states of each delivery, including the illustrations. Neither delivery matched any of the nine or the additional desktop filter state.
 

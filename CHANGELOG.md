@@ -2,9 +2,13 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.1-dev.4
 
-- A page can have [a local checkbox](docs/guide/modules/aiv-html.md#toggle) outside a form. The browser check visits both states. The [search example](examples/pages/src/search.aivl) can hide the summaries without another request.
+A page can have [one local checkbox](docs/guide/modules/aiv-html.md#toggle) outside a form. Give the box its own ID, a target ID and a visible label. The browser keeps the checked state. A site's CSS can use it without a form submission or application script.
+
+- The server Kit tries Chromium on a sample with a local checkbox even without a stylesheet. It checks both states. A browser finding fails the check. Install Chromium and use `--browser` to require both visits. The automatic check can skip them without Chromium. A missing target or a second toggle gives `Y028`.
+- [Harbour](bench/pages/harbour/README.md) can hide search summaries. [Ebb Press](bench/pages/ebb/README.md) can show only workshops with places. The implementation missed all nine original pictures of both designs, including illustrations, and the additional desktop filter state. The printable slips remain open.
+- [Three delivery trials](bench/pages/state-delivery/README.md) compare requests, prefetch and keeping both states on the page. A separate [browser experiment](bench/pages/browser-function/README.md) exercises a pure compiled decision. The Kit does not run that experiment in applications.
 
 ## 0.3.1-dev.3
 

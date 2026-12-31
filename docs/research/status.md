@@ -1,6 +1,6 @@
 # Delivery status
 
-**Aiv 0.3.1-dev.3.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.1-dev.4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 
@@ -10,7 +10,7 @@ The [test runner](workspace.md#running-tests) checks the selected names of the c
 
 ## Interface support
 
-**Unreleased.** One [toggle](../guide/modules/aiv-html.md#toggle) on a sample page has two states. A local stylesheet can respond to the browser's checked state. The browser check visits both. No application script runs. The [Harbour comparison](../../bench/pages/harbour/README.md) catches a missing rule in the checked state. Both [Ebb Press deliveries](../../bench/pages/ebb/README.md) have a working availability filter. Each matched zero of the nine original pictures and zero of one extra picture with the filter on.
+One [toggle](../guide/modules/aiv-html.md#toggle) on a sample page has two states. A local stylesheet can respond to the browser's checked state. The browser check visits both. No application script runs. The [Harbour comparison](../../bench/pages/harbour/README.md) catches a missing rule in the checked state. Both [Ebb Press deliveries](../../bench/pages/ebb/README.md) have a working availability filter. Each matched zero of the nine original pictures and zero of one extra picture with the filter on.
 
 In [a menu](../guide/pages/menus-and-dialogs.md), a confirmation can keep the menu open. A second refusal shows the alert again after the person closes its section.
 
@@ -106,7 +106,11 @@ A page has [icons, states and values](../guide/pages/icons-and-states.md): `html
 
 The number of a version [counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version), in JSON, in lists, on pages, in forms and in receipts. A change of something hidden moves nobody else's number and is no reason to refuse another change. Where a form asks for approvals, editors have the number of the owner. Somebody whose token was removed, and whose browser still has the cookie, gets the pages of a visitor and 401 for every form. `just two-check` runs two services whose databases differ in one hidden datum and compares every answer.
 
-## New in 0.3.1-dev.3
+## New in 0.3.1-dev.4
+
+The [local checkbox](../guide/modules/aiv-html.md#toggle) changes what a page shows at the same address. [Measurements](../../bench/pages/state-delivery/README.md) cover a public list with two states. A [pure compiled function](../../bench/pages/browser-function/README.md) passed four cases offline. It is an experiment outside the page renderer.
+
+## In 0.3.1-dev.3
 
 The Kit [writes a stylesheet](../guide/modules/aiv-style.md) from Aiv and measures the colors a site declares. A [browser check](../guide/pages/judging-a-page.md#text-and-background-colors) measures a sample of the rendered page. A form or page can [position the message](../guide/modules/aiv-html.md#page-message) it receives. The [Ebb Press trial](../../bench/pages/ebb/README.md) matched none of nine views in either revision. The availability filter and printable slips remain missing. The handoff preserves the design files but lacks a record of the original brief, model and prompt.
 
