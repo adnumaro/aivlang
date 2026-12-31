@@ -153,7 +153,10 @@ const groups = [
 function permitted(path) {
   if (path === '.github/workflows/linux.yml' || path === 'packaging/kit.sh') return true;
   if (path === 'tools/web-standards/review.jq') return true;
-  if (!path.includes('/')) return ['.gitignore', 'AGENTS.md', 'Cargo.toml', 'Cargo.lock', 'build.rs', 'README.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'LICENSE', 'NOTICE', 'justfile'].includes(path);
+  if (!path.includes('/')) return [
+    '.gitignore', 'AGENTS.md', 'Cargo.toml', 'Cargo.lock', 'build.rs', 'README.md', 'CONTRIBUTING.md',
+    'CODE_OF_CONDUCT.md', 'SECURITY.md', 'CHANGELOG.md', 'LICENSE', 'NOTICE', 'justfile',
+  ].includes(path);
   if (/^packaging\/linux\/(?:Dockerfile(?:\.dockerignore)?|[a-z-]+\.sh)$/.test(path)) return true;
   if (!/^(tools|tests|examples|runtime|bench|docs|compiler|backends|packages)\//.test(path)) return false;
   if ([output,checksum,tourOutput,tourChecksum].includes(join(root,path))) return false;
@@ -236,7 +239,7 @@ function link(href, origin) {
   if (chapter) return '#' + chapter.id + (fragment ? '-' + fragment : '');
   // The documentation has pages of its own. The archive holds only their Markdown.
   const page = path.match(/^docs\/guide\/(?:pages|modules)\/([a-z0-9-]+)\.md$/)?.[1];
-  if (page && files.has(path)) return `https://adnumaro.github.io/aivlang/docs/${page}.html` + (fragment ? '#' + fragment : '');
+  if (page && files.has(path)) return `https://aiv-lang.github.io/aiv/docs/${page}.html` + (fragment ? '#' + fragment : '');
   if (path.endsWith('/') || folders.has(path)) {
     const folder = path.endsWith('/') ? path : path + '/';
     const [group] = groups.find(([, , prefix]) => prefix === folder) ?? [];
@@ -250,10 +253,12 @@ function link(href, origin) {
 
 function chapterPage({id, file, group, label}, index) {
   if (id === 'tour') return tour.book;
-  // Keep the GitHub logo in the source listing. The offline chapter renders raw HTML as text.
+  // Keep the GitHub markup in the source listing and expand the examples in the offline chapter.
   const source = read(file);
   const markdown = file === 'README.md'
-    ? source.replace(/^<p align="center"><img src="pages\/aiv-integrated\.svg" [^>]+><\/p>$/m, '')
+    ? source
+      .replace(/^<p align="center"><img src="pages\/aiv-integrated\.svg" [^>]+><\/p>$/m, '')
+      .replace(/^<details>\n<summary>[^<]+<\/summary>\n([\s\S]*?)^<\/details>$/gm, '$1')
     : source;
   const {contents, body} = renderCurrent(markdown, href => link(href, file), id);
   // A frozen chapter names its own version under the title.

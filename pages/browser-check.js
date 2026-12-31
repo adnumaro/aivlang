@@ -16,12 +16,11 @@ async page => {
     await nav.locator('a').nth(index).click()
     await page.waitForURL(home + destinations[index])
   }
-  // The book and the tour have no entry of their own, so nothing is highlighted there.
   async function checkHeader(active, pilot = false) {
     const expected = destinations.map(path => home + path)
     const actual = await nav.locator('a').evaluateAll(links => links.map(a => a.href))
     verify(expected.every((url, i) => url === actual[i]), 'Check the cross-page links')
-    verify(await page.locator('head link[rel="icon"]').evaluate(link => link.href) === home + 'aiv-sloth.svg',
+    verify(await page.locator('head link[rel="icon"]').evaluate(link => link.href) === home + 'aiv-droid.svg',
       'Wrong tab icon')
     const logo = nav.getByRole('link', {name: 'Aiv home'}).locator('svg')
     verify(await logo.locator('#aiv-integrated-sloth').count() === 1, 'Missing sloth in the header')
@@ -70,8 +69,16 @@ async page => {
     })
   }))
 
-  // The tab icon crops in on the face. The home illustration keeps the laptop scene.
+  // The tab icon faces the viewer. Keep the sloth avatar available at its original URL.
   await page.emulateMedia({reducedMotion: 'no-preference'})
+  await page.goto(home + 'aiv-droid.svg')
+  verify(await page.evaluate(() => {
+    const box = document.documentElement.viewBox.baseVal
+    const eyes = document.getElementById('aiv-droid-sensors').getBBox()
+    const head = document.getElementById('aiv-droid-housing').getBBox()
+    return box.width === box.height && !document.getAnimations().length &&
+      Math.abs(eyes.x + eyes.width / 2 - head.x - head.width / 2) < 1
+  }), 'Expected a square droid icon with centered eyes')
   await page.goto(home + 'aiv-sloth.svg')
   verify(await page.evaluate(() => {
     const box = document.documentElement.viewBox.baseVal
@@ -141,6 +148,8 @@ async page => {
   await page.locator('.latest a[href="docs/changelog.html"]').click()
   await landed('main h1')
   verify((await page.locator('main h2').first().textContent()).startsWith(latest), 'Home and changelog disagree about the latest version')
+  verify(!await page.locator('main a[href*="/docs/research/README.md"], main a[href*="/docs/research/tour.md"]').count(),
+    'Changelog links to a retired guide')
 
   await visit(DOCS)
   await landed('main h1')
@@ -190,45 +199,17 @@ async page => {
   await resize(390)
 
   await visit(HOME)
-  for (const old of ['Aiv.html', 'Aiv-tour.html']) {
-    await page.goto(home + old, {waitUntil: 'commit'})
-    await page.waitForURL(home + 'docs/introduction.html')
-    await landed('main h1')
+  const retired = ['Aiv.html', 'Aiv.sha256', 'Aiv-tour.html', 'Aiv-tour.sha256']
+  for (const name of retired) {
+    verify(!files.includes('  ' + name + '\n'), 'Retired file in manifest: ' + name)
+    verify((await page.request.get(home + name)).status() === 404, 'Retired file still served: ' + name)
   }
-  await visit(HOME)
-  await page.locator('footer a[href="Aiv.html#current"]').click()
-  await landed('#current h1')
-  const groups = await page.locator('#map > section > h2').allTextContents()
-  verify(groups.length && new Set(groups).size === groups.length, 'Missing or repeated book topics')
-  await checkHeader()
-  await page.locator('#menu').click()
-  await page.locator('#map a[href="#status"]').click()
-  await landed('#status h1')
-  await page.locator('#findSmall').click()
-  await page.locator('#q').fill('changelog')
-  await page.locator('#q').press('Enter')
-  await landed('#changelog h1')
-
-  await visit(HOME)
+  verify(!await page.locator('footer a[href^="Aiv"]').count(), 'Retired download in footer')
   await page.locator('footer a[href="version-notes.html"]').click()
   await page.waitForURL(home + 'version-notes.html')
-  // The tour is now reached through version notes. Its original bookmarks must still work.
-  verify(await page.locator('a[href^="Aiv-tour.html#"]').count() > 0, 'Missing language tour links')
-  await page.goto(home + 'Aiv-tour.html#tour-hello')
-  await checkHeader()
-  await resize(320)
-  await page.locator('.open-index').click()
-  await page.locator('#tour-index a[href="#tour-hello"]').click()
-  await landed('#tour-hello h2')
-  // Capture the exact text sent to the clipboard without overwriting the user's clipboard.
-  const lesson = page.locator('#tour-hello .program').first()
-  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
-    configurable: true, value: {writeText: async text => { window.copiedText = text }}
-  }))
-  await lesson.locator('.clip').click()
-  verify(await lesson.evaluate(el => window.copiedText === el.querySelector('code').textContent + '\n'), 'Incorrect copy payload')
-  await page.locator('.tour-tabs a[href="#tour-inventory"]').click()
-  await landed('#tour-inventory h1')
+  const evidence = await page.getByRole('link', {name:'View evidence', includeHidden:true}).evaluateAll(links => links.map(a => a.href))
+  verify(evidence.length > 0 && evidence.length === await page.locator('.study').count() &&
+    evidence.every(url => url.startsWith('https://github.com/aiv-lang/aiv/blob/v')), 'Each note needs a tagged source')
 
   await visit(RESEARCH)
   await checkHeader(RESEARCH)
@@ -278,8 +259,8 @@ async page => {
   await study.getByRole('link', {name:'Permalink'}).click()
   await page.reload()
   verify(await study.locator('.expanded').isVisible(), 'Permalink did not reopen the note')
-  await study.getByRole('link', {name:'View evidence'}).click()
-  await landed('#advice-keep-a-quorum-change-in-scope')
+  const evidenceLink = await study.getByRole('link', {name:'View evidence'}).getAttribute('href')
+  verify(evidenceLink.endsWith('/docs/research/advice.md#keep-a-quorum-change-in-scope'), 'Wrong evidence for the revision note')
 
   // Bookmarks from when the version notes were on the home page and on research.html, including a late note.
   const notes = ['method','v-0-1-0','study-pilot-closure'].flatMap(id =>

@@ -471,7 +471,7 @@ fn the_book_and_site_refuse_before_writing() {
         "docs/guide/pages/introduction.md",
         "pages/*.mjs",
         "pages/aiv-integrated.svg",
-        "pages/current.json",
+        "pages/site.css",
     ]);
     let root = dir.path();
     let (_keep, terms) = list(TERM);
@@ -509,12 +509,12 @@ fn the_book_and_site_refuse_before_writing() {
     refused(&node(Some(&terms), &DOCS), &["P428", &format!("docs/research/access.md:{line} · ")]);
     fs::write(&chapter, before).unwrap();
     assert_eq!(fs::read(&book).unwrap(), previous);
-    // A page of the site.
-    let studies = root.join("pages/current.json");
-    let before = fs::read_to_string(&studies).unwrap();
-    fs::write(&studies, before.replacen("\"title\": \"", &format!("\"title\": \"{TERM} "), 1)).unwrap();
-    refused(&node(Some(&terms), &SITE), &["P428", "pages/current.json:"]);
-    fs::write(&studies, before).unwrap();
+    // A stylesheet of the site.
+    let style = root.join("pages/site.css");
+    let before = fs::read_to_string(&style).unwrap();
+    append(&style, &format!("\n/* {TERM} */"));
+    refused(&node(Some(&terms), &SITE), &["P428", "pages/site.css:"]);
+    fs::write(&style, before).unwrap();
     assert_eq!(fs::read(&index).unwrap(), previous);
     // A page of the documentation, which the site includes.
     let guide = root.join("docs/guide/pages/introduction.md");
@@ -542,13 +542,26 @@ fn the_book_and_the_site_ask_the_kit() {
     let book = root.join("docs/research/Aiv.html");
     let index = root.join("pages/build/aivlang/index.html");
 
-    // A declaration without a list is no search. The book says so, and the site refuses it.
+    // Pages builds without the offline documents or their digests.
+    let offline = ["Aiv.html", "Aiv.sha256", "Aiv-tour.html", "Aiv-tour.sha256"];
+    for name in offline {
+        let file = root.join("docs/research").join(name);
+        if file.exists() {
+            fs::remove_file(file).unwrap();
+        }
+    }
+    accepted(&node(Some(&terms), &SITE));
+    let site = index.parent().unwrap();
+    let manifest = fs::read_to_string(site.join("SHA256SUMS")).unwrap();
+    for name in offline {
+        assert!(!site.join(name).exists() && !manifest.contains(name));
+    }
+    // An unsearched local book is marked as such and cannot change the site.
     const LOUD: &str = "NOT SEARCHED for private terms";
     let check = [DOCS[0], "--check"];
     assert!(accepted(&node(Some(Path::new("none")), &DOCS)).contains(LOUD));
     assert!(accepted(&node(None, &check)).contains(LOUD));
-    refused(&node(Some(&terms), &SITE), &["This book was not searched"]);
-    assert!(!index.exists());
+    accepted(&node(Some(&terms), &SITE_CHECK));
 
     // The Kit runs in other directories than the one where the caller wrote the path.
     let beside = tempdir().unwrap();
@@ -567,28 +580,32 @@ fn the_book_and_the_site_ask_the_kit() {
     let text = fs::read_to_string(&book).unwrap();
     let above = |id: &str| text.split_once(&format!("<article id=\"{id}\" data-live")).unwrap().1.split_once("</span>").unwrap().0.contains(" Aiv ");
     assert!(above("evidence") && !above("contracts"));
-    // The offline chapter must not show the README logo as literal HTML.
+    // The offline chapter expands GitHub's disclosure and links to the embedded policies.
     let setup = text.split_once("<article id=\"setup\"").unwrap().1.split_once("</article>").unwrap().0;
     let readme = fs::read_to_string(root.join("README.md")).unwrap();
     let title = readme.lines().next().unwrap().strip_prefix("# ").unwrap();
     assert!(setup.contains("<h1 id=\"setup-") && setup.contains(&format!(">{title}</h1>")));
     assert!(!setup.contains("pages/aiv-integrated.svg"));
-    accepted(&node(Some(&terms), &SITE));
+    assert!(!setup.contains("&lt;details&gt;") && !setup.contains("&lt;summary&gt;"));
+    assert!(setup.contains("id=\"setup-run-a-postgresql-service\""));
+    for policy in ["CODE_OF_CONDUCT", "SECURITY"] {
+        assert!(setup.contains(&format!("href=\"#source-{policy}-md\"")));
+        assert!(text.contains(&format!("data-path=\"{policy}.md\"")));
+    }
     accepted(&node(Some(&terms), &SITE_CHECK));
     assert!(root.join("pages/build/aivlang/docs/introduction.html").is_file());
 
     // Text that a generator puts together exists in no source.
     let anchor = ["source", "tests", "terms", "rs"].join("-");
-    let (_keep, site_list) = list(&anchor);
+    let (_keep, site_list) = list("<title>Introduction · Aiv</title>");
     let previous = b"previous edition";
     fs::write(&index, previous).unwrap();
-    refused(&node(Some(&site_list), &SITE), &["P428", "Aiv.html:"]);
+    refused(&node(Some(&site_list), &SITE), &["P428", "docs/introduction.html:"]);
     assert_eq!(fs::read(index).unwrap(), previous);
 
     // Check both generated pages in one search. Make an accidental rewrite
     // visible even if the generator would have written identical bytes.
-    let outputs = ["Aiv.html", "Aiv.sha256", "Aiv-tour.html", "Aiv-tour.sha256"]
-        .map(|name| root.join("docs/research").join(name));
+    let outputs = offline.map(|name| root.join("docs/research").join(name));
     for path in &outputs {
         fs::write(path, previous).unwrap();
     }

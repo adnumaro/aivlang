@@ -1,4 +1,4 @@
-// Package only reviewed public files. Never invoke the book generator or a trial.
+// Package only the reviewed site, documentation and research pages.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -6,12 +6,11 @@ import { tmpdir } from 'node:os'
 import { dirname, join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { strict as assert } from 'node:assert'
-import { homeRelease, render } from './render.mjs'
+import { homeRelease, render, sourceBase } from './render.mjs'
 import { decorate } from './interiors.mjs'
-import { marker as bookMarker, refusePrivate, refusePrivateOutput } from '../docs/research/portal/terms.mjs'
+import { refusePrivate, refusePrivateOutput } from '../docs/research/portal/terms.mjs'
 
 const root = dirname(fileURLToPath(import.meta.url))
-const docs = join(root, '..', 'docs', 'research')
 const args = new Set(process.argv.slice(2))
 for (const flag of args) assert(['--check', '--preview'].includes(flag), 'Usage: node pages/build.mjs [--preview] [--check]')
 const preview = args.has('--preview')
@@ -57,26 +56,13 @@ for (const entry of entries) {
   assert(/^[a-z][a-z0-9-]+$/.test(id) && !ids.has(id), 'Invalid or duplicate ID: ' + id)
   ids.add(id)
   assert(order.includes(version) && topics.includes(topic), 'Unknown version or topic: ' + id)
-  assert(/^[\w-]+$/.test(source), 'Use a chapter or source anchor: ' + id)
+  const [tag, ...parts] = source.split('/')
+  assert(tag.startsWith('v') && order.includes(tag.slice(1)), 'Unknown evidence release: ' + id)
+  assert(/^(?:docs\/research|bench)\/(?:[\w-]+\/)*[\w-]+\.(?:md|json|html)(?:#[\w-]+)?$/.test(parts.join('/')),
+    'Use a tagged evidence file and optional anchor: ' + id)
 }
 
 const site = new Map()
-const inputs = new Map()
-for (const base of ['Aiv', 'Aiv-tour']) {
-  const html = read(join(docs, base + '.html'))
-  const sha = read(join(docs, base + '.sha256'))
-  assert.equal(sha, digest(html) + '  ' + base + '.html\n', 'Review the upstream digest for ' + base)
-  const marker = base === 'Aiv' ? '"source_version":"' + order[0] + '"' : '<span class="tour-version">Aiv ' + order[0] + '</span>'
-  assert(html.includes(marker), 'Check the upstream version in ' + base)
-  // A source shows the marker too, in its escaped form. Only a built page has it as a tag.
-  if (base === 'Aiv') assert(html.includes(bookMarker(true)), 'This book was not searched for private terms. Build it with just docs and the list of the operator.')
-  inputs.set(base, html)
-}
-for (const [base, html] of inputs) {
-  const decorated = decorate(base === 'Aiv' ? 'book' : 'tour', html)
-  site.set(base + '.html', decorated)
-  site.set(base + '.sha256', digest(decorated) + '  ' + base + '.html\n')
-}
 if (!preview) {
   for (const file of pilotFiles) {
     const name = pilot + '/' + file
@@ -109,7 +95,7 @@ const example = '<div class="pair">' + named + refusal + '</div>'
 site.set('.nojekyll', '')
 site.set('site.css', read(join(root, 'site.css')))
 site.set('archive.js', read(join(root, 'archive.js')))
-for (const name of ['aiv-sloth.svg', 'aiv-hero.svg']) site.set(name, read(join(root, name)))
+for (const name of ['aiv-droid.svg', 'aiv-sloth.svg', 'aiv-hero.svg']) site.set(name, read(join(root, name)))
 // Keep the public footer URL while sharing the header's drawing.
 site.set('aiv-wordmark.svg', read(join(root, 'aiv-integrated.svg')))
 for (const [name, page] of [['index.html', 'home'], ['research.html', 'research'], ['version-notes.html', 'notes']]) {
@@ -118,13 +104,7 @@ for (const [name, page] of [['index.html', 'home'], ['research.html', 'research'
 site.set('SHA256SUMS', [...site.keys()].sort().map(file => digest(site.get(file)) + '  ' + file + '\n').join(''))
 
 function screen(name, html) {
-  // Match the exact public fixture literals used by upstream tests, only inside the book.
-  let text = html.replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&amp;', '&')
-  if (name === 'Aiv.html') {
-    text = text.replaceAll('"access_token": "access-token-abc"', '')
-      .replaceAll('/home/louis/packages/some_folder', '').replaceAll('/home/louis/packages/path/to/package', '')
-      .replaceAll('user:password@127.0.0.1:port/', '')
-  }
+  const text = html.replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&amp;', '&')
   for (const [label, pattern] of [
     ['private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/i],
     ['access token', /\b(?:A(?:KIA|SIA)[A-Z0-9]{16}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{40,}|sk-[A-Za-z0-9_-]{35,}|xox[baprs]-[A-Za-z0-9-]{15,})\b/i],
@@ -139,17 +119,12 @@ for (const [file, text] of site) {
   screen(file, text)
   if (!file.endsWith('.html')) continue
   const head = text.slice(0, text.indexOf('</head>'))
-  const icon = posix.relative(posix.dirname(file), 'aiv-sloth.svg')
+  const icon = posix.relative(posix.dirname(file), 'aiv-droid.svg')
   assert.deepEqual(Array.from(head.matchAll(/<link rel="icon"[^>]* href="([^"]+)"/g), m => m[1]), [icon],
-    'Expected one sloth favicon in ' + file)
+    'Expected one droid favicon in ' + file)
   const ids = Array.from(text.matchAll(/\sid="([^"]+)"/g), m => m[1])
   targets.set(file, new Set(ids))
   assert.equal(ids.length, targets.get(file).size, 'Duplicate anchor in ' + file)
-}
-for (const [base, html] of inputs) {
-  for (const [, id] of html.matchAll(/\sid="([^"]+)"/g)) {
-    assert(targets.get(base + '.html').has(id), 'Missing original ' + base + ' anchor: ' + id)
-  }
 }
 for (const id of ids) assert(targets.get('version-notes.html').has('study-' + id), 'Missing version note: ' + id)
 for (const name of ['index.html', 'research.html']) {
@@ -166,7 +141,8 @@ for (const file of targets.keys()) {
     if (/^https?:\/\//i.test(url)) {
       assert(type === 'href' && new URL(url).hostname, 'Unexpected external asset in ' + file)
       if (['index.html', 'research.html', 'version-notes.html'].includes(file) || file.startsWith(pilot + '/')) {
-        assert(url === 'https://github.com/adnumaro/aivlang', 'Unexpected external link in ' + file)
+        const evidence = file === 'version-notes.html' && url.startsWith(sourceBase)
+        assert(evidence || url === 'https://github.com/adnumaro/aivlang', 'Unexpected external link in ' + file)
       }
       if (paper && url !== 'https://github.com/adnumaro/aivlang') {
         assert(index > references, 'Unexpected external link in ' + file + ': ' + url)

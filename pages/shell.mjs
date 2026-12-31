@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs'
 
-// Keep the navigation self-contained in the book, tour and standalone guide.
+// Keep the navigation self-contained on every page.
 const brand = readFileSync(new URL('./aiv-integrated.svg', import.meta.url), 'utf8').trim()
 const root = page => ['pilot', 'paper', 'docs'].includes(page) ? '../' : ''
 
 export function siteIcon(page) {
-  return `<link rel="icon" type="image/svg+xml" sizes="any" href="${root(page)}aiv-sloth.svg">`
+  return `<link rel="icon" type="image/svg+xml" sizes="any" href="${root(page)}aiv-droid.svg">`
 }
 
 export function siteHeader(page) {
@@ -39,7 +39,7 @@ export function siteStyles() {
   --aiv-line: #e9d8d2;
   --aiv-result: #322826;
 }
-/* The offline documents style all nav elements, including the book's sidebar. */
+/* Isolate the site navigation from the styles of each report. */
 .aiv-site-header, .aiv-site-nav, .aiv-site-nav > a { all: revert; box-sizing: border-box }
 .aiv-site-header {
   display: block; position: sticky; top: 0; z-index: 8; height: var(--aiv-site-height);
