@@ -13,7 +13,7 @@ The roadmap says what comes next. It does not limit a design. The [principles](p
 | Step | What it brings | What ends it |
 |---|---|---|
 | [0.3.0](#0-3-0-security-by-default-and-the-base-of-the-ui) | Security by default and the base of the UI | Released on 29 December 2026 |
-| [0.3.1](#0-3-1-interface-and-local-interaction) | Fidelity to a supplied design, typed styles and local interaction | Two applications, the storage format, a root key file and independent acceptance |
+| [0.3.1](#0-3-1-interface-and-local-interaction) | Fidelity to a supplied design, an Aiv style library and local interaction | Two applications, the storage format, a root key file and independent acceptance |
 | [The study again](#the-branching-stories-study-again) | Branching Stories on 0.3.1, with a functional test | Its result, and an announcement that follows it |
 | [0.4.0](#0-4-0-concurrency-and-recovery) | Concurrency and recovery | Every job explained after failures and under continuous load |
 | [Without a version](#later-0-x-work) | Types and lifetimes, adapters and deployment, a versioned specification | The exit test of each |
@@ -44,14 +44,18 @@ The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Ki
 
 **Still open.** [Ebb Press](../../bench/pages/ebb/README.md) documents the gaps. Recording a difference does not satisfy the exit test. The handoff cannot establish the designer's independence. The availability filter, the printable slips and the illustrations match the design and its later change in one Chromium at two widths. Nobody outside the project has verified it.
 
-### What 0.3.0 left open
+### Next development builds
 
-1. **The root key in a file.** The key of the operator [arrives in an environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys), which other programs of the same account can read on some systems. A file takes its place.
-2. **The last change of the stored format.** A namespace gets a number for its format, so a later version can tell which one it opens.
+Each development build carries one checked piece and the small corrections that belong to the same code. Review the release separately, record an independent audit and ask the owner before publishing it.
+
+1. **0.3.1-dev.5, the storage format.** Inspect a namespace without changing it. Give each new namespace a number for the Kit's storage format. This number is independent of the application's record definitions. Accept only the current format. Refuse an unnumbered or unknown format without changing it, including one created by 0.3.0. Check at startup. Test simultaneous first deployments, two services sharing a namespace and a reader from an earlier build.
+2. **0.3.1-dev.6, the root key.** Wait for the security review before designing the file that replaces the [environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys). Run the full database suite without competing builds for each change to what deployment accepts.
+3. **0.3.1-dev.7, the style library.** Develop it in parallel on a separate branch. Start with a reusable theme written in Aiv. Add navigation, tables and states in separate changes. An author without a supplied design must be able to build a second application and change its brand without editing the view or writing CSS. The Kit generates the stylesheet. A dark theme requires an explicit request.
+4. **0.3.1-rc.1, independent acceptance.** Run the [complete audit](#the-complete-audit) and independently check both applications against their requirements before the stable release.
 
 ### Available in 0.3.1-dev.4
 
-A [local choice](../guide/modules/aiv-html.md#toggle) outside a form can select what a page shows. [Harbour search](../../bench/pages/harbour/README.md) hides summaries and [Ebb Press](../../bench/pages/ebb/README.md) filters out full workshops. A [comparison of three deliveries](../../bench/pages/state-delivery/README.md) favors a local checkbox for three public rows at one address. With 80 ms added latency the first change took 90.5 ms on demand, 8.6 ms after a successful hover and 0.5 ms locally. The local page cost 58 extra bytes on entry. In an [offline browser prototype](../../bench/pages/browser-function/README.md), a pure Aiv function received two validity flags and chose the three messages of a printable slip. Keep page integration for dev.5. Review the event binding, public code and data flows with the security team before enabling it by default.
+A [local choice](../guide/modules/aiv-html.md#toggle) outside a form can select what a page shows. [Harbour search](../../bench/pages/harbour/README.md) hides summaries and [Ebb Press](../../bench/pages/ebb/README.md) filters out full workshops. A [comparison of three deliveries](../../bench/pages/state-delivery/README.md) favors a local checkbox for three public rows at one address. With 80 ms added latency the first change took 90.5 ms on demand, 8.6 ms after a successful hover and 0.5 ms locally. The local page cost 58 extra bytes on entry. In an [offline browser prototype](../../bench/pages/browser-function/README.md), a pure Aiv function received two validity flags and chose the three messages of a printable slip. Page integration remains a prototype outside the release plan. Review the event binding, public code and data flows with the security team before enabling it by default.
 
 A page takes [a drawing from a file](../guide/modules/aiv-html.md#inline) and has [a form that stays in the browser](../guide/pages/what-stays-in-the-browser.md). The [comparison](../guide/pages/comparing-with-a-design.md) takes its total from the design. It fills in, sends, prints and clears a form of the design. [Ebb Press](../../bench/pages/ebb/README.md) matched 132 of 132 pictures in each of four Chromium comparisons. The [earlier filter-only candidate](../../bench/pages/ebb/README.md#the-way-there) missed the original nine pictures and the extra desktop filter state in each delivery. None of it runs Aiv in the browser, so it needs no compiled function.
 
@@ -74,7 +78,7 @@ A complete audit of the language covers security by default and the base of the 
 
 ### Planned interface work
 
-A visitor of the [external design](../../bench/pages/ebb/README.md) filters the programme and completes, clears and prints a slip without a service. It has no act, no search and nothing that computes while somebody types, so it says nothing about those. The [second application](../../examples/looks) changes layout and color in its dress with the same view equations.
+A visitor of the [external design](../../bench/pages/ebb/README.md) filters the programme and completes, clears and prints a slip without a service. It has no act, no search and nothing that computes while somebody types, so it says nothing about those. The [looks example](../../examples/looks) changes layout and color in its dress with the same view equations. Repeat that test with the reusable theme in the second application.
 
 ## After 0.3.1
 
@@ -86,10 +90,6 @@ Record evolution, removal, paginated searches and atomic operations belong to th
 - **One change of several records.** Taking a piece from the stock and storing the order together. All of them go to the rule of their kind, and all or none is stored.
 - **A queue** for one of the kinds of a service that has several.
 - **Lists that people edit item by item, documents, rooms, approvals and several databases** in a service with several kinds. They work with one kind and its people in a file.
-
-### Next development builds
-
-Each development build carries one checked piece and the small corrections that belong to the same code. A correction does not wait for a piece that is late. It goes out alone, and the piece takes the next number.
 
 ## The Branching Stories study again
 

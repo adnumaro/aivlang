@@ -131,15 +131,23 @@ The name after `--postgres` is the *namespace*, the part of the database that be
 
 `aivk deploy` generates the tables and their permissions from the forms, `aiv.toml` and the types. With `--dry-run` it prints the SQL and changes nothing.
 
+If two deployments both find the same name free, only one can create the namespace. When the other asks you to retry, check which project took the name. Run `aivk deploy` again for that project to check the installed tables and keys.
+
+With [people in the database](access-and-roles.md#people-in-the-database), activating new forms can change the names or visibility of stored records. Keep the same PostgreSQL session for the deployment connection throughout `aivk grants --expect`. When the Kit checks those records on a second connection, it verifies that the first session still holds the lock on the `contract` table.
+
 ## Inspecting the storage format
 
 The Kit writes **storage format 1** when it creates a PostgreSQL transaction namespace. This number describes the tables of the Kit. The type of a record and the version of an individual record have separate checks.
 
-The server Kit shows the number it needs in the field `required_storage_format` of `aivk inspect shop --json`. A successful deployment and a full `audit --json` return `storage_format`. A service checks the format at startup on each primary. Requests keep their usual check of the contract.
+The server Kit shows the number it needs in the field `required_storage_format` of `aivk inspect shop --json`. A successful deployment and a full `audit --json` return `storage_format`. A service checks the format at startup on each primary.
 
-Only format 1 opens. A namespace created by 0.3.0 or 0.3.1-dev.4 has no number. A new deployment refuses it without converting its data. Preserve the old database and the Kit that wrote it. Use a fresh namespace for new data. A backup keeps its original format. Adding a number by hand cannot convert it.
+Each request checks that the service and the namespace agree. The value they compare includes the format. Build all services that share a namespace with the same Kit.
 
-Older development Kits could import a plaintext history with `migrate --import-v1`. That option has been removed. Deployment refuses to reuse a name in that history. Keep its database intact and choose another name for a new service.
+Only format 1 opens. Deployment leaves a namespace with a different number or no number untouched. A backup keeps its original format.
+
+Keep the old database and the Kit that wrote it. Use a fresh namespace for new data. Neither `aivk migrate` nor adding a number by hand converts an older format.
+
+Deployment also refuses to reuse a name in a plaintext history, which this Kit cannot import.
 
 Use the service login to read the declaration on one database without the root key.
 
@@ -147,9 +155,15 @@ Use the service login to read the declaration on one database without the root k
 aivk audit shop --postgres shop --format-only --json
 ```
 
-`declared_storage_format` is the number in the contract table's check constraint. It is `null` for an unnumbered table. A missing table or a malformed declaration fails the command. For a service with several primaries, select one with `AIV_SHARD` and its matching connection address. Repeat for each primary. The command rejects a standby. The field `requested_shard` repeats the name you supplied. Only a full audit with the key can check whether the address belongs to that name.
+The command reads the PostgreSQL catalog in a read-only transaction. It neither opens the rows nor checks whether this Kit can use them. The JSON report gives `namespace`, `key_exchange` and `scope` (`catalog declaration only`). It has no `ok` field.
 
-This reads the PostgreSQL catalog in a read-only transaction. It neither opens the rows nor checks whether this Kit can use them. Run the full audit separately.
+`declared_storage_format` is the number in the check constraint on the `contract` table. It is `null` for an unnumbered table. A missing table or a malformed declaration fails the command.
+
+For a service with one database, connect to the primary for a current result. The command can read a standby in this case and its copy can lag behind.
+
+For a service with several primaries, select one with `AIV_SHARD` and its matching connection address. In this case `--format-only` refuses a standby replica with `P404`. Repeat the command for each primary.
+
+The field `requested_shard` repeats the name you supplied in `AIV_SHARD`. It cannot tell you which primary answered. Use a full audit with the key to check whether the address belongs to that name.
 
 ## Checking
 
@@ -262,4 +276,4 @@ This part is young. The Kit generates the tables, and does not yet have a comman
 
 There is a small kind of program for one purpose: a person asks for the email address that the service keeps about them. The rule can refuse, and it can never show the address to anybody else. The module [aiv/privacy](aiv-privacy.md) describes it.
 
-@checks just test, tools/cli/tests/entity_contract.rs, tools/cli/tests/seal_lookup.rs, tools/cli/tests/privacy.rs, tools/cli/tests/people_postgres.rs
+@checks just test, tools/cli/tests/entity_contract.rs, tools/cli/tests/seal_lookup.rs, tools/cli/tests/privacy.rs, tools/cli/tests/people_postgres.rs, tools/cli/tests/native_host.rs, tools/cli/tests/shards.rs

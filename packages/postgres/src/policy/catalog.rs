@@ -1,4 +1,4 @@
-//! One read-only query shared by deployment, live audit and v1 import.
+//! One read-only query shared by deployment and live audit.
 //! Return only fixed findings. Database object names and definitions may
 //! themselves contain untrusted or private data.
 use super::{KEPT, OWNER, people, service, session_index};

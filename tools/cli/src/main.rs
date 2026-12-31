@@ -665,7 +665,7 @@ enum Action {
     Audit {
         #[command(flatten)]
         db: database::Target,
-        /// Read only the declared storage format on one primary. Does not verify the data.
+        /// Read only the storage format declaration on one database. Does not verify the data.
         #[arg(long, conflicts_with_all = ["deep", "active", "erased"])]
         format_only: bool,
         /// Authenticate every stored frame and check revision continuity.

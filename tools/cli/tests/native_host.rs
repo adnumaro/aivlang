@@ -784,6 +784,15 @@ fn postgres_format_inventory_reads_only_the_declaration_without_a_key() {
         }
     };
     inspect(&mut db, Some(json!(1)));
+    // A missing contract must never look like an unnumbered table.
+    db.admin.batch_execute("ALTER TABLE contract RENAME TO saved_contract").unwrap();
+    let missing = db.cli("audit").arg("--format-only")
+        .env_remove("AIV_SECRET").output().unwrap();
+    db.assert_redacted(&missing);
+    assert!(!missing.status.success(), "{missing:?}");
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("Missing contract table"), "{missing:?}");
+    db.admin.batch_execute("ALTER TABLE saved_contract RENAME TO contract").unwrap();
+    inspect(&mut db, Some(json!(1)));
     db.admin.batch_execute("ALTER TABLE contract DROP COLUMN storage_format").unwrap();
     inspect(&mut db, Some(Value::Null));
     db.admin.batch_execute("ALTER TABLE contract ADD COLUMN storage_format integer NOT NULL
