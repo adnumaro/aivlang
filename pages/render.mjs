@@ -7,6 +7,9 @@ export const homeRelease = {
   notesDigest: '0cdeb485477f138c53aaba7f14c7009f38817c65a8cb53378a31349e0f02aad2'
 }
 
+export const sourceBase = 'https://github.com/aiv-lang/aiv/blob/'
+const releaseFiles = sourceBase + 'v' + homeRelease.version + '/'
+
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const day = date => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(date))
 const edition = version => 'v-' + version.replaceAll('.', '-')
@@ -20,15 +23,14 @@ const chevron = icon('<path d="m6 9 6 6 6-6"/>')
 const link = icon('<path d="m10 14 4-4m-5 0-3 3a4 4 0 1 0 5 6l3-3M10 8l3-3a4 4 0 1 1 6 5l-3 3"/>',16)
 
 function study({id, title, version, topic, method, result, limit, source}) {
-  const page = source.startsWith('tour-') ? 'Aiv-tour.html' : 'Aiv.html'
   return `<details class="study" id="study-${id}" data-topic="${topic}">
   <summary><span class="summary-title">${escape(title)}</span><span class="topic">${topic}</span>${chevron}
     <span class="outcome">${escape(result)}</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>${escape(method)}</dd><dt>Limits</dt><dd>${escape(limit)}</dd></dl>
     <div class="actions">
-      <a href="${page}#${source}">View evidence ${out}</a>
-      <a href="Aiv.html#changelog-${edition(version).slice(2)}">${version} changelog ${out}</a>
+      <a href="${sourceBase}${escape(source)}">View evidence ${out}</a>
+      <a href="${releaseFiles}CHANGELOG.md#${version.replaceAll('.', '')}">${version} changelog ${out}</a>
       <a href="#study-${id}">${link} Permalink</a>
     </div>
   </div>
@@ -263,11 +265,11 @@ function notes({ versions, topics, entries }) {
     <h3>What was measured</h3>
     <p>Open a note for its method, limits and original evidence. A replay checks a saved answer, including any failed attempts. It adds no new author submission. Source tokens, repair effort and full session costs measure different things. A general cost advantage remains unproven.</p>
     <h3>Reproducing a result</h3>
-    <p>Follow the changelog of the version and use the matching compiler, inputs and test conditions. Commands through 0.2.0-dev.11 are historical. The book and tour here come from version ${Object.keys(versions)[0]}. Tagged release assets may differ.</p>
+    <p>Follow the changelog of the version and use the matching compiler, inputs and test conditions. Commands through 0.2.0-dev.11 are historical. Evidence links open the source files at the release that records each result.</p>
     <div class="actions">
-      <a href="Aiv.html#principles">Design principles ${out}</a>
-      <a href="Aiv.html#evidence">Evidence ${out}</a>
-      <a href="Aiv.html#changelog">Version history ${out}</a>
+      <a href="${releaseFiles}docs/research/principles.md">Design principles ${out}</a>
+      <a href="${releaseFiles}docs/research/evidence.md">Evidence ${out}</a>
+      <a href="${releaseFiles}CHANGELOG.md">Version history ${out}</a>
     </div>
   </div>
 </section>
@@ -316,7 +318,6 @@ ${body()}
   <a href="version-notes.html">Version notes</a>
   <a href="docs/trust-and-known-limits.html">Known limits</a>
   <a href="https://github.com/adnumaro/aivlang">Licence: Apache 2.0</a>
-  <a href="Aiv.html#current">Product book</a>
   <a href="SHA256SUMS" download>SHA-256 checksums</a>
   <a href="#top">Back to top ↑</a>
 </div></footer>
