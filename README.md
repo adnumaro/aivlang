@@ -1,4 +1,4 @@
-# Aiv
+# aiv programming languaje
 
 [![Latest stable release](https://img.shields.io/github/v/release/adnumaro/aivlang?label=stable)](https://github.com/adnumaro/aivlang/releases/latest)
 [![Pull request checks](https://github.com/adnumaro/aivlang/actions/workflows/round.yml/badge.svg?event=pull_request)](https://github.com/adnumaro/aivlang/actions/workflows/round.yml)

@@ -569,7 +569,10 @@ fn the_book_and_the_site_ask_the_kit() {
     assert!(above("evidence") && !above("contracts"));
     // The offline chapter must not show the README logo as literal HTML.
     let setup = text.split_once("<article id=\"setup\"").unwrap().1.split_once("</article>").unwrap().0;
-    assert!(setup.contains("id=\"setup-aiv\"") && !setup.contains("pages/aiv-integrated.svg"));
+    let readme = fs::read_to_string(root.join("README.md")).unwrap();
+    let title = readme.lines().next().unwrap().strip_prefix("# ").unwrap();
+    assert!(setup.contains("<h1 id=\"setup-") && setup.contains(&format!(">{title}</h1>")));
+    assert!(!setup.contains("pages/aiv-integrated.svg"));
     accepted(&node(Some(&terms), &SITE));
     accepted(&node(Some(&terms), &SITE_CHECK));
     assert!(root.join("pages/build/aivlang/docs/introduction.html").is_file());
