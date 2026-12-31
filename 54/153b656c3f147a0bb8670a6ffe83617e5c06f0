@@ -1,0 +1,45 @@
+docs/research/status.md
+  s_1f216073481f8a::t_d76b835d82ed8a 5
+CHANGELOG.md
+  s_1f216073481f8a::t_d76b835d82ed8a 7-8
+docs/research/current.md
+  s_1f216073481f8a::t_d76b835d82ed8a 5
+tools/cli/tests/privacy_postgres.rs
+  s_1f216073481f8a::t_9439d2c95e4a73 400-402
+packages/postgres/src/policy.rs
+  s_1f216073481f8a::t_56f5c49d48cd85 360,363,744,828
+docs/guide/pages/storage-keys-and-audit.md
+  s_1f216073481f8a::t_d76b835d82ed8a 136-137
+tools/cli/src/main.rs
+  s_1f216073481f8a::t_56f5c49d48cd85 708,718
+  s_1f216073481f8a::t_9439d2c95e4a73 1265-1267
+tools/cli/src/database/live.rs
+  s_1f216073481f8a::t_753058ea90efeb 83-84,89,101-102,114,704,1904,1906-1907,1909-1912,1914-1933,1940-1941,1944-1945,1951-1952,1958-1959,1979,1983
+  s_1f216073481f8a::t_9439d2c95e4a73 85-88
+  s_1f216073481f8a::t_9ac54202fac36b 1980-1982
+packages/server/postgres.hrl
+  s_1f216073481f8a::t_09f3189792ca93 725,728,742,813,858
+tools/cli/src/runtime.rs
+  s_1f216073481f8a::t_56f5c49d48cd85 522
+  s_1f216073481f8a::t_9439d2c95e4a73 1083,1106-1108
+packages/server/repartition.hrl
+  s_1f216073481f8a::t_56f5c49d48cd85 119
+tools/cli/tests/history_import.rs
+  s_1f216073481f8a::t_b186dd4018f1bf 2,6-7,32-50,52,86,89,106,116-120,124-146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "54153b656c3f147a0bb8670a6ffe83617e5c06f0",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
