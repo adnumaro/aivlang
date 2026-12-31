@@ -25,6 +25,10 @@ pub(crate) struct Drawing {
 const MOST: usize = 256 * 1024;
 /// How deep the elements of a drawing can stand.
 const DEPTH: usize = 64;
+/// How many parts a browser may draw for all masks, clips, patterns and filters together, each time
+/// that one is used. Chromium draws these in half a second and ten times as many in more than one.
+/// With a million times as many it draws nothing for minutes, and so does the page around it.
+const AGAIN: usize = 10_000;
 
 const ELEMENTS: &str = "g defs path circle ellipse rect line polyline polygon linearGradient radialGradient stop pattern clipPath mask filter feBlend feColorMatrix feComponentTransfer feComposite feDisplacementMap feDropShadow feFlood feFuncA feFuncB feFuncG feFuncR feGaussianBlur feMerge feMergeNode feMorphology feOffset feTurbulence";
 /// Those that say something about the drawing and draw nothing. The words for the page are in Alt.
@@ -359,9 +363,131 @@ fn sheet(text: &str) -> Result<Vec<Rule>, String> {
 /// An element with only what the page gets of it.
 struct Made {
     name: String,
+    at: usize,
     id: Option<String>,
     own: Vec<(String, String)>,
     children: Vec<Made>,
+}
+
+/// What a browser draws for one use of a part of the drawing.
+#[derive(Clone, Default)]
+struct Part {
+    at: usize,
+    /// Its own shapes, and one for the layer that a mask, a clip, a pattern or a filter is.
+    shapes: usize,
+    /// The other parts that it uses, and how many times.
+    uses: BTreeMap<String, usize>,
+}
+
+impl Part {
+    fn uses(&mut self, id: &str) {
+        *self.uses.entry(id.to_owned()).or_default() += 1;
+    }
+}
+
+impl Made {
+    fn get(&self, name: &str) -> Option<&str> {
+        self.own.iter().find(|(own, _)| own == name).map(|(_, value)| value.as_str())
+    }
+
+    /// The part of the drawing that this attribute names.
+    fn link(&self, name: &str) -> Option<&str> {
+        let value = self.get(name)?;
+        let id = value.strip_prefix("url(").map_or(value, |own| own.split(')').next().unwrap_or_default());
+        id.strip_prefix(&format!("#{}", own_id("")))
+    }
+
+    /// Adds what this element draws where it stands, and each part that has a name to `parts`. A
+    /// shape has the fill and the stroke of what is around it, if it says none.
+    fn count<'a>(&'a self, around: [Option<&'a str>; 2], here: &mut Part, parts: &mut BTreeMap<String, Part>) {
+        let paint = |name: &str, at: usize| match self.get(name) {
+            None | Some("inherit") => around[at],
+            Some(_) => self.link(name),
+        };
+        let paints = [paint("fill", 0), paint("stroke", 1)];
+        let layer = matches!(&*self.name, "mask" | "clipPath" | "pattern" | "filter");
+        let shape = matches!(&*self.name, "path" | "circle" | "ellipse" | "rect" | "line" | "polyline" | "polygon");
+        let mut own = Part { at: self.at, shapes: usize::from(layer || shape), uses: BTreeMap::new() };
+        for id in ["mask", "clip-path", "filter", "href"].into_iter().filter_map(|name| self.link(name)) {
+            own.uses(id);
+        }
+        if shape {
+            paints.into_iter().flatten().for_each(|id| own.uses(id));
+        }
+        self.children.iter().for_each(|child| child.count(paints, &mut own, parts));
+        if self.name == "filter" {
+            own.shapes += self.steps();
+        }
+        if let Some(id) = &self.id {
+            parts.insert(id.clone(), own.clone());
+        }
+        // These draw nothing where they stand.
+        if !layer && !matches!(&*self.name, "defs" | "linearGradient" | "radialGradient") {
+            here.shapes = here.shapes.saturating_add(own.shapes);
+            for (id, count) in own.uses {
+                *here.uses.entry(id).or_default() += count;
+            }
+        }
+    }
+
+    /// The steps of a filter. A step that takes the same one twice makes the browser do it twice.
+    fn steps(&self) -> usize {
+        let mut named = BTreeMap::new();
+        let mut last = 0;
+        for step in &self.children {
+            let from = |own: &Made, name: &str| match own.get(name) {
+                Some("SourceGraphic" | "SourceAlpha" | "BackgroundImage" | "BackgroundAlpha" | "FillPaint" | "StrokePaint") => 0,
+                Some(name) => named.get(name).copied().unwrap_or(last),
+                None => last,
+            };
+            let before = match &*step.name {
+                "feFlood" | "feTurbulence" => 0,
+                "feMerge" => step.children.iter().fold(0, |all: usize, one| all.saturating_add(from(one, "in"))),
+                "feBlend" | "feComposite" | "feDisplacementMap" => from(step, "in").saturating_add(from(step, "in2")),
+                _ => from(step, "in"),
+            };
+            last = before.saturating_add(1);
+            if let Some(name) = step.get("result") {
+                named.insert(name, last);
+            }
+        }
+        last
+    }
+}
+
+/// Refuses a drawing that a browser could not draw soon, or that uses a part inside itself.
+fn bounded(drawing: &Part, parts: &BTreeMap<String, Part>) -> Result<(), Refusal> {
+    let mut done = BTreeMap::<&str, usize>::new();
+    for start in parts.keys() {
+        if done.contains_key(start.as_str()) {
+            continue;
+        }
+        let mut open = vec![(start.as_str(), parts[start].uses.keys())];
+        while let Some((id, rest)) = open.last_mut() {
+            let part = &parts[*id];
+            if let Some(next) = rest.next() {
+                if open.iter().any(|(own, _)| own == next) {
+                    return Err((part.at, format!("The part {next:?} of the drawing uses itself, maybe by way of another one. Take one of these uses out.")));
+                }
+                if open.len() == DEPTH {
+                    return Err((part.at, format!("The masks, clips, patterns and filters of the drawing use each other more than {DEPTH} deep. Export it with fewer of them inside each other.")));
+                }
+                if !done.contains_key(next.as_str()) {
+                    open.push((next, parts[next].uses.keys()));
+                }
+                continue;
+            }
+            let all = part.uses.iter().fold(part.shapes, |all, (id, count)| all.saturating_add(count.saturating_mul(done[id.as_str()])));
+            done.insert(id, all);
+            open.pop();
+        }
+    }
+    let of = |(id, count): (&String, &usize)| (count.saturating_mul(done[id.as_str()]), parts[id].at);
+    let all = drawing.uses.iter().map(of).fold(0, |all: usize, (own, _)| all.saturating_add(own));
+    match drawing.uses.iter().map(of).max() {
+        Some((_, at)) if all > AGAIN => Err((at, format!("The masks, clips, patterns and filters of the drawing make a browser draw more than {AGAIN} parts, counted each time that one is used, and the page can stay empty meanwhile. Most of them come from this one. Export the drawing with fewer shapes in it, or use it for one group in place of each shape."))),
+        _ => Ok(()),
+    }
 }
 
 struct Writer {
@@ -509,7 +635,7 @@ impl Writer {
         let own = self.attributes(&element)?;
         let id = element.get("id").map(str::to_owned);
         let children = element.children.into_iter().map(|child| self.made(child));
-        Ok(Made { name: element.name, id, own, children: children.collect::<Result<_, _>>()? })
+        Ok(Made { name: element.name, at: element.at, id, own, children: children.collect::<Result<_, _>>()? })
     }
 
     /// An id that nothing points at is only a name in the tool that drew it.
@@ -530,7 +656,7 @@ impl Writer {
         let sizes = ["width", "height"].map(|name| root.get(name).and_then(number));
         // The page says these itself: the words come from Alt, and the place from the stylesheet.
         let ours = |name: &str| matches!(name, "role" | "x" | "y" | "width" | "height") || name.starts_with("aria-");
-        let mut first = Element { name: root.name, at: root.at, attributes: Vec::new(), children: Vec::new() };
+        let mut first = Element { name: root.name.clone(), at: root.at, attributes: Vec::new(), children: Vec::new() };
         first.attributes.extend(root.attributes.into_iter().filter(|(name, _)| !ours(name)));
         let mut own = self.attributes(&first)?;
         let grid = own.iter().find(|(name, _)| name == "viewBox");
@@ -545,9 +671,13 @@ impl Writer {
         if let [Some(width), Some(height)] = sizes {
             self.found.size = format!(" width=\"{width}\" height=\"{height}\"");
         }
-        let made: Vec<_> = root.children.into_iter().map(|child| self.made(child)).collect::<Result<_, _>>()?;
+        let children = root.children.into_iter().map(|child| self.made(child)).collect::<Result<_, _>>()?;
+        let made = Made { name: root.name, at: root.at, id: None, own, children };
+        let (mut whole, mut parts) = (Part::default(), BTreeMap::new());
+        made.count([None; 2], &mut whole, &mut parts);
+        bounded(&whole, &parts)?;
         let mut inside = String::new();
-        made.iter().for_each(|one| self.write(one, &mut inside));
+        made.children.iter().for_each(|one| self.write(one, &mut inside));
         self.found.inside = inside;
         Ok(self.found)
     }
@@ -605,6 +735,47 @@ mod tests {
             let found = drawn(&format!("{style}{shape}")).unwrap().inside;
             assert!(found.ends_with(wanted), "{shape}: {found}");
         }
+    }
+
+    /// A mask that uses a mask is drawn again each time, so a short file can keep a browser busy for
+    /// minutes. The page is empty meanwhile.
+    #[test]
+    fn a_drawing_that_a_browser_would_draw_without_end_is_refused() {
+        // Each part has some shapes that use the next one.
+        let nested = |tag: &str, by: &str, levels: usize, shapes: usize| {
+            let part = |level: usize| {
+                let next = if level < levels { format!(" {by}=\"url(#a{})\"", level + 1) } else { String::new() };
+                format!("<{tag} id=\"a{level}\">{}</{tag}>", format!("<rect{next}/>").repeat(shapes))
+            };
+            (1..=levels).map(part).collect::<String>() + &format!("<path {by}=\"url(#a1)\"/>")
+        };
+        for (tag, by) in [("mask", "mask"), ("clipPath", "clip-path"), ("pattern", "fill"), ("pattern", "stroke")] {
+            assert!(drawn(&nested(tag, by, 3, 10)).is_ok(), "{by}");
+            assert!(drawn(&nested(tag, by, DEPTH, 1)).is_ok(), "{by}");
+            for (inside, why) in [
+                (nested(tag, by, 9, 10), "draw more than 10000 parts"),
+                (nested(tag, by, 4, 10), "draw more than 10000 parts"),
+                (nested(tag, by, DEPTH + 1, 1), "use each other more than 64 deep"),
+                (format!("<{tag} id=\"a\"><rect {by}=\"url(#a)\"/></{tag}>"), "The part \"a\" of the drawing uses itself"),
+                (format!("<{tag} id=\"a\"><rect {by}=\"url(#b)\"/></{tag}><{tag} id=\"b\"><g><rect {by}=\"url(#a)\"/></g></{tag}>"), "of the drawing uses itself"),
+            ] {
+                assert!(drawn(&inside).unwrap_err().contains(why), "{by} {why}");
+            }
+        }
+        // A shape has the fill of its group, and a pattern the shapes of the one that it names.
+        let group = |shapes: usize| format!("<pattern id=\"a\">{}</pattern><pattern id=\"b\" href=\"#a\"/><g fill=\"url(#b)\">{}</g>", "<rect fill=\"red\"/>".repeat(98), "<path/>".repeat(shapes));
+        assert!(drawn(&group(100)).is_ok());
+        assert!(drawn(&group(101)).is_err());
+        // The steps of a filter, each with the one before it twice.
+        let steps = |count: usize| {
+            let own = |at: usize| format!("<feBlend in=\"s{at}\" in2=\"s{at}\" result=\"s{}\"/>", at + 1);
+            format!("<filter id=\"a\"><feOffset result=\"s0\"/>{}</filter><path filter=\"url(#a)\"/>", (0..count).map(own).collect::<String>())
+        };
+        assert!(drawn(&steps(12)).is_ok());
+        assert!(drawn(&steps(14)).is_err());
+        // Shapes that stand there once are no reason, and neither are gradients.
+        let many = "<linearGradient id=\"a\"><stop/></linearGradient>".to_owned() + &"<path fill=\"url(#a)\"/>".repeat(8000);
+        assert!(drawn(&many).is_ok());
     }
 
     /// Each of these does something in a page, or nobody knows whether it does.

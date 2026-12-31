@@ -143,7 +143,7 @@ After the findings it lists what it could not compare, with the reason:
 - A control that changes nothing in the design. A drawing often has such buttons, and it does not say what they do.
 - A link to another part of the design. That part is compared with its own page.
 - A choice in a list, a slider or a file. A form that needs one is not right in the third step above.
-- What only the finger or the mouse of a person does: a press beside a menu, a drag, a double click. The command calls `click()`, which gives a design no rights, and it sends no key.
+- What only the finger or the mouse of a person does: a press beside a menu, a drag, a double click. The command calls `click()`, which gives a design no rights, and it sends no key. Some designs close a menu with a control over the whole window. If the page has none there, the command leaves it out.
 - Everything after 200 states of one part.
 
 ## What it does with a form
@@ -156,7 +156,7 @@ If a form of the design has a text field, the command fills it in as a person wo
 4. The page on paper, under the rules of `@media print`.
 5. The form after its button with `type="reset"`.
 
-A form of the design with `method="dialog"` stays in the browser. The command also sends that one, badly, well and after clearing it. If the page then asks for something or its address changes, that is a finding: what somebody types would leave the browser. In Aiv such a form is an [`html.local_form`](what-stays-in-the-browser.md).
+A form of the design with `method="dialog"` stays in the browser. The command also sends that one, badly, well and after clearing it. If the page then asks for a file that the design does not ask for, that is a finding, because something about what somebody types would leave the browser. Files with the same name are the same for this. An address that changes on the page and not in the design is a finding too. In Aiv such a form is an [`html.local_form`](what-stays-in-the-browser.md).
 
 Any other form of a design goes to a service or a script, and what follows has [a page of its own](#which-page). The command presses its button once, with the fields as they are at first.
 

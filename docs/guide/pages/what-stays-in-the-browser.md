@@ -75,13 +75,29 @@ Y029 · The browser refuses a wrong name, and this form does not say why. Write 
 1 finding in 1 page
 ```
 
-`aivk check --browser` fills in each local form: empty, wrong, right and cleared. It fails if the words show at the wrong time, or if the page asks for anything while somebody fills in the form. A rule such as `form:valid { background: url(/ready.png) }` does ask, so the check refuses it.
+`aivk check --browser` fills in each local form in a window 1280 pixels wide: empty, with a wrong text in each field that can have one, with every field right, and cleared. It fails if the words show at the wrong time in one of these four states.
+
+## What the site can still learn
+
+Submitting a local form sends nothing. `Y029` proves that without a browser: the form has no address and no button that names one, and `method="dialog"` tells the browser to stay.
+
+The stylesheet can still tell the site something. A browser asks for the file in `form:valid { background: url(/ready.png) }` when all fields are right, so whoever runs the site learns that. Other rules can tell which choice somebody made, or that a name has a certain letter in it. Only the site itself can learn it, because a stylesheet of Aiv names only [files of the site](diagnostics.md#h008).
+
+`aivk check --browser` refuses such a rule if it asks for a file in one of the four states. It does not find every rule of this kind. It types the same texts each time, takes the first option and the first choice where one is needed, and ticks no box. So it says nothing about a rule for:
+
+- paper, a narrow screen or the mouse,
+- a ticked box, or another option or choice,
+- one wrong field among right ones,
+- a letter that it does not type, as with a font that has a `unicode-range`.
+
+Before you write "Nothing is sent" on a page, look for `url(` in its stylesheets. Take it out of every rule that depends on a field, and out of a font with a `unicode-range` that a field uses.
 
 ## What it does not do
 
 - It computes nothing. No Aiv code gets the fields, so a price, a count of letters or two fields that have to agree need an act.
 - It stands in no `html.dialog`, because a browser closes the dialog when somebody submits the form. A `popover` or a `details` can hold it.
-- The Kit asks the browser to keep nothing that somebody types. What a browser offers to fill in by itself, and what it stores or synchronizes, no page can decide. So a sentence such as "Nothing is sent" is true of the page and says nothing about the browser.
+- The Kit asks the browser to keep nothing that somebody types. What a browser offers to fill in by itself, and what it stores or synchronizes, no page can decide. So a sentence such as "Nothing is sent" says nothing about the browser.
+- It is a form for the host too. The page of a site on a server gets [the script of the Kit](serving-a-site.md#what-comes-with-each-page), also if a local form is its only one, and the policy lets that script ask the site. The script empties the form before the browser keeps the page for a step back. It sends nothing of the form.
 - Chromium does not tell a screen reader that a field is wrong. The focus goes to the first wrong field, and its description has the words.
 
 In the next guide we give several pages an address and link them to [a site](a-site.md).

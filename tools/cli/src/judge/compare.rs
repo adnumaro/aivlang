@@ -365,6 +365,17 @@ impl Control {
 fn whole(number: f64) -> i64 {
     number.round() as i64
 }
+/// Whether the page asks for the file that the design asks for, wherever each keeps it. A query of
+/// the page can say something about a field, so it has to be the one of the design.
+fn same_file(design: &str, page: &str) -> bool {
+    let parts = |url: &str| {
+        let (path, query) = url.split_at(url.find(['?', '#']).unwrap_or(url.len()));
+        [path.rsplit('/').next().unwrap_or_default(), query].map(str::to_owned)
+    };
+    let ([own, query], [asked, with]) = (parts(design), parts(page));
+    !asked.is_empty() && own == asked && (with.is_empty() || with == query)
+}
+
 /// A text of a design is from outside. It stays on one line and short.
 fn cut(text: &str) -> String {
     match text.char_indices().nth(80) {
@@ -703,7 +714,8 @@ pub(super) fn contrast(
 /// What a press on the local box of a page does. The box itself does not count.
 #[derive(PartialEq)]
 enum Ticked {
-    /// The page is another one, on a wide or on a narrow screen.
+    /// The page is another one, on a wide or on a narrow screen. Or a rule for the ticked box waits
+    /// for something that neither of them has, such as paper, another width or the mouse.
     Changes,
     Nothing,
     /// Nobody finds the box again.
@@ -713,6 +725,7 @@ enum Ticked {
 fn ticked(tab: &Tab, address: &str) -> Result<(Ticked, Option<(String, u32)>), Failure> {
     let mut place = None;
     let mut does = Ticked::Nothing;
+    let mut waiting: Option<BTreeSet<usize>> = None;
     for width in [1280, 390] {
         tab.size(width, 800, 1)?;
         tab.open(address)?;
@@ -727,6 +740,13 @@ fn ticked(tab: &Tab, address: &str) -> Result<(Ticked, Option<(String, u32)>), F
         if empty.picture != full.picture {
             does = Ticked::Changes;
         }
+        let rules = |told: &Value| told["waits"].as_array().cloned().unwrap_or_default();
+        let both = rules(&start).into_iter().zip(rules(&ticked)).enumerate();
+        let own: BTreeSet<_> = both.filter(|(_, (off, on))| off != on).map(|(at, _)| at).collect();
+        waiting = Some(waiting.map_or(own.clone(), |before| &before & &own));
+    }
+    if waiting.is_some_and(|rules| !rules.is_empty()) {
+        does = Ticked::Changes;
     }
     Ok((does, place))
 }
@@ -1013,7 +1033,16 @@ impl Report {
     }
 
     /// A control of the design that the page has not.
-    fn absent(&mut self, control: &Control, state: &str) {
+    fn absent(&mut self, control: &Control, scene: &Scene, state: &str) {
+        // A design closes a menu with a button over the whole window. On the page a press beside
+        // the menu does, and `click()` is no such press.
+        let window = f64::from(scene.width) * f64::from(scene.height);
+        if control.size[0] * control.size[1] >= window * 0.9 {
+            return self.leave(
+                "because only a press beside something does this on the page",
+                control.called(),
+            );
+        }
         let message = shown![
             "The design has a ",
             control.told(),
@@ -1617,16 +1646,6 @@ impl Bench<'_> {
                 }
                 let mut fresh = Vec::new();
                 for control in seen.controls {
-                    // A design closes a menu with a button over the whole window. On the page a press
-                    // beside the menu does, and `click()` is no such press.
-                    let window = f64::from(scene.width) * f64::from(scene.height);
-                    if control.size[0] * control.size[1] >= window * 0.9 {
-                        report.leave(
-                            "because only a press beside something does this on the page",
-                            control.called(),
-                        );
-                        continue;
-                    }
                     if touched.insert(control.key.clone()) {
                         fresh.push(control.clone());
                     }
@@ -1764,7 +1783,7 @@ impl Bench<'_> {
         }
         for (at, step) in path.iter().enumerate() {
             if !press(page, step)? {
-                report.absent(step, state);
+                report.absent(step, scene, state);
                 return Ok(None);
             }
             if at + 1 < path.len() {
@@ -1819,7 +1838,14 @@ impl Bench<'_> {
                 seen.report.missed(&state, LOST);
                 None
             }
-            false => self.given(&desk.page, pair, scene, visit, &shot, &state, &mut seen.report)?,
+            false => {
+                let own = self.given(&desk.page, pair, scene, visit, &shot, &state, &mut seen.report)?;
+                // What the comparison leaves out counts nowhere, and neither does what follows it.
+                if own.is_none() && seen.report.states == 0 {
+                    return Ok(seen);
+                }
+                own
+            }
         };
         if let Some(own) = &own {
             let stays = own.picture == visit.before[1] && own.picture != shot.picture;
@@ -1908,7 +1934,7 @@ impl Bench<'_> {
             && self.given(&desk.page, pair, scene, visit, &shot, &state, &mut quiet)?.is_some();
         for control in controls {
             // A difference that is there without the mouse has been told.
-            self.touched(desk, good && reached, control, scene.width, &mut report, &state)?;
+            self.touched(desk, good && reached, control, scene, &mut report, &state)?;
             if control.leaves() {
                 if reached {
                     self.leads(&desk.page, control, &mut report, &state)?;
@@ -1996,21 +2022,24 @@ impl Bench<'_> {
                 }
             }
             if let Some(control) = absent {
-                report.absent(control, &state);
+                report.absent(control, scene, &state);
                 continue;
             }
             let own = settled(&desk.page, width, height, Some(&shot), Duration::from_millis(300))?;
-            let asked = [&desk.design, &desk.page].map(Tab::wanted);
-            let stays = asked[0].len() == start[0] && address(&desk.design)? == before[0];
-            if form.quiet && stays {
+            if form.quiet {
+                // The design can load a file for a field too, such as a mark. Only that file is
+                // nothing new, and an address that changes on the page alone always is.
+                let [wanted, asked] = [&desk.design, &desk.page].map(Tab::wanted);
+                let wanted = &wanted[start[0].min(wanted.len())..];
+                let new = asked.iter().skip(start[1]).find(|url| !wanted.iter().any(|own| same_file(own, url)));
                 let now = address(&desk.page)?;
-                let new = asked[1].get(start[1]).cloned();
-                let new = new.or_else(|| now.as_str().filter(|_| now != before[1]).map(str::to_owned));
+                let moved = now != before[1] && address(&desk.design)? == before[0];
+                let new = new.cloned().or_else(|| now.as_str().filter(|_| moved).map(str::to_owned));
                 if let Some(new) = new {
                     let own = new.strip_prefix(&self.origin).unwrap_or(&new);
                     report.add("Y022", "leaves", shown![
                         "The form with ", Foreign(&cut(&form.called())), " stays in the browser in the design. On the page it asks for ",
-                        Foreign(&cut(own)), ", so what somebody types can leave the browser. Write it with html.local_form."
+                        Foreign(&cut(own)), ", so what somebody types can leave the browser. Write it with html.local_form, and load no file by the state of a field."
                     ].into(), None, &state);
                     (reached, why) = (false, "A form of the page asks for something, and the one of the design does not");
                     report.missed(&state, why);
@@ -2091,7 +2120,7 @@ impl Bench<'_> {
         desk: &Desk,
         there: bool,
         control: &Control,
-        width: u32,
+        scene: &Scene,
         report: &mut Report,
         state: &str,
     ) -> Result<(), Failure> {
@@ -2118,7 +2147,7 @@ impl Bench<'_> {
                     "mouse" => tab.mouse(x, y)?,
                     _ => away(tab, true)?,
                 }
-                Ok(Some((tab.strip(top, width, 120)?, found["place"].clone())))
+                Ok(Some((tab.strip(top, scene.width, 120)?, found["place"].clone())))
             };
             let Some((design, _)) = shot(tabs[0])? else {
                 return Ok(());
@@ -2130,7 +2159,7 @@ impl Bench<'_> {
                 continue;
             }
             let Some((page, place)) = shot(tabs[1])? else {
-                report.absent(control, &state);
+                report.absent(control, scene, &state);
                 away(tabs[0], false)?;
                 continue;
             };
@@ -2147,8 +2176,8 @@ impl Bench<'_> {
                 away(tabs[0], false)?;
                 away(tabs[1], false)?;
                 let rest = [
-                    tabs[0].strip(top, width, 120)?,
-                    tabs[1].strip(top, width, 120)?,
+                    tabs[0].strip(top, scene.width, 120)?,
+                    tabs[1].strip(top, scene.width, 120)?,
                 ];
                 let question = json!({"design":design, "page":page, "rest":rest, "soft":SOFT, "from":[0, whole(top)],
                     "wanted":wanted, "given":given, "before":parts()?});

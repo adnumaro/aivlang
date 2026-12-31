@@ -181,6 +181,7 @@ fn a_drawing_that_could_do_more_than_draw_is_refused() {
         ("<style>@import '/x.css';</style>", "The style of the drawing has @import, which can load a file or move something."),
         ("<blink/>", "The drawing has the element blink. The Kit does not know it."),
         ("<path data-name=\"x\"/>", "The element path has the attribute data-name, which the Kit does not know."),
+        ("<mask id=\"a\">\n<path mask=\"url(#a)\"/></mask>", "\"static/boat.svg\" · line 1 · The part \"a\" of the drawing uses itself, maybe by way of another one."),
     ], |(drawing, says)| {
         let said = refused(&["check", "--no-browser"], drawn(drawing, body, "").path());
         assert!(said.starts_with("H016 · ") && said.contains(says), "{drawing}\n{said}");

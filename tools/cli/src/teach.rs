@@ -1339,10 +1339,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "A page loads fonts only from its own site. Put the files of the font into static/, one for each weight or one with all of them, and name them in an @font-face of the stylesheet. aivk compare then draws the design with them too. Do not take another font without asking, because the design names this one."
         }
         "Y028" => {
-            "Give the page one html.toggle with a visible label and two distinct IDs, its own and that of the part it controls. That part cannot hold the box. The browser check tries the page with the box empty and ticked, and the two have to differ while the box stays."
+            "Give the page one html.toggle with a visible label and two distinct IDs, its own and that of the part it controls. That part cannot hold the box. The browser check tries the page with the box empty and ticked, and the two have to differ while the box stays in sight."
         }
         "Y029" => {
-            "A form of html.local_form stays in the browser, so nothing of it may have an address, and the page alone says what is wrong. Give each field its words with html.error_for and show them with a rule for :user-invalid. Write html.form if somebody has to get what a person fills in. See aivk teach --html --acts."
+            "A form of html.local_form stays in the browser, so nothing of it may have an address, and the page alone says what is wrong. Give each field its words with html.error_for and show them with a rule for :user-invalid. No rule that depends on a field may have a url(), also one that the check does not try. Write html.form if somebody has to get what a person fills in. See aivk teach --html --acts."
         }
         "Y027" => {
             "The control took keyboard focus but stayed off screen or the link stayed clipped to one CSS pixel or less. Reveal it on focus. Follow the links and controls with Tab to check the result."

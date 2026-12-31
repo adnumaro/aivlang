@@ -80,6 +80,8 @@ H016 · "static/boat.svg" · line 2 · The drawing has the element a. It is a li
   |        ^
 ```
 
+Some short files keep a browser busy for minutes: a mask of ten shapes, each with a mask of ten shapes, and so on. The page stays empty meanwhile. So the masks, clips, patterns and filters of a drawing may make a browser draw at most 10,000 parts, counted each time that one is used, and they use each other at most 64 deep. Chromium on one computer drew 10,000 in half a second. The Kit does not look into a file of `html.img`, and a browser can stop at the same drawing there.
+
 Each visit loads the drawing again with its page, and a browser keeps a file. So write `html.img` unless the design shows a difference or the stylesheet has to color the parts. The Kit cannot tell whether a rule such as `path { fill: none }` changes the drawing. [A comparison with the design](comparing-with-a-design.md) shows it.
 
 ## Words for a sign

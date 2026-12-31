@@ -554,7 +554,7 @@ show.part(html.img("https://example.org/line.png", Decoration, [])) == "<img src
 
 The drawing of an SVG file in the page itself, with its address, the words for a listener and its attributes, as in `html.inline("/boat.svg", Alt("A boat"), html.class("art"))`.
 
-The source names a file of `static`. The Kit reads it, checks it and writes it anew with ids of its own. It takes shapes, gradients, patterns, masks and filters. A script, a link, an animation, a text, an address outside the file and anything that the Kit does not know give [`H016`](diagnostics.md#h016). Without a [`size`](#size) the drawing has the one of the file or of the stylesheet. [Icons, states and values](icons-and-states.md#a-drawing-from-a-file) shows one.
+The source names a file of `static`. The Kit reads it, checks it and writes it anew with ids of its own. It takes shapes, gradients, patterns, masks and filters. A script, a link, an animation, a text, an address outside the file and anything that the Kit does not know give [`H016`](diagnostics.md#h016). So does a drawing whose masks, clips, patterns and filters make a browser draw [more than 10,000 parts](icons-and-states.md#a-drawing-from-a-file). Without a [`size`](#size) the drawing has the one of the file or of the stylesheet. [Icons, states and values](icons-and-states.md#a-drawing-from-a-file) shows one.
 
 ### input
 
@@ -608,9 +608,9 @@ It takes text and any element that is no part of a list, a table or a figure.
 
 ### local_form
 
-A form that stays in the browser, as in `html.local_form(Slip(name: _, email: _), filling)`. It has no address, asks nobody and gives no Aiv code its fields.
+A form that stays in the browser, as in `html.local_form(Slip(name: _, email: _), filling)`. It has no address, so submitting it sends nothing, and no Aiv code gets its fields.
 
-The first value has a type of the program with a control for each field. The second is the name of a function, as in [`form`](#form). The browser refuses an empty or wrong field, and each such field needs its words in an [`error_for`](#error-for). A local form in a `dialog`, a field without words and a button with a value give [`Y029`](diagnostics.md#y029). [What stays in the browser](what-stays-in-the-browser.md) builds one.
+The first value has a type of the program with a control for each field. The second is the name of a function, as in [`form`](#form). The browser refuses an empty or wrong field, and each such field needs its words in an [`error_for`](#error-for). A local form in a `dialog`, a field without words and a button with a value give [`Y029`](diagnostics.md#y029). [What stays in the browser](what-stays-in-the-browser.md) builds one. A rule of the stylesheet that loads a file for the state of a field can still [tell the site something](what-stays-in-the-browser.md#what-the-site-can-still-learn) about what somebody typed.
 
 ### look
 
@@ -999,7 +999,7 @@ main!Print = "titles", "results", "Titles only" |> html.toggle show.part print
 <label><input type="checkbox" id="titles" aria-controls="results"> Titles only</label>
 ```
 
-In the page, give the list `html.id("results")`. For example, `main:has(#titles:checked) #results span { display: none }` hides the summaries in its spans. A class in the list of the toggle goes on its label. A page can have one toggle. Both IDs must be unique on the page, including IDs generated for form fields. A missing target, a repeated ID, a second toggle or a target that holds the box itself gives [Y028](diagnostics.md#y028). The browser check draws the page once with the box empty and once with it ticked. It refuses a box that a press hides, and one whose two states show the same page, 1280 and 390 pixels wide. If one call builds the box of several pages, a difference on one of them is enough.
+In the page, give the list `html.id("results")`. For example, `main:has(#titles:checked) #results span { display: none }` hides the summaries in its spans. A class in the list of the toggle goes on its label. A page can have one toggle. Both IDs must be unique on the page, including IDs generated for form fields. A missing target, a repeated ID, a second toggle or a target that holds the box itself gives [Y028](diagnostics.md#y028). The browser check draws the page once with the box empty and once with it ticked. It refuses a box that a press hides, makes transparent or moves off the page, and one whose two states show the same page, 1280 and 390 pixels wide. If a rule for the ticked box waits for something else, such as paper, a width between these two or the mouse, the check has not tried it and refuses nothing. If one call builds the box of several pages, a difference on one of them is enough.
 
 [What stays in the browser](what-stays-in-the-browser.md#three-places) says when a filter is a box and when it is a link.
 

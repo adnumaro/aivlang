@@ -180,10 +180,44 @@ async (ask) => {
       e.removeAttribute("name");
       if (e.localName !== "div") e.setAttribute("open", "");
     }
+    box.style.visibility = "";
     if (box.checked !== ask.on) box.click();
+    // Somebody finds the box again if it, or a label of it, is drawn in the area of the page.
+    const { scrollWidth, scrollHeight } = document.documentElement;
+    const shows = [box, ...box.labels].some((e) => {
+      const r = e.getBoundingClientRect();
+      const [x, y] = [r.x + scrollX, r.y + scrollY];
+      return e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && r.width > 0 && r.height > 0
+        && x + r.width > 0 && y + r.height > 0 && x < scrollWidth && y < scrollHeight;
+    });
+    // The rules that wait for something this view does not have, such as paper, another width or
+    // the mouse, each with the parts it is about now. The box itself is no part.
+    const number = new Map([...document.querySelectorAll("*")].map((e, at) => [e, at]));
+    const waits = [];
+    const fits = (media) => !media?.mediaText || matchMedia(media.mediaText).matches;
+    const read = (rules, waiting, outer) => {
+      for (const rule of rules ?? []) {
+        const own = waiting || rule instanceof CSSContainerRule || !fits(rule.media);
+        if (rule instanceof CSSImportRule) read(rule.styleSheet?.cssRules, own, outer);
+        let inner = outer;
+        if (rule.selectorText) {
+          inner = outer ? rule.selectorText.replaceAll("&", `:is(${outer})`) : rule.selectorText;
+          const rest = inner.replace(/::[\w-]+(\([^()]*\))?|:(before|after|first-line|first-letter)\b/g, "");
+          const calm = rest.replace(/:(hover|active|focus-visible|focus-within|focus|target)\b/g, "");
+          let about = [];
+          try {
+            if (own || calm !== rest) about = [...document.querySelectorAll(calm)].filter((e) => e !== box);
+          } catch {
+            // Nothing is left of the selector, so it is about no part.
+          }
+          waits.push(about.map((e) => number.get(e)).join(" "));
+        }
+        read(rule.cssRules, own, inner);
+      }
+    };
+    for (const sheet of document.styleSheets) read(sheet.cssRules, !fits(sheet.media));
     box.style.visibility = "hidden";
-    const shows = [box, ...box.labels].some((e) => e.checkVisibility());
-    return { shows, place: box.closest("[data-aiv-place]")?.dataset.aivPlace };
+    return { shows, waits, place: box.closest("[data-aiv-place]")?.dataset.aivPlace };
   }
 
   // Does something with the control of this number. The Kit has chosen it from the list above, so

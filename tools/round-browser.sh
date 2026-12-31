@@ -18,6 +18,9 @@ set -- \
     local::a_check_fills_in_every_local_form \
     local::a_check_refuses_a_box_that_does_nothing_or_hides_itself \
     local::a_press_that_leaves_an_equation_needs_a_page \
+    local::a_control_over_the_whole_window_is_pressed_like_any_other \
+    local::a_file_of_the_design_does_not_hide_what_the_page_sends \
+    local::a_press_behind_a_page_that_differs_counts_as_missed \
     a_step_back_brings_no_text_of_a_local_form \
     check_measures_the_generated_stylesheet_in_chromium \
     check_reports_the_page_width_and_the_source_of_the_wide_box \

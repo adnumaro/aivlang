@@ -59,7 +59,8 @@ unit_tests judge::tests::the_judge_reads_the_page_that_the_program_writes \
     project::corrected::tests::a_build_rewrites_no_source_of_this_repository \
     pages::drawing::tests::a_drawing_keeps_its_shapes_and_gets_ids_of_its_own \
     pages::drawing::tests::the_styles_of_a_drawing_count_as_in_a_browser \
-    pages::drawing::tests::whatever_is_on_no_list_is_refused_with_its_repair
+    pages::drawing::tests::whatever_is_on_no_list_is_refused_with_its_repair \
+    pages::drawing::tests::a_drawing_that_a_browser_would_draw_without_end_is_refused
 threads=1 filtered_tests html every_part_has_its_text every_part_has_its_text
 threads=1 filtered_tests lessons lessons_and_discovery_use_the_checked_program lessons_and_discovery_use_the_checked_program
 threads=1 filtered_tests needs the_lessons_for_each_kind_of_program_stay_small the_lessons_for_each_kind_of_program_stay_small

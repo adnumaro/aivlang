@@ -1,6 +1,6 @@
 //! Forms that stay in the browser, in Chromium: what `aivk compare` finds by filling them in beside
 //! the design, what `aivk check --browser` finds without one, and what a comparison counts.
-use super::{Command, Path, TempDir, Value, compared, folder, fs, html, json, messages, projects, same};
+use super::{CSS, Command, Path, TempDir, Value, compared, folder, fs, html, json, messages, projects, same};
 
 const STYLE: &str = "form { padding: 8px }
 .error, .ready, .paper { display: none }
@@ -221,7 +221,25 @@ fn a_check_refuses_a_box_that_does_nothing_or_hides_itself() {
         assert_eq!((&found["code"], &found["rule"]), (&json!("Y028"), &json!("toggle-same")), "{css}: {found:#}");
         assert_eq!(found["file"], "src/site.aivl");
     }
-    assert_eq!(first("main:has(#short:checked) { display: none }")["rule"], "toggle-hides");
+    // Whoever has pressed it does not find it again, however the rule hides it.
+    for hidden in ["display: none", "visibility: hidden", "opacity: 0", "position: absolute; left: -9999px", "transform: scale(0)"] {
+        assert_eq!(first(&format!("main:has(#short:checked) {{ {hidden} }}"))["rule"], "toggle-hides", "{hidden}");
+    }
+    // A label that everybody sees is enough, as for a box that the stylesheet draws itself.
+    assert_eq!(first("#short { opacity: 0 } main:has(#short:checked) #list { color: red }"), Value::Null);
+    // What the check does not try can still show a difference: paper, a width between, the mouse.
+    let rule = "main:has(#short:checked) #list { color: red }";
+    for css in [
+        format!("@media print {{ {rule} }}"),
+        format!("@media (min-width: 600px) and (max-width: 900px) {{ {rule} }}"),
+        "main:has(#short:checked) #list:hover { color: red }".to_owned(),
+    ] {
+        assert_eq!(first(&css), Value::Null, "{css}");
+    }
+    // One that it did try, or that is about another box, says nothing for this one.
+    for css in ["@media (max-width: 500px) { main:has(#short:checked) #list { color: canvastext } }", "@media print { main:has(#other:checked) #list, #short:checked { color: red } }"] {
+        assert_eq!(first(css)["rule"], "toggle-same", "{css}");
+    }
     // A list with nothing to hide proves nothing, if the same box hides something in another one.
     projects::edit(&root, "src/site.aivl", "sample = frame([html.h1(\"Boats\"), html.toggle(\"short\", \"list\", \"Titles only\"), html.p([html.id(\"list\"), html.text(\"Kept.\")])])\n",
         "sample = listed(html.span(\"Kept.\"))\nempty = listed([])\nlisted parts = frame([html.h1(\"Boats\"), html.toggle(\"short\", \"list\", \"Titles only\"), html.p([html.id(\"list\"), ..parts])])\n");
@@ -249,4 +267,82 @@ fn a_press_that_leaves_an_equation_needs_a_page() {
     let (report, _) = compared(dir.path(), &["Main=site.sample", "Main > Open=site.opened"]);
     same(&report);
     assert_eq!(report["states"], 4, "{report:#}");
+}
+
+/// A control over most of the window is one like any other. Only if the page has none, a press
+/// beside something can do the same there, and nothing here presses beside something.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_control_over_the_whole_window_is_pressed_like_any_other() {
+    let css = "body, h1, p { margin: 0 }\n.cover { display: block; width: 100%; height: 760px; background: #cde }\n";
+    let dir = folder(
+        "view page = case page\n  Home(..) -> sample\nsample = frame([html.a(\"#top\", [html.class(\"cover\"), html.text(\"Enter the harbour\")]), html.h1([html.id(\"top\"), html.text(\"Boats\")])])\nbare = frame([html.p([html.class(\"cover\"), html.text(\"Enter the harbour\")]), html.h1(\"Boats\")])\n",
+        css,
+    );
+    let body = "<main><a class=\"cover\" href=\"#\" onclick=\"document.querySelector('h1').textContent = 'Berths'; return false\">Enter the harbour</a><h1>Boats</h1></main>";
+    projects::write(dir.path(), "design/Main.html", html(css, body));
+    let (report, out) = compared(dir.path(), &["Main=site.sample"]);
+    assert!(!out.status.success(), "{report:#}");
+    assert!(messages(&report)[0].contains("Pressing the link \"Enter the harbour\""), "{report:#}");
+    // The page as it opens, the press, the mouse and the keyboard.
+    assert_eq!((&report["states"], &report["same"]), (&json!(4), &json!(3)), "{report:#}");
+    let (report, _) = compared(dir.path(), &["Main=site.bare"]);
+    assert!(report["not_pressed"]["because only a press beside something does this on the page"].is_array(), "{report:#}");
+    assert!(!messages(&report).iter().any(|one| one.contains("nothing to press")), "{report:#}");
+}
+
+/// A design can load a file for a field, such as a mark. That hides no request of the page.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_file_of_the_design_does_not_hide_what_the_page_sends() {
+    let dir = slip();
+    let root = dir.path().join("site");
+    projects::write(&root, "src/sitemap.aivl", "Page = Home(open Bool) | Ask(name String, email String)\n");
+    projects::edit(&root, "src/site.aivl", "  Home(..) -> sample\n", "  Home(..) -> sample\n  Ask(..) -> sample\n");
+    projects::fill(&root, "pages/sitemap", &["Ask.path=/ask", "Ask.state=name \"\", email \"\""]);
+    let source = fs::read_to_string(root.join("src/site.aivl")).unwrap();
+    projects::write(&root, "src/site.aivl", source + SENT);
+    let mark = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9\" height=\"9\"><path d=\"M0 0h9v9z\"/></svg>";
+    for file in ["design/mark.svg", "site/static/mark.svg", "site/static/other.svg"] {
+        projects::write(dir.path(), file, mark);
+    }
+    let marked = |address: &str| format!("{STYLE}input:focus {{ background: url({address}) }}\n");
+    projects::write(dir.path(), "design/Main.html", html(&marked("mark.svg"), SLIP));
+    projects::write(dir.path(), "design/sent.html", html(&marked("mark.svg"), SLIP));
+    let site = |address: &str| fs::write(root.join("static/site.css"), format!("{CSS}{}", marked(address))).unwrap();
+    site("/mark.svg");
+    let (report, _) = compared(dir.path(), &["Main=site.sample", "sent=site.sent"]);
+    let said = messages(&report);
+    assert!(said.iter().any(|one| one.contains("On the page it asks for \"/ask/?name=")), "{report:#}");
+    // The honest neighbour: both load the same file, and the form of the page stays too.
+    let board = |name: &str| report["artboards"].as_array().unwrap().iter().find(|one| one["artboard"] == name).unwrap().clone();
+    assert_eq!(board("Main")["same"], board("Main")["states"], "{report:#}");
+    assert_eq!(board("sent")["states"], board("Main")["states"], "{report:#}");
+    assert!(board("sent")["same"].as_u64() < board("sent")["states"].as_u64(), "{report:#}");
+    // Another file, or the same with a query, is one that the design does not ask for.
+    for address in ["/other.svg", "/mark.svg?focus"] {
+        site(address);
+        let (report, _) = compared(dir.path(), &["Main=site.sample"]);
+        assert!(messages(&report).iter().any(|one| one.contains(&format!("On the page it asks for \"{address}\""))), "{report:#}");
+    }
+}
+
+/// What follows a picture that differs is not looked at, and it counts.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_press_behind_a_page_that_differs_counts_as_missed() {
+    let dir = folder(
+        "view page = case page\n  Home(..) -> sample\nsample = opened(\"Rowing boats.\")\nlate = opened(\"Sailing boats.\")\nopened words = frame([html.h1(\"Boats\"), html.details(html.summary(\"More\"), [html.p(words), html.details(html.summary(\"Berths\"), [html.p(\"Ten.\")])])])\n",
+        "",
+    );
+    let body = "<main><h1>Boats</h1><details><summary>More</summary><p>Rowing boats.</p><details><summary>Berths</summary><p>Ten.</p></details></details></main>";
+    projects::write(dir.path(), "design/Main.html", html("", body));
+    let (report, _) = compared(dir.path(), &["Main=site.sample"]);
+    same(&report);
+    let all = report["states"].clone();
+    let (report, _) = compared(dir.path(), &["Main=site.late"]);
+    assert_eq!(report["states"], all, "{report:#}");
+    let causes = report["causes"].as_array().unwrap();
+    let lost = causes.iter().find(|one| one["cause"].as_str().unwrap().starts_with("The page differs in an earlier picture")).unwrap();
+    assert!(lost["states"].as_array().unwrap().contains(&json!("Main > More > Berths")), "{lost:#}");
 }
