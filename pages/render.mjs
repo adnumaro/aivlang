@@ -4,7 +4,7 @@ import { siteHeader, siteIcon, siteStyles } from './shell.mjs'
 export const homeRelease = {
   version: '0.3.1-dev.4',
   status: 'Development build',
-  notesDigest: '5b50d5c6ebeac376de81b7d24bf76e31263b172637c8aad86e88bba665902d1e'
+  notesDigest: '38f383c37ffbfa09b0ec061fb50b78cd4a78c6eeeaa9792c8a3fc60fa9ed77d0'
 }
 
 export const sourceBase = 'https://github.com/aiv-lang/aiv/blob/'
@@ -183,8 +183,8 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>A checkbox that changes the page</h3>
-        <p>Show only titles or filter a list without submitting a form. A native checkbox and a stylesheet keep the choice on the page. The Kit can check both states in Chromium.</p>
+        <h3>Local forms, filters and drawings</h3>
+        <p>Filter a list, draw an SVG inline or let visitors fill in and print a local form. The Kit compares the page with a supplied design, including what happens when someone fills in, resets or prints a form.</p>
       </div>
       <div>
         <h3>Limits</h3>

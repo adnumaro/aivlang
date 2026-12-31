@@ -2,17 +2,23 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.1-dev.4
 
-A design can come into a page with its own drawings, its own printable slip and its own stylesheet. **Before upgrading a site**, run `aivk check --browser` and every `aivk compare` that a script depends on. Both can now refuse what 0.3.1-dev.4 accepted. The steps are at the end of this entry.
+A page can filter a list, display an inline SVG and let a visitor fill in, reset and print a local form without application JavaScript. **Before upgrading from dev.3**, run `aivk check --browser` and repeat any `aivk compare` checks. A comparison that previously passed may now report missing states or differences in a form.
 
+A page can have [one local checkbox](docs/guide/modules/aiv-html.md#toggle) outside a form. Give the box its own ID, a target ID and a visible label. The open page has the checked state until it loads again. A site's CSS can use it without a form submission or application script.
+
+- The server Kit tries Chromium on a sample with a local checkbox even without a stylesheet. It checks both states. A browser finding fails the check. Install Chromium and use `--browser` to require both visits. The automatic check can skip them without Chromium. A missing target or a second toggle gives `Y028`.
+- [Harbour](bench/pages/harbour/README.md) can hide search summaries. [Ebb Press](bench/pages/ebb/README.md) can show only workshops with places.
+- [Three delivery trials](bench/pages/state-delivery/README.md) compare requests, prefetch and keeping both states on the page. A separate [browser experiment](bench/pages/browser-function/README.md) exercises a pure compiled decision. The Kit does not run that experiment in applications.
+- [Docs](docs/guide/README.md) replaces the standalone product book and language tour. Use `just guide` for local pages, `just docs-check` for the examples and research index, and `just docs` for a checked publication. Remove the two HTML downloads, their digests and tour replays from release scripts. Earlier results remain in their tagged sources.
 - [`html.inline`](docs/guide/modules/aiv-html.md#inline) puts the drawing of an SVG file of `static/` into the page itself. The Kit checks the file against a closed list and writes it anew with ids of its own. A script, an event, a link, an animation, a part of a page, another file, a text or anything that the list does not have gives `H016`. So do masks, clips, patterns and filters that make a browser draw more than 10,000 parts, or that use themselves. What no attribute can say goes into `/drawing.css`, which the page loads by itself. A drawing changes nothing in the policy of the host.
 - [`html.local_form`](docs/guide/pages/what-stays-in-the-browser.md) is a form that stays in the browser. It has no address, no Aiv code gets its fields, and the browser refuses an empty or wrong one. The words of each mistake are tied to their field. `html.reset` restores its initial values. A local form in a dialog or a field without words gives `Y029`. So does a request in one of the four states that `aivk check --browser` tries. A stylesheet that loads a file for another state of a field can still [tell the site something](docs/guide/pages/what-stays-in-the-browser.md#what-the-site-can-still-learn) about it. A page with a local form gets the script and the policy of a page with a form.
-- [`html.fieldset`](docs/guide/modules/aiv-html.md#fieldset) and `html.legend` give some fields of any form a title that shows. [`html.named_by`](docs/guide/modules/aiv-html.md#named-by) names a section, an article, a form or the footer of the page by its heading.
+- [`html.fieldset`](docs/guide/modules/aiv-html.md#fieldset) and `html.legend` give some fields of any form a title that shows. [`html.named_by`](docs/guide/modules/aiv-html.md#named-by) names a section, article, form, page header or page footer using the text of one element, usually a heading.
 - [`aivk compare`](docs/guide/pages/comparing-with-a-design.md) counts the pictures that the design has. A picture that the page does not reach is not the same, so a page that fails early no longer gets a smaller total. Beside the number stands each reason with its pictures, and `causes` in the JSON report. The command also fills in each form of the design with a text field, badly and well, clears it and prints it. If a form of the design stays in the browser, another address on the page is a finding, and so is a request that the design does not make.
 - `aivk check` in Chromium fills in each local form. It refuses an `html.toggle` whose two states draw the same page, or that a press hides. A rule that waits for paper, another width or the mouse is no finding. A toggle whose target holds the box itself gives `Y028` also without a browser.
 - [What stays in the browser](docs/guide/pages/what-stays-in-the-browser.md) says when something is a field of the page, an act or a part of the browser alone. The state of a toggle is gone when the page loads again.
-- [Ebb Press](bench/pages/ebb/README.md) has the print, the slips and the words of its design. All pictures that the two designs have are the same at 390 and 1440 pixels.
+- [Ebb Press](bench/pages/ebb/README.md) has the print, the slips and the words of its design. Each of the four comparisons matched 132 of 132 pictures in Chromium at 390 and 1440 CSS pixels. The comparisons use the [documented color tolerance](docs/guide/pages/comparing-with-a-design.md#what-counts-as-the-same). The original handoff did not record the designer’s brief, model or prompt.
 
 A drawing keeps a single dimension and sizes such as `1em`. Move conditional SVG styles to the page stylesheet before inlining. The Kit now checks that a local field has its own control and a link to its error text, even when it starts with a value. A reset button needs a name. Use one unique ID without spaces in `html.named_by`.
 
@@ -23,16 +29,6 @@ A drawing keeps a single dimension and sizes such as `1em`. Move conditional SVG
 3. If the design shows something after a press that leaves the page of an equation, name the page after it, as `'Main > Save'=site.saved`. Before, the command only listed such a press.
 4. If `static/` has a `drawing.css` and a drawing of the site needs one, give the file another name.
 5. The lines `form`, `article`, `banner` and `contentinfo` of a [case](docs/guide/pages/cases-of-a-page.md) can have a name now. A line such as `no form Rename` was refused and is accepted.
-
-## 0.3.1-dev.4
-
-A page can have [one local checkbox](docs/guide/modules/aiv-html.md#toggle) outside a form. Give the box its own ID, a target ID and a visible label. The open page has the checked state until it loads again. A site's CSS can use it without a form submission or application script.
-
-- The server Kit tries Chromium on a sample with a local checkbox even without a stylesheet. It checks both states. A browser finding fails the check. Install Chromium and use `--browser` to require both visits. The automatic check can skip them without Chromium. A missing target or a second toggle gives `Y028`.
-- [Harbour](bench/pages/harbour/README.md) can hide search summaries. [Ebb Press](bench/pages/ebb/README.md) can show only workshops with places. The implementation missed all nine original pictures of both designs, including illustrations, and the additional desktop filter state. The printable slips remain open.
-- [Three delivery trials](bench/pages/state-delivery/README.md) compare requests, prefetch and keeping both states on the page. A separate [browser experiment](bench/pages/browser-function/README.md) exercises a pure compiled decision. The Kit does not run that experiment in applications.
-
-- [Docs](docs/guide/README.md) replaces the standalone product book and language tour. Use `just guide` for local pages, `just docs-check` for the examples and research index, and `just docs` for a checked publication. Remove the two HTML downloads, their digests and tour replays from release scripts. Earlier results remain in their tagged sources.
 
 ## 0.3.1-dev.3
 
