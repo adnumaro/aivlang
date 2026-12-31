@@ -439,7 +439,8 @@ fn a_part_in_the_wrong_place_gets_the_element_that_it_needs() {
         ("html.figure([html.div([html.figcaption([])])])", "html.div cannot hold html.figcaption. Put html.figcaption in html.figure."),
         ("html.figure([html.a(\"https://example.org\", [html.figcaption([])])])", "html.a cannot hold html.figcaption. Put html.figcaption in html.figure."),
         ("html.div([html.colspan(2)])", "html.div cannot hold html.colspan. html.colspan goes in html.td or html.th."),
-        ("html.p([html.lazy])", "html.p cannot hold html.lazy. html.lazy goes in html.img or html.inline."),
+        ("html.p([html.lazy])", "html.p cannot hold html.lazy. html.lazy goes in html.img."),
+        ("html.p([html.size(8, 8)])", "html.p cannot hold html.size. html.size goes in html.img or html.inline."),
         ("html.div([html.summary([]), html.p([])])", "html.div cannot hold html.summary. html.summary goes in html.details, html.dialog or html.popover, before its list."),
         ("html.details(html.summary([]), [html.summary([])])", "html.details cannot hold html.summary. html.summary goes in html.details, html.dialog or html.popover, before its list."),
         ("html.dialog(html.p([]), [])", "html.dialog cannot hold html.p. Take html.p out. Here html.dialog takes html.summary."),
@@ -500,6 +501,10 @@ fn a_link_in_a_link_and_a_part_in_an_image_are_taken_out() {
     assert_eq!(
         repair("html.img(home, Decoration, [html.br])", HOME),
         "html.img cannot hold html.br. Take html.br out. Here html.img takes html.lazy or html.size."
+    );
+    assert_eq!(
+        repair("html.inline(home, Decoration, [html.br])", HOME),
+        "html.inline cannot hold html.br. Take html.br out. Here html.inline takes html.size."
     );
     // Whoever presses a summary opens it, so nothing else in it can be pressed.
     for within in ["", "html.em([html.text(\"a\")]), "] {
@@ -808,7 +813,8 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
         "html.toggle(String,String,List(Node))->Node",
         "html.toggle takes these parts: br, cite, code, em, img, inline, kbd, mark, q, small, span, strong, sub, sup, svg, text, time",
         "html.colspan rowspan go in html.td or html.th",
-        "html.img inline take html.lazy or html.size",
+        "html.img takes html.lazy or html.size",
+        "html.inline takes html.size",
         "html.local_form(Value,List(Node))->Node",
         "html.legend goes in html.fieldset, before its list",
         "html.close goes in the list of html.dialog or html.popover",

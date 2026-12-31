@@ -114,6 +114,14 @@ fn is_choice(node: &Node<'_>) -> bool {
     node.role == "radio" || node.role == "checkbox" && node.get("id").is_none()
 }
 
+/// An id used by a control or a name has to identify one part of the whole page, including
+/// the ids the Kit gives to fields and their notes.
+fn unique_id(page: &Page<'_>, id: &str) -> Option<usize> {
+    let mut parts = page.nodes.iter().enumerate().filter(|(_, node)| node.get("id") == Some(id));
+    let (at, _) = parts.next()?;
+    parts.next().is_none().then_some(at)
+}
+
 /// Whether this fieldset is a field with its choices. One with a legend only holds fields together.
 fn offers(page: &Page<'_>, at: usize) -> bool {
     page.nodes[at].tag == "fieldset"
@@ -338,13 +346,14 @@ impl<'a> Judge<'_, 'a> {
                 self.say("Y012", "two-ways", *plain, format!("The button {} sends the form without a value for the field that its other buttons fill. Write html.choose for this one too, or give the field a control.", named(&page.name(*plain))));
             }
             self.controls(form);
-            for button in own {
+            // A reset has to say what it does too, even though it sends nothing.
+            for button in of("button").filter(|at| get(*at, "type") != "button") {
                 let name = page.name(button);
                 if blank(&name) {
                     self.say("Y011", "empty-button", button, "This button has no text, so nobody hears what it does. Put html.text into it.".into());
                     continue;
                 }
-                if !post {
+                if !post || !sends(&button) {
                     continue;
                 }
                 let mut asks: Vec<_> = hidden
@@ -382,7 +391,11 @@ impl<'a> Judge<'_, 'a> {
             }
             match (node.tag, node.get("type"), node.get("name")) {
                 ("input", Some("hidden"), Some(field)) => {
-                    self.say("Y029", "local-value", form, format!("The field {field} of this html.local_form has a value and no control, and nobody gets the value. Give it a control, or take the field out of the type."));
+                    let why = match node.get("value") {
+                        None | Some("") => "has no control, so nobody can fill it in",
+                        _ => "has a value and no control, and nobody gets the value",
+                    };
+                    self.say("Y029", "local-value", form, format!("The field {field} of this html.local_form {why}. Give it a control, or take the field out of the type."));
                 }
                 ("button", _, Some(field)) => {
                     self.say("Y029", "local-choose", at, format!("html.choose gives the field {field} a value and sends the form, and a local form is not sent. Write html.radios for this field."));
@@ -399,9 +412,12 @@ impl<'a> Judge<'_, 'a> {
                 _ => None,
             };
             if let Some(field) = field {
-                let place = format!("{}-error", node.get("id").unwrap_or_default());
-                let place = page.inside(form).find(|part| page.nodes[*part].get("id") == Some(&place));
-                let says = place.is_some_and(|place| page.inside(place).any(|part| !blank(page.nodes[part].text) && page.nodes[part].tag.is_empty()));
+                let id = format!("{}-error", node.get("id").unwrap_or_default());
+                let linked = node.get("aria-describedby").is_some_and(|ids| ids.split_ascii_whitespace().any(|one| one == id));
+                let says = linked && unique_id(page, &id).is_some_and(|place| {
+                    (form + 1..page.nodes[form].end).contains(&place)
+                        && page.inside(place).any(|part| page.nodes[part].tag.is_empty() && !blank(page.nodes[part].text))
+                });
                 if !says {
                     self.say("Y029", "local-silent", at, format!("The browser refuses a wrong {field}, and this form does not say why. Write the words behind the control, as in html.error_for({field}, [html.class(\"error\"), html.text(\"Enter your {field}.\")]), and show them with a rule such as input:user-invalid + .error {{ display: block }}."));
                 }
@@ -417,8 +433,12 @@ impl<'a> Judge<'_, 'a> {
             let Some(id) = node.get("aria-labelledby") else { continue };
             if !matches!(node.role, "region" | "form" | "article" | "banner" | "contentinfo") || node.get("aria-label").is_some() {
                 self.say("Y007", "no-named-part", at, format!("html.named_by({}) names nothing here. It goes in the list of an html.section, an html.article, a form, or the html.header or html.footer of the page. An html.nav, an html.aside and an html.group take their name first.", quoted(id)));
+            } else if blank(id) || id.chars().any(char::is_whitespace) {
+                self.say("Y007", "named-by-id", at, format!("html.named_by({}) needs one id without spaces. Give the heading an id such as html.id(\"news\") and write html.named_by(\"news\").", quoted(id)));
             } else if blank(&page.name(at)) {
                 self.say("Y007", "named-by-nothing", at, format!("html.named_by({0}) takes its words from the part with that id, and none of this page has it with a text. Put html.id({0}) in the list of the heading of this part.", quoted(id)));
+            } else if unique_id(page, id).is_none() {
+                self.say("Y007", "named-by-many", at, format!("More than one part of the page has the id of html.named_by({}). Give the heading an id of its own.", quoted(id)));
             }
         }
     }
@@ -656,11 +676,8 @@ impl<'a> Judge<'_, 'a> {
             }
             let id = node.get("id").unwrap_or_default();
             let target = node.get("aria-controls").unwrap_or_default();
-            // Include the IDs a form generates for its fields, even when parts() leaves them out.
-            let unique = |value: &str| self.page.nodes.iter()
-                .filter(|part| part.get("id") == Some(value)).take(2).count() == 1;
             if blank(id) || blank(target) || id == target || id.chars().chain(target.chars()).any(char::is_whitespace)
-                || !unique(id) || !unique(target)
+                || unique_id(self.page, id).is_none() || unique_id(self.page, target).is_none()
             {
                 self.say("Y028", "toggle-target", at, "Give html.toggle its own ID and the ID of another part on the same page. Each ID must occur once and contain no spaces.".into());
             } else if self.page.nodes.iter().enumerate().any(|(part, own)| own.get("id") == Some(target) && (part..own.end).contains(&at)) {

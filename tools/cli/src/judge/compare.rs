@@ -398,7 +398,7 @@ fn ask(tab: &Tab, what: Value) -> Result<Value, Failure> {
 fn drawing_key(root: &Path, app: &Checked, made: &str) -> Option<String> {
     use std::io::Read;
     let mut digest = Sha256::new();
-    digest.update(json!(["drawing/v1", made, Browser::identity()?]).to_string());
+    digest.update(json!(["drawing/v2", made, Browser::identity()?]).to_string());
     if let Some(files) = &app.statics {
         let (names, sheets) = files.read_from();
         let mut buffer = [0; 65536];
@@ -725,28 +725,36 @@ enum Ticked {
 fn ticked(tab: &Tab, address: &str) -> Result<(Ticked, Option<(String, u32)>), Failure> {
     let mut place = None;
     let mut does = Ticked::Nothing;
-    let mut waiting: Option<BTreeSet<usize>> = None;
-    for width in [1280, 390] {
-        tab.size(width, 800, 1)?;
-        tab.open(address)?;
-        let start = ask(tab, json!({"do":"toggled", "on":false}))?;
-        let empty = shoot(tab, width, 800)?;
-        let ticked = ask(tab, json!({"do":"toggled", "on":true}))?;
-        let full = shoot(tab, width, 800)?;
-        place = wanted_place(&start["place"]);
-        if start["shows"] == true && ticked["shows"] != true {
-            return Ok((Ticked::Hides, place));
+    let mut parts = false;
+    for expand in [false, true] {
+        let mut waiting: Option<BTreeSet<usize>> = None;
+        for width in [1280, 390] {
+            tab.size(width, 800, 1)?;
+            tab.open(address)?;
+            let start = ask(tab, json!({"do":"toggled", "on":false, "expand":expand}))?;
+            parts |= start["parts"].as_u64().unwrap_or_default() > 0;
+            let empty = shoot(tab, width, 800)?;
+            let ticked = ask(tab, json!({"do":"toggled", "on":true, "expand":expand}))?;
+            let full = shoot(tab, width, 800)?;
+            place = wanted_place(&start["place"]);
+            if start["shows"] == true && ticked["shows"] != true {
+                return Ok((Ticked::Hides, place));
+            }
+            if empty.picture != full.picture {
+                does = Ticked::Changes;
+            }
+            let rules = |told: &Value| told["waits"].as_array().cloned().unwrap_or_default();
+            let both = rules(&start).into_iter().zip(rules(&ticked)).enumerate();
+            let own: BTreeSet<_> = both.filter(|(_, (off, on))| off != on).map(|(at, _)| at).collect();
+            waiting = Some(waiting.map_or(own.clone(), |before| &before & &own));
         }
-        if empty.picture != full.picture {
+        if waiting.is_some_and(|rules| !rules.is_empty()) {
             does = Ticked::Changes;
         }
-        let rules = |told: &Value| told["waits"].as_array().cloned().unwrap_or_default();
-        let both = rules(&start).into_iter().zip(rules(&ticked)).enumerate();
-        let own: BTreeSet<_> = both.filter(|(_, (off, on))| off != on).map(|(at, _)| at).collect();
-        waiting = Some(waiting.map_or(own.clone(), |before| &before & &own));
-    }
-    if waiting.is_some_and(|rules| !rules.is_empty()) {
-        does = Ticked::Changes;
+        // Even a useful box can disappear when somebody opens a disclosure first.
+        if !parts {
+            break;
+        }
     }
     Ok((does, place))
 }
@@ -937,7 +945,7 @@ impl Form {
         let well = || written(|field| match &*field.input {
             "email" => "abc@example.org",
             "url" => "https://example.org/",
-            "number" | "tel" => "12",
+            "number" | "integer" | "tel" => "12",
             "date" => "2027-09-03",
             _ => TYPED,
         });

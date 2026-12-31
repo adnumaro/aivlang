@@ -255,6 +255,13 @@ impl Reader<'_> {
         }
         let end = format!("</{}", element.name);
         if style {
+            // Turning a conditional rule into an attribute would apply it on every medium.
+            if element.get("media").is_some_and(|media| !media.trim().is_empty() && !media.trim().eq_ignore_ascii_case("all")) {
+                return self.refuse(at, "A style of the drawing has a media condition. Move the rule with its condition to the stylesheet of the page, or write html.img for this file.");
+            }
+            if element.get("type").is_some_and(|kind| !kind.trim().is_empty() && !kind.trim().eq_ignore_ascii_case("text/css")) {
+                return self.refuse(at, "A style of the drawing has a type other than text/css. Take it out, or export the drawing with CSS.");
+            }
             let start = self.at;
             self.behind(&end, "The style element")?;
             let text = &self.text[start..self.at - end.len()];
@@ -507,6 +514,26 @@ fn own_id(id: &str) -> String {
     format!("aiv-draw-\0-{id}")
 }
 
+/// One side of the outer SVG. The other can be automatic, with the ratio of the viewBox.
+fn dimension(text: &str) -> Option<&str> {
+    let text = text.trim();
+    if text.eq_ignore_ascii_case("auto") {
+        return Some(text);
+    }
+    let number = text.trim_end_matches(|c: char| c.is_ascii_alphabetic() || c == '%');
+    let unit = text[number.len()..].to_ascii_lowercase();
+    let value = number.parse::<f64>().ok()?;
+    if !(0.0..10000.0).contains(&value) {
+        return None;
+    }
+    match unit.as_str() {
+        "" | "px" => Some(number),
+        "%" | "em" | "ex" | "rem" | "ch" | "cm" | "mm" | "q" | "in" | "pt" | "pc"
+        | "vw" | "vh" | "vmin" | "vmax" => Some(text),
+        _ => None,
+    }
+}
+
 impl Writer {
     fn ids(&mut self, element: &Element) -> Result<(), Refusal> {
         if let Some(id) = element.get("id")
@@ -582,7 +609,10 @@ impl Writer {
                 "style" => styles.extend(says(value).map_err(fail)?),
                 "href" | "xlink:href" if matches!(&*element.name, "linearGradient" | "radialGradient" | "pattern") => {
                     let id = self.inner(value).map_err(fail)?;
-                    set(&mut own, "href", format!("#{id}"));
+                    // Check both addresses. Only a drawing without href uses the older one.
+                    if name == "href" || element.get("href").is_none() {
+                        set(&mut own, "href", format!("#{id}"));
+                    }
                 }
                 "href" | "xlink:href" | "src" => {
                     return Err(fail(self.inner(value).err().unwrap_or_else(|| format!("The element {} has an address. Only a gradient and a pattern can name another part.", element.name))));
@@ -649,11 +679,14 @@ impl Writer {
 
     fn root(mut self, root: Element) -> Result<Drawing, Refusal> {
         root.children.iter().try_for_each(|child| self.ids(child))?;
-        let number = |text: &str| {
-            let text = text.strip_suffix("px").unwrap_or(text);
-            text.parse::<f64>().ok().filter(|n| *n > 0.0 && *n < 10000.0).map(|_| text.to_owned())
-        };
-        let sizes = ["width", "height"].map(|name| root.get(name).and_then(number));
+        for name in ["width", "height"] {
+            if let Some(value) = root.get(name) {
+                let Some(length) = dimension(value) else {
+                    return Err((root.at, format!("The Kit cannot read the {name} of the drawing. Write auto or a length from 0 to less than 10000, as 24, 1em or 100%.")));
+                };
+                write!(self.found.size, " {name}=\"{length}\"").expect("a String");
+            }
+        }
         // The page says these itself: the words come from Alt, and the place from the stylesheet.
         let ours = |name: &str| matches!(name, "role" | "x" | "y" | "width" | "height") || name.starts_with("aria-");
         let mut first = Element { name: root.name.clone(), at: root.at, attributes: Vec::new(), children: Vec::new() };
@@ -668,9 +701,6 @@ impl Writer {
             self.found.class = own.remove(at).1;
         }
         self.found.own = said(&own);
-        if let [Some(width), Some(height)] = sizes {
-            self.found.size = format!(" width=\"{width}\" height=\"{height}\"");
-        }
         let children = root.children.into_iter().map(|child| self.made(child)).collect::<Result<_, _>>()?;
         let made = Made { name: root.name, at: root.at, id: None, own, children };
         let (mut whole, mut parts) = (Part::default(), BTreeMap::new());
@@ -717,6 +747,50 @@ mod tests {
         assert_eq!(found.class, "aiv-draw-isolate");
         assert_eq!(found.inside, "<defs><linearGradient id=\"aiv-draw-\0-sea\"><stop offset=\"0\" stop-color=\"#fff\"></stop></linearGradient><linearGradient id=\"aiv-draw-\0-deep\" href=\"#aiv-draw-\0-sea\"></linearGradient></defs><path fill=\"url(#aiv-draw-\0-deep) red\" d=\"M0 0h4\nz\"></path><g stroke=\"rgb(0 0 0 / 50%)\" class=\"aiv-draw-multiply\"><circle r=\"4\"></circle></g>");
         assert_eq!(stylesheet([found.clone(), found].iter()), ".aiv-draw-isolate { isolation: isolate }\n.aiv-draw-multiply { mix-blend-mode: multiply }\n");
+    }
+
+    #[test]
+    fn a_drawing_keeps_each_dimension_of_its_own() {
+        let sized = |size: &str| {
+            read(&format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" {size}/>"#))
+        };
+        for size in [
+            r#"width="24""#, r#"height="16""#, r#"width="1em" height="1em""#,
+            r#"width="100%" height="auto""#, r#"width="0" height="2.5rem""#,
+        ] {
+            let drawing = sized(size).unwrap();
+            assert_eq!(drawing.size, format!(" {size}"));
+            assert_eq!(drawing.own, r#" viewBox="0 0 24 24""#);
+        }
+        for width in ["-1", "10000", "3unknown", "NaN"] {
+            let (_, why) = sized(&format!(r#"width="{width}""#)).unwrap_err();
+            assert!(why.contains("cannot read the width"), "{width}: {why}");
+        }
+    }
+
+    #[test]
+    fn a_rule_for_paper_does_not_change_the_color_on_screen() {
+        let color = |attr: &str| drawn(&format!(r#"<style {attr}>circle {{fill: black}}</style><circle fill="red"/>"#));
+        for attr in [r#"media="print""#, r#"media="(min-width: 20em)""#] {
+            assert!(color(attr).unwrap_err().contains("media condition"));
+        }
+        assert!(color(r#"type="text/plain""#).unwrap_err().contains("other than text/css"));
+        for attr in [r#"media="all" type="text/css""#, r#"media="" "#] {
+            assert_eq!(color(attr).unwrap().inside, r#"<circle fill="black"></circle>"#);
+        }
+    }
+
+    #[test]
+    fn href_wins_over_the_older_attribute_in_either_order() {
+        for tag in ["linearGradient", "radialGradient", "pattern"] {
+            let drawing = |attrs: &str| drawn(&format!(r#"<{tag} id="warm"/><{tag} id="cold"/><{tag} {attrs}/>"#));
+            let first = drawing(r##"href="#warm" xlink:href="#cold""##).unwrap();
+            let last = drawing(r##"xlink:href="#cold" href="#warm""##).unwrap();
+            assert_eq!(first, last);
+            assert!(first.inside.contains(" href=\"#aiv-draw-\0-warm\""));
+            assert!(!first.inside.contains(" href=\"#aiv-draw-\0-cold\""));
+            assert!(drawing(r##"xlink:href="#cold""##).unwrap().inside.contains(" href=\"#aiv-draw-\0-cold\""));
+        }
     }
 
     /// A page loads no style that stands in it, so each rule becomes what the browser would make of it.

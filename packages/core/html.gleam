@@ -407,7 +407,8 @@ fn held(holds: Bool, yes: String, no: String) -> String {
 
 /// The heading with this id names the part around it, for a person who jumps from part to part.
 pub fn named_by(id: String) -> Node(Inside(FlowContent, NoCaption, around)) {
-  Own("named", join(attribute("aria-labelledby", id, [])))
+  // Keep an empty id so the judge can report it.
+  Own("named", " aria-labelledby=\"" <> escaped(id) <> "\"")
 }
 
 pub fn a(
@@ -1898,7 +1899,7 @@ fn asked(children: List(Node(Anywhere)), rest: List(String)) -> List(String) {
 /// The name of an act or the path of a page, with the values that this form fixes and those of
 /// its buttons.
 fn ask(name: String, entries: List(Entry), children: List(Node(Anywhere))) -> String {
-  let values = both(fixed(entries, filled(children)), offers(children, entries, []))
+  let values = both(fixed(entries, filled(children), False), offers(children, entries, []))
   join([quoted(name), ..each_quoted(values)])
 }
 
@@ -2225,30 +2226,32 @@ fn identity(
   around: String,
 ) -> #(String, List(#(String, String))) {
   let #(_, own, _, _) = shared(children, "", "", "", [])
-  let #(name, entries) = case asks {
-    Ask(_, name, entries) | Search(_, name, entries) | Stay(name, entries) -> #(name, entries)
+  let #(name, entries, local) = case asks {
+    Ask(_, name, entries) | Search(_, name, entries) -> #(name, entries, False)
+    Stay(name, entries) -> #(name, entries, True)
   }
   let id = case own, around {
     "", "" -> name
     "", _ -> around <> "-" <> name
     _, _ -> own
   }
-  #(id, fixed(entries, filled(children)))
+  #(id, fixed(entries, filled(children), local))
 }
 
-fn fixed(entries: List(Entry), filled: List(Filled)) -> List(#(String, String)) {
+fn fixed(entries: List(Entry), filled: List(Filled), local: Bool) -> List(#(String, String)) {
   case entries {
     [] -> []
-    [Entry(name:, kept:, given:, ..), ..rest] ->
-      case kept && !fills(filled, name) {
-        False -> fixed(rest, filled)
-        True ->
-          case given {
-            Ok(texts) -> both(paired(name, texts), fixed(rest, filled))
-            // Nothing fills it. The judge finds the empty value.
-            Error(_) -> [#(name, ""), ..fixed(rest, filled)]
-          }
+    [Entry(name:, kept:, given:, ..), ..rest] -> {
+      let rest = fixed(rest, filled, local)
+      case kept && !fills(filled, name), given {
+        False, _ -> rest
+        // The judge needs to see every missing control of a local form, even when an
+        // empty list or an optional field would send no value in another form.
+        True, Ok([]) if local -> [#(name, ""), ..rest]
+        True, Ok(texts) -> both(paired(name, texts), rest)
+        True, Error(_) -> [#(name, ""), ..rest]
       }
+    }
   }
 }
 
@@ -3218,9 +3221,8 @@ type Part {
 /// stands in an article, aside, nav or section, and `inner` whether in one of them or main.
 /// `kept` is for the spaces of a pre.
 type Open {
-  /// `drawn` says whether a drawing is around it, and `local` has the start of the ids that a
-  /// local form around it gives its fields.
-  Open(part: Part, section: Bool, inner: Bool, kept: Bool, drawn: Bool, local: String)
+  /// `drawn` says whether a drawing is around it.
+  Open(part: Part, section: Bool, inner: Bool, kept: Bool, drawn: Bool)
 }
 
 /// The page in this text. aiv/html writes each thing in one way, so whatever is written in
@@ -3229,7 +3231,7 @@ fn tree(html: String) -> Result(Part, Nil) {
   case cut(html, ["<"], [Global]) {
     ["", "!doctype html>", ..rest] -> {
       let start = Part("", "", [], 0, "", "", [], [])
-      case grown(rest, [Open(start, False, False, False, False, "")], 0, False) {
+      case grown(rest, [Open(start, False, False, False, False)], 0, False) {
         Ok(Part(tag: "html", ..) as page) -> Ok(named(page, index(indexed([page], [])), []))
         _ -> Error(Nil)
       }
@@ -3374,10 +3376,6 @@ fn started_as(text: String, parent: Open, run: Int) -> Result(Open, Nil) {
             inner: parent.inner || section || tag == "main",
             kept:,
             drawn: parent.drawn || tag == "svg",
-            local: case tag, got(part, "method") {
-              "form", "dialog" -> got(part, "id") <> "-"
-              _, _ -> parent.local
-            },
           ))
         }
       }
@@ -3553,17 +3551,7 @@ fn role(part: Part, around: Open) -> Result(String, Nil) {
     "sub" -> Ok("subscript")
     "sup" -> Ok("superscript")
     "time" -> Ok("time")
-    // A hint and the words of a mistake belong to their field, wherever they stand.
-    "span" ->
-      case around.local {
-        "" -> Ok("")
-        form ->
-          case split(got(part, "id"), form), cut(got(part, "id"), ["-error", "-hint"], []) {
-            ["", _], [_, ""] -> Ok("note")
-            _, _ -> Ok("")
-          }
-      }
-    "legend" -> Ok("")
+    "span" | "legend" -> Ok("")
     "thead" | "tbody" | "tfoot" | "pre" | "small" -> Ok("")
     "cite" | "q" | "kbd" | "label" -> Ok("")
     _ -> Error(Nil)
@@ -3578,12 +3566,24 @@ fn marked(part: Part, name: String) -> Bool {
   texts(part.own, name) != []
 }
 
-/// The parts with an id and the labels that name one, each by it.
+/// The parts with an id, the labels that name one and the fields that refer to notes.
 type Index
 
 type Key {
   WithId(String)
   LabelOf(String)
+  DescribedBy(String)
+}
+
+fn indexed_notes(
+  ids: List(String),
+  field: Part,
+  rest: List(#(Key, Result(Part, Nil))),
+) -> List(#(Key, Result(Part, Nil))) {
+  case ids {
+    [] -> rest
+    [id, ..more] -> [#(DescribedBy(id), Ok(field)), ..indexed_notes(more, field, rest)]
+  }
 }
 
 /// The first part with an id counts, so it goes in last.
@@ -3602,6 +3602,7 @@ fn indexed(
         True -> [#(WithId(got(part, "id")), Ok(part)), ..rest]
         False -> rest
       }
+      let rest = indexed_notes(noted_among([part], []), part, rest)
       indexed(more, indexed(part.children, rest))
     }
   }
@@ -3629,7 +3630,17 @@ fn named(part: Part, index: Index, around: List(Part)) -> Part {
     "" -> said_if(collapsed(got(part, "aria-description")))
     ids -> noted_by(cut(ids, [" "], [Global]), index)
   }
-  Part(..part, name:, notes:, children: all_named(part.children, index, around))
+  // A local hint or error belongs to the field that names it, also in another wrapper
+  // and with an id of the author's choice. An unrelated span keeps its own words.
+  let role = case part.tag {
+    "span" ->
+      case find(DescribedBy(got(part, "id")), index, Error(Nil)) {
+        Ok(_) -> "note"
+        Error(_) -> part.role
+      }
+    _ -> part.role
+  }
+  Part(..part, role:, name:, notes:, children: all_named(part.children, index, around))
 }
 
 fn all_named(parts: List(Part), index: Index, around: List(Part)) -> List(Part) {
@@ -3894,7 +3905,7 @@ fn heard_part(part: Part, noted: List(String), before: Hearing) -> Hearing {
     _, "note" -> before
     // A control says its label and its notes itself.
     "label", _ -> each_heard(ticks(part.children, []), [], before)
-    "small", _ | "strong", _ | "span", _ ->
+    "small", _ | "strong", _ ->
       case marked(part, "id") && has(noted, got(part, "id")) {
         True -> before
         False -> goes_on(part, before)

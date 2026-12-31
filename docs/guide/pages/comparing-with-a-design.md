@@ -152,7 +152,7 @@ If a form of the design has a text field, the command fills it in as a person wo
 
 1. The same letters in every field, which are no address and no number.
 2. Spaces in place of a text.
-3. Values that fit the type of each field.
+3. Sample values for the field types. A text input with a numeric keyboard or a digit pattern gets `12`, as does a number input. A custom pattern may require another value.
 4. The page on paper, under the rules of `@media print`.
 5. The form after its button with `type="reset"`.
 

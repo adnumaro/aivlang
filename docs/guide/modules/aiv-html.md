@@ -638,9 +638,9 @@ Of all `details` with one name in a page at most one is open. When somebody open
 
 ### named_by
 
-Gives a part of the page the words of its heading as a name, by the `id` of the heading. A person who jumps from part to part hears it.
+Names a part of the page by the text of one element, usually its heading. Give the element a unique `id` without spaces. A person who jumps from part to part hears it.
 
-It goes in the list of a `section`, an `article` or a form, or of the `header` or the `footer` of the page. `nav`, `aside` and `group` take their name first. Anywhere else, or without a heading with that `id`, the judge refuses it with [`Y007`](diagnostics.md#y007).
+It goes in the list of a `section`, an `article` or a form, or of the `header` or the `footer` of the page. `nav`, `aside` and `group` take their name first. Anywhere else, or without words at that `id`, the judge refuses it with [`Y007`](diagnostics.md#y007).
 
 ```values
 show.part(html.section([html.named_by("news"), html.h2([html.id("news"), html.text("News")])])) == "<section aria-labelledby=\"news\"><h2 id=\"news\">News</h2></section>"
@@ -812,7 +812,7 @@ Holds parts that show only if the field cannot stay empty, as in `html.required(
 
 ### reset
 
-A button that puts each field of a [`local_form`](#local-form) back as it was, as in `html.reset("Clear")`. In any other form the judge refuses it with [`Y029`](diagnostics.md#y029).
+A button that puts each field of a [`local_form`](#local-form) back as it was, as in `html.reset("Clear")`. Give the button a name. An empty button gives `Y011`. In any other form the judge refuses it with [`Y029`](diagnostics.md#y029).
 
 ### rowspan
 

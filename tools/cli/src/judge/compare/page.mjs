@@ -161,7 +161,10 @@ async (ask) => {
     const href = e.getAttribute("href");
     // A field can have the name "method" or "action", so only the attributes of a form count.
     const form = e.form && { at: [...document.forms].indexOf(e.form), quiet: /^dialog$/i.test(e.form.getAttribute("method") ?? "") };
-    return { at, words: words(e).slice(0, 8), kind: kind(e), x, y, w, h, href: href && short(href, 500), action: e.form?.getAttribute("action") ? short(e.form.getAttribute("action"), 500) : null, form, type: e.matches("input, button") ? e.type : "", required: !!e.required, checked: !!e.checked, place: e.dataset.aivPlace };
+    // Aiv renders a whole number as text so the browser keeps a mistyped value.
+    const numeric = e.matches("input") && e.type === "text" && (e.inputMode === "numeric" || /\\d|\[0-9\]/.test(e.pattern));
+    const type = numeric ? "integer" : e.matches("input, button") ? e.type : "";
+    return { at, words: words(e).slice(0, 8), kind: kind(e), x, y, w, h, href: href && short(href, 500), action: e.form?.getAttribute("action") ? short(e.form.getAttribute("action"), 500) : null, form, type, required: !!e.required, checked: !!e.checked, place: e.dataset.aivPlace };
   };
 
   if (ask.do === "controls") {
@@ -172,10 +175,13 @@ async (ask) => {
 
   if (ask.do === "address") return location.href;
 
-  // The local box in one of its states and out of the picture, with everything around it open.
+  // Keep the original open and closed states on the first visit. A filter may
+  // hide just the closed parts. On a second visit also try content inside them.
   if (ask.do === "toggled") {
     const box = document.querySelector("input[type=checkbox]:not([name])");
-    for (const e of document.querySelectorAll("details, [popover], dialog")) {
+    const parts = document.querySelectorAll("details, [popover], dialog");
+    for (const e of parts) {
+      if (!ask.expand && !e.contains(box)) continue;
       e.removeAttribute("popover");
       e.removeAttribute("name");
       if (e.localName !== "div") e.setAttribute("open", "");
@@ -217,7 +223,7 @@ async (ask) => {
     };
     for (const sheet of document.styleSheets) read(sheet.cssRules, !fits(sheet.media));
     box.style.visibility = "hidden";
-    return { shows, waits, place: box.closest("[data-aiv-place]")?.dataset.aivPlace };
+    return { shows, waits, parts: parts.length, place: box.closest("[data-aiv-place]")?.dataset.aivPlace };
   }
 
   // Does something with the control of this number. The Kit has chosen it from the list above, so

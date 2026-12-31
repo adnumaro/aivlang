@@ -61,6 +61,10 @@ aivk run shop
 
 The Kit gives each `id` a name of its own, so the same drawing can stand in a page twice. No page of Aiv loads a style that stands in it. So the Kit turns a style of the drawing into attributes, and what no attribute can say goes into `/drawing.css`, which it writes and which the page loads by itself.
 
+An SVG with just `width="24"` keeps that width. The `viewBox` supplies the proportions. An icon with both dimensions set to `1em` follows the size of the text. Use `html.size` to set both dimensions yourself. A gradient or pattern with both `href` and `xlink:href` uses `href` in either order.
+
+A rule inside `<style media="print">` is for paper only. Move it to an `@media print` rule in the page stylesheet before using `html.inline`. The Kit refuses a conditional style in the file with `H016`. Use `html.img` to keep the drawing in its own file.
+
 A drawing in a page could do more than draw. So the Kit takes only shapes, gradients, patterns, masks and filters, and refuses everything else with the line of the file:
 
 ```text shop/static/boat.svg

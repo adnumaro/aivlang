@@ -11,6 +11,8 @@ set -- \
     cache::service_css_keeps_the_exclusion_on_a_cache_hit \
     cache::automatic_measurements_follow_the_browser_and_static_files \
     check_says_when_chromium_is_missing \
+    a_numeric_slip_reveals_its_answer_in_the_comparison \
+    a_toggle_can_filter_the_closed_or_the_open_parts \
     both_states_of_a_local_toggle_are_checked_and_compared \
     local::a_comparison_fills_in_a_form_badly_and_well_and_prints_it \
     local::a_printed_form_does_not_print_what_comes_after_it \

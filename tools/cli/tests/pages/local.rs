@@ -69,9 +69,17 @@ fn a_local_form_that_could_send_something_is_refused() {
         ("html.local_form(Post(slug: _), naming)", "naming slug = [html.input(slug, \"Name\", [])]\n".into(), "H012 · Post is a page, and it has an address. A local form stays in the browser. Write html.form for Post"),
         // A button of its own is a form with an act, and no form stands in another one.
         (SLIP, FILLING.replace("html.reset(\"Clear\")", "html.sign_out(\"Clear\")"), "T001 · "),
+        (SLIP, FILLING.replace("html.reset(\"Clear\")", "html.reset([])"), "Y011 · This button has no text"),
         (SLIP, FILLING.replace("html.reset(\"Clear\")", "html.choose(name, \"Ana\", \"Ana\")"), "Y029 · html.choose gives the field name a value and sends the form"),
         // Nobody reads the value again, so it would only stand in the page.
         ("html.local_form(Slip(name: \"Ana\", email: _), filling)", FILLING.replace("filling name email", "filling _ email").replace("who = name, \"Name\", html.autocomplete(\"name\") |> html.input\n", "who = html.br\n").replace("  nobody = name, [html.class(\"lead\"), html.text(\"Enter your name.\")] |> html.error_for\n", "  nobody = html.br\n").replace("html.label_for(name, []), ", ""), "Y029 · The field name of this html.local_form has a value and no control"),
+        // A label alone uses the field in the source but leaves it without a control.
+        ("html.local_form(Slip(_), filling)", "Slip(name Result(String, Nil))\nfilling name = [html.label_for(name, []), html.submit(\"Check\")]\n".into(), "Y029 · The field name of this html.local_form has no control"),
+        ("html.local_form(Slip(Error(Nil)), filling)", "Slip(name Result(String, Nil))\nfilling _ = [html.submit(\"Check\")]\n".into(), "Y029 · The field name of this html.local_form has no control"),
+        ("html.local_form(Slip(_), filling)", "Size = Small | Large\nSlip(sizes List(Size))\nfilling sizes = [html.label_for(sizes, []), html.submit(\"Check\")]\n".into(), "Y029 · The field sizes of this html.local_form has no control"),
+        // The text of another part with the right id never supplies the missing reference.
+        (SLIP, FILLING.replace("name, [html.class(\"lead\"), html.text(\"Enter your name.\")] |> html.error_for", "[html.id(\"slip-name-error\"), html.text(\"Take care.\")] |> html.span"), "Y029 · The browser refuses a wrong name"),
+        (SLIP, FILLING.replace("who, nobody,", "who, nobody, html.span([html.id(\"slip-name-error\"), html.text(\"Take care.\")]),"), "Y029 · The browser refuses a wrong name"),
         (SLIP, without("[html.class(\"lead\"), html.text(\"Enter your name.\")]"), "Y029 · The browser refuses a wrong name, and this form does not say why. Write the words behind the control, as in html.error_for(name,"),
         (SLIP, FILLING.replace("[html.label_for(name, []), who, nobody,", "[html.label_for(name, []), who,").replace("  nobody = name, [html.class(\"lead\"), html.text(\"Enter your name.\")] |> html.error_for\n", ""), "Y029 · The browser refuses a wrong name"),
         (SLIP, FILLING.replace("name, \"Name\", html.autocomplete(\"name\") |> html.input", "name, \"Name\", [] |> html.textarea"), "Y029 · A browser takes an html.textarea with nothing but spaces for one that is filled in. Write html.input for name"),
@@ -99,6 +107,13 @@ fn a_mistake_and_a_legend_are_heard_with_their_fields() {
     let tree = accepted(&["judge", "--page", "/", "--tree"], dir.path());
     let form = " form Slip\n   group Slip\n    textbox Name\n     required\n     text Enter your name.\n   textbox Email\n    required\n    text We never write.\n    text Enter an address.\n   button Check\n   button Clear\n  region News\n   heading 2 News\n";
     assert!(tree.contains(form), "{tree}");
+    // The control can have its own id. Only the span it names is read with it.
+    let more = more.replace("html.autocomplete(\"name\")", "html.id(\"contact\")")
+        .replace("html.submit(\"Check\")", "html.span([html.id(\"slip-early-hint\"), html.text(\"Bring your ticket.\")]), html.submit(\"Check\")");
+    let dir = site(SLIP, &more);
+    let tree = accepted(&["judge", "--page", "/", "--tree"], dir.path());
+    assert_eq!(tree.matches("Enter your name.").count(), 1, "{tree}");
+    assert!(tree.contains("textbox Name\n     required\n     text Enter your name.\n") && tree.contains("Bring your ticket."), "{tree}");
 }
 
 #[test]
@@ -106,6 +121,8 @@ fn a_name_from_a_heading_needs_a_part_and_a_heading() {
     let heading = r#"html.h2([html.id("news"), html.text("News")])"#;
     each(&[
         (format!("html.section([html.named_by(\"other\"), {heading}])"), "Y007 · html.named_by(\"other\") takes its words from the part with that id, and none of this page has it"),
+        (format!("html.section([html.named_by(\"news\"), {heading}])").replace("news", "opening news"), "Y007 · html.named_by(\"opening news\") needs one id without spaces"),
+        (format!("html.section([html.named_by(\"\"), {heading}])"), "Y007 · html.named_by(\"\") needs one id without spaces"),
         (format!("html.div([html.named_by(\"news\"), {heading}])"), "Y007 · html.named_by(\"news\") names nothing here. It goes in the list of an html.section"),
         (format!("html.nav(\"News\", [html.named_by(\"news\"), {heading}])"), "Y007 · html.named_by(\"news\") names nothing here."),
         (format!("html.popover(html.summary(\"More\"), [html.named_by(\"news\"), {heading}])"), "Y007 · html.named_by(\"news\") names nothing here."),
@@ -113,6 +130,9 @@ fn a_name_from_a_heading_needs_a_part_and_a_heading() {
         let said = checked(body, "");
         assert!(said.starts_with(says), "{body}\n{said}");
     });
+    let shared = format!(r#"html.section([html.named_by("slip-name"), html.h2([html.id("slip-name"), html.text("Name")]), {SLIP}])"#);
+    let said = checked(&shared, FILLING);
+    assert!(said.starts_with("Y007 · More than one part of the page has the id of html.named_by"), "{said}");
     let legend = checked("html.local_form(Slip(name: _), filling)", "Slip(name Result(String, Nil))\nfilling name = [html.fieldset(html.legend([]), [html.label_for(name, []), html.input(name, \"Name\", [])]), html.submit(\"Check\")]\n");
     assert!(legend.starts_with("Y011 · This html.legend has no text"), "{legend}");
 }

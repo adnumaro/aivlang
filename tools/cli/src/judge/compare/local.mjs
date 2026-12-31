@@ -41,8 +41,17 @@ async (at) => {
   const texts = own.filter(written);
 
   for (const field of fields) if (shows(field)) tell("rest", field);
+  // Empty the fields that a person can clear. A radio group or a select with an initial
+  // choice and no blank option can already be valid, even when it is required.
+  for (const e of texts) if (e.value) type(e, "");
+  for (const e of own) {
+    if (e.localName === "select" && e.value && [...e.options].some((one) => !one.value)) {
+      e.value = "";
+      e.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
   send?.click();
-  for (const field of fields) if (field.needed && !shows(field)) tell("empty", field);
+  for (const field of fields) if (field.needed && field.e.matches(":invalid") && !shows(field)) tell("empty", field);
 
   all.reset.call(form);
   const bad = texts.filter((e) => wrong(e) !== undefined);

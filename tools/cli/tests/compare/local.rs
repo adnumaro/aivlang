@@ -200,6 +200,32 @@ fn a_check_fills_in_every_local_form() {
     fs::write(root.join("static/site.css"), sheet.replace("input:user-invalid + .error", ".never + .error")).unwrap();
     projects::edit(&root, "src/site.aivl", "html.local_form(Slip(name: _, email: _), filling)", "html.details(html.summary(\"Slip\"), [html.name(\"one\"), html.local_form(Slip(name: _, email: _), filling)])");
     assert_eq!(check(&root)["findings"][0]["rule"], "local-late");
+
+    // Test a real empty submission, even if a field starts with a valid value. The
+    // required select and radio group already have choices that a person cannot clear.
+    let order = r#"view page = case page
+  Home(..) -> sample
+Size = Small | Large
+Order(name String, count Int, size Size, wide Size)
+sample = frame([html.h1("Order"), html.local_form(Order(name: "Ana", count: 2, size: Large, wide: Small), ordering)])
+ordering name count size wide =
+  sizes = [html.option(Small, "Small"), html.option(Large, "Large")]
+  choices = [html.label_for(wide, []), html.choice(Small, "S"), html.choice(Large, "L")]
+  who = [html.label_for(name, []), html.input(name, "Name", html.placeholder("Name")), html.error_for(name, [html.class("error"), html.text("Enter a name.")])]
+  how_many = [html.label_for(count, []), html.number(count, "Count", []), html.error_for(count, [html.class("error"), html.text("Enter a number.")])]
+  which = [html.label_for(size, []), html.select(size, "Size", sizes, []), html.error_for(size, [html.class("error"), html.text("Choose a size.")])]
+  width = [html.radios(wide, "Width", choices, []), html.error_for(wide, [html.class("error"), html.text("Choose a width.")])]
+  [..who, ..how_many, ..which, ..width, html.submit("Check"), html.reset("Clear")]
+"#;
+    let dir = folder(order, STYLE);
+    let root = dir.path().join("site");
+    let report = check(&root);
+    assert_eq!(report["ok"], true, "{report:#}");
+    // Spaces still show the error. Only a genuinely empty name reveals the missing words.
+    fs::write(root.join("static/site.css"), format!("{CSS}{STYLE}input:placeholder-shown + .error {{ display: none }}\n")).unwrap();
+    let report = check(&root);
+    assert_eq!(report["findings"][0]["rule"], "local-late", "{report:#}");
+    assert!(report["findings"][0]["message"].as_str().unwrap().contains("leaves name empty"), "{report:#}");
 }
 
 /// A box that changes nothing, or that nobody finds again, is no use to anybody.

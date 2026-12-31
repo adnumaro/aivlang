@@ -58,10 +58,15 @@ unit_tests() {
 unit_tests judge::tests::the_judge_reads_the_page_that_the_program_writes \
     project::corrected::tests::a_build_rewrites_no_source_of_this_repository \
     pages::drawing::tests::a_drawing_keeps_its_shapes_and_gets_ids_of_its_own \
+    pages::drawing::tests::a_drawing_keeps_each_dimension_of_its_own \
+    pages::drawing::tests::a_rule_for_paper_does_not_change_the_color_on_screen \
+    pages::drawing::tests::href_wins_over_the_older_attribute_in_either_order \
     pages::drawing::tests::the_styles_of_a_drawing_count_as_in_a_browser \
     pages::drawing::tests::whatever_is_on_no_list_is_refused_with_its_repair \
     pages::drawing::tests::a_drawing_that_a_browser_would_draw_without_end_is_refused
 threads=1 filtered_tests html every_part_has_its_text every_part_has_its_text
+threads=1 filtered_tests html no_text_for_an_author no_text_for_an_author_names_the_type_of_a_place
+threads=1 filtered_tests html a_part_in_the_wrong_place a_part_in_the_wrong_place_gets_the_element_that_it_needs
 threads=1 filtered_tests lessons lessons_and_discovery_use_the_checked_program lessons_and_discovery_use_the_checked_program
 threads=1 filtered_tests needs the_lessons_for_each_kind_of_program_stay_small the_lessons_for_each_kind_of_program_stay_small
 # Run all style tests and require both checks of the public value types.

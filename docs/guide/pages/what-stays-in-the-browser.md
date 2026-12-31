@@ -14,7 +14,7 @@ One question decides where it belongs: who has to know it?
 
 A filter shows the difference. If the whole list is on the page, a checkbox can hide a part of it, and the browser needs nobody for that. If the page has only the first rows of a long list, the browser cannot show the others, so the filter is a field of the page. The same holds if somebody wants to send the filtered list to a friend.
 
-Do not count on such a part staying as it was. When the page loads again, the box of an `html.toggle` is empty, and so are the fields of a local form. No Aiv code can read either of them.
+Do not count on such a part staying as it was. When the page loads again, the box of an `html.toggle` is empty, and a local form starts with the values its author gave it. No Aiv code can read either of them.
 
 ## A form that asks nobody
 
@@ -44,13 +44,13 @@ filling name =
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Slip</title><link rel="stylesheet" href="/site.css?v=b30944c0b9f6"></head><body><main><h1>Slip</h1><form method="dialog" autocomplete="off" id="slip"><label for="slip-name">Name</label><input type="text" id="slip-name" name="name" required="" aria-describedby="slip-name-error" value="" pattern=".*\S.*"><span class="error" id="slip-name-error">Enter your name.</span><button>Check</button><button type="reset">Clear</button></form></main></body></html>
 ```
 
-The first value has a type of the program, and each of its fields gets a control, as in [a form with an act](forms-and-acts.md#a-form-and-a-button). `_` stands for what the person gives. The function gets the fields in their order.
+The first value has a type of the program, and each of its fields gets a control, as in [a form with an act](forms-and-acts.md#a-form-and-a-button). `_` stands for what the person gives. The function gets the fields in their order. A value such as `Slip("Ana")` fills in the name at the start. Reset restores that value. Even an optional field needs a control.
 
 The Kit writes a form without an address, and `method="dialog"` tells the browser to send nothing. The type says what the browser asks for: a `String` needs a sign that is no space, an `Int` a whole number, a `Day` a day, and a `Result(String, Nil)` can stay empty. With `html.autocomplete("email")` the browser wants an address with an @ sign.
 
 ## The words of a mistake
 
-Nobody answers a local form, so its words are on the page from the start. `html.error_for` holds them, and the Kit ties them to their field for a person who hears the page. The stylesheet decides when they show. `:user-invalid` finds a field that is wrong after somebody has typed or pressed the button, and the two rules above are enough.
+Nobody answers a local form, so its words are on the page from the start. `html.error_for` holds them, and the Kit ties them to their field for a person who hears the page. Giving an ordinary span the same ID leaves the field without that connection. The stylesheet decides when the words show. `:user-invalid` finds a field that is wrong after somebody has typed or pressed the button, and the two rules above are enough.
 
 `form:valid` finds a form whose fields are all right. A rule with it can show a sentence such as "Ready to print". The page has no button that prints, because that needs a script.
 
