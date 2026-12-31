@@ -1,0 +1,42 @@
+tools/round-check.sh
+  s_8ffedc2c25acb0::t_2ec5eddf491515 73-80
+  s_8ffedc2c25acb0::t_af3958dd939dac 51-62
+docs/research/workspace.md
+  s_8ffedc2c25acb0::t_fd61a6f57cafda 103
+tools/cli/src/judge/compare/page.mjs
+  s_8ffedc2c25acb0::t_0d25afe0056093 204-205
+tools/cli/tests/compare/local.rs
+  s_8ffedc2c25acb0::t_0d25afe0056093 124-145,225-229
+tools/cli/src/judge/compare.rs
+  s_8ffedc2c25acb0::t_0d25afe0056093 474,494,501,503,506-507,597-609,703-711,713,715,725-728,731,1934-1947
+  s_8ffedc2c25acb0::t_d3ef11d4d9c968 1948-1950
+docs/guide/modules/aiv-html.md
+  s_8ffedc2c25acb0::t_0d25afe0056093 1002
+tools/cli/src/judge/tests.rs
+  s_8ffedc2c25acb0::t_7e1a5bcf2ca9c4 1131-1132
+  s_8ffedc2c25acb0::t_06d3ccc744ffd0 103-107,1097-1098
+  s_8ffedc2c25acb0::t_8d03a6cfe0fdb8 902-903
+packages/core/html.gleam
+  s_8ffedc2c25acb0::t_0d25afe0056093 1412-1414,1416
+  s_8ffedc2c25acb0::t_594494b87d5657 3556,3561-3562,3894
+tools/round-browser.sh
+  s_8ffedc2c25acb0::t_2ec5eddf491515 15-21
+tools/cli/src/judge/compare/local.mjs
+  s_8ffedc2c25acb0::t_0d25afe0056093 15-17,41,47-49,53-54,65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "86954c10531eff83295ce2706619fb8dbd522364",
+  "prompts": {},
+  "sessions": {
+    "s_8ffedc2c25acb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15dc05d6-6978-44b5-b941-4622c6abea13",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
