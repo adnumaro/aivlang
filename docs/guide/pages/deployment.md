@@ -42,6 +42,8 @@ None of them belongs in the project. The files can be read only by the user that
 
 The deployment login is not needed any more. Do not leave it on the machine of the service.
 
+Check the [storage format](storage-keys-and-audit.md#inspecting-the-storage-format) before replacing the Kit. Two services can open one namespace with the same format and matching contracts. When two deployments both find a free name, one creates the namespace. If the second reports that the name is now taken, run it again to check the installed contract. A different format requires a new namespace.
+
 ## HTTPS
 
 By default, the service listens with plain HTTP and only on the same machine. For other machines it needs a certificate, and a small file that names it:

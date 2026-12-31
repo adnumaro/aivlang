@@ -473,6 +473,11 @@ fn competing_clients(hosts: &[&str]) {
 #[test]
 fn postgres_dry_run_shows_the_append_only_policy_without_credentials() {
     let dir = build(TYPED_VOTER);
+    let inspected = command(KIT).arg("inspect").arg(dir.path()).arg("--json")
+        .env_remove("AIV_SECRET").output().unwrap();
+    assert!(inspected.status.success(), "{inspected:?}");
+    let report: Value = serde_json::from_slice(&inspected.stdout).unwrap();
+    assert_eq!(report["required_storage_format"], 1);
     let out = command(KIT)
         .env_remove("AIV_SECRET")
         .arg("deploy")
@@ -489,7 +494,8 @@ fn postgres_dry_run_shows_the_append_only_policy_without_credentials() {
         "CURRENT_USER = SESSION_USER",
         "GRANT SELECT ON TABLE aiv_tx_preview.contract TO \"local_app\"",
         "GRANT INSERT ON TABLE aiv_tx_preview.ledger TO \"local_app\"",
-        "VALUES (true, $1, $2)",
+        "storage_format integer NOT NULL CONSTRAINT contract_storage_format_1_check CHECK ((storage_format = 1))",
+        "VALUES (true, 1, $1, $2)",
         "GRANT SELECT ON TABLE aiv_tx_preview.keys TO \"local_app\"",
         "INSERT INTO aiv_tx_preview.keys (holder, mark, sealed) VALUES ($1, $2, $3)",
     ] {
@@ -526,6 +532,17 @@ struct Database {
 
 impl Database {
     fn new(source: &str) -> Self {
+        let mut db = Self::empty(source);
+        let deploy = db.cli("deploy").output().unwrap();
+        db.assert_redacted(&deploy);
+        assert!(deploy.status.success(), "{deploy:?}");
+        let report: Value = serde_json::from_slice(&deploy.stdout).unwrap();
+        assert_eq!(report["storage_format"], 1);
+        db.open_schema();
+        db
+    }
+
+    fn empty(source: &str) -> Self {
         let url = test_database_url();
         let (scheme, address) = url.split_once("://").unwrap();
         let (_, endpoint) = address.split_once('@').unwrap();
@@ -563,20 +580,19 @@ impl Database {
                 "CREATE ROLE {role} LOGIN NOINHERIT PASSWORD '{password}'"
             ))
             .unwrap();
-        let mut db = Self {
+        Self {
             admin,
             dir,
             ns,
             role,
             app_url,
-        };
-        let deploy = db.cli("deploy").output().unwrap();
-        db.assert_redacted(&deploy);
-        assert!(deploy.status.success(), "{deploy:?}");
-        db.admin
-            .batch_execute(&format!("SET search_path TO aiv_tx_{}, pg_temp", db.ns))
+        }
+    }
+
+    fn open_schema(&mut self) {
+        self.admin
+            .batch_execute(&format!("SET search_path TO aiv_tx_{}, pg_temp", self.ns))
             .unwrap();
-        db
     }
 
     fn cli(&self, action: &str) -> Command {
@@ -695,6 +711,7 @@ impl Database {
         assert_eq!(report["ok"], expect_ok, "{report}");
         if expect_ok {
             assert_eq!(report["issues"], json!([]));
+            assert_eq!(report["storage_format"], 1);
             if args.contains(&"--deep") {
                 assert_eq!(report["history_rows"], self.count());
             } else {
@@ -766,6 +783,17 @@ fn postgres_format_inventory_reads_only_the_declaration_without_a_key() {
             assert_eq!(report["namespace"], db.ns);
         }
     };
+    inspect(&mut db, Some(json!(1)));
+    // A missing contract must never look like an unnumbered table.
+    db.admin.batch_execute("ALTER TABLE contract RENAME TO saved_contract").unwrap();
+    let missing = db.cli("audit").arg("--format-only")
+        .env_remove("AIV_SECRET").output().unwrap();
+    db.assert_redacted(&missing);
+    assert!(!missing.status.success(), "{missing:?}");
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("Missing contract table"), "{missing:?}");
+    db.admin.batch_execute("ALTER TABLE saved_contract RENAME TO contract").unwrap();
+    inspect(&mut db, Some(json!(1)));
+    db.admin.batch_execute("ALTER TABLE contract DROP COLUMN storage_format").unwrap();
     inspect(&mut db, Some(Value::Null));
     db.admin.batch_execute("ALTER TABLE contract ADD COLUMN storage_format integer NOT NULL
         DEFAULT 77 CHECK (storage_format = 77)").unwrap();
@@ -776,6 +804,71 @@ fn postgres_format_inventory_reads_only_the_declaration_without_a_key() {
         let out = db.cli("audit").args(["--format-only", mode]).output().unwrap();
         assert_eq!(out.status.code(), Some(2), "{out:?}");
     }
+}
+
+#[test]
+fn postgres_storage_format_refuses_old_or_unknown_namespaces_without_repair() {
+    let mut db = Database::new(TYPED_VOTER);
+    let mut host = Host::postgres(&db, false);
+    assert_eq!(host.ask(write("initial", 0, 7)), receipt("initial", 1));
+    drop(host);
+    db.audit(&["--deep"], true);
+    for (sql, label) in [
+        ("ALTER TABLE contract DROP CONSTRAINT contract_storage_format_1_check;
+          UPDATE contract SET storage_format=77;
+          ALTER TABLE contract ADD CONSTRAINT contract_storage_format_1_check CHECK (storage_format = 77)", "77"),
+        ("ALTER TABLE contract DROP COLUMN storage_format", "unnumbered"),
+    ] {
+        db.admin.batch_execute(sql).unwrap();
+        let before = db.snapshot();
+        db.assert_refused(&mut db.worker());
+        db.audit(&[], false);
+        let out = db.cli("deploy").output().unwrap();
+        db.assert_redacted(&out);
+        assert!(!out.status.success());
+        let error = String::from_utf8_lossy(&out.stderr);
+        assert!(error.contains("Unsupported storage format") && error.contains(label), "{error}");
+        assert_eq!(db.snapshot(), before, "the failed deployment changed data");
+    }
+}
+
+#[test]
+fn postgres_two_first_deployments_cannot_replace_the_winner() {
+    let mut db = Database::empty(VOTER);
+    // Both clients must see an absent namespace before either can create it.
+    let mut lock = Client::connect(&test_database_url(), NoTls).unwrap();
+    let mut tx = lock.transaction().unwrap();
+    tx.query_one("SELECT pg_advisory_xact_lock(1095325200, hashtext($1))", &[&db.ns]).unwrap();
+    let start = || db.cli("deploy").stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    let mut jobs = [start(), start()];
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        let waiting: i64 = tx.query_one("SELECT count(*) FROM pg_locks WHERE locktype='advisory'
+            AND classid=1095325200 AND objid=hashtext($1)::oid AND NOT granted", &[&db.ns]).unwrap().get(0);
+        if waiting == 2 { break; }
+        if jobs.iter_mut().any(|job| job.try_wait().unwrap().is_some()) {
+            tx.rollback().unwrap();
+            let results = jobs.map(|job| job.wait_with_output().unwrap());
+            for result in &results { db.assert_redacted(result); }
+            panic!("a client exited before both deployments reached the lock: {results:?}");
+        }
+        assert!(Instant::now() < deadline, "both clients must reach the deployment lock");
+        thread::sleep(Duration::from_millis(20));
+    }
+    tx.commit().unwrap();
+    let results = jobs.map(|job| job.wait_with_output().unwrap());
+    assert_eq!(results.iter().filter(|out| out.status.success()).count(), 1);
+    for result in &results {
+        db.assert_redacted(result);
+        if !result.status.success() {
+            assert!(String::from_utf8_lossy(&result.stderr).contains("Retry deployment"));
+        }
+    }
+    db.open_schema();
+    let before = db.snapshot();
+    assert!(db.cli("deploy").output().unwrap().status.success());
+    db.audit(&[], true);
+    assert_eq!(db.snapshot(), before);
 }
 
 #[test]
@@ -1045,6 +1138,13 @@ fn postgres_the_row_of_the_keys_is_needed_and_opens_as_it_was_written() {
         let out = db.cli("audit").output().unwrap();
         let said = String::from_utf8_lossy(&out.stderr);
         assert!(!out.status.success() && said.contains(says), "{change}: {said}");
+        if change == "DELETE FROM keys" {
+            let before = db.snapshot();
+            let retry = db.cli("deploy").output().unwrap();
+            assert!(!retry.status.success());
+            assert!(String::from_utf8_lossy(&retry.stderr).contains(says));
+            assert_eq!(db.snapshot(), before);
+        }
         db.admin.batch_execute("DELETE FROM keys; INSERT INTO keys SELECT * FROM pg_temp.kept").unwrap();
     }
     db.audit(&["--deep"], true);

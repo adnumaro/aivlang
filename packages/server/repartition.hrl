@@ -86,6 +86,7 @@ rp_lock(Conn, Schema) ->
 rp_check(Conn, Schema, Policy, Scope, Own, Shape, {Env, Role}, Epoch, Frozen) ->
     %% Inspect the live catalog before executing any query on the tables.
     #{rows := [[true]]} = pg_query(Conn, Policy, []),
+    pg_storage_format(Conn, Schema),
     %% Policy verifies the complete CHECK definition. Also require the
     %% expected side of this particular cutover to carry the constraint.
     #{rows := [[Frozen]]} = pg_query(Conn, <<

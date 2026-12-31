@@ -396,6 +396,15 @@ pg_audit(Conn, Ns) ->
     pg_query(Conn, <<"SET LOCAL quote_all_identifiers = off">>, []),
     pg_query(Conn, <<"SET LOCAL row_security = on">>, []),
     #{rows := [[true]]} = pg_query(Conn, pg_policy_query(Ns), []),
+    pg_storage_format(Conn, pg_schema(Ns)).
+
+%% Check once when opening a namespace, after the catalog gate. Requests
+%% continue to compare the existing contract binding without another query.
+pg_storage_format(Conn, Schema) ->
+    Format = aiv_storage_format(),
+    #{rows := [[Format]]} = pg_query(Conn, <<
+        "SELECT storage_format FROM ", Schema/binary, ".contract WHERE singleton"
+    >>, []),
     ok.
 
 pg_start(Conn, Ns, {Schema, _} = Storage) ->

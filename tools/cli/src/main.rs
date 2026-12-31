@@ -665,7 +665,7 @@ enum Action {
     Audit {
         #[command(flatten)]
         db: database::Target,
-        /// Read only the declared storage format on one primary. Does not verify the data.
+        /// Read only the storage format declaration on one database. Does not verify the data.
         #[arg(long, conflicts_with_all = ["deep", "active", "erased"])]
         format_only: bool,
         /// Authenticate every stored frame and check revision continuity.
@@ -1457,6 +1457,10 @@ fn execute(
                 info["transaction"] = json!({"namespace_shape": runtime::storage_shape(&app), "entry":"typed", "writes":if app.web.as_ref().is_some_and(|web|web.records.is_some()) {"parent_vote_and_record_operations"} else {"exact_value"}, "storage":"postgres"});
             }
             if let Some(storage) = database::storage_report(&app) {
+                #[cfg(feature = "server")]
+                if matches!(&app.storage, Some(database::Storage::Transaction(..))) {
+                    info["required_storage_format"] = json!(db_policy::STORAGE_FORMAT);
+                }
                 info["storage"] = storage;
             }
             if !bundle.files.is_empty() {

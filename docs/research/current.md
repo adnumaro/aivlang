@@ -2,7 +2,7 @@
 
 **0.3.1-dev.4 · 31 December 2026**
 
-**Unreleased work** · [Inspect the storage format](../guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format) in the PostgreSQL catalog without opening the data. Plaintext history import has been retired.
+**Unreleased work** · New PostgreSQL transaction namespaces use [Kit storage format 1](../guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format). Earlier namespaces cannot be opened or converted. Inspect a declaration without opening the data. Plaintext history import has been retired.
 
 **New in this build** · A page takes [a drawing from a file](../guide/pages/icons-and-states.md#a-drawing-from-a-file) as its design has it, after the Kit has checked the file. A [form can stay in the browser](../guide/pages/what-stays-in-the-browser.md), with the words of each mistake at its field, and the page proves that it has no address. A part of the page can have [the name of its heading](../guide/modules/aiv-html.md#named-by). A [comparison](../guide/pages/comparing-with-a-design.md) counts every picture that the design has, fills in its forms and prints them. [Ebb Press](../../bench/pages/ebb/README.md) matched 132 of 132 pictures in each of four Chromium comparisons without application JavaScript.
 

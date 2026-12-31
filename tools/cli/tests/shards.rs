@@ -238,9 +238,22 @@ fn topology_is_bound_on_each_primary_and_independent_of_manifest_order_or_key_ro
         assert_eq!(rotated["shard"], db.id);
         let audit = checked(cluster.node("audit", db).args(["--deep", "--json"]));
         assert_eq!(audit["history_rows"], 12);
+        assert_eq!(audit["storage_format"], 1);
+        let declaration = checked(cluster.node("audit", db).args(["--format-only", "--json"])
+            .env_remove("AIV_DOCUMENTS_KEY"));
+        assert_eq!(declaration["declared_storage_format"], 1);
+        assert_eq!(declaration["requested_shard"], db.id);
+        assert!(declaration.get("shard").is_none());
     }
     let web = cluster.start_web();
     web.seed();
+    drop(web);
+    // A compatible primary cannot vouch for a second, unnumbered one.
+    let report = checked(cluster.command("audit").arg("--json"));
+    assert_eq!(report["storage_format"], 1);
+    west.db().batch_execute(&format!("ALTER TABLE aiv_tx_{}.contract DROP COLUMN storage_format", cluster.ns)).unwrap();
+    fails_closed(cluster.command("audit").arg("--json"));
+    fails_closed(&mut cluster.command("run"));
     for db in &cluster.primaries {
         assert_eq!(db.count(), 12);
     }

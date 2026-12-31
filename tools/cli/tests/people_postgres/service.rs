@@ -48,6 +48,29 @@ impl Drop for Host {
     }
 }
 
+#[test]
+fn a_preview_rechecks_the_format_without_the_activation_lock() {
+    let mut app = App::new("owner", "2", &[]);
+    let built = Command::new(KIT).arg("build").arg(app.project()).output().unwrap();
+    assert!(built.status.success(), "{built:?}");
+    let program = fs::read_dir(app.project().join("build")).unwrap()
+        .map(|file| file.unwrap().path())
+        .find(|path| path.extension().is_some_and(|ext| ext == "escript")).unwrap();
+    let preview = |app: &App, more: &[&str]| {
+        Command::new("escript").arg(&program)
+            .args(["--people-told", &app.space.ns, "1"]).args(more)
+            .env("AIV_TASKS_KEY", &app.key)
+            .env("AIV_ADMIN_DATABASE_URL", app.url("deploy"))
+            .env("ERL_FLAGS", "+S 1:1 +A 1").output().unwrap()
+    };
+    assert!(preview(&app, &[]).status.success());
+    assert!(!preview(&app, &["0"]).status.success());
+    app.space.run("ALTER TABLE $S.contract DROP CONSTRAINT contract_storage_format_1_check;
+        UPDATE $S.contract SET storage_format=77;
+        ALTER TABLE $S.contract ADD CONSTRAINT contract_storage_format_1_check CHECK (storage_format = 77)");
+    assert!(!preview(&app, &[]).status.success());
+}
+
 impl App {
     fn placed(share: &str, owned: &str) -> Self {
         let app = Self::empty("tasks");
