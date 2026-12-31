@@ -1288,7 +1288,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "html.table takes one html.caption, one html.thead, html.tbody and one html.tfoot, in this order. html.th names a column in html.thead and a row in the others. Every row has the same number of columns, and an empty cell is html.td([]). html.colspan(2) counts as two, and html.rowspan(2) counts in the next row too."
         }
         "Y007" => {
-            "People jump to the menu, the main part or the foot of a page. Only one html.header and one html.footer stand outside main, html.article and html.section. html.nav and html.aside start with the name that a person hears, as in html.nav(\"Contents\", [...]). Two of one kind need different names, and a name from data has to have a word."
+            "People jump to the menu, the main part or the foot of a page. Only one html.header and one html.footer stand outside main, html.article and html.section. html.nav and html.aside start with the name that a person hears, as in html.nav(\"Contents\", [...]). Two of one kind need different names, and a name from data has to have a word. html.named_by(\"news\") names a section by the heading with html.id(\"news\")."
         }
         "Y008" => {
             "Decide what the page says when there is nothing, with a case on the empty list, also of a menu. In html.dl, html.dt with the term stands before html.dd. One html.figure takes one html.figcaption."
@@ -1330,7 +1330,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "aivk compare drew the design and the page, and the message has what is different: first the value of the design, then the one of the page. Change the stylesheet or the view, not the design. Repair the first finding of a page first, because a part that is too high or too low moves everything below it."
         }
         "Y022" => {
-            "Somebody can press this in the design, and on the page nothing comes of it. Write a link for what only changes the page, a form or a button for an act, and html.popover, html.dialog or html.details for what opens. If the design leads to a page that this equation cannot show, name both, as 'Main > Save'=site.saved."
+            "Somebody can press this in the design, and on the page nothing comes of it. Write a link for what only changes the page, a form or a button for an act, and html.popover, html.dialog or html.details for what opens. If the design leads to a page that this equation cannot show, name both, as 'Main > Save'=site.saved. If the form of the design stays in the browser, write html.local_form."
         }
         "Y023" => {
             "aivk compare has not compared this, so nothing is known about it. An address belongs to a site. A page of a service needs an equation without parameters that gives it with the values of the design, as Main=site.sample. An artboard of a design artifact needs the file artifact-type/dc-runtime.js of that artifact, saved as support.js beside it."
