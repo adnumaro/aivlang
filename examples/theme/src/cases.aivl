@@ -1,0 +1,5 @@
+choose = html.expect(main.view(Home), ["heading 1 Walks from the mill", "heading 2 Choose a trail", "heading 3 River bend", "text 1 km", "link Start River bend", " to /river/", "link Start Hazel grove", " to /grove/", "link Start West ridge", " to /ridge/"])
+along_the_river = html.expect(main.view(River), ["heading 1 River bend", "text footbridge", "link All walks", " to /"])
+through_the_grove = html.expect(main.view(Grove), ["heading 1 Hazel grove", "text blue arrows", "link All walks", " to /"])
+up_the_ridge = html.expect(main.view(Ridge), ["heading 1 West ridge", "text cairn", "link All walks", " to /"])
+lost = html.expect(main.missing, ["heading 1 Walk not found", "link All walks", " to /"])

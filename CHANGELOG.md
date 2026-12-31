@@ -2,6 +2,10 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- The [base theme](docs/guide/pages/a-base-theme.md) gives a site a starting palette, spacing, panels, a wrapping row, a grid and a style for actions. Copy two folders from [Walks from the mill](examples/theme). The site keeps its own `Look` and `dress`. Existing projects need no change.
+
 ## 0.3.1-dev.4
 
 A page can filter a list, display an inline SVG and let a visitor fill in, reset and print a local form without application JavaScript. **Before upgrading from dev.3**, run `aivk check --browser` and repeat any `aivk compare` checks. A comparison that previously passed may now report missing states or differences in a form.

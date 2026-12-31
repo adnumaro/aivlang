@@ -2,6 +2,8 @@
 
 **Aiv 0.3.1-dev.4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
+**Unreleased** · The [Aiv theme](../guide/pages/a-base-theme.md) is a source library in the repository. The walks use links and a copy of the recipe uses buttons. Both keep their page cases. Changing the accent, corner radius and column width in the walks left five HTML files identical apart from the stylesheet digest. Each variant passed five cases. One Chromium drew ten views and measured 66 texts per variant, with none skipped. These checks cover one browser and do not assess design quality.
+
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 
 The page check reports [empty CSS rules](../guide/pages/html-pages.md#attributes) even when a comment names a declaration. It does not evaluate whether a selector matches. With Chromium the server Kit can [sample text over a solid background, including the page canvas](../guide/pages/judging-a-page.md#text-and-background-colors). A skipped element has no measured ratio. Use `--browser` for a fresh check and `--no-browser` to omit the browser. The default can reuse complete measurements.

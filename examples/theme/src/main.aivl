@@ -1,0 +1,35 @@
+Walk(page Page, name String, length String, description String, start String)
+
+view page = case page
+  Home -> guide
+  River -> details(river)
+  Grove -> details(grove)
+  Ridge -> details(ridge)
+
+missing = frame("Walk not found", "Choose another trail from the mill.", return_link)
+
+guide =
+  cards = [html.look(Trails), card(river), card(grove), card(ridge)] |> html.div
+  "Walks from the mill", "Explore the valley on foot. Each route begins and ends at the mill gate.", [html.h2("Choose a trail"), cards] |> frame
+
+card walk Walk =
+  link = walk.page, [html.look(RouteLink), html.text("Start " <> walk.name)] |> html.a
+  more = [html.look(Links), link] |> html.div
+  [html.look(Trail), html.h3(walk.name), html.strong(walk.length), html.p(walk.description), more] |> html.article
+
+return_link =
+  back = Home, [html.look(RouteLink), html.text("All walks")] |> html.a
+  [html.look(Links), back] |> html.div
+
+details walk Walk =
+  notes = [html.look(Trail), html.p(walk.start), return_link] |> html.div
+  walk.name, walk.length, [html.h2("At the gate"), notes] |> frame
+
+frame title lead parts =
+  heading = [html.look(Title), html.h1(title), html.p(lead)] |> html.header
+  body = [html.look(Guide), heading, ..parts] |> html.div
+  Html(lang: "en", title, head: html.stylesheet("/look.css"), before: [], main: body, after: [])
+
+river = Walk(page: River, name: "River bend", length: "1 km · 20 minutes", description: "Follow a flat path past the old weir.", start: "Turn left along the canal. Cross the footbridge at the weir and follow the other bank back to the mill.")
+grove = Walk(page: Grove, name: "Hazel grove", length: "3 km · 50 minutes", description: "Look for woodpeckers in the coppice.", start: "Go through the arch and follow the blue arrows. At the old oak, turn right onto the lane back to the mill.")
+ridge = Walk(page: Ridge, name: "West ridge", length: "6 km · 2 hours", description: "Climb stone steps for a view of the valley.", start: "Take the steps opposite the mill. Follow the ridge to the cairn and descend through the orchard.")
