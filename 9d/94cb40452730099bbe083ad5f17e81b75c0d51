@@ -1,0 +1,23 @@
+docs/research/Aiv.sha256
+  s_8277925190c3d2::t_dbce952c693489 1
+tools/cli/tests/terms.rs
+  s_8277925190c3d2::t_5005b8877c8db5 572-575
+README.md
+  s_8277925190c3d2::t_5005b8877c8db5 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9d94cb40452730099bbe083ad5f17e81b75c0d51",
+  "prompts": {},
+  "sessions": {
+    "s_8277925190c3d2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cbf0-5e83-7112-b6ec-a0c1f3ccfd28",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
