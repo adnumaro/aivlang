@@ -1,0 +1,37 @@
+tools/cli/src/teach.rs
+  s_1f216073481f8a::t_d5e93670f45dbd 475
+pages/render.mjs
+  s_1f216073481f8a::t_5af5a30d7930f7 7,186-187
+bench/pages/ebb/README.md
+  s_1f216073481f8a::t_5af5a30d7930f7 31,37-38
+docs/research/roadmap.md
+  s_1f216073481f8a::t_5af5a30d7930f7 54,56
+docs/research/current.md
+  s_1f216073481f8a::t_5af5a30d7930f7 5,7
+CHANGELOG.md
+  s_1f216073481f8a::t_5af5a30d7930f7 5-7,9,11-14,17,21
+docs/research/status.md
+  s_1f216073481f8a::t_5af5a30d7930f7 15,113
+tools/cli/tests/lessons.rs
+  s_1f216073481f8a::t_d5e93670f45dbd 115
+docs/guide/pages/what-stays-in-the-browser.md
+  s_1f216073481f8a::t_d5e93670f45dbd 100
+tools/round-check.sh
+  s_1f216073481f8a::t_d5e93670f45dbd 68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "893ab95bbc6746d787b4ade461568e47dd542b76",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
