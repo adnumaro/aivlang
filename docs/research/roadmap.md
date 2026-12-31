@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.1-dev.3.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.1-dev.4.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit. Test whether [generating information on demand](principles.md#5-generate-information-on-demand) reduces total work without hiding a changed obligation.
 
@@ -42,12 +42,20 @@ The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Ki
 
 **Exit test.** Independently verify that the implementation preserves the supplied design and its later change, including the interactions, without handwritten application JavaScript. Keep the references, the designer's brief, model and prompt, and the measurements. Both applications must pass `aivk check`. The second must change its appearance through generated styles alone, with its page structure unchanged.
 
-**Still open.** [Ebb Press](../../bench/pages/ebb/README.md) documents the gaps. Recording a difference does not satisfy the exit test. The handoff cannot establish the designer's independence and the local filter and printable slips are missing.
+**Still open.** [Ebb Press](../../bench/pages/ebb/README.md) documents the gaps. Recording a difference does not satisfy the exit test. The handoff cannot establish the designer's independence. The availability filter, the printable slips and the illustrations match the design and its later change in one Chromium at two widths. Nobody outside the project has verified it.
 
 ### What 0.3.0 left open
 
 1. **The root key in a file.** The key of the operator [arrives in an environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys), which other programs of the same account can read on some systems. A file takes its place.
 2. **The last change of the stored format.** A namespace gets a number for its format, so a later version can tell which one it opens.
+
+### Available in 0.3.1-dev.4
+
+A [local choice](../guide/modules/aiv-html.md#toggle) outside a form can select what a page shows. [Harbour search](../../bench/pages/harbour/README.md) hides summaries and [Ebb Press](../../bench/pages/ebb/README.md) filters out full workshops. A [comparison of three deliveries](../../bench/pages/state-delivery/README.md) favors a local checkbox for three public rows at one address. With 80 ms added latency the first change took 90.5 ms on demand, 8.6 ms after a successful hover and 0.5 ms locally. The local page cost 58 extra bytes on entry. In an [offline browser prototype](../../bench/pages/browser-function/README.md), a pure Aiv function received two validity flags and chose the three messages of a printable slip. Keep page integration for dev.5. Review the event binding, public code and data flows with the security team before enabling it by default. In that version neither delivery of Ebb matched any of its nine original states or the additional desktop filter state.
+
+### Unreleased work after 0.3.1-dev.4
+
+A page takes [a drawing from a file](../guide/modules/aiv-html.md#inline) and has [a form that stays in the browser](../guide/pages/what-stays-in-the-browser.md). The [comparison](../guide/pages/comparing-with-a-design.md) takes its total from the design. It fills in, sends, prints and clears a form of the design. [Ebb Press](../../bench/pages/ebb/README.md) matches 132 of 132 pictures in each delivery. None of it runs Aiv in the browser, so it needs no compiled function.
 
 ### Available in 0.3.1-dev.3
 
@@ -68,7 +76,7 @@ A complete audit of the language covers security by default and the base of the 
 
 ### Planned interface work
 
-The [external design](../../bench/pages/ebb/README.md) still differs from its Aiv implementation. A visitor needs to filter the programme locally and complete, reset and print a slip without a service. The [second application](../../examples/looks) changes layout and color in its dress with the same view equations.
+A visitor of the [external design](../../bench/pages/ebb/README.md) filters the programme and completes, clears and prints a slip without a service. It has no act, no search and nothing that computes while somebody types, so it says nothing about those. The [second application](../../examples/looks) changes layout and color in its dress with the same view equations.
 
 ## After 0.3.1
 

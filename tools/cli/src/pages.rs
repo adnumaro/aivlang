@@ -4,6 +4,7 @@
 //! address that the source writes, stands wherever `aiv/html` takes a `Url`.
 mod build;
 mod css;
+mod drawing;
 #[cfg(feature = "server")]
 mod host;
 mod reach;
@@ -40,7 +41,7 @@ use std::{
     fmt::Write,
     sync::Arc,
 };
-pub(crate) use texts::{addresses, classes, links, meant, shapes};
+pub(crate) use texts::{addresses, classes, drawings, links, meant, shapes};
 
 const HTML: &str = crate::equations::html::MODULE;
 /// The first word of the addresses that belong to the host.
@@ -1146,7 +1147,19 @@ pub(crate) fn source(app: &Checked) -> Result<String, Diagnostic> {
         )
         .unwrap();
     }
-    Ok(out + "file(Text) -> Text.\n" + &crate::acts::source(app.acts.as_ref()))
+    out += "file(Text) -> Text.\n";
+    let mut sheet = String::new();
+    if let Some(files) = &app.statics {
+        for (name, drawing) in files.drawings() {
+            let address = binary(&files.address(name, "")?);
+            let all = [&drawing.own, &drawing.size, &drawing.class, &drawing.inside].map(|text| binary(text));
+            writeln!(out, "drawing({address}) -> {{{}}};", all.join(",")).unwrap();
+        }
+        sheet = files.drawn_sheet()?;
+    }
+    out += "drawing(_) -> error(undeclared).\n";
+    writeln!(out, "drawn_sheet() -> {{url,{}}}.", binary(&sheet)).unwrap();
+    Ok(out + &crate::acts::kept(app)? + &crate::acts::source(app.acts.as_ref()))
 }
 
 /// Any text as an Erlang binary.

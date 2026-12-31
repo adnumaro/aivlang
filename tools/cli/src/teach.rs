@@ -430,7 +430,8 @@ An element has its name in HTML. It takes one part or text, as html.h1("People")
 Text, inline elements and links stand in p h1 h2 h3 h4 h5 h6 pre dt caption, and in the inline elements span strong em small mark cite q code kbd sub sup. html.time(day, [...]) is one too, with a Day of aiv/day.
 Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td. figcaption goes in figure.
 html.summary("More"), [...] |> html.details shows its list once somebody presses the summary.
-html.nav("Contents", [...]) and html.aside("Tips", [...]) take first the name that a person hears.
+html.toggle("titles", "results", "Titles only") puts one checkbox outside a form. Give its target html.id("results") and use :checked in CSS.
+html.nav("Contents", [...]) and html.aside("Tips", [...]) take first the name that a person hears. html.named_by("news") names a section by its heading with html.id("news").
 ul and ol take li. dl takes dt and dd. table takes caption, thead, tbody and tfoot, these three take tr, and tr takes th and td. A cell also takes html.colspan(2) and html.rowspan(2).
 html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.size(640, 480), html.lazy]), or Decoration in place of Alt. html.br, html.hr and html.lazy are values.
 A Url is a page of the program (see --pages) or a text that the Kit checks: "https://example.org", "mailto:ada@example.org", "/boat.webp" for static/boat.webp, "#people". html.fragment(id) and html.at(url, id) take an id from data. html.url(text)->Result(Url,Nil) reads an address from data. html.path(["uploads", name]) is for a name from data that is no page.
@@ -452,6 +453,7 @@ posts = [Post("first")] is a List(Page) without effects. aivk build writes these
 For a type Look = Cover | Card in looks, aivk form looks/looks dress=brand.dress asks the Kit to write /look.css. Give each Look a list of styles from aiv/style in brand.dress. Put html.stylesheet("/look.css") in head and html.look(Cover) in the list of the element. Keep one look per element. A custom stylesheet can still use html.class.
 icon = html.svg(16, 16, Decoration, [html.class("icon"), html.circle(7.0, 7.0, 5.0), html.shape("M11 11l3.5 3.5")])
 .icon { fill: none; stroke: currentColor; stroke-width: 2 }
+html.inline("/boat.svg", Alt("A boat"), html.class("art")) puts the drawing of static/boat.svg into the page, with the pixels of the design and within reach of the CSS. The Kit refuses what is more than shapes. Without that need write html.img.
 This icon has a grid of 16 by 16. Write Alt("Search") in place of Decoration if no text beside it says that. html.shape takes a path. html.rect(x, y, width, height) is there too, and html.g([html.class("thin"), ...]) gives shapes one class.
 In the list of a link or a button html.label("Rename Boat") says more than it shows, and holds every word that shows. html.current(on) marks the chosen link of several. html.pressed(on) and html.disabled(full) are for a button.
 html.group("Days", [...]) takes first the name that a person hears. html.output("2 boats") is a text that a screen reader says when it changes, where a div can stand. html.progress("Berths taken", 62, 100) stands where text does.
@@ -470,6 +472,7 @@ ui comes with aiv/html, and has whole fields. ui.input and ui.textarea take a St
 ui.select(size, "Size", [html.option(Small, "Small")], []) and ui.radios(size, "Size", [html.choice(Small, "Small")], []) take any type, ui.checkboxes a List(T) with html.choice. html.choose(then, Publish, [...]) is a button that fills a field.
 A field that may stay empty is a Result(T, Nil), because in an act a String always has a word in it.
 html.form(Tasks(sort, words), searching) of a page is a search. A person fills fields of its state.
+html.local_form(Slip(name: _, email: _), filling) with a type Slip(name String, email String) stays in the browser. It asks nobody, and no Aiv code gets its fields. Write each field of its parts, with the words of a mistake in html.error_for(name, [html.class("error"), html.text("Enter your name.")]) right behind html.input, .error { display: none } and input:user-invalid + .error { display: block }. form:valid finds one that is right. html.reset("Clear") empties it. html.fieldset(html.legend("Your details"), [...]) gives fields a title.
 aivk form acts/asks done=site.done refused=site.refused say=site.say Rename.does=task.change Finish.does=task.change
 asks is the module of Act. does is what the service does, by its own rule: change, create, publish or an operation of contracts/records/. The fields of the act are those of the record, with key for the record. A String of the record that may be empty is a Result(String, Nil) in the act.
 done act key page = case act
@@ -1285,7 +1288,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "html.table takes one html.caption, one html.thead, html.tbody and one html.tfoot, in this order. html.th names a column in html.thead and a row in the others. Every row has the same number of columns, and an empty cell is html.td([]). html.colspan(2) counts as two, and html.rowspan(2) counts in the next row too."
         }
         "Y007" => {
-            "People jump to the menu, the main part or the foot of a page. Only one html.header and one html.footer stand outside main, html.article and html.section. html.nav and html.aside start with the name that a person hears, as in html.nav(\"Contents\", [...]). Two of one kind need different names, and a name from data has to have a word."
+            "People jump to the menu, the main part or the foot of a page. Only one html.header and one html.footer stand outside main, html.article and html.section. html.nav and html.aside start with the name that a person hears, as in html.nav(\"Contents\", [...]). Two of one kind need different names, and a name from data has to have a word. html.named_by(\"news\") names a section by the heading with html.id(\"news\")."
         }
         "Y008" => {
             "Decide what the page says when there is nothing, with a case on the empty list, also of a menu. In html.dl, html.dt with the term stands before html.dd. One html.figure takes one html.figcaption."
@@ -1327,13 +1330,19 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "aivk compare drew the design and the page, and the message has what is different: first the value of the design, then the one of the page. Change the stylesheet or the view, not the design. Repair the first finding of a page first, because a part that is too high or too low moves everything below it."
         }
         "Y022" => {
-            "Somebody can press this in the design, and on the page nothing comes of it. Write a link for what only changes the page, a form or a button for an act, and html.popover, html.dialog or html.details for what opens. If the design leads to a page that this equation cannot show, name both, as 'Main > Save'=site.saved."
+            "Somebody can press this in the design, and on the page nothing comes of it. Write a link for what only changes the page, a form or a button for an act, and html.popover, html.dialog or html.details for what opens. If the design leads to a page that this equation cannot show, name both, as 'Main > Save'=site.saved. If the form of the design stays in the browser, write html.local_form."
         }
         "Y023" => {
             "aivk compare has not compared this, so nothing is known about it. An address belongs to a site. A page of a service needs an equation without parameters that gives it with the values of the design, as Main=site.sample. An artboard of a design artifact needs the file artifact-type/dc-runtime.js of that artifact, saved as support.js beside it."
         }
         "Y024" => {
             "A page loads fonts only from its own site. Put the files of the font into static/, one for each weight or one with all of them, and name them in an @font-face of the stylesheet. aivk compare then draws the design with them too. Do not take another font without asking, because the design names this one."
+        }
+        "Y028" => {
+            "Give the page one html.toggle with a visible label and two distinct IDs, its own and that of the part it controls. That part cannot hold the box. The browser check tries the page with the box empty and ticked, and the two have to differ while the box stays in sight."
+        }
+        "Y029" => {
+            "A form of html.local_form stays in the browser, so nothing of it may have an address, and the page alone says what is wrong. Give each field its words with html.error_for and show them with a rule for :user-invalid. No rule that depends on a field may have a url(), also one that the check does not try. Write html.form if somebody has to get what a person fills in. See aivk teach --html --acts."
         }
         "Y027" => {
             "The control took keyboard focus but stayed off screen or the link stayed clipped to one CSS pixel or less. Reveal it on focus. Follow the links and controls with Tab to check the result."
@@ -1613,6 +1622,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "E208" => {
             "An edit gave a private function an effect that its header does not name. The message shows the calls that lead to the effect, and the other functions that now have it. Is the effect intended in all of them? If it is, do nothing: aivk build writes it in the headers. You can also write it there yourself. If not, remove the first of these calls, in which the private function gets the effect. The program is accepted. The Kit asks once, and never about a new function or in aivk single."
+        }
+        "H016" => {
+            "html.inline takes an SVG file of static/ whose address stands in the source. The Kit writes the drawing anew from shapes, gradients, patterns, masks and filters, and refuses everything else, because in a page it could load a file, run code or lead somewhere. Take out what the message names, export the file as plain SVG, or show it with html.img, where a browser gives it no rights."
         }
         "H015" => {
             "Give Look a constructor without fields for each look. Put at most one html.look on each element. The dress of the site is a function Look -> List(Style) without effects. Give each pair two distinct colors, each written as # and six hexadecimal digits. See aivk teach --library=colors,style."

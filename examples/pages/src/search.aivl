@@ -14,7 +14,8 @@ has entry Entry words = case json.split(entry.title <> " " <> entry.summary, wor
   _ -> True
 found entries = case entries
   [] -> [html.output("Nothing here has these words.")]
-  [_] -> [html.output("One page has these words."), listed(entries)]
-  _ -> [html.output("These pages have these words."), listed(entries)]
-listed entries = entries |> map(line) html.ul
-line entry Entry = [html.a(entry.to, entry.title), html.text(". " <> entry.summary)] |> html.li
+  [_] -> [html.output("One page has these words."), titles, listed(entries)]
+  _ -> [html.output("These pages have these words."), titles, listed(entries)]
+titles = html.toggle("titles", "results", "Titles only")
+listed entries = [html.id("results"), ..map(entries, line)] |> html.ul
+line entry Entry = [html.a(entry.to, entry.title), html.span(". " <> entry.summary)] |> html.li

@@ -150,7 +150,9 @@ The check measures visible HTML elements with text directly inside them. Through
 
 The check counts elements it skips. Gradients, translucent fills, shadows, transforms and some positioned elements can prevent a measurement. It also skips an element if any rectangle that Chromium reports for its text extends outside the element's box. A small `line-height` can cause this even when both colors are identical. Overlapping content can change what a reader sees. Inspect the skipped count before relying on the result.
 
-By default the server Kit tries Chromium only for pages and cases that load a stylesheet. A browser finding fails the check. If Chromium is missing, the report says so and the same project can pass. Drawing the pages adds time on the first run.
+For a local checkbox the Kit first compares the page with its disclosures as they open on arrival. It also checks the expanded content, where a press could hide the checkbox itself. A filter may hide just the closed parts.
+
+By default the server Kit tries Chromium for pages and cases that load a stylesheet or have an [`html.toggle`](aiv-html.md#toggle) or an [`html.local_form`](aiv-html.md#local-form). The browser check visits the initial page and the state with the box checked. In `--json`, `judged.browser.pages` names the second visit with the ID of the box and `checked`. Both visits include the width, text and keyboard checks. If both states draw the same page, or a press hides the box, that is a finding. A rule for the box that [waits for something else](aiv-html.md#toggle), such as paper, is none. One more visit fills in every local form of the page [empty, wrong, right and cleared](what-stays-in-the-browser.md#the-words-of-a-mistake). A browser finding fails the check. If Chromium is missing, the report says so and the same project can pass. Drawing the pages adds time on the first run.
 
 - Use `aivk check --browser` to require a fresh measurement of every rendered page or case. This needs a site, at least one such view and a working Chromium. Even then, some text can remain unmeasured.
 - Use `aivk check --no-browser` to skip Chromium and its saved measurements. The Kit still judges the pages and checks declared pairs.
@@ -268,16 +270,18 @@ No browser runs for this. The module aiv/html reads the HTML that it writes and 
 | [`Y001`](diagnostics.md#y001) | A blank title, a language that does not exist, or more than 512 elements inside each other |
 | [`Y002`](diagnostics.md#y002) | No `h1` or a second one, a heading without text, or one that skips a level |
 | [`Y003`](diagnostics.md#y003) | A link without a name, one text for two addresses or for two buttons that ask or open different things, or a link to an `id` that is not in the page |
-| [`Y004`](diagnostics.md#y004) | An `Alt` whose text from data is blank, of an image or of a drawing |
+| [`Y004`](diagnostics.md#y004) | An `Alt` whose text from data is blank, of an image or of a drawing, or an `html.lazy` for a drawing that is in the page already |
 | [`Y005`](diagnostics.md#y005) | The same `id` on two parts, or two forms, menus or dialogs that nothing tells apart |
 | [`Y006`](diagnostics.md#y006) | A table without rows or without `th`, rows with different numbers of columns, a `th` without text or in the wrong group, or parts of a table in another order |
-| [`Y007`](diagnostics.md#y007) | A `nav`, an `aside` or an `html.group` whose name from data is blank, two of them with the same name, or a second `header` or `footer` of the whole page |
+| [`Y007`](diagnostics.md#y007) | A `nav`, an `aside` or an `html.group` whose name from data is blank, two of them with the same name, a second `header` or `footer` of the whole page, or an [`html.named_by`](aiv-html.md#named-by) without its heading or in a part that takes no name |
 | [`Y008`](diagnostics.md#y008) | An empty list, menu or dialog, a `dt` without a `dd`, or two `figcaption` in one `figure` |
 | [`Y009`](diagnostics.md#y009) | An item of a list that holds what somebody typed or opened, and has no `id` |
 | [`Y010`](diagnostics.md#y010) | A page that nothing judged |
-| [`Y011`](diagnostics.md#y011) | A control, a group, a button, a choice, a `summary` or an `html.progress` without words, an `html.label` that leaves out a word that shows, two controls with the same words in one form, a label or a hint that [nothing shows](forms-and-acts.md#the-parts-of-a-field), nothing to choose from, or a purpose that no browser knows |
+| [`Y011`](diagnostics.md#y011) | A control, a group, a button, a choice, a `summary`, a `legend` or an `html.progress` without words, an `html.label` that leaves out a word that shows, two controls with the same words in one form, a label or a hint that [nothing shows](forms-and-acts.md#the-parts-of-a-field), nothing to choose from, or a purpose that no browser knows |
 | [`Y012`](diagnostics.md#y012) | A form without a button, with two controls or two labels for one field, or with a field that nothing fills, or a dialog without an `html.close` |
 | [`Y015`](diagnostics.md#y015) | A view that takes more than a second or too much memory |
+| [`Y028`](diagnostics.md#y028) | A second [local checkbox](aiv-html.md#toggle), another control in its label, or a missing, repeated or invalid ID for the checkbox or its target. Include IDs that a form gives its fields. A target that holds the box itself. In Chromium, a box that changes nothing or hides itself. |
+| [`Y029`](diagnostics.md#y029) | A [local form](what-stays-in-the-browser.md) in a dialog, with an address, with a field that has no words for a mistake or no control, or with a button that gives a value. An `html.reset` in another form. In Chromium, words that show at the wrong time, and a request in one of [the states that the check tries](what-stays-in-the-browser.md#what-the-site-can-still-learn). |
 | [`H008`](diagnostics.md#h008) | An image or an icon whose address comes from data and leads to a site that [the contract does not list](serving-a-site.md#images-of-another-site) |
 | [`H009`](diagnostics.md#h009) | The stylesheets of this page lack [a nonempty rule for a class](html-pages.md#attributes) or a rule that reads [a value](icons-and-states.md#a-value-for-the-stylesheet) |
 

@@ -32,6 +32,11 @@ async (ask) => {
   // Follow transparent boxes to the first solid fill. Do not guess at composited colors
   // or whether a shadow or separate stroke makes the letters readable.
   if (ask.do === "contrast") {
+    if (ask.toggle) {
+      const box = document.querySelector("input[type=checkbox]:not([name])");
+      box.click();
+      if (!box.checked) throw Error("The local control did not change state.");
+    }
     const links = document.querySelectorAll('link[rel="stylesheet"]');
     if (!document.querySelector("main") || [...links].some((e) => !e.sheet))
       throw Error("The page or a stylesheet did not load.");
@@ -154,7 +159,12 @@ async (ask) => {
   const told = (e, at) => {
     const [x, y, w, h] = box(target(e).getBoundingClientRect());
     const href = e.getAttribute("href");
-    return { at, words: words(e).slice(0, 8), kind: kind(e), x, y, w, h, href: href && short(href, 500), action: e.form?.getAttribute("action") ? short(e.form.getAttribute("action"), 500) : null, place: e.dataset.aivPlace };
+    // A field can have the name "method" or "action", so only the attributes of a form count.
+    const form = e.form && { at: [...document.forms].indexOf(e.form), quiet: /^dialog$/i.test(e.form.getAttribute("method") ?? "") };
+    // Aiv renders a whole number as text so the browser keeps a mistyped value.
+    const numeric = e.matches("input") && e.type === "text" && (e.inputMode === "numeric" || /\\d|\[0-9\]/.test(e.pattern));
+    const type = numeric ? "integer" : e.matches("input, button") ? e.type : "";
+    return { at, words: words(e).slice(0, 8), kind: kind(e), x, y, w, h, href: href && short(href, 500), action: e.form?.getAttribute("action") ? short(e.form.getAttribute("action"), 500) : null, form, type, required: !!e.required, checked: !!e.checked, place: e.dataset.aivPlace };
   };
 
   if (ask.do === "controls") {
@@ -163,10 +173,63 @@ async (ask) => {
     return all.map(told).filter((c) => c.w >= 1 && c.h >= 1);
   }
 
+  if (ask.do === "address") return location.href;
+
+  // Keep the original open and closed states on the first visit. A filter may
+  // hide just the closed parts. On a second visit also try content inside them.
+  if (ask.do === "toggled") {
+    const box = document.querySelector("input[type=checkbox]:not([name])");
+    const parts = document.querySelectorAll("details, [popover], dialog");
+    for (const e of parts) {
+      if (!ask.expand && !e.contains(box)) continue;
+      e.removeAttribute("popover");
+      e.removeAttribute("name");
+      if (e.localName !== "div") e.setAttribute("open", "");
+    }
+    box.style.visibility = "";
+    if (box.checked !== ask.on) box.click();
+    // Somebody finds the box again if it, or a label of it, is drawn in the area of the page.
+    const { scrollWidth, scrollHeight } = document.documentElement;
+    const shows = [box, ...box.labels].some((e) => {
+      const r = e.getBoundingClientRect();
+      const [x, y] = [r.x + scrollX, r.y + scrollY];
+      return e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && r.width > 0 && r.height > 0
+        && x + r.width > 0 && y + r.height > 0 && x < scrollWidth && y < scrollHeight;
+    });
+    // The rules that wait for something this view does not have, such as paper, another width or
+    // the mouse, each with the parts it is about now. The box itself is no part.
+    const number = new Map([...document.querySelectorAll("*")].map((e, at) => [e, at]));
+    const waits = [];
+    const fits = (media) => !media?.mediaText || matchMedia(media.mediaText).matches;
+    const read = (rules, waiting, outer) => {
+      for (const rule of rules ?? []) {
+        const own = waiting || rule instanceof CSSContainerRule || !fits(rule.media);
+        if (rule instanceof CSSImportRule) read(rule.styleSheet?.cssRules, own, outer);
+        let inner = outer;
+        if (rule.selectorText) {
+          inner = outer ? rule.selectorText.replaceAll("&", `:is(${outer})`) : rule.selectorText;
+          const rest = inner.replace(/::[\w-]+(\([^()]*\))?|:(before|after|first-line|first-letter)\b/g, "");
+          const calm = rest.replace(/:(hover|active|focus-visible|focus-within|focus|target)\b/g, "");
+          let about = [];
+          try {
+            if (own || calm !== rest) about = [...document.querySelectorAll(calm)].filter((e) => e !== box);
+          } catch {
+            // Nothing is left of the selector, so it is about no part.
+          }
+          waits.push(about.map((e) => number.get(e)).join(" "));
+        }
+        read(rule.cssRules, own, inner);
+      }
+    };
+    for (const sheet of document.styleSheets) read(sheet.cssRules, !fits(sheet.media));
+    box.style.visibility = "hidden";
+    return { shows, waits, parts: parts.length, place: box.closest("[data-aiv-place]")?.dataset.aivPlace };
+  }
+
   // Does something with the control of this number. The Kit has chosen it from the list above, so
   // no word of the design comes in here. `click()` gives a page no more rights than it had, and a
   // press of the browser does.
-  if (ask.do === "press" || ask.do === "type" || ask.do === "focus" || ask.do === "show") {
+  if (ask.do === "press" || ask.do === "type" || ask.do === "enter" || ask.do === "focus" || ask.do === "show") {
     const e = controls()[ask.at];
     if (!e) return null;
     const pressed = target(e);
@@ -176,6 +239,13 @@ async (ask) => {
     const top = document.elementFromPoint(x, y);
     if (!(top && (pressed.contains(top) || top.contains(pressed) || e.contains(top)))) return null;
     if (ask.do === "press") e.click();
+    // Enter presses the first button that sends the form, also one that nobody sees.
+    if (ask.do === "enter" && e.form) {
+      const fields = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "elements").get.call(e.form);
+      const button = [...fields].find((own) => own.matches("button, input") && /^(submit|image)$/.test(own.type));
+      if (button) button.click();
+      else HTMLFormElement.prototype.requestSubmit.call(e.form);
+    }
     if (ask.do === "focus") e.focus({ focusVisible: true, preventScroll: true });
     if (ask.do === "type") {
       e.focus({ preventScroll: true });

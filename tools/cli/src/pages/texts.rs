@@ -597,6 +597,39 @@ pub(crate) fn addresses(
     Ok(found)
 }
 
+/// The files that stand in a page itself. The Kit reads each of them here, so the source has to
+/// name it.
+pub(crate) fn drawings(app: &Checked, files: &mut Files) -> Result<(), Diagnostic> {
+    if !uses_html(app) {
+        return Ok(());
+    }
+    let flow = Flow::new(app);
+    for call in flow.calls(&format!("{HTML}.inline")) {
+        let texts = flow.texts(call.module, call.owner, call.arguments[0], &mut BTreeSet::new());
+        let texts = texts.map_err(|data| {
+            Diagnostic::at("H016", call.module, call.at.start, format!(
+                "This address comes from data in {}, and html.inline takes only a file of {DIR}/ that the source names, because the Kit reads and checks the drawing before the program runs. Write \"/boat.svg\", or html.img for a file that data names.",
+                place(app, &data, call.module)
+            ))
+        })?;
+        for text in texts {
+            let name = text.text.strip_prefix('/').filter(|name| files.names.contains(*name) && name.to_ascii_lowercase().ends_with(".svg"));
+            let read = match name {
+                Some(name) => files.draw(name),
+                None => Err(format!(
+                    "{} is no SVG file of {DIR}/. html.inline puts the drawing of such a file into the page, as html.inline(\"/boat.svg\", Alt(\"A boat\"), []). Write html.img for any other image.",
+                    aiv_transition::form::quote(&text.text)
+                )),
+            };
+            read.map_err(|why| {
+                let (module, at) = text.place(0);
+                Diagnostic::at("H016", module, at, why)
+            })?;
+        }
+    }
+    files.drawn()
+}
+
 /// The file that an address names and the place in it, or nothing if it needs neither.
 fn address<'a>(text: &'a str, files: &Files) -> Result<Option<(&'a str, &'a str)>, String> {
     let shown = |text: &str| aiv_transition::form::quote(text).to_string();

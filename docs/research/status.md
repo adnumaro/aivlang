@@ -1,6 +1,6 @@
 # Delivery status
 
-**Aiv 0.3.1-dev.3.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.1-dev.4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 
@@ -9,6 +9,10 @@ The page check reports [empty CSS rules](../guide/pages/html-pages.md#attributes
 The [test runner](workspace.md#running-tests) checks the selected names of the choice tests and exercises the guide runner with failing commands. Live PostgreSQL, Chromium and optional measurements have separate requirements.
 
 ## Interface support
+
+One [toggle](../guide/modules/aiv-html.md#toggle) on a sample page has two states. A local stylesheet can respond to the browser's checked state. The browser check visits both and refuses a box that changes nothing. No application script runs. The [Harbour comparison](../../bench/pages/harbour/README.md) catches a missing rule in the checked state.
+
+**Unreleased.** A [drawing from a file](../guide/modules/aiv-html.md#inline) stands in the page after the Kit has checked it against a closed list. A [local form](../guide/pages/what-stays-in-the-browser.md) stays in the browser: it has no address, and no Aiv code reads its fields. The browser check fills in each one in four states and fails if a request leaves in one of them. It does not try every state of a field in which a stylesheet can load a file of the site. Nobody has tried either in Firefox or Safari, or with a screen reader. [`aivk compare`](../guide/pages/comparing-with-a-design.md) takes its total from the design alone, and fills in, sends, prints and clears the forms of a design. Both [Ebb Press deliveries](../../bench/pages/ebb/README.md) show all 132 pictures of their design at two widths. One element of the design has another name in Aiv, so two rules of its stylesheet have another selector.
 
 In [a menu](../guide/pages/menus-and-dialogs.md), a confirmation can keep the menu open. A second refusal shows the alert again after the person closes its section.
 
@@ -104,9 +108,13 @@ A page has [icons, states and values](../guide/pages/icons-and-states.md): `html
 
 The number of a version [counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version), in JSON, in lists, on pages, in forms and in receipts. A change of something hidden moves nobody else's number and is no reason to refuse another change. Where a form asks for approvals, editors have the number of the owner. Somebody whose token was removed, and whose browser still has the cookie, gets the pages of a visitor and 401 for every form. `just two-check` runs two services whose databases differ in one hidden datum and compares every answer.
 
-## New in 0.3.1-dev.3
+## New in 0.3.1-dev.4
 
-The Kit [writes a stylesheet](../guide/modules/aiv-style.md) from Aiv and measures the colors a site declares. A [browser check](../guide/pages/judging-a-page.md#text-and-background-colors) measures a sample of the rendered page. A form or page can [position the message](../guide/modules/aiv-html.md#page-message) it receives. The [Ebb Press trial](../../bench/pages/ebb/README.md) matched none of nine views in either revision. The availability filter and printable slips remain missing. The handoff preserves the design files but lacks a record of the original brief, model and prompt.
+The [local checkbox](../guide/modules/aiv-html.md#toggle) changes what a page shows at the same address. [Measurements](../../bench/pages/state-delivery/README.md) cover a public list with two states. A [pure compiled function](../../bench/pages/browser-function/README.md) passed four cases offline. It is an experiment outside the page renderer.
+
+## In 0.3.1-dev.3
+
+The Kit [writes a stylesheet](../guide/modules/aiv-style.md) from Aiv and measures the colors a site declares. A [browser check](../guide/pages/judging-a-page.md#text-and-background-colors) measures a sample of the rendered page. A form or page can [position the message](../guide/modules/aiv-html.md#page-message) it receives. In that version the [Ebb Press trial](../../bench/pages/ebb/README.md) matched none of nine views in either revision, and it had neither the availability filter nor the printable slips. The handoff preserves the design files but lacks a record of the original brief, model and prompt.
 
 ## In 0.3.1-dev.2
 

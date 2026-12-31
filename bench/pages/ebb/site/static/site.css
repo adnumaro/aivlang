@@ -70,7 +70,7 @@ button, summary, label:has(input[type=checkbox]) { cursor: pointer }
   text-decoration: none;
   white-space: nowrap;
 }
-.brand svg { fill: none; stroke: currentColor; stroke-width: 4.7; width: 1.3em; height: 1.05em; flex: none }
+.brand svg { width: 1.3em; height: 1.05em; flex: none }
 .mast .descriptor { color: var(--muted) }
 nav { margin-left: auto; display: flex; gap: clamp(22px, 3.2vw, 55px) }
 nav a {
@@ -146,7 +146,7 @@ h1 em { display: block; font-weight: 400; letter-spacing: -.085em }
   transition: background .2s, color .2s;
 }
 .pill:hover { color: var(--ink); background: transparent }
-.pill svg { fill: none; stroke: currentColor; stroke-width: 1.5; width: 16px; height: 16px }
+.pill svg { width: 16px; height: 16px }
 .free { font-size: 14px; color: var(--muted) }
 .print { min-width: 0 }
 .art {
@@ -211,7 +211,7 @@ summary {
 summary::-webkit-details-marker { display: none }
 summary::marker { content: "" }
 .day { display: flex; align-items: center; gap: 12px }
-.day strong {
+.day .number {
   font: 400 clamp(41px, 3.8vw, 59px)/1 var(--serif);
   letter-spacing: -.065em;
   font-variant-numeric: lining-nums;
@@ -468,7 +468,7 @@ legend {
   }
   .thumb { display: none }
   .day { display: block }
-  .day strong { display: block; font-size: 38px; margin: -4px 0 5px }
+  .day .number { display: block; font-size: 38px; margin: -4px 0 5px }
   .day .micro { display: block; font-size: 10px }
   .day br { display: none }
   .event-title { font-size: 22px }
@@ -520,3 +520,5 @@ legend {
   .slip .print-only { color: black }
   .slip .print-only strong { display: block; font: 26px/1.2 var(--serif); margin-bottom: 9px }
 }
+/* Nobody hears the arrow of the note. */
+.arrow::before { content: "↳" / "" }

@@ -1,4 +1,5 @@
 visit_from_the_exhibition = html.expect(main.view(Programme), ["heading 1 Water Memory", "link Plan a visit", " to #visit", "heading 2 Workshops", "heading 2 Visit us"])
-first_impressions = html.expect(main.view(Programme), ["summary 04 Sat Sep First impressions 10 am–1 pm · Beginners £38 Places available Workshop details", "heading 3 A morning in monotype"])
-cut_a_coastline = html.expect(main.view(Programme), ["summary 12 Sun Sep Cut a coastline 11 am–4 pm · All levels £56 Two places left Workshop details", "heading 3 From shore sketch to linocut"])
-two_inks = html.expect(main.view(Programme), ["summary 18 Sat Sep Two inks, three colours 1–5 pm · Some experience £48 Waiting list Workshop details", "heading 3 Make colour by overlapping ink"])
+availability_filter = html.expect(main.view(Programme), ["heading 2 Workshops", "checkbox Only show available places", "text First impressions"])
+first_impressions = html.expect(main.view(Programme), ["summary 04 Sat Sep First impressions 10 am–1 pm · Beginners £38 Places available Workshop details and interest form", "heading 3 A morning in monotype"])
+cut_a_coastline = html.expect(main.view(Programme), ["summary 12 Sun Sep Cut a coastline 11 am–4 pm · All levels £56 Two places left Workshop details and interest form", "heading 3 From shore sketch to linocut"])
+two_inks = html.expect(main.view(Programme), ["summary 18 Sat Sep Two inks, three colours 1–5 pm · Some experience £48 Waiting list Workshop details and waiting list form", "heading 3 Make colour by overlapping ink"])

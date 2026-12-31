@@ -42,6 +42,11 @@ let path = location.pathname; // The page on screen. The address changes before 
 let answered = Promise.resolve(); // Settles when the server has answered every form.
 let flying = null; // The last form sent, until its answer.
 let kept = null; // The page that another one replaced, for one step back.
+// A form that the browser keeps for itself says that nothing of it stays. The markup says so to the
+// browser, which still holds a whole page in its memory, as this file does.
+const forget = root => {
+    for (const form of within(root, "form[method=dialog]")) HTMLFormElement.prototype.reset.call(form);
+};
 let acted = false; // After a form, no page comes from the cache of the browser.
 let asking = null; // The reload on its way. An act of the person and the answer to a form call it off.
 
@@ -500,7 +505,10 @@ function onNavigate(event) {
             answer.same = isSame(answer, form);
             const history = !answer.same ? "push" : answer.url === location.href ? "replace" : type;
             commit.redirect(answer.url, { history });
-            if (!answer.same) kept = { key: from, path, body: document.body, focus: act.focus };
+            if (!answer.same) {
+                forget(document.body);
+                kept = { key: from, path, body: document.body, focus: act.focus };
+            }
         } catch (error) {
             const { response } = error;
             if (signal.aborted || response?.status === 204 || response?.status === 205) throw error;
@@ -598,6 +606,7 @@ function listen(address) {
 
 // A browser takes a page out of its memory without a question, also after the person has signed out or
 // somebody else has signed in. This holds for the browsers without the interface below too.
+addEventListener("pagehide", () => forget(document.body));
 addEventListener("pageshow", event => {
     if (!event.persisted) return;
     if (Map.groupBy) refresh();

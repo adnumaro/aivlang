@@ -100,7 +100,11 @@ tree({error, nil}) -> <<>>.
 
 /// The site of the repository, and its pages for the judge.
 fn example() -> (project::Checked, judged::Judged) {
-    let root = Path::new("../../examples/pages");
+    site("../../examples/pages")
+}
+
+fn site(root: &str) -> (project::Checked, judged::Judged) {
+    let root = Path::new(root);
     let app = project::check(root, &mut project::load(root).unwrap()).unwrap();
     let site = app.pages.as_ref().unwrap();
     let judged = judged::judged(&app, Some((site, None)), &[]).unwrap();
@@ -124,7 +128,7 @@ fn unmarked(text: &str) -> String {
     (out + rest).replace(" class=\"\"", "")
 }
 
-const ASKS: [&str; 4] = ["form", "button", "sign_in", "sign_out"];
+const ASKS: [&str; 5] = ["form", "local_form", "button", "sign_in", "sign_out"];
 
 struct Random(u64);
 impl Random {
@@ -192,7 +196,9 @@ fn parts(random: &mut Random, place: &str, depth: usize) -> String {
         fitting(place)
     };
     // They need the acts of a program. `forms` has them.
-    fits.retain(|(name, _)| !ASKS.contains(name));
+    // A toggle needs its own target and can only appear once. Add the pair in generated. A drawing
+    // from a file needs that file, and these programs have none.
+    fits.retain(|(name, _)| !ASKS.contains(name) && !["toggle", "inline"].contains(name));
     let mut chosen: Vec<_> = (0..if depth == 0 || fits.is_empty() {
         0
     } else {
@@ -221,7 +227,7 @@ fn parts(random: &mut Random, place: &str, depth: usize) -> String {
         }
         let to = format!("html.fragment({})", literal(random.pick(WORDS)));
         list.push(match (*name, inner) {
-            (name @ ("text" | "name"), _) => {
+            (name @ ("text" | "name" | "named_by"), _) => {
                 format!("html.{name}({})", literal(random.pick(WORDS)))
             }
             ("a", Some(inner)) => format!("html.a({to}, {inner})"),
@@ -280,7 +286,10 @@ fn generated(count: usize, seed: u64) -> (String, Vec<String>) {
     // A blank text for a person does not compile where it stands in the source.
     source += "  \"\"\nsame text = text\n";
     for name in &names {
-        let [before, main, after] = [2, 6, 2].map(|depth| parts(&mut random, BODY, depth));
+        let [before, mut main, after] = [2, 6, 2].map(|depth| parts(&mut random, BODY, depth));
+        if name == "page0" {
+            main = format!(r#"[html.toggle("titles", "rows", "Titles only"), html.div(html.id("rows")), ..{main}]"#);
+        }
         let title = literal(random.pick(WORDS));
         source += &format!(
             "{name} = Html(lang: \"en\", title: {title}, head: [], before: {before}, main: {main}, after: {after})\n"
@@ -890,6 +899,8 @@ fn ours(page: &tree::Page, at: usize, depth: usize, out: &mut Lines) {
     }
     let role = match node.role {
         "heading" => format!("heading {}", &node.tag[1..]),
+        // The words of a field, which only our lines leave to the field.
+        "note" => String::new(),
         role => role.to_owned(),
     };
     let shown = !role.is_empty();
@@ -1083,6 +1094,8 @@ fn our_lines(page: &str) -> Lines {
 #[ignore = "requires Chromium"]
 fn chromium_gives_the_same_tree() {
     let mut texts = texts(&example().1);
+    // It has drawings from files, local forms and parts with the name of their heading.
+    texts.extend(self::texts(&site("../../bench/pages/ebb/site").1));
     texts.extend(forms());
     // The deepest page that the judge accepts.
     texts.extend(pages(DEEP, &["fits".into()]));
@@ -1115,6 +1128,8 @@ fn chromium_gives_the_same_tree() {
         ours(&page, page.find("body").unwrap(), 0, &mut own);
         // What a closed part holds comes once a person opens it, and the judge has it at once.
         let html = unmarked(text)
+            // Of the workshops of Ebb Press a browser keeps one open.
+            .replace("<details name=\"workshop\"", "<details")
             .replace("<details", "<details open=\"\"")
             .replace("<dialog popover=\"\"", "<dialog open=\"\"")
             .replace("<div popover=\"\"", "<div popover=\"manual\"");
@@ -1241,7 +1256,7 @@ fn the_judge_reads_the_page_that_the_program_writes() {
         assert_eq!(unmarked(&text), written);
         let page = tree::read(&parts).unwrap();
         // Every element that takes a list says where it was built.
-        let placed = |node: &tree::Node| node.place.is_some() || NO_LIST.contains(&node.tag);
+        let placed = |node: &tree::Node| node.place.is_some() || NO_LIST.contains(&node.tag) || node.toggle();
         let body = page.find("body").unwrap();
         assert!(page.nodes[body..].iter().all(placed), "{text}");
         seen.extend(page.nodes.iter().map(|node| node.tag.to_owned()));
@@ -1312,10 +1327,13 @@ pending = Html(lang: "en", title: "T", head: [], before: [], main: [html.p("A"),
         .filter(|(name, _)| *name != "text" && !ASKS.contains(name))
     {
         let tag = match name {
-            "page_message" => continue, // Checked between the two paragraphs above.
+            // The first is checked between the two paragraphs above, the next one in the examples
+            // of the guide, and the last one is no element.
+            "page_message" | "inline" | "named_by" => continue,
             "popover" => "div",
             "close" => "button",
             "group" => "section",
+            "toggle" => "input",
             "shape" => "path",
             name => name,
         };

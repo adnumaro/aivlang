@@ -148,6 +148,11 @@ pub opaque type InDetails {
   InDetails
 }
 
+/// The title of some fields, which stands before them.
+pub opaque type InFieldset {
+  InFieldset
+}
+
 /// Attributes alone, for an element that holds nothing.
 pub opaque type NoContent {
   NoContent
@@ -249,7 +254,13 @@ pub opaque type Target {
   Ask(Raw, String, List(Entry))
   /// The path of the page, its name and the fields of its state.
   Search(String, String, List(Entry))
+  /// Nothing. The form stays in the browser. Its name and its fields.
+  Stay(String, List(Entry))
 }
+
+/// What a form that stays in the browser has fields for. The Kit makes it of a value of the
+/// program, and nobody gets the value back.
+pub type Local
 
 /// An act of the program. Only this can stand in a button.
 pub type Asked
@@ -394,6 +405,12 @@ fn held(holds: Bool, yes: String, no: String) -> String {
   }
 }
 
+/// The heading with this id names the part around it, for a person who jumps from part to part.
+pub fn named_by(id: String) -> Node(Inside(FlowContent, NoCaption, around)) {
+  // Keep an empty id so the judge can report it.
+  Own("named", " aria-labelledby=\"" <> escaped(id) <> "\"")
+}
+
 pub fn a(
   href: Url,
   children: List(Node(Inside(kind, WithName(InLink), Around(NoLinks, form)))),
@@ -407,6 +424,16 @@ pub fn img(
   attributes: List(Node(NoContent)),
 ) -> Node(Inside(kind, caption, around)) {
   Image(src, alt, placed(attributes))
+}
+
+/// The drawing of a file in the page itself, so that it has the pixels of its design and the
+/// stylesheet reaches its parts. The Kit reads the file and takes only what it knows.
+pub fn inline(
+  src: Url,
+  alt: Alt,
+  attributes: List(Node(NoContent)),
+) -> Node(Inside(kind, caption, around)) {
+  Image(src, alt, [Own("inline", " "), ..placed(attributes)])
 }
 
 /// A drawing in the page itself, on a grid that begins at 0 and 0. Its color and its lines
@@ -587,6 +614,18 @@ pub fn figcaption(
   children: List(Node(Inside(FlowContent, NoCaption, around))),
 ) -> Node(Inside(FlowContent, WithCaption, around)) {
   Element("figcaption", placed(children))
+}
+
+/// A local choice outside a form. Its label cannot contain another control. No field, address
+/// or submission has the state, so it is gone once the page loads again.
+pub fn toggle(
+  id: String,
+  controls: String,
+  children: List(Node(Inside(PhrasingContent, NoCaption, Around(NoLinks, NoForm)))),
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), NoForm))) {
+  let end = attribute("aria-controls", controls, ["> "])
+  let input = Drawn(join(["<input type=\"checkbox\"", ..attribute("id", id, end)]))
+  Element("label", [input, ..placed(children)])
 }
 
 /// A browser shows only the first summary as one, and writes a word of its own without any.
@@ -864,6 +903,15 @@ pub fn form(
   Form(asks, placed(children))
 }
 
+/// A form that the browser keeps for itself. It has no address and asks nobody. The Kit gives
+/// `children` the fields of a type of the program, as in `form`.
+pub fn local_form(
+  asks: Local,
+  children: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks(box), InForm(NoChoices))))),
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), NoForm))) {
+  Form(same(asks), placed(children))
+}
+
 pub fn button(
   asks: Asked,
   children: List(Node(Inside(PhrasingContent, WithName(InPress), Around(InButton, NoForm)))),
@@ -875,6 +923,27 @@ pub fn submit(
   children: List(Node(Inside(PhrasingContent, WithName(InPress), Around(InButton, InForm(group))))),
 ) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm(group)))) {
   Submit(placed(children))
+}
+
+/// A button that puts each field of a local form back as it was.
+pub fn reset(
+  children: List(Node(Inside(PhrasingContent, WithName(InPress), Around(InButton, InForm(group))))),
+) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm(group)))) {
+  Submit([Own("reset", " type=\"reset\""), ..placed(children)])
+}
+
+/// Fields that belong together, under a title that shows and that a person hears with them.
+pub fn fieldset(
+  legend: Node(InFieldset),
+  children: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks(box), InForm(group))))),
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm(group)))) {
+  Element("fieldset", [same(legend), ..placed(children)])
+}
+
+pub fn legend(
+  children: List(Node(Inside(PhrasingContent, NoCaption, Around(NoLinks, NoForm)))),
+) -> Node(InFieldset) {
+  Element("legend", placed(children))
 }
 
 pub fn choose(
@@ -986,7 +1055,8 @@ pub fn hint_for(
   Beside(HintFor, same(field), placed(children))
 }
 
-/// The same for the words about what is wrong with a field.
+/// The same for the words about what is wrong with a field. In a local form nobody answers, so
+/// these parts are the words, and the stylesheet shows them when the field is wrong.
 pub fn error_for(
   field: Field(value),
   children: List(Node(Inside(PhrasingContent, NoCaption, Around(WithLinks(box), NoForm)))),
@@ -1177,7 +1247,7 @@ pub fn after_done(page: Html, done: Done) -> Html {
 /// The page with the form of an act that the program refused.
 pub fn after_refused(page: Html, act: Asked, why: Refusal) -> Html {
   case same(act) {
-    Search(..) -> page
+    Search(..) | Stay(..) -> page
     Ask(_, name, entries) -> {
       let texts = filled_in(entries)
       let #(wrong, whole) = case why {
@@ -1280,7 +1350,7 @@ fn document(
   }
   let main = Element("main", both(first, placed(page.main)))
   let body = both(placed(page.before), [main, ..placed(page.after)])
-  join([
+  numbered(join([
     "<!doctype html><html lang=\"",
     escaped(page.lang),
     "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>",
@@ -1294,7 +1364,62 @@ fn document(
         ..node(Element("body", body), Context("", "", Outside, message, Error(Nil), Error(Nil), host), ["</html>"])
       ])
     )
-  ])
+  ]))
+}
+
+/// The page with a number for each drawing of a file, in the place of the marks that it has in
+/// its ids. So the same drawing can stand in a page twice. No other text holds a U+0000.
+fn numbered(page: String) -> String {
+  case cut(page, ["\u{0}\u{0}"], [Global]) {
+    [first, _, ..] as pieces -> {
+      let drawings = case pieces {
+        [_, ..rest] -> each_numbered(rest, 1)
+        [] -> []
+      }
+      case drawn_sheet(), cut(first, ["</title>"], []) {
+        // It comes before the ones of the site, whose rules count more.
+        Url(sheet), [start, rest] if sheet != "" ->
+          join([start, "</title><link rel=\"stylesheet\" href=\"", escaped(sheet), "\">", rest, ..drawings])
+        _, _ -> join([first, ..drawings])
+      }
+    }
+    _ -> page
+  }
+}
+
+fn each_numbered(pieces: List(String), number: Int) -> List(String) {
+  case pieces {
+    [] -> []
+    [one, ..rest] -> [
+      replace(one, ["\u{0}"], fn(_) { digits(number) }, [Global]),
+      ..each_numbered(rest, number + 1)
+    ]
+  }
+}
+
+/// A drawing of a file: what its first tag has, its size and its class there, and what is in it.
+/// The compiler lets no address stand here that is no such file.
+@external(erlang, "aiv@pages", "drawing")
+fn drawing(src: String) -> #(String, String, String, String)
+
+/// The stylesheet with what no attribute of a drawing can say, or an empty address.
+@external(erlang, "aiv@pages", "drawn_sheet")
+fn drawn_sheet() -> Url
+
+fn inlined(src: String, alt: Alt, children: List(Node(Anywhere)), rest: List(String)) -> List(String) {
+  let #(own, size, class, inside) = drawing(src)
+  let look = shared(both(children, [Class(class)]), "", "", "", [])
+  let rest = attributes(look, [inside, "</svg>", ..rest])
+  let size = case last(children, "size", "") {
+    "" -> size
+    given -> given
+  }
+  let rest = [size, own, ..special(children, "lazy", rest)]
+  let rest = case alt {
+    Alt(text) -> [" role=\"img\"", ..words("aria-label", text, rest)]
+    Decoration -> [" aria-hidden=\"true\"", ..rest]
+  }
+  ["\u{0}\u{0}<svg", ..rest]
 }
 
 fn heads(head: List(Head), page: Html, rest: List(String)) -> List(String) {
@@ -1396,7 +1521,7 @@ type Context {
 /// The group around a choice: the type of its inputs, its field, how a text says a value of it,
 /// and the values that are chosen.
 type Group {
-  Group(input: String, name: String, kind: Kind, given: List(String))
+  Group(input: String, name: String, kind: Kind, given: List(String), needed: Bool)
 }
 
 /// What the Kit says about a field: its id, its label and its hint, whether several choices fill
@@ -1417,7 +1542,8 @@ type Fact {
 type Place {
   Outside
   /// The id of the form, its fields, what somebody typed, the words for each wrong field,
-  /// the field that gets the focus and what the page shows of each.
+  /// the field that gets the focus, what the page shows of each, and whether the browser keeps
+  /// the form for itself.
   Within(
     id: String,
     entries: List(Entry),
@@ -1425,6 +1551,7 @@ type Place {
     wrong: List(Fault),
     focus: String,
     facts: List(Fact),
+    local: Bool,
   )
 }
 
@@ -1491,12 +1618,14 @@ fn node(node: Node(Anywhere), context: Context, rest: List(String)) -> List(Stri
     Labelled("group", label, children) -> {
       let own = shared(children, "", "", "", [])
       let inside = nodes(children, within(context, own), ["</section>", ..rest])
-      ["<section role=\"group\"", ..words("aria-label", label, attributes(own, inside))]
+      let rest = special(children, "named", attributes(own, inside))
+      ["<section role=\"group\"", ..words("aria-label", label, rest)]
     }
     Labelled(tag, label, children) -> {
       let own = shared(children, "", "", "", [])
       let inside = nodes(children, within(context, own), ["</", tag, ">", ..rest])
-      ["<", tag, ..words("aria-label", label, attributes(own, inside))]
+      let rest = special(children, "named", attributes(own, inside))
+      ["<", tag, ..words("aria-label", label, rest)]
     }
     Anchor(Url(href), children) -> {
       let own = shared(children, "", "", "", [])
@@ -1504,6 +1633,7 @@ fn node(node: Node(Anywhere), context: Context, rest: List(String)) -> List(Stri
       let rest = special(children, "current", attributes(own, inside))
       ["<a", ..attribute("href", href, words("aria-label", label_of(children, ""), rest))]
     }
+    Image(Url(src), alt, [Own("inline", _), ..children]) -> inlined(src, alt, children, rest)
     Image(Url(src), alt, children) -> {
       let rest = attributes(shared(children, "", "", "", []), rest)
       let rest = special(children, "size", special(children, "lazy", rest))
@@ -1567,10 +1697,11 @@ fn node(node: Node(Anywhere), context: Context, rest: List(String)) -> List(Stri
       }
     Pick(value, children) ->
       case context.group {
-        Ok(Group(input:, name:, kind:, given:)) -> {
+        Ok(Group(input:, name:, kind:, given:, needed:)) -> {
           let inside = nodes(children, Context(..context, group: Error(Nil)), ["</label>", ..rest])
           let text = said(kind, value)
           let end = flag("checked=\"\"", has(given, text), special(children, "focus", ["> ", ..inside]))
+          let end = flag("required=\"\"", needed, end)
           let input = ["<input type=\"", input, "\"", ..attribute("name", name, valued(text, end))]
           ["<label", ..attributes(shared(children, "", "", "", []), input)]
         }
@@ -1592,7 +1723,7 @@ fn button_of(
 ) -> List(String) {
   let own = shared(children, "", "", "", [])
   let inside = nodes(children, within(context, own), ["</button>", ..rest])
-  ["<button", ..said_as(children, attributes(own, inside))]
+  ["<button", ..special(children, "reset", said_as(children, attributes(own, inside)))]
 }
 
 /// What a button says of itself beside what shows.
@@ -1621,7 +1752,7 @@ fn tagged(
 ) -> List(String) {
   let own = shared(children, "", "", "", [])
   let inside = nodes(children, within(context, own), ["</", tag, ">", ..rest])
-  ["<", tag, ..attributes(own, inside)]
+  ["<", tag, ..special(children, "named", attributes(own, inside))]
 }
 
 /// A button that sends nothing, also in a form.
@@ -1675,7 +1806,7 @@ fn box_of(
     True -> collapsed(join(line_of(button, [])))
     False -> label
   }
-  let own = [start, ..words("aria-label", name, inside)]
+  let own = [start, ..words("aria-label", name, special(children, "named", inside))]
   opener(button, ties(box, id, False, _), context, own)
 }
 
@@ -1755,6 +1886,7 @@ fn asked(children: List(Node(Anywhere)), rest: List(String)) -> List(String) {
         Element(_, own) | Labelled(_, _, own) | Box(_, _, own) -> asked(own, rest)
         Form(Ask(_, name, entries), own) -> [ask(name, entries, own), ..rest]
         Form(Search(path, _, entries), own) -> [ask(path, entries, own), ..rest]
+        Form(Stay(name, entries), own) -> [ask(name, entries, own), ..rest]
         Button(Ask(_, name, entries), _) -> [ask(name, entries, []), ..rest]
         SignIn(_, _) -> ["sign-in", ..rest]
         SignOut(_) -> ["sign-out", ..rest]
@@ -1767,7 +1899,7 @@ fn asked(children: List(Node(Anywhere)), rest: List(String)) -> List(String) {
 /// The name of an act or the path of a page, with the values that this form fixes and those of
 /// its buttons.
 fn ask(name: String, entries: List(Entry), children: List(Node(Anywhere))) -> String {
-  let values = both(fixed(entries, filled(children)), offers(children, entries, []))
+  let values = both(fixed(entries, filled(children), False), offers(children, entries, []))
   join([quoted(name), ..each_quoted(values)])
 }
 
@@ -1784,7 +1916,7 @@ fn offers(
         Element(_, own) | Labelled(_, _, own) | Box(_, _, own) | Control(_, _, _, _, own) ->
           offers(own, entries, rest)
         Choose(name, value, _) ->
-          case entry(Within("", entries, Error(Nil), [], "", []), name) {
+          case entry(Within("", entries, Error(Nil), [], "", [], False), name) {
             Ok(entry) -> [#(name, said(entry.kind, value)), ..rest]
             Error(_) -> rest
           }
@@ -1852,14 +1984,14 @@ fn displayed(
           let grid = [digits(width), digits(height), said_for(alt)]
           behind(grid, show(own))
         }
-        Form(Ask(_, _, entries), own) | Form(Search(_, _, entries), own) ->
+        Form(Ask(_, _, entries), own) | Form(Search(_, _, entries), own) | Form(Stay(_, entries), own) ->
           begun(entries, displayed(own, entries, Error(Nil), rest))
         Button(_, own) | SignOut(own) | Submit(own) | Close(own) | Choose(_, _, own) ->
           show(own)
         SignIn(text, own) -> behind([text], show(own))
         Box(_, button, own) -> displayed(button, entries, group, show(own))
         Control(_, name, label, choices, settings) -> {
-          let field = entry(Within("", entries, Error(Nil), [], "", []), name)
+          let field = entry(Within("", entries, Error(Nil), [], "", [], False), name)
           let rest = displayed(settings, entries, field, rest)
           behind([name, label], offered_by(choices, name, entries, rest))
         }
@@ -1907,7 +2039,7 @@ fn offered_by(
   entries: List(Entry),
   rest: List(String),
 ) -> List(String) {
-  case choices, entry(Within("", entries, Error(Nil), [], "", []), name) {
+  case choices, entry(Within("", entries, Error(Nil), [], "", [], False), name) {
     [Choice(value, text), ..more], Ok(entry) ->
       behind([said(entry.kind, value), text], offered_by(more, name, entries, rest))
     _, _ -> rest
@@ -1959,7 +2091,8 @@ fn form_of(
     False -> #(class, "", lang, data)
   }
   let inside = fn(form, whole, start) {
-    attributes(own, form_content(children, form, whole, start, context, rest))
+    let content = form_content(children, form, whole, start, context, rest)
+    special(children, "named", attributes(own, content))
   }
   case asks {
     Search(path, _, entries) -> [
@@ -1967,8 +2100,13 @@ fn form_of(
       ..attribute(
         "action",
         path,
-        inside(Within(id, entries, Error(Nil), [], "", facts), "", hiddens(fixed, _)),
+        inside(Within(id, entries, Error(Nil), [], "", facts, False), "", hiddens(fixed, _)),
       )
+    ]
+    // Nothing of it leaves the page, whoever submits it.
+    Stay(_, entries) -> [
+      "<form method=\"dialog\" autocomplete=\"off\"",
+      ..inside(Within(id, entries, Error(Nil), [], "", facts, True), "", hiddens(fixed, _))
     ]
     Ask(act, name, entries) -> {
       let filled = shown_beside(filled(children), facts)
@@ -1976,9 +2114,9 @@ fn form_of(
         Ok(own) if own.act == name && own.form == id ->
           case own.only || holds(own.texts, fixed) {
             True -> refilled(own, id, entries, filled, facts)
-            False -> #(Within(id, entries, Error(Nil), [], "", facts), "")
+            False -> #(Within(id, entries, Error(Nil), [], "", facts, False), "")
           }
-        _ -> #(Within(id, entries, Error(Nil), [], "", facts), "")
+        _ -> #(Within(id, entries, Error(Nil), [], "", facts, False), "")
       }
       let start = fn(content) {
         let values = both(context.host.adds(act, fixed, open(filled)), fixed)
@@ -2012,10 +2150,10 @@ fn sign(
     _ -> ""
   }
   let entry = Entry(name: "token", kind: secret(), needed: True, kept: False, given: Ok([]))
-  let form = Within(id, [entry], Error(Nil), [], "", facts(places_in(children, []), id))
+  let form = Within(id, [entry], Error(Nil), [], "", facts(places_in(children, []), id), False)
   let values = context.host.adds(same(SignInForm), [], [])
   let content = form_content(children, form, whole, hiddens(values, _), context, rest)
-  let start = attributes(#(class, id, lang, data), content)
+  let start = special(children, "named", attributes(#(class, id, lang, data), content))
   ["<form method=\"post\" action=\"/aiv/session\"", ..start]
 }
 
@@ -2072,7 +2210,7 @@ fn refilled(
     "" -> first(filled, own.wrong)
     _ -> ""
   }
-  #(Within(id, entries, Ok(own.texts), own.wrong, focus, facts), whole)
+  #(Within(id, entries, Ok(own.texts), own.wrong, focus, facts, False), whole)
 }
 
 fn told(role: String, text: String, rest: List(String)) -> List(String) {
@@ -2088,30 +2226,32 @@ fn identity(
   around: String,
 ) -> #(String, List(#(String, String))) {
   let #(_, own, _, _) = shared(children, "", "", "", [])
-  let #(name, entries) = case asks {
-    Ask(_, name, entries) | Search(_, name, entries) -> #(name, entries)
+  let #(name, entries, local) = case asks {
+    Ask(_, name, entries) | Search(_, name, entries) -> #(name, entries, False)
+    Stay(name, entries) -> #(name, entries, True)
   }
   let id = case own, around {
     "", "" -> name
     "", _ -> around <> "-" <> name
     _, _ -> own
   }
-  #(id, fixed(entries, filled(children)))
+  #(id, fixed(entries, filled(children), local))
 }
 
-fn fixed(entries: List(Entry), filled: List(Filled)) -> List(#(String, String)) {
+fn fixed(entries: List(Entry), filled: List(Filled), local: Bool) -> List(#(String, String)) {
   case entries {
     [] -> []
-    [Entry(name:, kept:, given:, ..), ..rest] ->
-      case kept && !fills(filled, name) {
-        False -> fixed(rest, filled)
-        True ->
-          case given {
-            Ok(texts) -> both(paired(name, texts), fixed(rest, filled))
-            // Nothing fills it. The judge finds the empty value.
-            Error(_) -> [#(name, ""), ..fixed(rest, filled)]
-          }
+    [Entry(name:, kept:, given:, ..), ..rest] -> {
+      let rest = fixed(rest, filled, local)
+      case kept && !fills(filled, name), given {
+        False, _ -> rest
+        // The judge needs to see every missing control of a local form, even when an
+        // empty list or an optional field would send no value in another form.
+        True, Ok([]) if local -> [#(name, ""), ..rest]
+        True, Ok(texts) -> both(paired(name, texts), rest)
+        True, Error(_) -> [#(name, ""), ..rest]
       }
+    }
   }
 }
 
@@ -2488,8 +2628,9 @@ fn at_its_place(
       }
     LabelFor | HintFor | ErrorFor ->
       case context.form {
-        Within(facts:, wrong:, ..) ->
+        Within(facts:, wrong:, local:, ..) ->
           case fact(facts, name) {
+            Ok(fact) if local -> said_here(about, fact, children, context, rest)
             Ok(fact) -> said_about(about, fact, wrong, children, context, rest)
             Error(_) -> rest
           }
@@ -2531,6 +2672,23 @@ fn said_about(
   }
 }
 
+/// The same in a local form. The stylesheet decides alone how these look, so they have no look of
+/// their own, and the words of a mistake are always there.
+fn said_here(
+  about: About,
+  fact: Fact,
+  children: List(Node(Anywhere)),
+  context: Context,
+  rest: List(String),
+) -> List(String) {
+  case about, fact.hint {
+    HintFor, "" -> rest
+    HintFor, hint -> before_words("span", fact.id <> "-hint", hint, children, context, rest)
+    ErrorFor, _ -> before_words("span", fact.id <> "-error", "", children, context, rest)
+    _, _ -> said_about(about, fact, [], children, context, rest)
+  }
+}
+
 fn is_group(control: Control) -> Bool {
   control == Radios || control == Ticks
 }
@@ -2566,9 +2724,9 @@ fn shown(
   context: Context,
   rest: List(String),
 ) -> List(String) {
-  let #(typed, wrong, focus) = case form {
-    Within(typed:, wrong:, focus:, ..) -> #(typed, wrong, focus)
-    Outside -> #(Error(Nil), [], "")
+  let #(typed, wrong, focus, local) = case form {
+    Within(typed:, wrong:, focus:, local:, ..) -> #(typed, wrong, focus, local)
+    Outside -> #(Error(Nil), [], "", False)
   }
   let Entry(name:, kind:, needed:, given:, ..) = entry
   let id = fact.id
@@ -2580,7 +2738,7 @@ fn shown(
     Error(_), Ok(texts) -> texts
     Error(_), Error(_) -> []
   }
-  let described = case hint != "" && fact.hinted, fault != "" && fact.faulted {
+  let described = case hint != "" && fact.hinted, { local || fault != "" } && fact.faulted {
     False, False -> ""
     True, False -> id <> "-hint"
     False, True -> id <> "-error"
@@ -2594,7 +2752,11 @@ fn shown(
       True -> rest
       False -> words("aria-description", hint, rest)
     }
-    flag("aria-required=\"true\"", needed, rest)
+    // The browser itself refuses an empty field of a local form.
+    case local && !is_group(control) {
+      True -> flag("required=\"\"", needed, rest)
+      False -> flag("aria-required=\"true\"", needed, rest)
+    }
   }
   let named = fn(rest) {
     let rest = flag("autofocus=\"\"", focus == name, rest)
@@ -2608,6 +2770,10 @@ fn shown(
   let look = fn(rest) { attributes(#(class, "", lang, data), rest) }
   let line = fn(kind, keyboard) {
     let end = attribute("inputmode", keyboard, words("placeholder", example, look(rest)))
+    let end = case local {
+      True -> attribute("pattern", pattern(control, kind, needed), end)
+      False -> end
+    }
     let end = valued(only(given), attribute("autocomplete", purpose, end))
     ["<input type=\"", kind, "\"", ..named(end)]
   }
@@ -2631,7 +2797,11 @@ fn shown(
     }
     Tick -> {
       let end = valued("true", flag("checked=\"\"", has(given, "true"), look(rest)))
-      hidden(name, "false", ["<input type=\"checkbox\"", ..named(end)])
+      let box = ["<input type=\"checkbox\"", ..named(end)]
+      case local {
+        True -> box
+        False -> hidden(name, "false", box)
+      }
     }
     Select -> {
       let options = options(choices, kind, given, ["</select>", ..rest])
@@ -2651,7 +2821,7 @@ fn shown(
         True -> first_chosen(all)
         False -> all
       }
-      let group = Ok(Group(input:, name:, kind:, given:))
+      let group = Ok(Group(input:, name:, kind:, given:, needed: local && needed && control == Radios))
       let inside = nodes(parts, Context(..context, group:), ["</fieldset>", ..rest])
       // The script tells two groups apart by the id.
       let start = attributes(#(class, id, lang, data), inside)
@@ -2667,6 +2837,16 @@ fn shown(
       }
       ["<fieldset", ..both(role, start)]
     }
+  }
+}
+
+/// What the browser accepts in a text field of a local form, as `filled` of packages/core/pages.erl
+/// reads the same field of an act: some sign that is no space, and a whole number.
+fn pattern(control: Control, kind: String, needed: Bool) -> String {
+  case control, kind {
+    Whole, _ -> "\\s*[+\\-]?\\d{1,39}\\s*"
+    Line, "text" | Line, "tel" if needed -> ".*\\S.*"
+    _, _ -> ""
   }
 }
 
@@ -3041,7 +3221,8 @@ type Part {
 /// stands in an article, aside, nav or section, and `inner` whether in one of them or main.
 /// `kept` is for the spaces of a pre.
 type Open {
-  Open(part: Part, section: Bool, inner: Bool, kept: Bool)
+  /// `drawn` says whether a drawing is around it.
+  Open(part: Part, section: Bool, inner: Bool, kept: Bool, drawn: Bool)
 }
 
 /// The page in this text. aiv/html writes each thing in one way, so whatever is written in
@@ -3050,7 +3231,7 @@ fn tree(html: String) -> Result(Part, Nil) {
   case cut(html, ["<"], [Global]) {
     ["", "!doctype html>", ..rest] -> {
       let start = Part("", "", [], 0, "", "", [], [])
-      case grown(rest, [Open(start, False, False, False)], 0, False) {
+      case grown(rest, [Open(start, False, False, False, False)], 0, False) {
         Ok(Part(tag: "html", ..) as page) -> Ok(named(page, index(indexed([page], [])), []))
         _ -> Error(Nil)
       }
@@ -3194,6 +3375,7 @@ fn started_as(text: String, parent: Open, run: Int) -> Result(Open, Nil) {
             section: parent.section || section,
             inner: parent.inner || section || tag == "main",
             kept:,
+            drawn: parent.drawn || tag == "svg",
           ))
         }
       }
@@ -3248,7 +3430,7 @@ fn block(tag: String) -> Bool {
   case tag {
     "body" | "main" | "header" | "nav" | "section" | "article" | "aside" | "footer" -> True
     "div" | "blockquote" | "details" | "summary" | "figure" | "figcaption" -> True
-    "dialog" -> True
+    "dialog" | "legend" -> True
     "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "pre" | "hr" -> True
     "ul" | "ol" | "li" | "dl" | "dt" | "dd" | "table" | "caption" -> True
     "thead" | "tbody" | "tfoot" | "tr" | "th" | "td" | "form" | "fieldset" -> True
@@ -3278,6 +3460,8 @@ fn control(tag: String) -> Bool {
 /// The role of an element. Without one nothing tells a person that it is there.
 fn role(part: Part, around: Open) -> Result(String, Nil) {
   case part.tag {
+    // A drawing is one image for whoever hears it.
+    _ if around.drawn -> Ok("")
     "html" | "head" | "title" | "meta" | "link" | "body" -> Ok("")
     "main" -> Ok("main")
     "header" if around.inner -> Ok("sectionheader")
@@ -3317,8 +3501,13 @@ fn role(part: Part, around: Open) -> Result(String, Nil) {
         _ -> Error(Nil)
       }
     "dialog" -> Ok("dialog")
+    "section" ->
+      case got(part, "role"), marked(part, "aria-labelledby") {
+        "", True -> Ok("region")
+        role, _ -> Ok(role)
+      }
     // A popover says that it is a group, and html.group too.
-    "div" | "section" -> Ok(got(part, "role"))
+    "div" -> Ok(got(part, "role"))
     "svg" ->
       case got(part, "role") {
         "img" -> Ok("image")
@@ -3362,8 +3551,8 @@ fn role(part: Part, around: Open) -> Result(String, Nil) {
     "sub" -> Ok("subscript")
     "sup" -> Ok("superscript")
     "time" -> Ok("time")
-    "path" | "circle" | "rect" | "g" -> Ok("")
-    "thead" | "tbody" | "tfoot" | "pre" | "span" | "small" -> Ok("")
+    "span" | "legend" -> Ok("")
+    "thead" | "tbody" | "tfoot" | "pre" | "small" -> Ok("")
     "cite" | "q" | "kbd" | "label" -> Ok("")
     _ -> Error(Nil)
   }
@@ -3377,12 +3566,24 @@ fn marked(part: Part, name: String) -> Bool {
   texts(part.own, name) != []
 }
 
-/// The parts with an id and the labels that name one, each by it.
+/// The parts with an id, the labels that name one and the fields that refer to notes.
 type Index
 
 type Key {
   WithId(String)
   LabelOf(String)
+  DescribedBy(String)
+}
+
+fn indexed_notes(
+  ids: List(String),
+  field: Part,
+  rest: List(#(Key, Result(Part, Nil))),
+) -> List(#(Key, Result(Part, Nil))) {
+  case ids {
+    [] -> rest
+    [id, ..more] -> [#(DescribedBy(id), Ok(field)), ..indexed_notes(more, field, rest)]
+  }
 }
 
 /// The first part with an id counts, so it goes in last.
@@ -3401,6 +3602,7 @@ fn indexed(
         True -> [#(WithId(got(part, "id")), Ok(part)), ..rest]
         False -> rest
       }
+      let rest = indexed_notes(noted_among([part], []), part, rest)
       indexed(more, indexed(part.children, rest))
     }
   }
@@ -3418,13 +3620,27 @@ fn named(part: Part, index: Index, around: List(Part)) -> Part {
         Ok(label), _ | _, [label] -> said_in(label)
         _, _ -> own_name(part)
       }
-    _ -> own_name(part)
+    _ ->
+      case find(WithId(got(part, "aria-labelledby")), index, Error(Nil)) {
+        Ok(heading) -> said_in(heading)
+        Error(_) -> own_name(part)
+      }
   }
   let notes = case got(part, "aria-describedby") {
     "" -> said_if(collapsed(got(part, "aria-description")))
     ids -> noted_by(cut(ids, [" "], [Global]), index)
   }
-  Part(..part, name:, notes:, children: all_named(part.children, index, around))
+  // A local hint or error belongs to the field that names it, also in another wrapper
+  // and with an id of the author's choice. An unrelated span keeps its own words.
+  let role = case part.tag {
+    "span" ->
+      case find(DescribedBy(got(part, "id")), index, Error(Nil)) {
+        Ok(_) -> "note"
+        Error(_) -> part.role
+      }
+    _ -> part.role
+  }
+  Part(..part, role:, name:, notes:, children: all_named(part.children, index, around))
 }
 
 fn all_named(parts: List(Part), index: Index, around: List(Part)) -> List(Part) {
@@ -3451,6 +3667,7 @@ fn own_name(part: Part) -> String {
     True, _ -> collapsed(got(part, "aria-label"))
     _, "image" -> collapsed(got(part, "alt"))
     _, "table" -> said_in_first(part.children, "caption")
+    _, "group" if part.tag == "fieldset" -> said_in_first(part.children, "legend")
     _, role ->
       case says_itself(role) {
         True -> words_of(part, True)
@@ -3683,8 +3900,9 @@ fn heard_part(part: Part, noted: List(String), before: Hearing) -> Hearing {
     "img", "image" | "svg", "image" ->
       added(Heard("image", part.name, " " <> part.name <> " ", part.run, []), before)
     "progress", role -> added(Heard(role, part.name, part.name, 0, states(part)), before)
-    // The table has said its caption.
-    "img", _ | "svg", _ | "input", "" | "caption", _ | "head", _ -> before
+    // The table has said its caption, and the fields their legend.
+    "img", _ | "svg", _ | "input", "" | "caption", _ | "legend", _ | "head", _ -> before
+    _, "note" -> before
     // A control says its label and its notes itself.
     "label", _ -> each_heard(ticks(part.children, []), [], before)
     "small", _ | "strong", _ ->
@@ -3818,7 +4036,7 @@ fn states(part: Part) -> List(Heard) {
 
 /// Chromium does not say it of a select and of a date.
 fn needs(part: Part) -> Bool {
-  marked(part, "aria-required") && part.tag != "select" && part.role != "date"
+  { marked(part, "aria-required") || marked(part, "required") } && part.tag != "select" && part.role != "date"
 }
 
 fn stated(role: String, holds: Bool, rest: List(Heard)) -> List(Heard) {
@@ -3926,14 +4144,14 @@ fn all_of(texts: List(String)) -> String {
 
 /// The roles that have a name, and what has a value.
 const with_name = [
-  "page", "navigation", "complementary", "link", "image", "button", "textbox", "date",
+  "page", "navigation", "complementary", "region", "form", "article", "banner", "contentinfo", "link", "image", "button", "textbox", "date",
   "combobox", "option", "checkbox", "radio", "radiogroup", "group", "summary", "table", "cell",
   "columnheader", "rowheader", "term", "dialog", "progressbar", "to", "value", "language", "address", "columns",
   "rows", "text", "item",
 ]
 
 const without_name = [
-  "main", "banner", "contentinfo", "article", "form", "figure", "figcaption", "blockquote",
+  "main", "figure", "figcaption", "blockquote",
   "terms", "definition", "listitem", "row", "separator", "alert", "status", "required", "wrong",
   "checked", "chosen", "current", "pressed", "disabled",
 ]

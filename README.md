@@ -19,7 +19,7 @@ greeting name!Print = print(f"Hello, $name!")
 
 [Get started](https://aiv-lang.github.io/aiv/docs/introduction.html) · [Examples](examples/) · [Kit commands](docs/guide/pages/aivk-commands.md) · [Changelog](CHANGELOG.md)
 
-**Aiv 0.3.1-dev.3 is experimental.** [Aiv 0.3.0](https://github.com/aiv-lang/aiv/releases/latest) is the latest stable release. Aiv has had no independent security audit. Use only data you can afford to lose or disclose.
+**Aiv 0.3.1-dev.4 is experimental.** [Aiv 0.3.0](https://github.com/aiv-lang/aiv/releases/latest) is the latest stable release. Aiv has had no independent security audit. Use only data you can afford to lose or disclose.
 
 ## Build and run
 

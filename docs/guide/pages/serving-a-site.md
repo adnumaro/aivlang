@@ -194,7 +194,7 @@ The host sends a policy that tells the browser what the page may load. An author
 - Styles and fonts come from the site itself. Aiv refuses the address of a stylesheet of another site.
 - Images and icons come from the site itself, and from [the sites that the contract lists](#images-of-another-site).
 - Nobody can show the page in a frame of another site.
-- A page runs no script, with one exception. A page with a state or a form loads a small script of the Kit, which shows the next page without loading everything again. So does [a page of one person](pages-of-a-service.md#what-nobody-keeps), where it asks again when the browser takes the page out of its memory. Every page works without it.
+- A page runs no script, with one exception. A page with a state or a form, also a [local one](what-stays-in-the-browser.md), loads a small script of the Kit, which shows the next page without loading everything again. So does [a page of one person](pages-of-a-service.md#what-nobody-keeps), where it asks again when the browser takes the page out of its memory. For a page with that script the policy allows scripts of the site and requests to it. Every page works without the script.
 
 The header `X-DNS-Prefetch-Control` asks the browser not to look up the names of the sites in the links before somebody presses one.
 

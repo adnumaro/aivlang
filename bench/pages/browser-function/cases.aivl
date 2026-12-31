@@ -1,0 +1,9 @@
+main!Print =
+  name = "Enter your name."
+  email = "Enter an email address, including the @ sign."
+  ready = "Ready to print. Choose Print in your browser."
+  messages(False, False) != #(name, email, "") -> print("Both fields invalid")
+  messages(False, True) != #(name, "", "") -> print("Only the name invalid")
+  messages(True, False) != #("", email, "") -> print("Only the email invalid")
+  messages(True, True) != #("", "", ready) -> print("Ready")
+  _ -> print("Four cases passed on OTP")

@@ -91,6 +91,8 @@ pub(crate) fn judge<'a>(
         judge.links();
         judge.forms();
         judge.parts();
+        judge.names();
+        judge.toggles();
         judge.landmarks();
         judge.kept(STATE);
         judge.images(site);
@@ -112,6 +114,20 @@ fn is_choice(node: &Node<'_>) -> bool {
     node.role == "radio" || node.role == "checkbox" && node.get("id").is_none()
 }
 
+/// An id used by a control or a name has to identify one part of the whole page, including
+/// the ids the Kit gives to fields and their notes.
+fn unique_id(page: &Page<'_>, id: &str) -> Option<usize> {
+    let mut parts = page.nodes.iter().enumerate().filter(|(_, node)| node.get("id") == Some(id));
+    let (at, _) = parts.next()?;
+    parts.next().is_none().then_some(at)
+}
+
+/// Whether this fieldset is a field with its choices. One with a legend only holds fields together.
+fn offers(page: &Page<'_>, at: usize) -> bool {
+    page.nodes[at].tag == "fieldset"
+        && page.children(at).next().is_none_or(|first| page.nodes[first].tag != "legend")
+}
+
 /// A choice belongs to the nearest fieldset. Walk through wrappers and skip
 /// the whole of each nested group, which gets its own check.
 fn group_choices(page: &Page<'_>, at: usize) -> Vec<usize> {
@@ -119,7 +135,7 @@ fn group_choices(page: &Page<'_>, at: usize) -> Vec<usize> {
     let mut next = at + 1;
     while next < page.nodes[at].end {
         let part = &page.nodes[next];
-        if part.tag == "fieldset" {
+        if offers(page, next) {
             next = part.end;
             continue;
         }
@@ -310,27 +326,34 @@ impl<'a> Judge<'_, 'a> {
             {
                 self.say("Y012", "empty-value", form, format!("The field {name} of this form is empty and has no control, so the form can only be refused. Give {name} a value where the act is written, or a control in the function of the form. If it may be empty, make it a Result(String, Nil)."));
             }
-            // One that opens or closes something sends nothing.
-            let sends = |at: &usize| get(*at, "type") != "button";
+            // One that opens or closes something sends nothing, and neither does one that clears.
+            let sends = |at: &usize| !matches!(get(*at, "type"), "button" | "reset");
+            let local = page.nodes[form].local();
             let own: Vec<_> = of("button").filter(sends).collect();
             let chooses = |at: &usize| page.nodes[*at].get("name").is_some();
             if own.is_empty() {
                 self.say("Y012", "no-button", form, "This form has no button, so somebody without a keyboard cannot send it. Put html.submit(\"...\") at its end.".into());
             }
+            if local {
+                self.local(form);
+            } else if let Some(reset) = of("button").find(|at| get(*at, "type") == "reset") {
+                self.say("Y029", "reset-elsewhere", reset, "html.reset puts a local form back as it was. This form asks something, and nobody gets back what the button clears. Take it out, or write a link to the page as it was.".into());
+            }
             if let Some(plain) = own
                 .iter()
-                .find(|at| own.iter().any(&chooses) && !chooses(at))
+                .find(|at| !local && own.iter().any(&chooses) && !chooses(at))
             {
                 self.say("Y012", "two-ways", *plain, format!("The button {} sends the form without a value for the field that its other buttons fill. Write html.choose for this one too, or give the field a control.", named(&page.name(*plain))));
             }
             self.controls(form);
-            for button in own {
+            // A reset has to say what it does too, even though it sends nothing.
+            for button in of("button").filter(|at| get(*at, "type") != "button") {
                 let name = page.name(button);
                 if blank(&name) {
                     self.say("Y011", "empty-button", button, "This button has no text, so nobody hears what it does. Put html.text into it.".into());
                     continue;
                 }
-                if !post {
+                if !post || !sends(&button) {
                     continue;
                 }
                 let mut asks: Vec<_> = hidden
@@ -346,6 +369,78 @@ impl<'a> Judge<'_, 'a> {
             }
         }
         self.boxes(&mut buttons);
+    }
+
+    /// A form that stays in the browser. The page proves it: the form has no address, no button of it
+    /// has one, and no dialog is around it, which the browser would close in its place. Nobody
+    /// answers, so each field that can be wrong has its words beside it.
+    fn local(&mut self, form: usize) {
+        let page = self.page;
+        let mut around = page.nodes[form].parent;
+        while around > 0 && page.nodes[around].tag != "dialog" {
+            around = page.nodes[around].parent;
+        }
+        if around > 0 {
+            self.say("Y029", "local-in-dialog", form, "A browser closes the html.dialog around this html.local_form when somebody submits it, so nobody sees what it says about a field. Put the form beside the dialog, or into an html.popover or html.details.".into());
+        }
+        for at in std::iter::once(form).chain(page.inside(form)) {
+            let node = &page.nodes[at];
+            let address = ["action", "formaction", "formmethod", "formtarget"].into_iter().find(|name| node.get(name).is_some());
+            if let Some(address) = address {
+                self.say("Y029", "local-address", at, format!("This html.{} of a local form has {address}, so what somebody types would leave the browser. A local form asks nobody. Write html.form for one that does.", if at == form { "local_form" } else { "submit" }));
+            }
+            match (node.tag, node.get("type"), node.get("name")) {
+                ("input", Some("hidden"), Some(field)) => {
+                    let why = match node.get("value") {
+                        None | Some("") => "has no control, so nobody can fill it in",
+                        _ => "has a value and no control, and nobody gets the value",
+                    };
+                    self.say("Y029", "local-value", form, format!("The field {field} of this html.local_form {why}. Give it a control, or take the field out of the type."));
+                }
+                ("button", _, Some(field)) => {
+                    self.say("Y029", "local-choose", at, format!("html.choose gives the field {field} a value and sends the form, and a local form is not sent. Write html.radios for this field."));
+                }
+                ("textarea", _, Some(field)) if node.get("required").is_some() => {
+                    self.say("Y029", "local-spaces", at, format!("A browser takes an html.textarea with nothing but spaces for one that is filled in. Write html.input for {field}, or make it a Result(String, Nil), which can stay empty."));
+                }
+                _ => {}
+            }
+            let refuses = node.get("required").is_some() || node.get("pattern").is_some() || matches!(node.get("type"), Some("email" | "url" | "date"));
+            let field = match node.tag {
+                "input" | "select" => node.get("name").filter(|_| refuses && node.role != "radio"),
+                "fieldset" if node.get("aria-required").is_some() => group_choices(page, at).first().and_then(|one| page.nodes[*one].get("name")),
+                _ => None,
+            };
+            if let Some(field) = field {
+                let id = format!("{}-error", node.get("id").unwrap_or_default());
+                let linked = node.get("aria-describedby").is_some_and(|ids| ids.split_ascii_whitespace().any(|one| one == id));
+                let says = linked && unique_id(page, &id).is_some_and(|place| {
+                    (form + 1..page.nodes[form].end).contains(&place)
+                        && page.inside(place).any(|part| page.nodes[part].tag.is_empty() && !blank(page.nodes[part].text))
+                });
+                if !says {
+                    self.say("Y029", "local-silent", at, format!("The browser refuses a wrong {field}, and this form does not say why. Write the words behind the control, as in html.error_for({field}, [html.class(\"error\"), html.text(\"Enter your {field}.\")]), and show them with a rule such as input:user-invalid + .error {{ display: block }}."));
+                }
+            }
+        }
+    }
+
+    /// The parts that take their name from another one.
+    fn names(&mut self) {
+        let page = self.page;
+        for at in 0..page.nodes.len() {
+            let node = &page.nodes[at];
+            let Some(id) = node.get("aria-labelledby") else { continue };
+            if !matches!(node.role, "region" | "form" | "article" | "banner" | "contentinfo") || node.get("aria-label").is_some() {
+                self.say("Y007", "no-named-part", at, format!("html.named_by({}) names nothing here. It goes in the list of an html.section, an html.article, a form, or the html.header or html.footer of the page. An html.nav, an html.aside and an html.group take their name first.", quoted(id)));
+            } else if blank(id) || id.chars().any(char::is_whitespace) {
+                self.say("Y007", "named-by-id", at, format!("html.named_by({}) needs one id without spaces. Give the heading an id such as html.id(\"news\") and write html.named_by(\"news\").", quoted(id)));
+            } else if blank(&page.name(at)) {
+                self.say("Y007", "named-by-nothing", at, format!("html.named_by({0}) takes its words from the part with that id, and none of this page has it with a text. Put html.id({0}) in the list of the heading of this part.", quoted(id)));
+            } else if unique_id(page, id).is_none() {
+                self.say("Y007", "named-by-many", at, format!("More than one part of the page has the id of html.named_by({}). Give the heading an id of its own.", quoted(id)));
+            }
+        }
     }
 
     /// Once for each text, among the buttons that a person can meet in one list.
@@ -438,14 +533,14 @@ impl<'a> Judge<'_, 'a> {
             let made = made.filter(|id| id.ends_with("-hint") || id.ends_with("-error"));
             let place = made.or(node.get("for").filter(|_| node.tag == "label"));
             if place.is_some_and(|place| !places.insert(place)) {
-                let what = match node.tag {
-                    "small" => "hint",
-                    "strong" => "error",
-                    _ => "label",
+                let what = match made {
+                    Some(id) if id.ends_with("-hint") => "hint",
+                    Some(_) => "error",
+                    None => "label",
                 };
                 self.say("Y012", "two-places", at, format!("Two places of this form show the {what} of one field, so a person hears it twice or gets the wrong one. Take one html.{what}_for out. A control of aiv/ui has one already."));
             }
-            let group = node.tag == "fieldset";
+            let group = offers(page, at);
             let choice = is_choice(node);
             let control = matches!(
                 node.role,
@@ -455,7 +550,7 @@ impl<'a> Judge<'_, 'a> {
                 continue;
             }
             let options = match node.tag {
-                "fieldset" => group_choices(page, at),
+                "fieldset" if group => group_choices(page, at),
                 "select" => page
                     .inside(at)
                     .filter(|part| {
@@ -561,6 +656,36 @@ impl<'a> Judge<'_, 'a> {
         }
     }
 
+    /// A native toggle does not have a form to check its name and target.
+    fn toggles(&mut self) {
+        let mut seen = false;
+        for at in self.each("input") {
+            let node = &self.page.nodes[at];
+            if !node.toggle() {
+                continue;
+            }
+            if std::mem::replace(&mut seen, true) {
+                self.say("Y028", "another-toggle", at, "A page can have one html.toggle. Keep one so both states can be checked.".into());
+                continue;
+            }
+            if blank(&self.page.name(at)) {
+                self.say("Y011", "empty-label", at, "Give html.toggle a visible label.".into());
+            }
+            if self.page.inside(node.parent).any(|part| self.page.nodes[part].tag == "progress") {
+                self.say("Y028", "toggle-label", at, "Move html.progress out of the label of html.toggle. A label can only name one control.".into());
+            }
+            let id = node.get("id").unwrap_or_default();
+            let target = node.get("aria-controls").unwrap_or_default();
+            if blank(id) || blank(target) || id == target || id.chars().chain(target.chars()).any(char::is_whitespace)
+                || unique_id(self.page, id).is_none() || unique_id(self.page, target).is_none()
+            {
+                self.say("Y028", "toggle-target", at, "Give html.toggle its own ID and the ID of another part on the same page. Each ID must occur once and contain no spaces.".into());
+            } else if self.page.nodes.iter().enumerate().any(|(part, own)| own.get("id") == Some(target) && (part..own.end).contains(&at)) {
+                self.say("Y028", "toggle-inside", at, format!("The part {} holds this html.toggle, so a rule that hides the part hides the box too, and nobody can untick it. Name a part beside the box, such as the list below it.", quoted(target)));
+            }
+        }
+    }
+
     /// Images, ids, lists, tables and figures, each by itself.
     fn parts(&mut self) {
         let page = self.page;
@@ -608,6 +733,12 @@ impl<'a> Judge<'_, 'a> {
                 }
                 "svg" if node.role == "image" && blank(&page.name(at)) => {
                     self.say("Y004", "blank-alt", at, "The Alt of this html.svg is blank. Say what the drawing shows, or write Decoration if it adds nothing.".into());
+                }
+                "svg" if node.get("loading").is_some() => {
+                    self.say("Y004", "lazy-drawing", at, "html.lazy waits with a file until somebody scrolls to it, and an html.inline is in the page already. Take html.lazy out.".into());
+                }
+                "legend" if page.inside(at).all(|part| blank(page.nodes[part].text)) => {
+                    self.say("Y011", "empty-legend", at, "This html.legend has no text, so nobody knows what the fields are for. Put html.text into it, or take the html.fieldset away.".into());
                 }
                 "progress" if blank(&page.name(at)) => {
                     self.say("Y011", "empty-label", at, "This html.progress has no words, so nobody knows what it is so much of. Give it a name, as in html.progress(\"Berths taken\", 62, 100).".into());
@@ -885,7 +1016,7 @@ impl<'a> Judge<'_, 'a> {
             let mut part = at;
             // A choice belongs to its group, and the group has an id.
             let mut group = node.parent;
-            while group > 0 && page.nodes[group].tag != "fieldset" {
+            while group > 0 && !offers(page, group) {
                 group = page.nodes[group].parent;
             }
             if matches!(node.role, "radio" | "checkbox") && node.get("id").is_none() && group > 0 {

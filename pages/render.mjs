@@ -2,9 +2,9 @@ import { siteHeader, siteIcon, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.1-dev.3',
+  version: '0.3.1-dev.4',
   status: 'Development build',
-  notesDigest: '0cdeb485477f138c53aaba7f14c7009f38817c65a8cb53378a31349e0f02aad2'
+  notesDigest: '5b50d5c6ebeac376de81b7d24bf76e31263b172637c8aad86e88bba665902d1e'
 }
 
 export const sourceBase = 'https://github.com/aiv-lang/aiv/blob/'
@@ -183,8 +183,8 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>Styles, messages and browser checks</h3>
-        <p>Write colors and layout in Aiv and let the Kit generate the stylesheet. Place a form alert or confirmation where it belongs. Sample text contrast, horizontal scrolling and keyboard focus in Chromium. A site can still use its own CSS.</p>
+        <h3>A checkbox that changes the page</h3>
+        <p>Show only titles or filter a list without submitting a form. A native checkbox and a stylesheet keep the choice on the page. The Kit can check both states in Chromium.</p>
       </div>
       <div>
         <h3>Limits</h3>

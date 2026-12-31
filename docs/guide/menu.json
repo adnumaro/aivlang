@@ -20,6 +20,7 @@
       ["html-pages", "HTML pages"],
       ["menus-and-dialogs", "Menus and dialogs"],
       ["icons-and-states", "Icons, states and values"],
+      ["what-stays-in-the-browser", "What stays in the browser"],
       ["a-site", "A site"],
       ["typed-styles", "Typed styles"],
       ["serving-a-site", "Serving a site"],

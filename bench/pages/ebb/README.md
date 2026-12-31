@@ -1,31 +1,64 @@
 # Implementing Ebb Press
 
-The [first design and the designer's change](reference/README.md) are the two references. Each has a separate SHA-256 digest. The implementation uses Aiv, the supplied CSS and artwork, and native disclosure groups. There is no application script.
+This replay uses the [two supplied designs](reference/README.md). The brief, model and prompt are missing, so we cannot establish the designer's independence. The site uses Aiv, the supplied CSS and artwork, and what a browser does by itself. It has no application script, and neither has the design.
 
-From the repository root with a built Kit and local Chromium, run the following.
+From the repository root, with a built Kit, local Chromium and jq, run this comparison.
 
 ```sh
-bin/aivk check bench/pages/ebb/site
-bin/aivk serve bench/pages/ebb/site
+sh bench/pages/ebb/compare.sh
 ```
 
-In another terminal, run `sh bench/pages/ebb/compare.sh`. It keeps both reports in a new temporary directory and exits unsuccessfully while either comparison differs. The changed copy has one workshop value and one expectation changed. The other three cases stay the same.
+The script patches a copy of the design, verifies both SHA-256 digests and changes one workshop value and its expected words in a copy of the site. It checks both sites and prints for each walk how many pictures are the same, the reasons of those that are not, and the controls skipped under `not_pressed`. The directory it names holds four reports.
 
-## What happened
+- `original.json` and `changed.json` cover the automatic visits.
+- `original-filter.json` and `changed-filter.json` start separate walks at 390 and 1440. Each requires a press on *Only show available places* in both the design and the site before the first picture. A missing visit or a mismatch in any report fails the script.
 
-On the 0.3.1-dev.2 Kit both implementations passed four cases for the visit link and three workshop descriptions. Changing the workshop without changing the case first produced `Y019`. With Tab and Enter, each workshop opened and closed the last one. The changed page showed *Waiting list* on the second and third workshops. Neither version exceeded the viewport at 320, 390, 768 or 1440 CSS pixels in local Chromium.
+To try the pages, run `bin/aivk serve bench/pages/ebb/site` or serve the printed directory's `site` for the change.
 
-| Design | Widths | Pictures alike | Appearance findings | Interaction findings |
+## Pictures
+
+The total is the number of pictures that the design has at 390 and 1440 CSS pixels. The command walks the design for it, so a page that fails early cannot make it smaller. Each of the four walks has 132 pictures: 90 of what a press, the mouse and the keyboard change, and seven of each slip at each width, filled in badly, with spaces and well, sent, printed, cleared and sent again.
+
+| Walk, on Chromium 160.0.8195.19 on macOS | First delivery, the same | Waiting list, the same |
+| --- | ---: | ---: |
+| From the page as it opens | 132 of 132 | 132 of 132 |
+| From the filtered list | 132 of 132 | 132 of 132 |
+
+The comparison tolerates small color differences inside an image, as [the guide](../../../docs/guide/pages/comparing-with-a-design.md#what-counts-as-the-same) says. Nobody has compared the pages in another browser, on a phone or on paper.
+
+### The way there
+
+Until 0.3.1-dev.4 the command counted only what it reached. A state that differed ended the walk, so the total was 9 or 10. These rows keep the counts of their time.
+
+| Site and Kit | First delivery, alike | Waiting list, alike | Y021, first / changed | Y022, first / changed |
 | --- | --- | --- | --- | --- |
-| First delivery | 390 and 1440 | 0 of 9 | 82 | 1 |
-| Waiting list | 390 and 1440 | 0 of 9 | 80 | 1 |
+| Starting site, dev.3 | 0 of 9 | 0 of 9 | 82 / 80 | 1 / 1 |
+| Inline thumbnails and date, dev.3 | 0 of 9 | 0 of 9 | 82 / 81 | 1 / 1 |
+| Filter added, dev.4 | 0 of 10 | 0 of 10 | 93 / 94 | 0 / 0 |
+| The dev.4 site, counted from the design | 0 of 132 | not counted | 93 findings in all | |
 
-These are grouped findings on one machine. Several describe the same missing control or a resulting change in position. The comparison also lists controls it could not exercise. It does not cover every transition.
+Four causes were in the way, and each one alone failed every picture that it was in. At 390 and 1440 the large print differed in 31,472 and 67,413 pixels of the first picture, because a browser draws an SVG file into a box of whole pixels. The words of the note differed in 2,761 and 3,177, and the edge of the mark in 30 and 33. The slips were missing.
 
-## What is missing
+## What the site has now
 
-- **A local filter.** In the reference, checking *Only show available places* hides the full workshop, then two after the change. The Aiv view omits this filter. A standalone `html.checkbox("available", "Places only", [])` gives `T001` because the first argument must be a Boolean field. The page has no form target. The missing row accounts for a shorter page on narrow screens, by 51 pixels at 390 and 70 at 320.
-- **Local interest slips.** The reference validates two fields, shows a print instruction and clears both inputs without navigating or sending them to a service. `html.form("dialog", html.p("No delivery"))` gives `P003` because a form needs an act or a page. An unbound name input gives `T001`, as does `html.reset("Clear")`. The implementation omits the slips and their promises in the copy. Neither the filter nor the slips need a server in the design.
-- **Drawing and semantics.** The view loads the four supplied illustrations as SVG files. The original uses inline SVG with filters beyond the shapes of `html.svg`. The large print and some edges rasterize differently. The two small line icons use the original paths with stroke settings in the stylesheet. The date uses `strong` instead of `b`, with the same style. The postal address is a paragraph, and the section headings lack the design's explicit `aria-labelledby` associations.
+- **Drawings.** The print, the three thumbnails, the mark and the arrow of the button are files of `static/`, and `html.inline` puts them into the page. The shapes and the colors are those of the design. The mark got a clipping path in place of the `symbol` of the design, because the Kit takes no `use`. The Kit moves the one style that the print has, `mix-blend-mode:multiply`, into `/drawing.css`, because the policy of the host drops a style in the page.
+- **Slips.** Each workshop has an `html.local_form` with the two fields of the type `Slip`, their words, an `html.reset` and the heading that shows only on paper. The page asks for nothing while somebody fills one in, and its address stays.
+- **Names.** The two sections and the footer have the name of their heading, with `html.named_by`. Each slip has the name of its workshop, as "Ebb Press · First impressions". The design says "Register interest in First impressions", which no part of the page shows as one text.
+- **Stylesheet.** [`site.css`](site/static/site.css) is the `style` element of the design with two differences. Aiv has no `b`, so the two rules for `.day b` are written for `.day .number`, a class on a `span`. One rule is new: `.arrow::before` draws the arrow of the note with an empty text for a listener, because Aiv has no `aria-hidden`.
 
-The initial implementation needed `html.path` for the variable image URL (`H008`) and stable IDs on the repeated disclosure groups (`Y009`). Spaces between inline parts keep adjacent words separate in the judge's output.
+What no picture shows still differs in two places: the postal address is a paragraph and no `address`, and Aiv has no limit for the length of a text, which the design sets to 70 and 120 letters.
+
+## What the controls do
+
+1. Tab to *Only show available places*. Space leaves *First impressions* and *Cut a coastline*, or just *First impressions* after the change. Space again restores all three. The Aiv view uses `html.toggle` with the supplied CSS rule for `#available:checked`.
+2. Tab to each summary and press Enter. Each opens its description and closes the previous one. Enter again closes the open one.
+3. Filter while the last workshop is open. It disappears and returns open when the filter clears. Opening another while it is hidden closes it.
+4. Fill in a slip. *Check my slip* shows the words beside each field that is empty or wrong. Once both are right, the page says that the slip is ready and shows no button to check it. The browser prints the slip of the open workshop alone. *Clear details* empties it.
+
+These actions keep the same address and make no requests. The checks of the script fill in every slip empty, wrong, right and cleared, and fail if a request leaves.
+
+Both `check --browser` runs pass five cases and draw eighteen views: the page and five cases with the filter off, with the filter on and with the slips filled in. There are no width findings at 320, 390, 768 and 1440. The longer-text simulation reports four overflows per view, 48 per run.
+
+## What the trial does not say
+
+The page has no act, no search and nothing that computes while somebody types. It is one design from one handoff, and the agent that wrote the site also changed the Kit for it. The names that the Kit got for this design are `html.toggle`, `html.inline`, `html.local_form`, `html.reset`, `html.fieldset`, `html.legend` and `html.named_by`.

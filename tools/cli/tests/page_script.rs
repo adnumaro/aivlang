@@ -2106,6 +2106,42 @@ fn a_step_back_from_another_page_is_as_good_as_without_the_script() {
     assert_eq!(run(SCRIPT), run(""));
 }
 
+/// A form that the browser keeps for itself says that nothing of it stays, so what somebody typed there
+/// is gone after a step back, also from a page that the script or the browser has held in memory.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_step_back_brings_no_text_of_a_local_form() {
+    let slip = "<form method=\"dialog\" autocomplete=\"off\"><input id=\"name\" name=\"reset\"></form><input id=\"field\">";
+    let site = Site::start(move |request| match (&*request.method, &*request.path) {
+        ("POST", _) => {
+            let mut answer = reply(303, "text/html; charset=utf-8", "");
+            answer.headers.push(("Location", "/other".into()));
+            answer
+        }
+        (_, "/other") => html(page("Other", "<p>Done.</p>")),
+        _ => html(page("List", &format!("<form method=\"post\"><button id=\"send\">Send</button></form>{slip}"))),
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    let fill = || {
+        tab.fill("#name", "Ana");
+        tab.fill("#field", "typed");
+    };
+    let values = "[document.querySelector('#name').value, document.querySelector('#field').value]";
+    fill();
+    tab.click("#send");
+    tab.wait("document.title === 'Other'");
+    assert!(tab.same_document());
+    tab.js("history.back()");
+    tab.wait("document.title === 'List' && document.querySelector('#field')?.value === 'typed'");
+    assert_eq!(tab.js(values), json!(["", "typed"]));
+    // The browser says so before it holds a page in its memory.
+    fill();
+    tab.js("dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))");
+    assert_eq!(tab.js(values), json!(["", "typed"]));
+}
+
 /// A page may say that the browser can keep it. After a form that is old, so the script does what the
 /// browser does and asks the server again, also for the links after it.
 #[test]

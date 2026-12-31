@@ -998,9 +998,10 @@ impl Found<'_> {
         asks: &TypedExpr,
         function: &TypedExpr,
     ) -> Option<(Vec<(String, bool)>, (String, String, String), String)> {
-        let asks = match call(asks, pages::MODULE, "") {
-            Some(own) => own[0],
-            None => asks,
+        let asks = match (call(asks, pages::MODULE, ""), call(asks, forms::MODULE, forms::LOCAL)) {
+            (Some(own), _) => own[0],
+            (_, Some(own)) => own[1],
+            _ => asks,
         };
         let own = constructor(asks)?;
         let values: Vec<_> = match asks {
@@ -1028,7 +1029,7 @@ impl Found<'_> {
 
 impl<'ast> Visit<'ast> for Found<'_> {
     fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
-        if let Some(given) = call(expr, html::MODULE, "form")
+        if let Some(given) = call(expr, html::MODULE, "form").or_else(|| call(expr, html::MODULE, "local_form"))
             && let [asks, function] = given[..]
             && let Some((fields, asks, function)) = self.form(asks, function)
         {
@@ -1078,6 +1079,75 @@ impl<'ast> Visit<'ast> for Found<'_> {
     }
 }
 
+/// A form that stays in the browser: its place in the source, its name, and its fields as the
+/// function `kept` of packages/core/pages.erl has them.
+struct Local {
+    place: String,
+    name: String,
+    fields: Vec<(String, Kind)>,
+}
+
+/// Every local form of the program. Its value has a type of the program with fields that a control
+/// can fill, and it is no act and no page, which would have an address.
+fn locals(app: &Checked) -> Result<Vec<Local>, Diagnostic> {
+    struct Calls(Vec<(String, TypedExpr)>);
+    impl<'ast> Visit<'ast> for Calls {
+        fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
+            if let Some(given) = call(expr, forms::MODULE, forms::LOCAL)
+                && let [TypedExpr::String { value: place, .. }, value] = given[..]
+            {
+                self.0.push((place.to_string(), value.clone()));
+            }
+            visit::visit_typed_expr(self, expr);
+        }
+    }
+    let mut all = Vec::new();
+    for (name, ast) in &app.modules {
+        let mut found = Calls(Vec::new());
+        found.visit_typed_module(ast);
+        for (place, value) in found.0 {
+            let refuse = |why: String| Err(Diagnostic::at("H012", name, value.location().start, why));
+            let Some((module, own, ty)) = constructor(&value) else {
+                return refuse("html.local_form needs its value written out here, as in html.local_form(Slip(name: _, email: _), filling).".into());
+            };
+            let asks = app.acts.as_ref().is_some_and(|acts| acts.module == module && ty == ACT);
+            if asks || app.pages.as_ref().is_some_and(|site| site.module == module && ty == pages::PAGE) {
+                let what = if asks { "an act, and the service answers it" } else { "a page, and it has an address" };
+                return refuse(format!("{own} is {what}. A local form stays in the browser. Write html.form for {own}, or give the local form a type of its own, as Slip(name String)."));
+            }
+            let declared = app.modules.get(&module).and_then(|ast| declared(ast, &ty));
+            let one = declared.and_then(|own_type| own_type.constructors.iter().find(|one| one.name == own));
+            let Some(one) = one.filter(|one| !one.arguments.is_empty()) else {
+                return refuse(format!("{own} has no field, so nobody could fill in this form. Give it one, as in {own}(name String)."));
+            };
+            let mut fields = Vec::new();
+            for field in &one.arguments {
+                // The pass that reads the form has refused a field without a name.
+                let Some((_, label)) = &field.label else { continue };
+                let Some(kind) = Kind::of(&field.type_, &app.modules) else {
+                    return refuse(format!("The field {label} of {own} has a type that no control gives. {CARRIED}"));
+                };
+                fields.push((label.to_string(), kind));
+            }
+            all.push(Local { place, name: word(&own), fields });
+        }
+    }
+    Ok(all)
+}
+
+/// The function `kept` of the module `aiv@pages`.
+pub(crate) fn kept(app: &Checked) -> Result<String, Diagnostic> {
+    let mut out = String::new();
+    for Local { place, name, fields } in locals(app)? {
+        let field = |(at, (name, kind)): (usize, &(String, Kind))| {
+            format!("{{{},{},{}}}", binary(name), at + 2, kind.term())
+        };
+        let fields: Vec<_> = fields.iter().enumerate().map(field).collect();
+        writeln!(out, "kept({}) -> {{{},[{}]}};", binary(&place), binary(&name), fields.join(",")).unwrap();
+    }
+    Ok(out + "kept(_) -> error(undeclared).\n")
+}
+
 /// Whether a function uses the value that was given to this name.
 fn uses(body: &[Statement<std::sync::Arc<Type>, TypedExpr>], at: u32) -> bool {
     struct Uses(u32, bool);
@@ -1101,6 +1171,8 @@ fn uses(body: &[Statement<std::sync::Arc<Type>, TypedExpr>], at: u32) -> bool {
 /// Each form with its function. The types say that a control fits its field. Here is what
 /// only both sides together show.
 pub(crate) fn forms(app: &Checked) -> Result<(), Diagnostic> {
+    // An act or a page has rules of its own for its fields, and a local form takes neither.
+    locals(app)?;
     for (name, ast) in &app.modules {
         let mut found = Found {
             module: name,

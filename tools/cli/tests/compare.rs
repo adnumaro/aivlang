@@ -9,6 +9,8 @@ mod browser;
 mod cache;
 #[path = "../src/chromium.rs"]
 mod chromium;
+#[path = "compare/local.rs"]
+mod local;
 mod projects;
 
 use serde_json::{Value, json};
@@ -102,6 +104,46 @@ fn dressed() -> TempDir {
         "html.h1([html.look(Cover), html.text(\"Boats\")])",
     );
     dir
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn both_states_of_a_local_toggle_are_checked_and_compared() {
+    let style = "main:has(#short:checked) #list { display:none }";
+    let dir = folder(
+        "view page = case page\n  Home(..) -> sample\nsample = frame([html.h1(\"Boats\"), html.toggle(\"short\", \"list\", \"Titles only\"), html.p([html.id(\"list\"), html.text(\"Kept.\")])])\n",
+        style,
+    );
+    let root = dir.path().join("site");
+    let run = || {
+        let out = Command::new(projects::KIT)
+            .args(["check", "--json"]).arg(&root).output().unwrap();
+        let mut report: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
+        report["judged"].take()
+    };
+    let checked = run();
+    assert_eq!(checked["ok"], true, "{checked:#}");
+    let pages = checked["browser"]["pages"].as_array().unwrap();
+    assert_eq!(pages.len(), 2, "{checked:#}");
+    assert!(pages[1].as_str().unwrap().ends_with("[short checked]"));
+    assert_eq!(run(), checked);
+    let design = html(style, r#"<main><h1>Boats</h1><label><input type="checkbox" id="short" aria-controls="list"> Titles only</label><p id="list">Kept.</p></main>"#);
+    projects::write(dir.path(), "design/Main.html", design);
+    let (report, out) = compared(dir.path(), &["Main=site.sample"]);
+    assert!(out.status.success(), "{report:#}");
+    same(&report);
+    // The initial view, the checked view, hovering and keyboard focus.
+    assert_eq!(report["states"], 4, "{report:#}");
+    projects::write(&root, "static/site.css", format!("{CSS}main:has(#short:checked) #list {{ width:1600px }}"));
+    let broken = run();
+    assert_eq!(broken["findings"][0]["code"], "Y026", "{broken:#}");
+    assert!(broken["findings"][0]["pages"].to_string().contains("[short checked]"));
+    let (different, out) = compared(dir.path(), &["Main=site.sample"]);
+    assert!(!out.status.success());
+    assert_eq!(different["ok"], false, "{different:#}");
+    assert_eq!(different["states"], 4, "{different:#}");
+    assert_eq!(different["same"], 3, "{different:#}");
+    assert_eq!(different["different"][0]["state"], "Main > Titles only");
 }
 
 #[test]
@@ -1709,4 +1751,59 @@ fn a_wrong_command_says_what_to_write() {
     assert!(refused(&["Main@9=/"]).contains("A width is a number of pixels from 40 to 8000"));
     assert!(refused(&["Main=site.view"]).contains("\"site.view\" is no address of a site"));
     assert!(refused(&["Main=site.sample"]).contains("AIV_CHROMIUM names no file"));
+}
+
+/// A text input with a numeric keyboard or an integer pattern must reach its valid state.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_numeric_slip_reveals_its_answer_in_the_comparison() {
+    let style = ".error, form p { display:none } input:user-invalid + .error, form:valid p { display:block }";
+    let dir = folder(r#"Order(count Int)
+view page = case page
+  Home(..) -> sample
+sample = frame([html.h1("Boats"), html.local_form(Order(_), filling)])
+filling count =
+  err = count, [html.class("error"), html.text("Enter a number.")] |> html.error_for
+  [html.label_for(count, []), html.number(count, "Count", []), err, html.submit("Check"), html.reset("Clear"), html.p("Wrong total")]
+"#, style);
+    let design = html(style, r#"<main><h1>Boats</h1><form method="dialog" autocomplete="off"><label for="n">Count</label><input id="n" type="text" inputmode="numeric" pattern="\d+" required><span class="error">Enter a number.</span><button>Check</button><button type="reset">Clear</button><p>Correct total</p></form></main>"#);
+    projects::write(dir.path(), "design/Main.html", &design);
+    let (report, out) = compared(dir.path(), &["Main=site.sample"]);
+    assert!(!out.status.success(), "{report:#}");
+    assert!(report["different"].to_string().contains("filled in well"), "{report:#}");
+    projects::write(dir.path(), "design/Main.html", design.replace("Correct total", "Wrong total"));
+    let (report, out) = compared(dir.path(), &["Main=site.sample"]);
+    assert!(out.status.success(), "{report:#}");
+    same(&report);
+}
+
+/// Checking only an expanded page misses a filter over the closed workshops.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_toggle_can_filter_the_closed_or_the_open_parts() {
+    let dir = folder(r#"view page = case page
+  Home(..) -> sample
+sample =
+  one = html.summary("First"), [html.id("one"), html.p("Kept.")] |> html.details
+  list = [html.id("list"), one] |> html.div
+  frame([html.h1("Boats"), html.toggle("short", "list", "Filter"), list])
+"#, "");
+    let root = dir.path().join("site");
+    for (css, error) in [
+        ("main:has(#short:checked) #list details:not([open]) { display:none }", None),
+        ("main:has(#short:checked) #list details[open] p { display:none }", None),
+        ("main:has(#short:checked) #list details.missing { display:none }", Some("toggle-same")),
+        // A visible change on arrival must not hide a failure in the open state.
+        ("main:has(#short:checked) #list details:not([open]) { display:none }
+          main:has(details[open]):has(#short:checked) label { display:none }", Some("toggle-hides")),
+    ] {
+        fs::write(root.join("static/site.css"), css).unwrap();
+        let out = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(&root).output().unwrap();
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
+        if let Some(rule) = error {
+            assert_eq!(report["judged"]["findings"][0]["rule"], rule, "{report:#}");
+        } else {
+            assert!(out.status.success(), "{report:#}");
+        }
+    }
 }

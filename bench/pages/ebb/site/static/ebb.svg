@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 36">
+  <clipPath id="edge"><path d="M0 0h48v36H0z"/></clipPath>
+  <g clip-path="url(#edge)" fill="none" stroke="currentColor" stroke-width="4.7">
+    <path d="M1 8Q7 1 13 8T25 8T37 8T49 8"/>
+    <path d="M1 18Q7 11 13 18T25 18T37 18T49 18"/>
+    <path d="M1 28Q7 21 13 28T25 28T37 28T49 28"/>
+  </g>
+</svg>
