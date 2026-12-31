@@ -21,7 +21,7 @@ async page => {
     const expected = destinations.map(path => home + path)
     const actual = await nav.locator('a').evaluateAll(links => links.map(a => a.href))
     verify(expected.every((url, i) => url === actual[i]), 'Check the cross-page links')
-    verify(await page.locator('head link[rel="icon"]').evaluate(link => link.href) === home + 'aiv-sloth.svg',
+    verify(await page.locator('head link[rel="icon"]').evaluate(link => link.href) === home + 'aiv-droid.svg',
       'Wrong tab icon')
     const logo = nav.getByRole('link', {name: 'Aiv home'}).locator('svg')
     verify(await logo.locator('#aiv-integrated-sloth').count() === 1, 'Missing sloth in the header')
@@ -70,8 +70,16 @@ async page => {
     })
   }))
 
-  // The tab icon crops in on the face. The home illustration keeps the laptop scene.
+  // The tab icon faces the viewer. Keep the sloth avatar available at its original URL.
   await page.emulateMedia({reducedMotion: 'no-preference'})
+  await page.goto(home + 'aiv-droid.svg')
+  verify(await page.evaluate(() => {
+    const box = document.documentElement.viewBox.baseVal
+    const eyes = document.getElementById('aiv-droid-sensors').getBBox()
+    const head = document.getElementById('aiv-droid-housing').getBBox()
+    return box.width === box.height && !document.getAnimations().length &&
+      Math.abs(eyes.x + eyes.width / 2 - head.x - head.width / 2) < 1
+  }), 'Expected a square droid icon with centered eyes')
   await page.goto(home + 'aiv-sloth.svg')
   verify(await page.evaluate(() => {
     const box = document.documentElement.viewBox.baseVal

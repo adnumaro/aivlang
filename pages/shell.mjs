@@ -5,7 +5,7 @@ const brand = readFileSync(new URL('./aiv-integrated.svg', import.meta.url), 'ut
 const root = page => ['pilot', 'paper', 'docs'].includes(page) ? '../' : ''
 
 export function siteIcon(page) {
-  return `<link rel="icon" type="image/svg+xml" sizes="any" href="${root(page)}aiv-sloth.svg">`
+  return `<link rel="icon" type="image/svg+xml" sizes="any" href="${root(page)}aiv-droid.svg">`
 }
 
 export function siteHeader(page) {
