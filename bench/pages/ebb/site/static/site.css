@@ -70,7 +70,7 @@ button, summary, label:has(input[type=checkbox]) { cursor: pointer }
   text-decoration: none;
   white-space: nowrap;
 }
-.brand svg { fill: none; stroke: currentColor; stroke-width: 4.7; width: 1.3em; height: 1.05em; flex: none }
+.brand svg { width: 1.3em; height: 1.05em; flex: none }
 .mast .descriptor { color: var(--muted) }
 nav { margin-left: auto; display: flex; gap: clamp(22px, 3.2vw, 55px) }
 nav a {
@@ -146,7 +146,7 @@ h1 em { display: block; font-weight: 400; letter-spacing: -.085em }
   transition: background .2s, color .2s;
 }
 .pill:hover { color: var(--ink); background: transparent }
-.pill svg { fill: none; stroke: currentColor; stroke-width: 1.5; width: 16px; height: 16px }
+.pill svg { width: 16px; height: 16px }
 .free { font-size: 14px; color: var(--muted) }
 .print { min-width: 0 }
 .art {
@@ -218,19 +218,6 @@ summary::marker { content: "" }
 }
 .day .micro { color: var(--muted) }
 .thumb { display: block; width: 100%; max-width: 115px; height: auto }
-.monotype { fill: #efb292 }
-.monotype circle { fill: #eb502d }
-.monotype g { fill: none; stroke: #183e40; stroke-width: 4 }
-.linocut { fill: #b5caba }
-.linocut g { fill: #20595a }
-.linocut circle { fill: #f2bc71; opacity: .92 }
-.linocut > path:last-child { fill: #e66638 }
-.screenprint { fill: #f2c594 }
-.screenprint > g { transform-origin: 56px 38px; transform: rotate(-13deg) }
-.screenprint g path:first-child { fill: #eb582e }
-.screenprint g path:nth-child(2) { fill: #296b69 }
-.screenprint g path:nth-child(3) { fill: #173c40 }
-.screenprint g g { fill: none; stroke: #f7d8ac; stroke-width: 2 }
 .event-title {
   display: block;
   font-size: clamp(21px, 2vw, 31px);
@@ -533,3 +520,5 @@ legend {
   .slip .print-only { color: black }
   .slip .print-only strong { display: block; font: 26px/1.2 var(--serif); margin-bottom: 9px }
 }
+/* Nobody hears the arrow of the note. */
+.arrow::before { content: "↳" / "" }

@@ -9,6 +9,8 @@ mod browser;
 mod cache;
 #[path = "../src/chromium.rs"]
 mod chromium;
+#[path = "compare/local.rs"]
+mod local;
 mod projects;
 
 use serde_json::{Value, json};

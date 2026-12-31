@@ -1,5 +1,6 @@
 //! The files of a project that a page can name: everything in `static/`, and what its
 //! stylesheets say.
+use super::drawing::{self, Drawing};
 use crate::Diagnostic;
 use aiv_transition::{
     form::quote,
@@ -22,9 +23,15 @@ pub struct Files {
     dir: PathBuf,
     pub(crate) names: BTreeSet<String>,
     styles: BTreeMap<String, String>,
-    /// Only this stylesheet comes from the Kit. The others keep their original bytes.
+    /// This stylesheet comes from the Kit. The others keep their original bytes.
     generated: Option<&'static str>,
+    /// The files that stand in a page itself, as the Kit writes them. What no attribute of them
+    /// can say is in a stylesheet of the Kit too.
+    drawings: BTreeMap<String, Drawing>,
 }
+
+/// The stylesheet for the drawings of the site.
+const DRAWN: &str = "drawing.css";
 
 /// The classes and the values that a stylesheet has a rule for.
 #[derive(Clone, Default)]
@@ -39,13 +46,13 @@ pub(crate) struct Look {
 
 /// That of each stylesheet, by the name of its file.
 #[derive(Clone, Default)]
-pub(crate) struct Looks(pub(crate) BTreeMap<String, Look>, Option<&'static str>);
+pub(crate) struct Looks(pub(crate) BTreeMap<String, Look>, Vec<&'static str>);
 
 impl Looks {
     /// Only the generated sheet says whether a look has a nonempty row.
     pub(crate) fn dresses(&self, name: &str) -> bool {
-        self.1.and_then(|file| self.0.get(file))
-            .is_some_and(|sheet| sheet.classes.contains(&format!("aiv-look-{name}")))
+        self.0.values().filter(|sheet| sheet.generated)
+            .any(|sheet| sheet.classes.contains(&format!("aiv-look-{name}")))
     }
 
     pub(crate) fn loads_dress(&self, loaded: &BTreeSet<&str>) -> bool {
@@ -92,7 +99,7 @@ impl Looks {
                 "value",
             ),
         };
-        let file = |name: &str| match self.1 == Some(name) {
+        let file = |name: &str| match self.1.contains(&name) {
             true => format!("the generated stylesheet /{name}"),
             false => format!("{DIR}/{name}"),
         };
@@ -113,7 +120,7 @@ impl Looks {
             ));
         }
         // A repair can add a rule only to a stylesheet of the author.
-        let own = |name: &&str| self.1 != Some(*name);
+        let own = |name: &&str| !self.1.contains(name);
         let mut sheets: Vec<_> = loaded.iter().copied().filter(own).collect();
         if sheets.is_empty() {
             sheets.extend(self.0.keys().map(String::as_str).filter(own));
@@ -220,22 +227,69 @@ impl Files {
         Ok(())
     }
 
-    /// The file that the Kit writes for a dress shares the names of the files in static/.
+    /// The file that the Kit writes for a dress.
     pub(super) fn stylesheet(&mut self, text: String) -> Result<(), Diagnostic> {
         const NAME: &str = "look.css";
-        let taken = |name: &&String| name.split('/').next().is_some_and(|first| first.eq_ignore_ascii_case(NAME));
-        if let Some(name) = self.names.iter().find(taken) {
-            let why = shown![quote(&format!("{DIR}/{name}")), " · The Kit writes /look.css for the looks of this site. Give the file or folder in static/ another name."];
-            return Err(Diagnostic::project("H008", why));
-        }
-        self.names.insert(NAME.into());
-        self.styles.insert(NAME.into(), text);
+        self.written(NAME, "the looks", text)?;
         self.generated = Some(NAME);
         Ok(())
     }
 
+    /// A file that the Kit writes shares the names of the files in static/.
+    fn written(&mut self, own: &'static str, what: &str, text: String) -> Result<(), Diagnostic> {
+        let taken = |name: &&String| name.split('/').next().is_some_and(|first| first.eq_ignore_ascii_case(own));
+        if let Some(name) = self.names.iter().find(taken) {
+            let why = shown![quote(&format!("{DIR}/{name}")), " · The Kit writes /", Name(own), " for ", Name(what), " of this site. Give the file or folder in static/ another name."];
+            return Err(Diagnostic::project("H008", why));
+        }
+        self.names.insert(own.into());
+        self.styles.insert(own.into(), text);
+        Ok(())
+    }
+
+    /// Read the files that stand in a page itself. The answer to one that cannot is why.
+    pub(super) fn draw(&mut self, name: &str) -> Result<(), String> {
+        if self.drawings.contains_key(name) {
+            return Ok(());
+        }
+        let shown = quote(&format!("{DIR}/{name}")).to_string();
+        let text = fs::read_to_string(self.dir.join(name)).map_err(|_| format!("{shown} · The Kit cannot read this file as UTF-8 text."))?;
+        let drawing = drawing::read(&text).map_err(|(at, why)| {
+            let line = text[..at].matches('\n').count() + 1;
+            format!("{shown} · line {line} · {why}")
+        })?;
+        self.drawings.insert(name.to_owned(), drawing);
+        Ok(())
+    }
+
+    /// Write the rules of all drawings once they are read.
+    pub(super) fn drawn(&mut self) -> Result<(), Diagnostic> {
+        match self.has_rules() {
+            true => self.written(DRAWN, "the drawings", drawing::stylesheet(self.drawings.values())),
+            false => Ok(()),
+        }
+    }
+
+    fn has_rules(&self) -> bool {
+        self.drawings.values().any(|one| !one.rules.is_empty())
+    }
+
+    /// The files that stand in a page itself. A change of one changes the page.
+    pub(crate) fn drawings(&self) -> &BTreeMap<String, Drawing> {
+        &self.drawings
+    }
+
+    /// The address of the stylesheet for the drawings, if there is one.
+    pub(super) fn drawn_sheet(&self) -> Result<String, Diagnostic> {
+        match self.has_rules() {
+            true => self.address(DRAWN, ""),
+            false => Ok(String::new()),
+        }
+    }
+
     fn generated(&self, name: &str) -> Option<&[u8]> {
-        (self.generated == Some(name)).then(|| self.styles[name].as_bytes())
+        let own = self.generated == Some(name) || name == DRAWN && self.has_rules();
+        own.then(|| self.styles[name].as_bytes())
     }
 
     /// Give Chromium the exact stylesheets the Kit checked, including the generated sheet.
@@ -298,7 +352,8 @@ impl Files {
             }
             (name.clone(), look)
         };
-        Looks(sheets.keys().map(whole).collect(), self.generated)
+        let drawn = self.has_rules().then_some(DRAWN);
+        Looks(sheets.keys().map(whole).collect(), self.generated.into_iter().chain(drawn).collect())
     }
 
     /// The first address of a stylesheet that is no file of this folder. A rule can ask for

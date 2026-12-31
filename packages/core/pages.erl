@@ -1,5 +1,6 @@
 -module('aiv@pages').
 -export([address/1, written/1, dressed/1, read/1, page/1, document/2, document/4, shown/3, pairs/1, value/2, texts/2]).
+-export([drawing/1, drawn_sheet/0, local/2]).
 -export([asked/1, searched/1, goal/1, id/1, secret/0, blank/0, field/1, like/2, liked/2, said/2, sent/1, refused/2, say/2]).
 
 %% The addresses of the pages of a program, in both directions. The compiler adds page/1,
@@ -44,6 +45,9 @@ headed(Page, Text, Origin) ->
 shown(Html, Page, {Offers, Adds, Refused, Said}) ->
     Lost = case Page of none -> <<>>; _ -> say(unknown, Page) end,
     'aiv@html':answer(Html, Offers, Adds, Lost, Refused, Said).
+
+%% The compiler also adds drawing/1, which has the drawing of a file by its address, and
+%% drawn_sheet/0 with the address of the stylesheet for all of them.
 
 %% An address that the source writes. The compiler has checked it, and a file has its digest.
 written(Text) -> {url, file(Text)}.
@@ -134,6 +138,15 @@ asked(Act) ->
     {ask, Act, Name, [begin
         Value = element(At, Act),
         {entry, Field, Kind, needed(Kind), true, given(Kind, Value)}
+    end || {Field, At, Kind} <- Fields]}.
+
+%% The fields of a form that stays in the browser, for aiv/html. The compiler adds kept/1, which
+%% has the name and the fields of the value by the place of the form in the source.
+local(Place, Value) ->
+    {Name, Fields} = kept(Place),
+    {stay, Name, [begin
+        Own = element(At, Value),
+        {entry, Field, Kind, needed(Kind), true, given(Kind, Own)}
     end || {Field, At, Kind} <- Fields]}.
 
 %% No value of a program is this one.

@@ -42,6 +42,11 @@ impl<'a> Node<'a> {
         self.tag == "input" && self.get("type") == Some("checkbox") && self.get("name").is_none()
     }
 
+    /// A form that asks nobody. The method says so to the browser too.
+    pub fn local(&self) -> bool {
+        self.tag == "form" && self.get("method") == Some("dialog")
+    }
+
     pub fn get(&self, name: &str) -> Option<&'a str> {
         let found = self.attributes.iter().find(|(key, _)| *key == name);
         found.map(|(_, value)| *value)

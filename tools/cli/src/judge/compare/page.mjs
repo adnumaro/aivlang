@@ -172,6 +172,20 @@ async (ask) => {
 
   if (ask.do === "address") return location.href;
 
+  // The local box in one of its states and out of the picture, with everything around it open.
+  if (ask.do === "toggled") {
+    const box = document.querySelector("input[type=checkbox]:not([name])");
+    for (const e of document.querySelectorAll("details, [popover], dialog")) {
+      e.removeAttribute("popover");
+      e.removeAttribute("name");
+      if (e.localName !== "div") e.setAttribute("open", "");
+    }
+    if (box.checked !== ask.on) box.click();
+    box.style.visibility = "hidden";
+    const shows = [box, ...box.labels].some((e) => e.checkVisibility());
+    return { shows, place: box.closest("[data-aiv-place]")?.dataset.aivPlace };
+  }
+
   // Does something with the control of this number. The Kit has chosen it from the list above, so
   // no word of the design comes in here. `click()` gives a page no more rights than it had, and a
   // press of the browser does.

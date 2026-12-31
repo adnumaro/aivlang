@@ -15,10 +15,14 @@ pub(crate) const MODULE: &str = "aiv/$form";
 pub(crate) const SOURCE: &str = aiv_standard::FORM;
 /// The function for a value that a person still has to give.
 pub(crate) const BLANK: &str = "blank";
+/// The function around the value of a form that stays in the browser.
+pub(crate) const LOCAL: &str = "local";
 
 const SHAPE: &str = "html.form takes what it asks and the name of a function, as in html.form(Rename(key: task.key, title: task.title), renaming). The function gets the fields: renaming _ title = [ui.input(title, \"Title\", []), html.submit(\"Rename\")].";
 const SIGN_IN: &str = "html.sign_in takes the words for a key that is not known and the name of a function, as in html.sign_in(\"This key is not known.\", signing). The function gets one field: signing token = [ui.password(token, \"Your key\", []), html.submit(\"Sign in\")].";
 const WRITTEN: &str = "html.form needs its act or its page written out here, as in html.form(Rename(key: task.key, title: task.title), renaming), because the function gets its fields. A button takes any act, as in html.button(act, \"Delete\").";
+
+const LOCAL_SHAPE: &str = "html.local_form takes a value of a type of the program and the name of a function, as in html.local_form(Slip(name: _, email: _), filling), with Slip(name String, email String). The function gets the fields: filling name email = [...].";
 
 const WHOLE: &str = "A control of aiv/html is the control alone, and nothing shows its label. The one of aiv/ui has its label, its hint and its error with it.";
 
@@ -40,7 +44,12 @@ fn calls(tokens: &[Spanned], i: usize, function: &str) -> bool {
 }
 
 fn is_form(tokens: &[Spanned], i: usize) -> bool {
-    calls(tokens, i, "form")
+    calls(tokens, i, "form") || is_local(tokens, i)
+}
+
+/// A form that asks nobody and stays in the browser.
+fn is_local(tokens: &[Spanned], i: usize) -> bool {
+    calls(tokens, i, "local_form")
 }
 
 fn signs_in(tokens: &[Spanned], i: usize) -> bool {
@@ -51,7 +60,7 @@ fn signs_in(tokens: &[Spanned], i: usize) -> bool {
 pub(super) fn starts(tokens: &[Spanned], pipe: usize) -> bool {
     use Token::*;
     matches!(&tokens[pipe..], [(_, Pipe, _), (_, Name { name: from }, _), (_, Dot, _), (_, Name { name }, _), ..]
-        if from == "html" && name == "form")
+        if from == "html" && matches!(name.as_str(), "form" | "local_form"))
 }
 
 /// What the form at this place asks: its first argument, or the first input of the chain that
@@ -219,11 +228,11 @@ impl Lower<'_> {
         Some((module, name, values))
     }
 
-    fn fields(&self, asks: &Range<usize>) -> Result<Vec<Field>, Diagnostic> {
+    fn fields(&self, asks: &Range<usize>, written: &str) -> Result<Vec<Field>, Diagnostic> {
         use Token::*;
         let at = self.tokens[asks.start].0;
         let Some((from, name, values)) = self.constructor(asks) else {
-            return Err(self.error(at, WRITTEN));
+            return Err(self.error(at, written));
         };
         let known = self
             .names
@@ -255,7 +264,7 @@ impl Lower<'_> {
                 let all: Vec<_> = known.iter().map(|(name, _)| format!("{name}: _")).collect();
                 return Err(self.error(
                     at,
-                    format!("html.form needs every field of {name}, and {field} is missing. Write _ for a value that the person gives, as in {name}({}).", all.join(", ")),
+                    format!("A form needs every field of {name}, and {field} is missing. Write _ for a value that the person gives, as in {name}({}).", all.join(", ")),
                 ));
             };
             fields.push(Field {
@@ -599,19 +608,21 @@ impl Lower<'_> {
             return Err(self.error(at, "Expected a closing delimiter."));
         };
         let piped = i.checked_sub(1).is_some_and(|i| self.tokens[i].1 == Pipe);
+        let local = is_local(self.tokens, i);
+        let (shape, written) = if local { (LOCAL_SHAPE, LOCAL_SHAPE) } else { (SHAPE, WRITTEN) };
         let [asks, function] = &found[..] else {
-            return Err(self.error(at, if piped { WRITTEN } else { SHAPE }));
+            return Err(self.error(at, if piped { written } else { shape }));
         };
         if piped {
-            return Err(self.error(at, WRITTEN));
+            return Err(self.error(at, written));
         }
-        let fields = self.fields(asks)?;
+        let fields = self.fields(asks, written)?;
         let start = self.tokens[function.start].0;
         let own_function = named(self.tokens, function.clone());
         // The hole says which function is missing.
         let hole = matches!(self.tokens[function.clone()], [(_, Todo, _)]);
         if own_function.is_none() && !hole {
-            return Err(self.error(start, SHAPE));
+            return Err(self.error(start, shape));
         }
         let word = |text: &str, at: u32| (at, Name { name: text.into() }, at);
         let variable = |field: &Field| word(&format!("_aiv_{}", field.name), field.at);
@@ -635,6 +646,19 @@ impl Lower<'_> {
             self.copy(field.value.clone(), out)?;
         }
         out.extend_from_slice(&self.tokens[i..i + 4]);
+        // Nothing gives such a value back, so only its place says which type it has.
+        if local {
+            let first = self.tokens[asks.start].0;
+            let place = String { value: format!("{}:{first}", self.module).into() };
+            out.extend([
+                word(hidden(), first),
+                (first, Dot, first),
+                word(LOCAL, first),
+                (first, LeftParen, first),
+                (first, place, first),
+                (first, Comma, first),
+            ]);
+        }
         let mut next = asks.start;
         while next < asks.end {
             let Some(field) = likes().find(|field| field.value.start == next) else {
@@ -650,13 +674,20 @@ impl Lower<'_> {
             out.push(variable(field));
             next = field.value.end + usize::from(short);
         }
+        if local {
+            let end = self.tokens[asks.end].0;
+            out.push((end, RightParen, end));
+        }
         out.push(self.tokens[asks.end].clone());
         match own_function {
             None => out.push(self.tokens[function.start].clone()),
             Some(own) => {
                 let name = self.constructor(asks).map_or("", |(_, name, _)| name);
                 self.fits(name, &own, &fields)?;
-                self.complete(&own, fields.len());
+                // A field of aiv/ui has no words for a mistake, and a local form needs them.
+                if !local {
+                    self.complete(&own, fields.len());
+                }
                 self.function(function, own, &fields, out)?;
             }
         }

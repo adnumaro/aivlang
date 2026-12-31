@@ -22,6 +22,7 @@ use std::{
 mod browser;
 mod keyboard;
 mod layout;
+mod local;
 mod reflow;
 mod server;
 #[cfg(test)]
@@ -432,7 +433,7 @@ pub(super) fn contrast(
         count: usize,
         locations: BTreeMap<String, BTreeSet<String>>,
     }
-    let expected = judged.toggled + if required {
+    let expected = judged.toggled + judged.local + if required {
         judged.report["pages"].as_array().expect("judged pages").len()
     } else {
         judged.styled
@@ -473,29 +474,37 @@ pub(super) fn contrast(
     let run = || -> Result<(), Diagnostic> {
         let browser = browser?;
         let looked = rendered.as_mut().expect("rendered pages");
+        let serve = |at: usize, judged: &super::pages::Judged| {
+            let html = BTreeMap::from([("/".to_owned(), judged.text(at))]);
+            Server::pages(html, root.join(pages::DIR), app.statics.as_ref())
+                .map_err(|why| fail(shown!["The local server for Chromium could not start. ", Foreign(&why.to_string())]))
+        };
         let initial = looked.names.iter().enumerate().map(|(at, name)| (at, name, false));
         let changed = looked.toggled.iter().map(|(at, name)| (*at, name, true));
         for (at, name, toggle) in initial.chain(changed) {
             if !required && looked.styled.binary_search(&at).is_err() {
                 continue;
             }
-            let html = BTreeMap::from([("/".to_owned(), looked.judged.text(at))]);
-            let server = Server::pages(html, root.join(pages::DIR), app.statics.as_ref())
-                .map_err(|why| fail(shown!["The local server for Chromium could not start. ", Foreign(&why.to_string())]))?;
+            let server = serve(at, &looked.judged)?;
             let draw = || -> Result<_, Failure> {
                 let tab = browser.tab()?;
-                tab.size(1280, 800, 1)?;
                 tab.still()?;
-                tab.open(&format!("http://127.0.0.1:{}/", server.port))?;
+                let address = format!("http://127.0.0.1:{}/", server.port);
+                let useless = if toggle { useless(&tab, &address)? } else { None };
+                tab.size(1280, 800, 1)?;
+                tab.open(&address)?;
                 let colors = ask(&tab, json!({"do":"contrast", "toggle":toggle}))?;
                 let actual = layout::overflow(&tab)?;
                 let stress = reflow::simulated(&tab, &actual)?;
                 let focus = keyboard::sample(&tab)?;
-                Ok((colors, actual, stress, focus))
+                Ok((colors, actual, stress, focus, useless))
             };
-            let (answer, actual, stress, focus) = draw().map_err(|why| fail(shown![
+            let (answer, actual, stress, focus, useless) = draw().map_err(|why| fail(shown![
                 "Chromium could not check ", Name(name), ". ", Foreign(&why.why())
             ]))?;
+            if let Some((rule, message, place)) = useless {
+                looked.found.push(Defect { code: "Y028", rule, message, place, pages: BTreeSet::from([name.clone()]) });
+            }
             let Some(outside) = focus["outside"].as_array() else {
                 return Err(fail("Chromium gave no keyboard sample."));
             };
@@ -584,6 +593,25 @@ pub(super) fn contrast(
                 looked.found[index].pages.insert(name.clone());
             }
         }
+        let mut same: BTreeMap<_, usize> = BTreeMap::new();
+        for (at, name) in &looked.local {
+            let server = serve(*at, &looked.judged)?;
+            let visit = || {
+                let tab = browser.tab()?;
+                tab.still()?;
+                tab.size(1280, 800, 1)?;
+                local::visit(&tab, &format!("http://127.0.0.1:{}/", server.port))
+            };
+            let found = visit().map_err(|why| fail(shown!["Chromium could not fill in the forms of ", Name(name), ". ", Foreign(&why.why())]))?;
+            for local::Finding { rule, message, place } in found {
+                let index = *same.entry((message.clone(), place.clone())).or_insert_with(|| {
+                    looked.found.push(Defect { code: "Y029", rule, message, place, pages: BTreeSet::new() });
+                    looked.found.len() - 1
+                });
+                looked.found[index].pages.insert(name.clone());
+            }
+            drawn.push(name.clone());
+        }
         Ok(())
     };
     let reason = match run() {
@@ -647,7 +675,7 @@ pub(super) fn contrast(
     let detail = json!({"keyboard":keys,"simulated_overflow":simulations,"widths":layout::WIDTHS,"pages":drawn, "expected":expected, "checked":checked, "skipped":skipped,
         "reason":reason, "walked_excluded":judged.walked, "width":1280, "height":800, "pairs":pairs});
     if let (Some(key), Some(version)) = (key, version)
-        && reason.is_none() && drawn.len() == expected && expected == judged.styled + judged.toggled
+        && reason.is_none() && drawn.len() == expected && expected == judged.styled + judged.toggled + judged.local
         && rendered.as_ref().is_some_and(super::Looked::good)
         && drawing_key(root, app, made).as_ref() == Some(&key)
     {
@@ -656,6 +684,30 @@ pub(super) fn contrast(
         crate::cache::save_record(&key, &body);
     }
     Ok((lines, detail))
+}
+
+/// Why the box of a page has no use, if both of its states draw the same page on a wide and on a
+/// narrow screen, or if nobody finds it again after a press. The box itself does not count.
+type Useless = (&'static str, Message, Option<(String, u32)>);
+
+fn useless(tab: &Tab, address: &str) -> Result<Option<Useless>, Failure> {
+    let mut place = None;
+    let mut changes = false;
+    for width in [1280, 390] {
+        tab.size(width, 800, 1)?;
+        tab.open(address)?;
+        let start = ask(tab, json!({"do":"toggled", "on":false}))?;
+        let empty = shoot(tab, width, 800)?;
+        let ticked = ask(tab, json!({"do":"toggled", "on":true}))?;
+        let full = shoot(tab, width, 800)?;
+        place = wanted_place(&start["place"]);
+        if start["shows"] == true && ticked["shows"] != true {
+            return Ok(Some(("toggle-hides", "A press on html.toggle hides the box itself, so nobody can untick it. Hide only the part that it controls.".into(), place)));
+        }
+        changes |= empty.picture != full.picture;
+    }
+    let why = "Both states of html.toggle draw the same page, so the box does nothing. Write a rule for the ticked one, as main:has(#titles:checked) #results span { display: none }, and compare the id in it with the one of the box.";
+    Ok((!changes).then(|| ("toggle-same", why.into(), place)))
 }
 
 /// The page at the top and at rest, whole.

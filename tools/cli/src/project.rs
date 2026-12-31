@@ -513,6 +513,7 @@ fn complete(mut app: Checked, beside: &Beside, reuse_styles: bool) -> Result<Che
     if let Some(mut files) = beside.statics.as_ref().filter(|_| app.holes.is_empty()).cloned() {
         crate::pages::prepare_styles(&mut app, &mut files, reuse_styles)?;
         app.addresses = crate::pages::addresses(&app, &files)?;
+        crate::pages::drawings(&app, &mut files)?;
         crate::pages::classes(&app, &files)?;
         crate::pages::shapes(&app)?;
         app.statics = Some(files);

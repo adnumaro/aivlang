@@ -1,5 +1,7 @@
 //! The pages of a program are one type. Its contract gives each one an address, the Kit
 //! derives both directions, and `aivk build` writes the pages that need no server.
+#[path = "pages/local.rs"]
+mod local;
 mod projects;
 use std::{fs, path::Path, process::Command};
 use tempfile::TempDir;

@@ -275,6 +275,8 @@ struct Looked {
     styled: Vec<usize>,
     /// The second state of a sample, named by its local control.
     toggled: Vec<(usize, String)>,
+    /// The pages with a form that stays in the browser. The browser fills each of them in.
+    local: Vec<(usize, String)>,
     found: Vec<Defect>,
     /// What a screen reader gets from each page, if somebody asked for it.
     trees: Vec<String>,
@@ -335,6 +337,7 @@ fn look(app: &Checked, functions: &Functions, page: Option<&str>, tree: bool) ->
     let names = judged.names();
     let mut styled = Vec::new();
     let mut toggled = Vec::new();
+    let mut local = Vec::new();
     let mut trees = Vec::new();
     let mut forms = false;
     let mut found = Vec::<Defect>::new();
@@ -345,10 +348,15 @@ fn look(app: &Checked, functions: &Functions, page: Option<&str>, tree: bool) ->
     for (at, name) in names.iter().enumerate() {
         let text = judged.tree(at);
         let page = tree::read(&text).ok_or_else(|| unread(name))?;
-        if let Some(node) = page.nodes.iter().find(|node| node.toggle()) {
+        let toggle = page.nodes.iter().find(|node| node.toggle());
+        if let Some(node) = toggle {
             toggled.push((at, format!("{name} [{} checked]", node.get("id").unwrap_or_default())));
-            styled.push(at);
-        } else if page.nodes.iter().any(|node| node.get("rel") == Some("stylesheet")) {
+        }
+        let fills = page.nodes.iter().any(tree::Node::local);
+        if fills {
+            local.push((at, format!("{name} [local forms filled in]")));
+        }
+        if toggle.is_some() || fills || page.nodes.iter().any(|node| node.get("rel") == Some("stylesheet")) {
             styled.push(at);
         }
         if let Some(missing) = judged.missing(at) {
@@ -396,7 +404,7 @@ fn look(app: &Checked, functions: &Functions, page: Option<&str>, tree: bool) ->
         None => unheld(functions, &names),
         Some(_) => Vec::new(),
     };
-    Ok(Looked { judged, names, styled, toggled, found, trees, forms, unheld, walked: None, partly: Vec::new() })
+    Ok(Looked { judged, names, styled, toggled, local, found, trees, forms, unheld, walked: None, partly: Vec::new() })
 }
 
 /// The same with the pages of a service that need a request, as `aivk walk` gets them.
@@ -485,8 +493,8 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
 /// What decides a verdict without a browser. A view that the judge calls has no effect, and
 /// the records and the clock of a walk are the same each time.
 fn made_of(app: &Checked) -> String {
-    let files = app.statics.as_ref().map(crate::pages::Files::read_from);
-    let all = json!(["judged/v4", env!("AIV_KIT_SOURCES"), app.manifest_hash, app.files, files]);
+    let files = app.statics.as_ref().map(|files| (files.read_from(), files.drawings()));
+    let all = json!(["judged/v5", env!("AIV_KIT_SOURCES"), app.manifest_hash, app.files, files]);
     shape_id(&all.to_string())
 }
 
@@ -537,7 +545,7 @@ fn partly(report: &serde_json::Value) -> Option<Vec<Shown>> {
 
 #[derive(clap::Args)]
 pub(crate) struct Drawing {
-    /// Require a fresh Chromium check of all rendered pages. By default the server Kit checks pages with stylesheets or html.toggle.
+    /// Require a fresh Chromium check of all rendered pages. By default the server Kit checks pages with stylesheets, html.toggle or html.local_form.
     #[arg(long)]
     pub browser: bool,
     /// Judge the pages without starting Chromium or reading earlier browser measurements.
@@ -551,6 +559,7 @@ struct Judgment {
     report: serde_json::Value,
     styled: usize,
     toggled: usize,
+    local: usize,
     walked: Option<usize>,
 }
 
@@ -561,7 +570,7 @@ impl Judgment {
         if report["ok"] != true || !report["findings"].as_array()?.is_empty()
             || report.get("browser").is_some() || report["walked"] != json!(saved.walked)
             || saved.styled > report["pages"].as_array()?.len()
-            || saved.toggled > saved.styled
+            || saved.toggled.max(saved.local) > saved.styled
         {
             return None;
         }
@@ -573,7 +582,7 @@ impl Judgment {
         let report = json!({"ok":true, "pages":looked.names, "cases":looked.judged.cases(), "walked":looked.walked,
             "findings":[], "not_judged":looked.left(),
             "partly_judged":looked.partly.iter().map(|(page, judged, known)| json!({"page":page, "judged":judged, "known":known})).collect::<Vec<_>>()});
-        Self { report, styled: looked.styled.len(), toggled: looked.toggled.len(), walked: looked.walked }
+        Self { report, styled: looked.styled.len(), toggled: looked.toggled.len(), local: looked.local.len(), walked: looked.walked }
     }
 }
 
