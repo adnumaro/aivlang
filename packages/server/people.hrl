@@ -1585,24 +1585,33 @@ people_correct(Conn, Schema, Seal, Only) ->
             done
     end, done).
 
-%% The records about which these forms say something else than the table has, for the operator
-%% who activates them. That connection holds the contract, so this one never looks at it.
-people_corrected(Name, Numbers) ->
+%% A preview has its own snapshot and must reopen the contract. During
+%% activation the caller has already checked it under AccessExclusiveLock.
+%% Reading it again on this connection would block the caller.
+people_format(Conn, Ns, preview) -> pg_audit(Conn, Ns);
+people_format(Conn, Ns, Pid) ->
+    Check = <<"contract_storage_format_", (integer_to_binary(aiv_storage_format()))/binary, "_check">>,
+    #{rows := [[true]]} = pg_query(Conn, <<
+        "SELECT EXISTS (SELECT FROM pg_catalog.pg_constraint k "
+        "JOIN pg_catalog.pg_class c ON c.oid=k.conrelid "
+        "JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace "
+        "JOIN pg_catalog.pg_locks l ON l.relation=c.oid "
+        "JOIN pg_catalog.pg_stat_activity a ON a.pid=l.pid AND a.datid=l.database "
+        "WHERE n.nspname::text=$1 AND c.relname='contract' AND c.relkind='r' "
+        "AND k.conname::text=$2 AND k.contype='c' AND k.convalidated "
+        "AND l.locktype='relation' AND l.granted AND l.mode='AccessExclusiveLock' "
+        "AND l.pid=$3 AND a.datname=pg_catalog.current_database() AND a.usename=SESSION_USER)"
+    >>, [pg_schema(Ns), Check, Pid]),
+    ok.
+
+%% Records about which the proposed forms say something different.
+people_corrected(Name, Numbers, Caller) ->
     seal_admin(fun() ->
         Ns = pg_namespace(Name),
         Only = [list_to_integer(Number) || Number <- string:lexemes(Numbers, ",")],
         {ok, {told, All}} = pg_transaction(pg_connect("AIV_ADMIN_DATABASE_URL"), fun(Conn) ->
             pg_query(Conn, <<"SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY">>, []),
-            %% The activating connection validates the row and holds contract
-            %% exclusively. Check the versioned constraint without locking it.
-            Check = <<"contract_storage_format_", (integer_to_binary(aiv_storage_format()))/binary, "_check">>,
-            #{rows := [[true]]} = pg_query(Conn, <<
-                "SELECT EXISTS (SELECT FROM pg_catalog.pg_constraint k "
-                "JOIN pg_catalog.pg_class c ON c.oid=k.conrelid "
-                "JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace "
-                "WHERE n.nspname::text=$1 AND c.relname='contract' AND c.relkind='r' "
-                "AND k.conname::text=$2 AND k.contype='c' AND k.convalidated)"
-            >>, [pg_schema(Ns), Check]),
+            people_format(Conn, Ns, Caller),
             {_, Seal} = pg_storage(Conn, Ns),
             people_said(Conn, pg_schema(Ns), Seal, Only, fun
                 ({_, Same, Same, _}, Told) -> Told;

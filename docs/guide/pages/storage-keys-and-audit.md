@@ -147,7 +147,7 @@ Use the service login to read the declaration on one database without the root k
 aivk audit shop --postgres shop --format-only --json
 ```
 
-`declared_storage_format` is the number in the contract table's check constraint. It is `null` for an unnumbered table. A missing table or a malformed declaration fails the command. For a service with several primaries, select one with `AIV_SHARD` and its matching connection address. Repeat for each primary.
+`declared_storage_format` is the number in the contract table's check constraint. It is `null` for an unnumbered table. A missing table or a malformed declaration fails the command. For a service with several primaries, select one with `AIV_SHARD` and its matching connection address. Repeat for each primary. The command rejects a standby. The field `requested_shard` repeats the name you supplied. Only a full audit with the key can check whether the address belongs to that name.
 
 This reads the PostgreSQL catalog in a read-only transaction. It neither opens the rows nor checks whether this Kit can use them. Run the full audit separately.
 

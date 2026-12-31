@@ -1129,6 +1129,13 @@ fn postgres_the_row_of_the_keys_is_needed_and_opens_as_it_was_written() {
         let out = db.cli("audit").output().unwrap();
         let said = String::from_utf8_lossy(&out.stderr);
         assert!(!out.status.success() && said.contains(says), "{change}: {said}");
+        if change == "DELETE FROM keys" {
+            let before = db.snapshot();
+            let retry = db.cli("deploy").output().unwrap();
+            assert!(!retry.status.success());
+            assert!(String::from_utf8_lossy(&retry.stderr).contains(says));
+            assert_eq!(db.snapshot(), before);
+        }
         db.admin.batch_execute("DELETE FROM keys; INSERT INTO keys SELECT * FROM pg_temp.kept").unwrap();
     }
     db.audit(&["--deep"], true);

@@ -539,6 +539,14 @@ fn kept(db: &mut Client, plan: &Plan<'_>, column: &str, value: &[u8]) -> Result<
     Ok(row.map(|row| Kept { holder: row.get(0), keys: Wrapped { mark: row.get(1), sealed: row.get(2) } }))
 }
 
+fn require_service_row(tx: &mut Transaction<'_>, schema: &str) -> Result<(), String> {
+    let held = tx.query_opt(&format!("SELECT FROM {schema}.{KEPT} WHERE holder=$1"), &[&SERVICE]);
+    if held.map_err(failure)?.is_none() {
+        return Err("The keys of the service are gone, and without them nobody opens a record. Take the table keys from a backup.".into());
+    }
+    Ok(())
+}
+
 fn findings(
     tx: &mut Transaction<'_>,
     plan: &Plan<'_>,
@@ -560,9 +568,8 @@ fn findings(
         if rows.len() != 1 || !rows[0].get::<_, bool>(0) {
             issues.push("Missing or incompatible contract, shape, key confirmation or grant epoch.".into());
         }
-        let held = tx.query_opt(&format!("SELECT FROM {schema}.{KEPT} WHERE holder=$1"), &[&SERVICE]);
-        if held.map_err(failure)?.is_none() {
-            issues.push("The keys of the service are gone, and without them nobody opens a record. Take the table keys from a backup.".into());
+        if let Err(why) = require_service_row(tx, schema) {
+            issues.push(why);
         }
     }
     Ok(issues)
@@ -852,6 +859,7 @@ pub fn deploy_with_issuer(
         if !issues.is_empty() {
             return Err(issues.join(" "));
         }
+        require_service_row(&mut tx, &schema)?;
         return Err("The namespace already exists. Retry deployment to read its installed contract and keys.".into());
     }
     if exists && plan.people {

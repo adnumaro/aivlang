@@ -701,7 +701,8 @@ fn host_input(
         | ["--people-there", _]
         | ["--people-end", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--verify", _] => inputs.push("AIV_DATABASE_URL"),
-        ["--people-kinds", _] | ["--people-answers" | "--people-told" | "--activation", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
+        ["--people-kinds", _] | ["--people-told", _, _, _]
+        | ["--people-answers" | "--people-told" | "--activation", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--migrate", _, previous, _] => inputs.extend(["AIV_ADMIN_DATABASE_URL", *previous]),
         _ => return Err(error()),
     }
@@ -896,12 +897,7 @@ fn node_report(app: &Checked, mut output: Value) -> Result<Value> {
 
 // Keep the shallow catalog probe and the deep OTP scan aligned with serving.
 // A standby can have the correct binding and history yet lag a revocation.
-fn audit_catalog(
-    app: &Checked,
-    db: &mut Client,
-    plan: &Plan<'_>,
-    own: &Confirmed,
-) -> Result<Option<db_policy::GrantState>> {
+fn require_primary(app: &Checked, db: &mut Client) -> Result<()> {
     if !app.shards().is_empty()
         && !db
             .query_one("SELECT NOT pg_catalog.pg_is_in_recovery()", &[])
@@ -912,6 +908,22 @@ fn audit_catalog(
             "Could not confirm a PostgreSQL primary.",
         ));
     }
+    Ok(())
+}
+
+fn activation_backend(db: &mut Client) -> Result<String> {
+    db.query_one("SELECT pg_catalog.pg_backend_pid()", &[])
+        .map(|r| r.get::<_, i32>(0).to_string())
+        .map_err(|_| unconfirmed_directory())
+}
+
+fn audit_catalog(
+    app: &Checked,
+    db: &mut Client,
+    plan: &Plan<'_>,
+    own: &Confirmed,
+) -> Result<Option<db_policy::GrantState>> {
+    require_primary(app, db)?;
     let mut audit = db_policy::audit_state(db, plan).map_err(|e| Diagnostic::project("P404", e))?;
     if plan.people
         && let Some(state) = &audit.grants
@@ -1378,9 +1390,10 @@ impl Target {
         let current = dev_grants(&mut service, &plan)?;
         let forms = activation(app, &own)?;
         if !current.matches(forms.digest) {
+            let backend = activation_backend(&mut client)?;
             let again = |kinds: &[i64]| {
                 let mode = HostInputs::Development(key, db.admin_url());
-                told(host_input(program, seal, &["--people-told", &self.postgres, &numbers(kinds)], mode, None))
+                told(host_input(program, seal, &["--people-told", &self.postgres, &numbers(kinds), &backend], mode, None))
             };
             db_policy::activate_people(&mut client, &plan, current.epoch, &forms, &forgotten(), &[], again)
                 .map_err(unchanged)?;
@@ -1524,7 +1537,8 @@ impl Target {
                 }
                 let left = left_kinds(app, program, plan, leave)?;
                 let seal = contract(app)?.0;
-                let again = |kinds: &[i64]| told(host(app, program, seal, &["--people-told", plan.namespace, &numbers(kinds)]));
+                let backend = activation_backend(db)?;
+                let again = |kinds: &[i64]| told(host(app, program, seal, &["--people-told", plan.namespace, &numbers(kinds), &backend]));
                 let forms = activation(app, own)?;
                 let row = remembered(app, program, plan.namespace, expect, &opens(app, forms.digest))?;
                 let epoch = db_policy::activate_people(db, plan, expect, &forms, &row, &left, again)
@@ -1721,19 +1735,24 @@ impl Target {
     }
 
     pub fn declared_format(&self, app: &Checked, machine: bool) -> Result<()> {
-        selected_primary(app)?;
+        let selected = selected_primary(app)?;
         let role = contract(app)?.1;
         if machine {
             TOLD.call_once(|| ());
         }
         let (mut db, exchange) = connected(false, role)?;
+        require_primary(app, &mut db)?;
         let format = db_policy::declared_format(&mut db, &self.postgres, role)
             .map_err(|why| Diagnostic::project("P404", why))?;
         if machine {
-            show::json(&node_report(app, json!({
+            let mut report = json!({
                 "namespace": self.postgres, "declared_storage_format": format,
                 "key_exchange": exchange, "scope": "catalog declaration only"
-            }))?);
+            });
+            if let Some(id) = selected {
+                report["requested_shard"] = json!(id);
+            }
+            show::json(&report);
         } else {
             let label = format.map_or_else(|| "unnumbered".to_string(), |n| n.to_string());
             show::say(shown![Name(&self.postgres), " · declared storage format · ", Name(&label)]);

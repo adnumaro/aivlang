@@ -242,7 +242,8 @@ fn topology_is_bound_on_each_primary_and_independent_of_manifest_order_or_key_ro
         let declaration = checked(cluster.node("audit", db).args(["--format-only", "--json"])
             .env_remove("AIV_DOCUMENTS_KEY"));
         assert_eq!(declaration["declared_storage_format"], 1);
-        assert_eq!(declaration["shard"], db.id);
+        assert_eq!(declaration["requested_shard"], db.id);
+        assert!(declaration.get("shard").is_none());
     }
     let web = cluster.start_web();
     web.seed();
