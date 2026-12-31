@@ -1,0 +1,49 @@
+docs/research/status.md
+  s_1f216073481f8a::t_92aa3db89678e4 3,13,109-113
+packages/postgres/README.md
+  s_1f216073481f8a::t_92aa3db89678e4 3
+CHANGELOG.md
+  s_1f216073481f8a::t_92aa3db89678e4 5,7-11
+docs/research/roadmap.md
+  s_1f216073481f8a::t_92aa3db89678e4 3,52
+docs/research/tour/evidence.json
+  s_1f216073481f8a::t_2d5808585360ca 2-3
+pages/versions.json
+  s_1f216073481f8a::t_92aa3db89678e4 2
+README.md
+  s_1f216073481f8a::t_92aa3db89678e4 11
+docs/research/tour/adapter-evidence.json
+  s_1f216073481f8a::t_2d5808585360ca 2
+Cargo.toml
+  s_1f216073481f8a::t_92aa3db89678e4 16
+docs/research/tour/native-evidence.json
+  s_1f216073481f8a::t_2d5808585360ca 2
+docs/research/current.md
+  s_1f216073481f8a::t_92aa3db89678e4 3,5,7
+docs/guide/live.json
+  s_1f216073481f8a::t_31f2abee53df8e 2-20
+docs/research/Aiv-tour.sha256
+  s_1f216073481f8a::t_458391429f1bd1 1
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_458391429f1bd1 1
+pages/render.mjs
+  s_1f216073481f8a::t_92aa3db89678e4 5,7,184-185
+Cargo.lock
+  s_1f216073481f8a::t_0713bf6eaaece8 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243,256
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "089a2780144bc2928a16bd07f15fd426d9d5409d",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
