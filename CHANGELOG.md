@@ -4,11 +4,13 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## 0.3.1-dev.4
 
-A page can have [one local checkbox](docs/guide/modules/aiv-html.md#toggle) outside a form. Give the box its own ID, a target ID and a visible label. The browser keeps the checked state. A site's CSS can use it without a form submission or application script.
+A page can have [one local checkbox](docs/guide/modules/aiv-html.md#toggle) outside a form. Give the box its own ID, a target ID and a visible label. The open page has the checked state until it loads again. A site's CSS can use it without a form submission or application script.
 
 - The server Kit tries Chromium on a sample with a local checkbox even without a stylesheet. It checks both states. A browser finding fails the check. Install Chromium and use `--browser` to require both visits. The automatic check can skip them without Chromium. A missing target or a second toggle gives `Y028`.
 - [Harbour](bench/pages/harbour/README.md) can hide search summaries. [Ebb Press](bench/pages/ebb/README.md) can show only workshops with places. The implementation missed all nine original pictures of both designs, including illustrations, and the additional desktop filter state. The printable slips remain open.
 - [Three delivery trials](bench/pages/state-delivery/README.md) compare requests, prefetch and keeping both states on the page. A separate [browser experiment](bench/pages/browser-function/README.md) exercises a pure compiled decision. The Kit does not run that experiment in applications.
+
+- [Docs](docs/guide/README.md) replaces the standalone product book and language tour. Use `just guide` for local pages, `just docs-check` for the examples and research index, and `just docs` for a checked publication. Remove the two HTML downloads, their digests and tour replays from release scripts. Earlier results remain in their tagged sources.
 
 ## 0.3.1-dev.3
 

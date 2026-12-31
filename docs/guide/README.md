@@ -22,7 +22,9 @@ A known counterexample goes next to the statement that it limits.
 
 | Command | What it does |
 |---|---|
-| `just guide` | Runs the new and the changed examples and writes the pages to `pages/build/aivlang/docs` |
+| `just docs` | Writes the pages to `pages/build/docs` for publication after the operator's checks on sources and generated files |
+| `just docs-check` | Runs `just guide-check` and verifies the research index, version and changelog |
+| `just guide` | Runs the new and the changed examples and writes the pages to `pages/build/guide` |
 | `just guide-check` | Runs every example that needs no service and no other Kit. It writes no pages |
 | `just guide-live` | Runs the examples with a service, another Kit or installed packages, and records them in `live.json`. It needs Docker, Node.js, Chromium and the results of `just javascript-kit`, `just native-kit` and `just beam-libs` |
 

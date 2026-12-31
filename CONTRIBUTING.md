@@ -1,19 +1,21 @@
 # Contributing to Aiv
 
-Anyone can propose a change. A short example that shows the wrong answer is a good starting point. Corrections to the guide, tests and implementation are all welcome.
+Anyone can propose a change. A short example that shows the wrong answer is a good starting point. Corrections to the guide, tests and implementation are all welcome. Please follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Report a problem
 
-Search the [issues](https://github.com/adnumaro/aivlang/issues) first. Include the output of `bin/aivk --version`, the target, the smallest program that reproduces the problem, the command you ran and what you expected instead. Replace real data with invented values. Keep credentials, private applications and customer data out of issues, commits and logs.
+If you suspect a security vulnerability, [report it privately](SECURITY.md).
+
+For other problems, search the [issues](https://github.com/aiv-lang/aiv/issues) first. Include the output of `bin/aivk --version`, the target, the smallest program that reproduces the problem, the command you ran and what you expected instead. Replace real data with invented values. Keep credentials, private applications and customer data out of issues, commits and logs.
 
 ## Work from a fork
 
-1. [Fork Aiv](https://github.com/adnumaro/aivlang/fork) and clone your fork. In the commands below, `origin` is your fork.
+1. [Fork Aiv](https://github.com/aiv-lang/aiv/fork) and clone your fork. In the commands below, `origin` is your fork.
 2. Install the [build tools](README.md#build-and-run). For the PR checks use stable Rust, a C compiler, Git, just, Bash, jq, Node.js 22, Chromium or Google Chrome, and Erlang/OTP 29 with OpenSSL 3.5 or newer. The tests use loopback sockets.
 3. Add the upstream remote once. Start each change from its current `main`.
 
 ```sh
-git remote add upstream https://github.com/adnumaro/aivlang.git
+git remote add upstream https://github.com/aiv-lang/aiv.git
 git fetch upstream main
 git switch --no-track -c explain-diagnostic upstream/main
 just build
@@ -33,7 +35,7 @@ Keep one change per PR. Write project text in English and preserve upstream attr
 | Packages or Kit profiles | `just workspace-check` |
 | Database or service | With Docker and disposable databases, run `sh packages/postgres/test.sh` from the repository root |
 
-Use only a disposable database for tests. Leave `AIV_TEST_DATABASE_URL` unset to let the database script start PostgreSQL 19 locally. The owner rebuilds the product book and verifies its digest for publication. A stale digest after source edits is expected until that step.
+Use only a disposable database for tests. Leave `AIV_TEST_DATABASE_URL` unset to let the database script start PostgreSQL 19 locally. The owner runs the publication checks. Contributors can build and check Docs without the operator's list.
 
 ## Open a pull request
 
@@ -48,7 +50,7 @@ just round-commit "$message"
 git push -u origin HEAD
 ```
 
-[Open a PR](https://github.com/adnumaro/aivlang/compare) from your fork to `adnumaro/aivlang:main`. Describe the problem, what changed, how you tested it and any remaining limits or upgrade steps. Link the issue if there is one.
+[Open a PR](https://github.com/aiv-lang/aiv/compare) from your fork to `aiv-lang/aiv:main`. Describe the problem, what changed, how you tested it and any remaining limits or upgrade steps. Link the issue if there is one.
 
 GitHub runs **Aiv round** on the proposed integration. Push follow-up commits to the same branch. The lead integrates a passing PR into `main` through the owner's authorized session. A separate release PR brings the changes together for review. Each development release needs an independent audit and the owner's explicit approval.
 
