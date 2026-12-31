@@ -357,10 +357,10 @@ pub fn sql(plan: &Plan<'_>) -> Result<String, String> {
     ))
 }
 
-/// The legacy importer owns the transaction and locks. The Aiv driver prepares
+/// Repartition owns the transaction and locks. The Aiv driver prepares
 /// each statement separately and checks the result of the last but two. Then it binds
 /// the contract and the wrapped keys as a new deployment does.
-pub fn import_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
+pub fn create_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
     let schema = plan.schema()?;
     let mut statements: Vec<_> = SETUP.iter().map(|s| s.to_string()).collect();
     statements.extend(ddl(
@@ -741,7 +741,7 @@ pub fn activate_directory(
 }
 
 fn legacy(tx: &mut Transaction<'_>, namespace: &str) -> Result<bool, String> {
-    // Serialize with the dev.12 bootstrap as well as an explicit v1 import.
+    // Older Kits use this lock when creating or retiring a plaintext namespace.
     tx.query_one("SELECT pg_advisory_xact_lock(1095325200, 0)", &[])
         .map_err(failure)?;
     for table in ["public.aiv_contract_v1", "public.aiv_ledger_v1"] {
@@ -825,7 +825,7 @@ pub fn deploy_with_issuer(
     if !exists {
         if legacy(&mut tx, plan.namespace)? {
             return Err(
-                "Existing v1 namespace. Import its history before deploying a sealed ledger."
+                "This namespace has a plaintext history that this Kit cannot open. Choose a new namespace."
                     .into(),
             );
         }

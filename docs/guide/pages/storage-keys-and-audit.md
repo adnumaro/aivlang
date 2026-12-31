@@ -133,6 +133,8 @@ The name after `--postgres` is the *namespace*, the part of the database that be
 
 ## Inspecting the storage format
 
+Older development Kits could import a plaintext history with `migrate --import-v1`. That option has been removed. Deployment refuses to reuse a name in that history. Keep its database intact and choose another name for a new service.
+
 Use the service login to read the declaration on one database without the root key.
 
 ```sh

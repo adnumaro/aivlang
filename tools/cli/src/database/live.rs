@@ -80,6 +80,13 @@ pub(crate) fn policy_template(
             .replace('\n', "\\n");
         format!("binary:replace(<<\"{escaped}\"/utf8>>, <<\"{token}\">>, pg_schema(Ns), [global])")
     };
+    // Repartition only creates document namespaces with an external directory.
+    if people {
+        return Ok(format!(
+            "pg_policy_query(Ns) -> {}.\npg_create_sql(_) -> error(no_repartition).",
+            embed(&query)
+        ));
+    }
     let plan = Plan {
         namespace: placeholder,
         read_only,
@@ -91,12 +98,8 @@ pub(crate) fn policy_template(
         shape: "",
         proof: "",
     };
-    // An import of old history has no people in the database.
-    if people {
-        return Ok(format!("pg_people_query(Ns) -> {}.", embed(&query)));
-    }
-    let statements = db_policy::import_sql(&plan).map_err(invalid)?;
-    let import = statements
+    let statements = db_policy::create_sql(&plan).map_err(invalid)?;
+    let create = statements
         .iter()
         .map(|sql| {
             if sql == &query {
@@ -108,7 +111,7 @@ pub(crate) fn policy_template(
         .collect::<Vec<_>>()
         .join(",\n    ");
     Ok(format!(
-        "pg_policy_query(Ns) -> {}.\npg_import_sql(Ns) -> [\n    {import}].",
+        "pg_policy_query(Ns) -> {}.\npg_create_sql(Ns) -> [\n    {create}].",
         embed(&query)
     ))
 }
@@ -698,7 +701,7 @@ fn host_input(
         | ["--people-there", _]
         | ["--people-end", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--verify", _] => inputs.push("AIV_DATABASE_URL"),
-        ["--import-v1" | "--people-kinds", _] | ["--people-answers" | "--people-told" | "--activation", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
+        ["--people-kinds", _] | ["--people-answers" | "--people-told" | "--activation", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--migrate", _, previous, _] => inputs.extend(["AIV_ADMIN_DATABASE_URL", *previous]),
         _ => return Err(error()),
     }
@@ -1898,75 +1901,62 @@ impl Target {
         })
     }
 
-    pub fn migrate(&self, app: &Checked, from: Option<&Path>, leaked: bool) -> Result<()> {
+    pub fn migrate(&self, app: &Checked, path: &Path, leaked: bool) -> Result<()> {
         let (new, role) = contract(app)?;
-        if (app.mode == Entry::Private || !app.kinds.is_empty()) && from.is_none() {
-            return Err(invalid("Protected histories have no plaintext v1 format."));
+        if path.is_symlink() || !path.is_file() {
+            return Err(invalid("--from requires the previous regular aiv.toml."));
         }
-        let old = if let Some(path) = from {
-            if path.is_symlink() || !path.is_file() {
-                return Err(invalid("--from requires the previous regular aiv.toml."));
-            }
-            let m = {
-                // A service with roles starts in the module of its record, and its file does not say so.
-                let roles = app.gate.is_some() || app.rows.is_some();
-                aiv_transition::manifest(&alone(fs::read_to_string(path)?, roles.then_some(&*app.entry)))?
-            };
-            let Some(Storage::Transaction(prior, login, _)) = storage(
-                &app.mode,
-                m.encryption,
-                m.postgres,
-                !app.shards().is_empty(),
-            )?
-            else {
-                return Err(invalid("Missing previous encryption contract."));
-            };
-            if login != role || m.entry != app.entry {
-                return Err(invalid(
-                    "Keep the entry and service role unchanged while the key changes.",
-                ));
-            }
-            if new.key_env == prior.key_env {
-                return Err(invalid(format!(
-                    "Both files name the variable {}, and this command needs both keys. Name another variable for the new key.",
-                    new.key_env
-                )));
-            }
-            Some(prior)
-        } else {
-            None
+        let m = {
+            // A service with roles starts in the module of its record, and its file does not say so.
+            let roles = app.gate.is_some() || app.rows.is_some();
+            aiv_transition::manifest(&alone(fs::read_to_string(path)?, roles.then_some(&*app.entry)))?
         };
+        let Some(Storage::Transaction(prior, login, _)) = storage(
+            &app.mode,
+            m.encryption,
+            m.postgres,
+            !app.shards().is_empty(),
+        )?
+        else {
+            return Err(invalid("Missing previous encryption contract."));
+        };
+        if login != role || m.entry != app.entry {
+            return Err(invalid(
+                "Keep the entry and service role unchanged while the key changes.",
+            ));
+        }
+        if new.key_env == prior.key_env {
+            return Err(invalid(format!(
+                "Both files name the variable {}, and this command needs both keys. Name another variable for the new key.",
+                new.key_env
+            )));
+        }
         selected_primary(app)?;
         let shape = runtime::contract_shape(app);
         self.plan(app, &shape, "")?;
         let temp = tempfile::tempdir()?;
         let program = runtime::compile(app, temp.path())?;
         let mut db = connect(true, role)?;
-        let out = match &old {
-            Some(prior) => {
-                let what = if leaked { "renew" } else { "wrap" };
-                host(app, &program, new, &["--migrate", &self.postgres, &prior.key_env, what])?
-            }
-            None => host(app, &program, new, &["--import-v1", &self.postgres])?,
-        };
+        let what = if leaked { "renew" } else { "wrap" };
+        let out = host(app, &program, new, &["--migrate", &self.postgres, &prior.key_env, what])?;
         let refused = |why: String| Err(Diagnostic::project("P405", format!("Nothing was changed. {why}")));
         let told: Value = serde_json::from_slice(&out).unwrap_or_default();
-        match (told["refused"].as_str(), &old) {
-            (Some("same_root"), _) => {
+        match told["refused"].as_str() {
+            Some("same_root") => {
                 return refused(format!(
                     "The key in {} already opens the namespace {}. Either this change is done, or both variables have the same key.",
                     new.key_env, self.postgres
                 ));
             }
-            (Some("other_root"), Some(prior)) => return refused(other_root(&prior.key_env, &self.postgres)),
-            (Some("no_root"), Some(prior)) => {
+            Some("other_root") => return refused(other_root(&prior.key_env, &self.postgres)),
+            Some("no_root") => {
                 return refused(format!(
                     "Supply both keys, each as 64 hexadecimal digits: the old one in {} and the new one in {}.",
                     prior.key_env, new.key_env
                 ));
             }
-            (Some(_), _) => return refused("The keys of the namespace do not open for this program. Run audit, which says why.".into()),
-            (None, _) => {}
+            Some(_) => return refused("The keys of the namespace do not open for this program. Run audit, which says why.".into()),
+            None => {}
         }
         readable(&out, "P405", "Nothing was changed. These rows do not open with the old key:")?;
         let rows = count(&out)?;
@@ -1986,13 +1976,11 @@ impl Target {
             "key_id": new.key_id, "rows": rows,
         });
         // Say which of the two changes it was, and for whom it is enough.
-        if old.is_some() {
-            report["note"] = json!(if leaked {
-                "Every record has new keys, and so do the people and their roles. A service that still runs has the old ones and refuses every request, so start it again with the new key. Whatever somebody copied before stays readable for them. No older key opens the records of today, so keep a copy of the new one: without it they are lost. A role or a token that they made is still there, so replace the tokens and look at the roles."
-            } else {
-                "The new key opens the namespace from now on. No record was touched, and a service that runs goes on. Give it the new key at its next start. This is enough when somebody who knew the old key leaves. It is not if one hand may have the old key and the row of the table keys from before, which is in every copy of the database: these two open the records of today as well. Then run the command again with another new key and --leaked. If you lose the new key, the same two are your way back."
-            });
-        }
+        report["note"] = json!(if leaked {
+            "Every record has new keys, and so do the people and their roles. A service that still runs has the old ones and refuses every request, so start it again with the new key. Whatever somebody copied before stays readable for them. No older key opens the records of today, so keep a copy of the new one: without it they are lost. A role or a token that they made is still there, so replace the tokens and look at the roles."
+        } else {
+            "The new key opens the namespace from now on. No record was touched, and a service that runs goes on. Give it the new key at its next start. This is enough when somebody who knew the old key leaves. It is not if one hand may have the old key and the row of the table keys from before, which is in every copy of the database: these two open the records of today as well. Then run the command again with another new key and --leaked. If you lose the new key, the same two are your way back."
+        });
         match told["waited"].as_u64() {
             Some(waited) => report["requests_waited_ms"] = json!(waited),
             None if leaked => {

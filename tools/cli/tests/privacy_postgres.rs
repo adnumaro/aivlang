@@ -397,7 +397,9 @@ fn protected_history_survives_rotation_with_the_same_owner_and_read_only_login()
     fs::write(&previous, old.replace("AIV_SECRET", "AIV_PREVIOUS_SECRET")).unwrap();
     fs::write(&path, old.replace("v1", "v2")).unwrap();
     let old_key = std::mem::replace(&mut app.key, random_hex());
-    app.execute(app.pg("migrate").arg("--import-v1"), "", false);
+    let missing = app.execute(&mut app.pg("migrate"), "", false);
+    assert_eq!(missing.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("--from"));
     let migration = app.execute(
         app.pg("migrate")
             .arg("--leaked")
