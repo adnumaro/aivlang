@@ -623,7 +623,6 @@ pg_migrate(Ns, Operation) ->
         N = case Operation of
             {wrap, Former} -> pg_wrap(Conn, Ns, Schema, Former);
             {renew, Former} -> pg_count(Conn, Schema, pg_renew(Conn, Ns, Schema, Former));
-            import -> pg_count(Conn, Schema, pg_import(Conn, Ns, Schema));
             _ when is_function(Operation) -> Operation(Conn, Ns, Schema)
         end,
         %% What the service will do at its next start.
@@ -723,38 +722,10 @@ pg_cursor(Conn, Schema) ->
         ".ledger ORDER BY entity_key, revision"
     >>, []).
 
-%% Explicit offline import only. Stop dev.12 processes and retire their
-%% credentials first. Retain a shape tombstone to reject old binary restarts.
-pg_import(Conn, Ns, Schema) ->
-    pg_query(Conn, <<"SELECT pg_catalog.pg_advisory_xact_lock(1095325200, 0)">>, []),
-    pg_query(Conn, <<
-        "LOCK TABLE public.aiv_contract_v1, public.aiv_ledger_v1 IN ACCESS EXCLUSIVE MODE"
-    >>, []),
-    pg_legacy_tables(Conn),
-    Shape = aiv_shape(),
-    #{rows := [[Shape]]} = pg_query(Conn, <<
-        "SELECT shape FROM public.aiv_contract_v1 WHERE namespace=$1"
-    >>, [Ns]),
-    New = pg_create(Conn, Ns),
-    pg_sized_cursor(Conn, <<"request_id, entity_key, revision, frame, checksum">>,
-                    <<"pg_catalog.octet_length(frame)">>,
-                    <<"public.aiv_ledger_v1 WHERE namespace=$1">>, [Ns]),
-    N = pg_convert(Conn, Schema, fun(_) -> {legacy, New, fun(_, Texts) -> Texts end} end),
-    #{num_rows := N} = pg_query(Conn, <<
-        "DELETE FROM public.aiv_ledger_v1 WHERE namespace=$1"
-    >>, [Ns]),
-    #{rows := [[<<"aiv-retired">>]]} = pg_query(Conn, <<
-        "UPDATE public.aiv_contract_v1 SET shape='aiv-retired' WHERE namespace=$1 RETURNING shape"
-    >>, [Ns]),
-    #{rows := [[0]]} = pg_query(Conn, <<
-        "SELECT count(*) FROM public.aiv_ledger_v1 WHERE namespace=$1"
-    >>, [Ns]),
-    N.
-
-%% A new namespace with new keys. Only the compiler supplies DDL. SQL is never
+%% Repartition creates a fresh namespace. Only the compiler supplies DDL. SQL is never
 %% taken from stdin or a client.
 pg_create(Conn, Ns) ->
-    [Hold, Insert, Audit | Ddl] = lists:reverse(pg_import_sql(Ns)),
+    [Hold, Insert, Audit | Ddl] = lists:reverse(pg_create_sql(Ns)),
     lists:foreach(fun(Sql) -> pg_query(Conn, Sql, []) end, lists:reverse(Ddl)),
     #{rows := [[true]]} = pg_query(Conn, Audit, []),
     {[Mark, Sealed], Seal} = pg_fresh(Ns),
@@ -768,7 +739,7 @@ pg_fresh(Ns) ->
 
 %% Refuse legacy relations that can silently filter history or run user
 %% triggers on the administrative connection. The dev.12 foreign key uses
-%% internal triggers. A CRC only checks consistency of the trusted source.
+%% internal triggers.
 pg_legacy_tables(Conn) ->
     #{rows := [[true]]} = pg_query(Conn, <<
         "SELECT count(*)=2 AND bool_and("
@@ -839,7 +810,7 @@ pg_again(Conn, Schema, {Old, New, Change}, Rows) ->
         {Id, seal_frame(New, 0, Command, Texts), Texts}
     end || [Id | _] = Row <- Rows],
     Many = length(Rows),
-    #{rows := Saved, num_rows := Many} = pg_replace(Conn, Schema, Old, Batch),
+    #{rows := Saved, num_rows := Many} = pg_replace(Conn, Schema, Batch),
     ByRequest = #{Request => Row || [Request | _] = Row <- Saved},
     lists:foreach(fun({_, [Request | _], Texts}) ->
         {_, Texts} = pg_auth_frame(New, maps:get(Request, ByRequest))
@@ -882,27 +853,11 @@ pg_batch(Conn, Old, Visit, {_, _, Count} = State) ->
             pg_batch(Conn, Old, Visit, Next)
     end.
 
-pg_original(legacy, [Id, Key, Revision, Bytes, Checksum]) ->
-    Checksum = erlang:crc32(Bytes),
-    #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V} = Command = json:decode(Bytes),
-    ok = stored(Command),
-    Revision = V + 1,
-    {Command, seal_texts(Command)};
 pg_original(Old, Row) -> pg_auth_frame(Old, Row).
 
-pg_replace(Conn, Schema, Old, Batch) ->
+pg_replace(Conn, Schema, Batch) ->
     Arrays = [[Id || {Id, _, _} <- Batch] |
               [[lists:nth(N, Params) || {_, Params, _} <- Batch] || N <- [1, 2, 3, 4]]],
-    pg_replace_all(Conn, Schema, Old, Arrays).
-
-pg_replace_all(Conn, Schema, legacy, [_ | Arrays]) ->
-    pg_cached(Conn, <<"aiv_copy">>, <<
-        "INSERT INTO ", Schema/binary, ".ledger(request_id, entity_key, revision, frame) "
-        "SELECT * FROM ROWS FROM (unnest($1::bytea[]),unnest($2::bytea[]),unnest($3::bigint[]),"
-        "unnest($4::bytea[])) AS x(request,entity,number,sealed) "
-        "RETURNING request_id, entity_key, revision, frame"
-    >>, Arrays);
-pg_replace_all(Conn, Schema, _, Arrays) ->
     pg_cached(Conn, <<"aiv_rekey">>, <<
         "UPDATE ", Schema/binary, ".ledger AS t SET request_id=x.request, entity_key=x.entity, "
         "frame=x.sealed FROM ROWS FROM (unnest($1::bytea[]),unnest($2::bytea[]),unnest($3::bytea[]),"

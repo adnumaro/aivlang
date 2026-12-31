@@ -116,7 +116,7 @@ rp_advance(Conn, Schema, Seal, Epoch) ->
     Next.
 
 rp_create(Conn, Ns) ->
-    %% Serialize with the legacy importer. Never shadow an older namespace.
+    %% Keep the lock used by older Kits. Never shadow an older namespace.
     pg_query(Conn, <<"SELECT pg_catalog.pg_advisory_xact_lock(1095325200, 0)">>, []),
     case pg_query(Conn, <<
         "SELECT to_regclass('public.aiv_contract_v1') IS NULL AND "

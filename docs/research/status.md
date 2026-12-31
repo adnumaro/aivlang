@@ -2,6 +2,8 @@
 
 **Aiv 0.3.1-dev.4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
+**Unreleased** · [Storage inspection](../guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format) reports the declaration on one database. It cannot certify the rows or replace the full audit. Deployment refuses names occupied by an old plaintext history. The Kit no longer imports that history.
+
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 
 The page check reports [empty CSS rules](../guide/pages/html-pages.md#attributes) even when a comment names a declaration. It does not evaluate whether a selector matches. With Chromium the server Kit can [sample text over a solid background, including the page canvas](../guide/pages/judging-a-page.md#text-and-background-colors). A skipped element has no measured ratio. Use `--browser` for a fresh check and `--no-browser` to omit the browser. The default can reuse complete measurements.

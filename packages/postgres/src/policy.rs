@@ -357,10 +357,10 @@ pub fn sql(plan: &Plan<'_>) -> Result<String, String> {
     ))
 }
 
-/// The legacy importer owns the transaction and locks. The Aiv driver prepares
+/// Repartition owns the transaction and locks. The Aiv driver prepares
 /// each statement separately and checks the result of the last but two. Then it binds
 /// the contract and the wrapped keys as a new deployment does.
-pub fn import_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
+pub fn create_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
     let schema = plan.schema()?;
     let mut statements: Vec<_> = SETUP.iter().map(|s| s.to_string()).collect();
     statements.extend(ddl(
@@ -399,6 +399,40 @@ fn failure(e: postgres::Error) -> String {
 
 fn configure(tx: &mut Transaction<'_>) -> Result<(), String> {
     tx.batch_execute(&SETUP.join("; ")).map_err(failure)
+}
+
+/// Read the declaration alone. Do not select from a relation whose policies,
+/// columns and ownership have not yet passed the full audit.
+pub fn declared_format(db: &mut Client, namespace: &str, role: &str) -> Result<Option<i32>, String> {
+    let schema = checked_schema(namespace, role)?;
+    let mut tx = db.build_transaction().read_only(true).start().map_err(failure)?;
+    configure(&mut tx)?;
+    let number = format_declaration(&mut tx, &schema)?;
+    tx.commit().map_err(failure)?;
+    Ok(number)
+}
+
+fn format_declaration(tx: &mut Transaction<'_>, schema: &str) -> Result<Option<i32>, String> {
+    let rows = tx.query(
+        "SELECT a.attnum, pg_get_expr(k.conbin, k.conrelid)
+         FROM pg_namespace n JOIN pg_class c ON c.relnamespace=n.oid
+         LEFT JOIN pg_attribute a ON a.attrelid=c.oid AND a.attname='storage_format'
+             AND a.attnum>0 AND NOT a.attisdropped
+         LEFT JOIN pg_constraint k ON k.conrelid=c.oid AND k.contype='c'
+             AND k.convalidated AND k.conkey=ARRAY[a.attnum]
+             AND a.atttypid='integer'::regtype AND a.attnotnull AND a.attgenerated=''
+         WHERE n.nspname=$1 AND c.relname='contract' AND c.relkind='r'",
+        &[&schema],
+    ).map_err(failure)?;
+    let invalid = "Missing contract table or ambiguous storage format declaration.";
+    let [row] = rows.as_slice() else { return Err(invalid.into()) };
+    if row.get::<_, Option<i16>>(0).is_none() {
+        return Ok(None);
+    }
+    row.get::<_, Option<&str>>(1)
+        .and_then(|check| check.strip_prefix("(storage_format = ")?.strip_suffix(')')?.parse().ok())
+        .map(Some)
+        .ok_or_else(|| invalid.into())
 }
 
 /// Only whether something has the name of the table. The audit says whether it is the table.
@@ -707,7 +741,7 @@ pub fn activate_directory(
 }
 
 fn legacy(tx: &mut Transaction<'_>, namespace: &str) -> Result<bool, String> {
-    // Serialize with the dev.12 bootstrap as well as an explicit v1 import.
+    // Older Kits use this lock when creating or retiring a plaintext namespace.
     tx.query_one("SELECT pg_advisory_xact_lock(1095325200, 0)", &[])
         .map_err(failure)?;
     for table in ["public.aiv_contract_v1", "public.aiv_ledger_v1"] {
@@ -791,7 +825,7 @@ pub fn deploy_with_issuer(
     if !exists {
         if legacy(&mut tx, plan.namespace)? {
             return Err(
-                "Existing v1 namespace. Import its history before deploying a sealed ledger."
+                "This namespace has a plaintext history that this Kit cannot open. Choose a new namespace."
                     .into(),
             );
         }
