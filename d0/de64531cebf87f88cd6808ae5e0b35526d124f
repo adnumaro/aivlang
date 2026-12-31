@@ -1,0 +1,25 @@
+pages/aiv-integrated.svg
+  s_8277925190c3d2::t_f69b514bbea7eb 2-9,24,27
+tools/cli/tests/terms.rs
+  s_8277925190c3d2::t_5aa32b53996c92 570-572
+docs/research/portal/pack.mjs
+  s_8277925190c3d2::t_5aa32b53996c92 253-258
+README.md
+  s_8277925190c3d2::t_f69b514bbea7eb 9-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d0de64531cebf87f88cd6808ae5e0b35526d124f",
+  "prompts": {},
+  "sessions": {
+    "s_8277925190c3d2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cbf0-5e83-7112-b6ec-a0c1f3ccfd28",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
