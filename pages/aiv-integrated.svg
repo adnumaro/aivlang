@@ -1,4 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="998" height="576" viewBox="627 147 998 576" aria-hidden="true">
+  <style>
+    /* Only the standalone image follows the README theme. The site header is always light. */
+    @media (prefers-color-scheme: dark) {
+      svg:root #aiv-integrated-wordmark, svg:root #aiv-integrated-perch, svg:root #aiv-droid-housing { fill: #FAF0E4 }
+      svg:root #aiv-droid-antenna, svg:root #aiv-droid-sensors { stroke: #FAF0E4 }
+      svg:root #aiv-droid-screen { fill: #1A1A1A }
+    }
+  </style>
   <defs>
     <path id="aiv-integrated-chevron" d="M0 0 H105 L412 166 105 332 H0 V272 L199 166 0 60 Z"/>
   </defs>
@@ -13,10 +21,10 @@
     <rect id="aiv-integrated-i" x="1054" y="357" width="103" height="332"/>
     <g id="aiv-integrated-droid" transform="translate(1105.5 278)" fill="none">
       <g transform="rotate(8)" stroke-linecap="round">
-        <path d="M-12 -43V-78" stroke="#1A1A1A" stroke-width="6"/>
+        <path id="aiv-droid-antenna" d="M-12 -43V-78" stroke="#1A1A1A" stroke-width="6"/>
         <circle id="aiv-droid-lamp" cx="-12" cy="-79" r="14" fill="#BC5859"/>
         <path id="aiv-droid-housing" d="M-70 -12Q-70 -48 -30 -48H19Q70 -48 70 0V46H-33Q-70 46 -70 8Z" fill="#1A1A1A"/>
-        <path d="M-48 -9Q-48 -30 -25 -30H18Q52 -30 52 1V26H-28Q-48 26 -48 6Z" fill="#FAF0E4"/>
+        <path id="aiv-droid-screen" d="M-48 -9Q-48 -30 -25 -30H18Q52 -30 52 1V26H-28Q-48 26 -48 6Z" fill="#FAF0E4"/>
         <path id="aiv-droid-sensors" d="M-3 -7V5 M28 -7V5" stroke="#1A1A1A" stroke-width="10"/>
       </g>
     </g>
