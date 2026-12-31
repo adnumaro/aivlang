@@ -47,11 +47,13 @@ set_round_targets
 test_pair first_local second_local
 test_pair judge_choices twice_choices
 # Compare the judge with a built site, an empty message position and generated pages.
+# A checked site must also build without rewriting the repository.
 judge_case=judge::tests::the_judge_reads_the_page_that_the_program_writes
-output=$("${CARGO:-cargo}" test --locked -p aivlang "$profile" --bin aivk "$judge_case" -- --exact --format pretty) ||
+sources_case=project::corrected::tests::a_build_rewrites_no_source_of_this_repository
+output=$("${CARGO:-cargo}" test --locked -p aivlang "$profile" --bin aivk -- --exact --format pretty "$judge_case" "$sources_case") ||
     { printf '%s\n' "$output"; exit 1; }
 printf '%s\n' "$output"
-require_passes "$output" "$judge_case"
+require_passes "$output" "$judge_case" "$sources_case"
 threads=1 filtered_tests html every_part_has_its_text every_part_has_its_text
 threads=1 filtered_tests lessons lessons_and_discovery_use_the_checked_program lessons_and_discovery_use_the_checked_program
 threads=1 filtered_tests needs the_lessons_for_each_kind_of_program_stay_small the_lessons_for_each_kind_of_program_stay_small

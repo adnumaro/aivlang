@@ -1,7 +1,7 @@
 view page = case page
-  Full -> frame(html.a(Titles, "Titles only"), False)
-  Titles -> frame(html.a(Full, "Show details"), True)
-  Local -> frame(html.toggle("titles", "results", "Titles only"), False)
+  Full -> Titles, "Titles only" |> html.a frame(False)
+  Titles -> Full, "Show details" |> html.a frame(True)
+  Local -> "titles", "results", "Titles only" |> html.toggle frame(False)
 
 frame control short =
   first = workshop("First impressions", "Pull a print from an inked plate.", short)

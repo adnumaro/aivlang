@@ -32,4 +32,6 @@ Entry alone took three HTTP responses for HTML, CSS and the Kit’s speculation 
 
 Bytes include response headers and encoded bodies. Request headers and transport overhead are excluded. The script also counts attempted loads, including cache hits, and fails on a loading error or any new attempt on a local change. In a second run with these counters, each change produced three load attempts on demand, four with hover and zero locally. No loads failed. The script waits 50 ms after reading each result.
 
+The first full repository check found that a build would rewrite three nested calls in the view. The checked-in source now uses those three chains directly. The original measurements used the Kit’s automatic correction.
+
 The local control met the criterion for these public rows. Use it when both views can share one document and address. Authors still choose a link or a checkbox. The Kit does not rewrite links or send every value of a closed type automatically. Both states are available to everyone who loads the page. These times in headless Chromium approximate display time. This test covers one browser, one small site and a successful hover, with no limit on bandwidth.
