@@ -267,6 +267,12 @@ struct Control {
     href: Option<String>,
     /// Where its form would go, if the script of the design did not stop it.
     action: Option<String>,
+    /// Its form by the place in the document, and whether that form belongs to the browser.
+    form: Option<(u64, bool)>,
+    /// The type of an input or a button.
+    input: String,
+    /// Whether its form needs it and nobody has chosen it yet.
+    open: bool,
     middle: [f64; 2],
     size: [f64; 2],
 }
@@ -309,6 +315,9 @@ impl Control {
             kind: value["kind"].as_str().unwrap_or_default().to_owned(),
             href: value["href"].as_str().map(str::to_owned),
             action: value["action"].as_str().map(str::to_owned),
+            form: value["form"]["at"].as_u64().map(|at| (at, value["form"]["quiet"] == true)),
+            input: value["type"].as_str().unwrap_or_default().to_owned(),
+            open: value["required"] == true && value["checked"] != true,
             middle: [
                 number("x") + number("w") / 2.0,
                 number("y") + number("h") / 2.0,
@@ -517,11 +526,7 @@ pub(super) fn contrast(
             keys.insert(name.clone(), focus);
             for reflow::Simulation { kind, overflow } in stress {
                 let layout::Overflow { width, scroll_width, place } = overflow;
-                let location = place.and_then(|(module, at)| {
-                    let offset = app.corrections.place(&module, at as usize);
-                    let (line, column) = crate::position(sources.get(&module)?, offset);
-                    Some(format!("src/{module}.{}:{line}:{column}", crate::EXT))
-                });
+                let location = place.and_then(|place| location(app, &sources, &place));
                 simulations.push(json!({"page":name, "kind":kind, "width":width, "scroll_width":scroll_width, "location":location}));
                 notes.entry((kind, location, width, scroll_width)).or_insert_with(BTreeSet::new).insert(name.as_str());
             }
@@ -550,11 +555,8 @@ pub(super) fn contrast(
             skipped += answer["skipped"].as_u64().unwrap_or_default() as usize;
             for item in measured {
                 let place = wanted_place(&item["place"]);
-                let location = place.as_ref().and_then(|(module, at)| {
-                    let offset = app.corrections.place(module, *at as usize);
-                    let (line, column) = crate::position(sources.get(module)?, offset);
-                    Some(format!("src/{module}.{}:{line}:{column}", crate::EXT))
-                }).unwrap_or_else(|| "page".into());
+                let location = place.as_ref().and_then(|place| location(app, &sources, place))
+                    .unwrap_or_else(|| "page".into());
                 let color = item["color"].as_str().unwrap_or_default();
                 let background = item["background"].as_str().unwrap_or_default();
                 let pair = measurements.entry((color.to_owned(), background.to_owned())).or_insert_with(Measurement::default);
@@ -729,8 +731,8 @@ fn pick(tab: &Tab, wanted: &Control) -> Result<Option<Value>, Failure> {
 
 /// Does this with a control: `press`, `type`, `focus` or `show`. The answer is where it stands in
 /// the window, and `None` if something covers it.
-fn act(tab: &Tab, what: &str, control: &Value) -> Result<Option<[f64; 2]>, Failure> {
-    let at = ask(tab, json!({"do":what, "at":control["at"], "text":TYPED}))?;
+fn act(tab: &Tab, what: &str, control: &Value, text: &str) -> Result<Option<[f64; 2]>, Failure> {
+    let at = ask(tab, json!({"do":what, "at":control["at"], "text":text}))?;
     let [x, y] = [0, 1].map(|one| at[one].as_f64());
     Ok(x.zip(y).map(|(x, y)| [x, y]))
 }
@@ -745,7 +747,7 @@ fn press(tab: &Tab, wanted: &Control) -> Result<bool, Failure> {
     } else {
         "press"
     };
-    Ok(act(tab, what, &found)?.is_some())
+    Ok(act(tab, what, &found, TYPED)?.is_some())
 }
 
 /// A control that somebody names in the command.
@@ -756,8 +758,118 @@ fn named(words: &str) -> Control {
         kind: "button".into(),
         href: None,
         action: None,
+        form: None,
+        input: String::new(),
+        open: false,
         middle: [-1.0, -1.0],
         size: [0.0, 0.0],
+    }
+}
+
+/// What somebody does with a form.
+enum Deed<'a> {
+    Type(&'a Control, &'static str),
+    Press(&'a Control),
+    /// What the Enter key does in this field. A form can hide its button once it is filled in.
+    Enter(&'a Control),
+    Paper(bool),
+}
+
+impl Deed<'_> {
+    fn control(&self) -> Option<&Control> {
+        match self {
+            Self::Type(control, _) | Self::Press(control) | Self::Enter(control) => Some(control),
+            Self::Paper(_) => None,
+        }
+    }
+
+    /// Whether this was possible.
+    fn done(&self, tab: &Tab) -> Result<bool, Failure> {
+        let (what, control, text) = match self {
+            Self::Type(control, text) => ("type", control, *text),
+            Self::Press(control) => ("press", control, ""),
+            Self::Enter(control) => ("enter", control, ""),
+            Self::Paper(on) => return tab.paper(*on).map(|()| true),
+        };
+        Ok(match pick(tab, control)? {
+            Some(found) => act(tab, what, &found, text)?.is_some(),
+            None => false,
+        })
+    }
+}
+
+/// A form of the design with a field to write into.
+struct Form {
+    /// What it is, wherever it stands: the keys of its fields.
+    key: String,
+    fields: Vec<Control>,
+    /// The choices that it needs and that nobody has made.
+    choices: Vec<Control>,
+    submit: Option<Control>,
+    reset: Option<Control>,
+    /// Whether it says itself that it belongs to the browser: its method is `dialog`.
+    quiet: bool,
+}
+
+impl Form {
+    /// The forms among these controls with a field that was not there before.
+    fn all(controls: &[Control], met: &BTreeSet<String>) -> Vec<Self> {
+        let known: BTreeSet<_> = controls.iter().filter_map(|one| one.form).collect();
+        let form = |own| {
+            let all = || controls.iter().filter(move |one| one.form == Some(own));
+            let fields: Vec<_> = all().filter(|one| one.kind == "text").cloned().collect();
+            let button = |does: &str| all().find(|one| one.kind == "button" && one.input == does).cloned();
+            let new = fields.iter().any(|field| !met.contains(&field.key));
+            new.then(|| Form {
+                key: fields.iter().fold("form".into(), |all, field| format!("{all} {}", field.key)),
+                choices: all().filter(|one| one.kind == "choice" && one.open).cloned().collect(),
+                submit: button("submit"),
+                reset: button("reset"),
+                quiet: own.1,
+                fields,
+            })
+        };
+        known.into_iter().filter_map(form).collect()
+    }
+
+    fn called(&self) -> String {
+        self.submit.as_ref().unwrap_or(&self.fields[0]).called()
+    }
+
+    /// The steps, each with a name for a finding. Only a form of the browser is sent. What follows
+    /// another one is the answer of a service or of a script, and that has a page of its own.
+    fn steps(&self) -> Vec<(&'static str, Vec<Deed<'_>>)> {
+        let send = || self.submit.iter().filter(|_| self.quiet).map(Deed::Press);
+        let written = |text: fn(&Control) -> &'static str| self.fields.iter().map(move |field| Deed::Type(field, text(field)));
+        let well = || written(|field| match &*field.input {
+            "email" => "abc@example.org",
+            "url" => "https://example.org/",
+            "number" | "tel" => "12",
+            "date" => "2027-09-03",
+            _ => TYPED,
+        });
+        let blank = written(|field| match &*field.input {
+            "email" => "abc@example.org",
+            "url" => "https://example.org/",
+            "number" | "date" => "",
+            _ => "   ",
+        });
+        let mut steps = vec![
+            ("filled in badly", written(|_| TYPED).chain(send()).collect()),
+            ("filled in with spaces", blank.chain(send()).collect()),
+            ("filled in well", well().chain(self.choices.iter().map(Deed::Press)).collect()),
+        ];
+        if self.quiet {
+            steps.push(("filled in well and sent", vec![Deed::Enter(&self.fields[0])]));
+        }
+        steps.push(("printed", vec![Deed::Paper(true)]));
+        if let Some(reset) = &self.reset {
+            steps.push(("cleared", vec![Deed::Paper(false), Deed::Press(reset)]));
+            if self.quiet && self.submit.is_some() {
+                steps.push(("cleared and sent", send().collect()));
+            }
+        }
+        steps
     }
 }
 
@@ -771,6 +883,8 @@ struct Report {
     same: usize,
     /// The states that differ, with their pixels and the furthest of them.
     apart: Vec<Value>,
+    /// Each reason why a picture is not the same, with the pictures that it is in.
+    causes: BTreeMap<(Message, Option<(String, u32)>), Vec<String>>,
     /// What has been pressed and touched already in each artboard, so that a second page for one of
     /// its states does not start from nothing.
     met: BTreeMap<String, [BTreeSet<String>; 2]>,
@@ -805,6 +919,37 @@ impl Report {
         self.found[at].pages.insert(state.to_owned());
     }
 
+    /// A picture of the design that is not the same on the page. It counts here and nowhere else.
+    fn miss(&mut self, state: &str, causes: BTreeSet<(Message, Option<(String, u32)>)>) {
+        self.states += 1;
+        for cause in causes {
+            self.causes.entry(cause).or_default().push(state.to_owned());
+        }
+    }
+
+    /// The same for one reason that no part of the page has.
+    fn missed(&mut self, state: &str, why: impl Into<Message>) {
+        self.miss(state, BTreeSet::from([(why.into(), None)]));
+    }
+
+    /// One more picture of the design that is the same on the page.
+    fn same(&mut self) -> bool {
+        self.states += 1;
+        self.same += 1;
+        true
+    }
+
+    /// A control of the design that the page has not.
+    fn absent(&mut self, control: &Control, state: &str) {
+        let message = shown![
+            "The design has a ",
+            control.told(),
+            ", and the page has nothing to press with these words or at this place."
+        ];
+        self.add("Y022", "no-control", message.into(), None, state);
+        self.missed(state, "The page has nothing to press where the design has a control");
+    }
+
     fn leave(&mut self, why: &'static str, control: String) {
         self.left.entry(why).or_default().insert(cut(&control));
     }
@@ -825,6 +970,9 @@ impl Report {
         }
         self.forms.extend(other.forms);
         self.apart.extend(other.apart);
+        for (cause, states) in other.causes {
+            self.causes.entry(cause).or_default().extend(states);
+        }
         self.states += other.states;
         self.same += other.same;
         for (why, controls) in other.left {
@@ -861,7 +1009,15 @@ struct Visit {
     path: Vec<Control>,
     before: [Arc<str>; 2],
     met: Arc<BTreeSet<String>>,
+    /// Whether the page was different before the last press. Then the design is drawn alone,
+    /// because its pictures count and those of the page would only repeat the difference.
+    lost: bool,
 }
+
+const COVERED: &str = "because something covers them in the design";
+const LEFT: &str = "because they lead to another page in the design";
+/// Why a picture of the design has none of the page beside it.
+const LOST: &str = "The page differs in an earlier picture, so the comparison did not press on";
 
 impl Visit {
     /// How somebody gets there, for a finding.
@@ -872,12 +1028,8 @@ impl Visit {
     }
     /// A control under the press that brought it. So the menu of each row is tried, and a row
     /// that a filter only moves is not tried again.
-    fn brings(&self, control: &Control) -> String {
-        format!(
-            "{} > {}",
-            self.path.last().map_or("", |last| &last.key),
-            control.key
-        )
+    fn brings(&self, key: &str) -> String {
+        format!("{} > {key}", self.path.last().map_or("", |last| &last.key))
     }
 }
 
@@ -923,11 +1075,45 @@ fn spread<'a, J: Sync, A: Send>(
 #[derive(Default)]
 struct Seen {
     report: Report,
-    /// The controls that the last press has brought.
+    /// The controls that the last press has brought, and the forms with a new field to write into.
     controls: Vec<Control>,
+    forms: Vec<Form>,
     pictures: [Arc<str>; 2],
     met: Arc<BTreeSet<String>>,
     good: bool,
+}
+
+/// The words of a part for a list of reasons, without a size or a place that another picture has
+/// not.
+fn cause(one: &Value) -> Option<(Message, Option<(String, u32)>)> {
+    let part = &one["part"];
+    let text = cut(part["text"].as_str().unwrap_or_default());
+    let name: Shown = match (part["kind"].as_str().unwrap_or_default(), &*text) {
+        ("text", text) => shown!["The text ", Foreign(text)],
+        ("image", _) => "An image".into(),
+        ("field", "") => "A field".into(),
+        ("field", text) => shown!["The field with ", Foreign(text)],
+        ("", _) => "A place without a part".into(),
+        _ => "A box".into(),
+    };
+    let (does, own) = match one["what"].as_str()? {
+        "gone" => (" of the design is not on the page", false),
+        "more" => (" of the page is not in the design", true),
+        "look" => (" has another look", true),
+        "size" => (" has another size", true),
+        "moved" => (" stands elsewhere, with what follows it", false),
+        "touch" => return Some(("A control changes in another way under the mouse or the keyboard".into(), wanted_place(&one["place"]))),
+        _ => (" is drawn differently", true),
+    };
+    Some((shown![name, does].into(), wanted_place(&one["place"]).filter(|_| own)))
+}
+
+/// The line of the source that builds a part.
+fn location(app: &Checked, sources: &BTreeMap<String, String>, place: &(String, u32)) -> Option<String> {
+    let (module, at) = place;
+    let offset = app.corrections.place(module, *at as usize);
+    let (line, column) = crate::position(sources.get(module)?, offset);
+    Some(format!("src/{module}.{}:{line}:{column}", crate::EXT))
 }
 
 /// Where one artboard is drawn, and what comes before its first picture.
@@ -1345,22 +1531,40 @@ impl Bench<'_> {
             })?;
             let mut following = Vec::new();
             let mut touches = Vec::new();
+            let mut forms = Vec::new();
             for (visit, seen) in layer.iter().zip(all) {
                 report.take(seen.report);
+                // What follows a page that differs would only say it again. So the design goes on
+                // alone from there, and its pictures count.
+                let on = seen.good || visit.path.is_empty();
+                for form in seen.forms {
+                    if known.insert(visit.brings(&form.key)) {
+                        forms.push((visit, on, form));
+                    }
+                }
                 let mut fresh = Vec::new();
                 for control in seen.controls {
+                    // A design closes a menu with a button over the whole window. On the page a press
+                    // beside the menu does, and `click()` is no such press.
+                    let window = f64::from(scene.width) * f64::from(scene.height);
+                    if control.size[0] * control.size[1] >= window * 0.9 {
+                        report.leave(
+                            "because only a press beside something does this on the page",
+                            control.called(),
+                        );
+                        continue;
+                    }
                     if touched.insert(control.key.clone()) {
                         fresh.push(control.clone());
                     }
-                    // What follows a state that differs would only say it again.
-                    let on = seen.good || visit.path.is_empty();
-                    if on && known.insert(visit.brings(&control)) && control.presses() {
+                    if known.insert(visit.brings(&control.key)) && control.presses() {
                         let mut path = visit.path.clone();
                         path.push(control);
                         following.push(Visit {
                             path,
                             before: seen.pictures.clone(),
                             met: seen.met.clone(),
+                            lost: !on,
                         });
                     }
                 }
@@ -1370,8 +1574,13 @@ impl Bench<'_> {
                         .map(|some| (visit, seen.good, some.to_vec())),
                 );
             }
-            while desks.len() < touches.len().min(DESKS) {
+            while desks.len() < touches.len().max(forms.len()).min(DESKS) {
                 desks.push(self.desk(scene)?);
+            }
+            for own in spread(&mut desks, &forms, |desk, (visit, on, form)| {
+                self.fill(desk, pair, name, scene, visit, *on, form)
+            })? {
+                report.take(own);
             }
             for own in spread(&mut desks, &touches, |desk, (visit, good, controls)| {
                 self.touches(desk, pair, name, scene, visit, *good, controls)
@@ -1402,24 +1611,24 @@ impl Bench<'_> {
         Ok(tab)
     }
 
-    /// Goes to a state on both sides. The answer is the picture of each, and `None` if there is
-    /// nothing to compare, which the report then says.
-    fn reach<'a>(
+    /// Goes to a state of the design. The answer is its picture, and `None` if there is nothing to
+    /// compare, which the report then says. The page has no part in this, so whatever is wrong
+    /// with it, the design has the same number of pictures.
+    fn wanted<'a>(
         &'a self,
         desk: &mut Desk<'a>,
         pair: &Pair,
         scene: &Scene,
         visit: &Visit,
-        state: &str,
         report: &mut Report,
-    ) -> Result<Option<[Shot; 2]>, Failure> {
+    ) -> Result<Option<Shot>, Failure> {
         if dev::stopped() {
             return Err(Failure::Refused("somebody stopped the command".into()));
         }
         let Visit { path, before, .. } = visit;
         let last = path.last().map(Control::called).unwrap_or_default();
         let (width, height) = (scene.width, scene.height);
-        // The design first: it says what there is to see. What it has stored before is gone.
+        // What the design has stored before is gone.
         desk.design = self.fresh(scene)?;
         self.draw(&desk.design, scene, pair.board.kind)?;
         for step in &pair.first[0] {
@@ -1433,7 +1642,7 @@ impl Bench<'_> {
         }
         for (at, step) in path.iter().enumerate() {
             if !press(&desk.design, step)? {
-                report.leave("because something covers them in the design", last);
+                report.leave(COVERED, last);
                 return Ok(None);
             }
             if at + 1 < path.len() {
@@ -1446,15 +1655,30 @@ impl Bench<'_> {
             if path.is_empty() {
                 return Err(Failure::Refused("it went to another page by itself".into()));
             }
-            report.leave("because they lead to another page in the design", last);
+            report.leave(LEFT, last);
             return Ok(None);
         }
         if !path.is_empty() && shot.picture == before[0] {
             report.leave("because they change nothing in the design", last);
             return Ok(None);
         }
+        Ok(Some(shot))
+    }
 
-        let page = &desk.page;
+    /// Goes to the same state on the page. Without one the report has the picture of the design as
+    /// one that is not the same, and says why.
+    fn given(
+        &self,
+        page: &Tab,
+        pair: &Pair,
+        scene: &Scene,
+        visit: &Visit,
+        shot: &Shot,
+        state: &str,
+        report: &mut Report,
+    ) -> Result<Option<Shot>, Failure> {
+        let path = &visit.path;
+        let (width, height) = (scene.width, scene.height);
         page.open(&scene.page)?;
         for step in &pair.first[1] {
             if !press(page, &named(step))? {
@@ -1467,40 +1691,40 @@ impl Bench<'_> {
         }
         for (at, step) in path.iter().enumerate() {
             if !press(page, step)? {
-                // A design closes a menu with a button over the whole window. On the page a press
-                // beside the menu does, and `click()` is no such press.
-                match step.size[0] * step.size[1]
-                    >= f64::from(width) * f64::from(scene.height) * 0.9
-                {
-                    true => report.leave(
-                        "because only a press beside something does this on the page",
-                        last,
-                    ),
-                    false => report.add(
-                        "Y022",
-                        "no-control",
-                        shown![
-                            "The design has a ",
-                            step.told(),
-                            ", and the page has nothing to press with these words or at this place."
-                        ]
-                        .into(),
-                        None,
-                        state,
-                    ),
-                }
+                report.absent(step, state);
                 return Ok(None);
             }
             if at + 1 < path.len() {
                 settled(page, width, height, None, Duration::from_millis(100))?;
             }
         }
-        let own = settled(page, width, height, Some(&shot), Duration::from_millis(300))?;
+        let own = settled(page, width, height, Some(shot), Duration::from_millis(300))?;
         if self.alone && !path.is_empty() && page.sent() {
-            report.leave("because they lead to another page. Name the page after it, as 'Main > Save'=site.saved", last);
+            let last = path.last().expect("a press");
+            if self.named_after(pair, path) {
+                report.leave("because the command names another page for what follows them", last.called());
+            } else {
+                report.add("Y022", "no-page", shown!["The ", last.told(), " leads to another page, and behind an equation there is none. Name the page after it, as 'Main > Save'=site.saved."].into(), None, state);
+                report.missed(state, "The command names no page for what follows a press");
+            }
             return Ok(None);
         }
-        Ok(Some([shot, own]))
+        Ok(Some(own))
+    }
+
+    /// Whether another pair of the command starts with these presses.
+    fn named_after(&self, pair: &Pair, path: &[Control]) -> bool {
+        self.pages.iter().any(|other| {
+            let start = &other.first[0];
+            let same = |(name, control): (&String, &Control)| {
+                control.words.iter().any(|own| own.to_lowercase() == name.to_lowercase())
+            };
+            other.board.file == pair.board.file
+                && other.width == pair.width
+                && start.len() == pair.first[0].len() + path.len()
+                && start.starts_with(&pair.first[0])
+                && start[pair.first[0].len()..].iter().zip(path).all(same)
+        })
     }
 
     /// One state on both sides, and what somebody can press in it.
@@ -1514,54 +1738,64 @@ impl Bench<'_> {
     ) -> Result<Seen, Failure> {
         let mut seen = Seen::default();
         let state = visit.state(name);
-        let Some([shot, own]) = self.reach(desk, pair, scene, visit, &state, &mut seen.report)?
-        else {
+        let Some(shot) = self.wanted(desk, pair, scene, visit, &mut seen.report)? else {
             return Ok(seen);
         };
-        seen.report.states += 1;
-        if let Some(step) = visit
-            .path
-            .last()
-            .filter(|_| own.picture == visit.before[1] && own.picture != shot.picture)
-        {
-            let does = if step.kind == "text" {
-                "Typing into the "
+        let own = match visit.lost {
+            true => {
+                seen.report.missed(&state, LOST);
+                None
+            }
+            false => self.given(&desk.page, pair, scene, visit, &shot, &state, &mut seen.report)?,
+        };
+        if let Some(own) = &own {
+            let stays = own.picture == visit.before[1] && own.picture != shot.picture;
+            if let Some(step) = visit.path.last().filter(|_| stays) {
+                let does = if step.kind == "text" {
+                    "Typing into the "
+                } else {
+                    "Pressing the "
+                };
+                seen.report.add(
+                    "Y022",
+                    "no-change",
+                    shown![
+                        does,
+                        step.told(),
+                        " changes the design, and the page stays as it is."
+                    ]
+                    .into(),
+                    None,
+                    &state,
+                );
+                seen.report.missed(&state, "A press changes the design, and the page stays as it is");
             } else {
-                "Pressing the "
-            };
-            seen.report.add(
-                "Y022",
-                "no-change",
-                shown![
-                    does,
-                    step.told(),
-                    " changes the design, and the page stays as it is."
-                ]
-                .into(),
-                None,
-                &state,
-            );
-            return Ok(seen);
-        }
-        seen.good = self.judge(desk, scene, [&shot, &own], &mut seen.report, &state)?;
-        seen.report.same += usize::from(seen.good);
-        if own.width > scene.width && own.width != shot.width {
-            seen.report.add(
-                "Y021",
-                "different",
-                shown![
-                    "The page is ",
-                    own.width,
-                    " pixels wide in a window of ",
-                    scene.width,
-                    ", and the design is ",
-                    shot.width,
-                    "."
-                ]
-                .into(),
-                None,
-                &state,
-            );
+                seen.good = self.judge(desk, scene, [&shot, own], &mut seen.report, &state)?;
+            }
+            // A picture ends at the edge of the window, so it does not show this.
+            if own.width > scene.width && own.width != shot.width {
+                seen.report.add(
+                    "Y021",
+                    "different",
+                    shown![
+                        "The page is ",
+                        own.width,
+                        " pixels wide in a window of ",
+                        scene.width,
+                        ", and the design is ",
+                        shot.width,
+                        "."
+                    ]
+                    .into(),
+                    None,
+                    &state,
+                );
+                if std::mem::take(&mut seen.good) {
+                    seen.report.states -= 1;
+                    seen.report.same -= 1;
+                    seen.report.missed(&state, "The page is wider than its window");
+                }
+            }
         }
         let controls = Control::all(&desk.design)?;
         let forms = controls
@@ -1569,11 +1803,12 @@ impl Bench<'_> {
             .filter_map(|control| control.action.as_deref());
         seen.report.forms.extend(forms.map(cut));
         seen.met = Arc::new(controls.iter().map(|control| control.key.clone()).collect());
+        seen.forms = Form::all(&controls, &visit.met);
         seen.controls = controls
             .into_iter()
             .filter(|control| !visit.met.contains(&control.key))
             .collect();
-        seen.pictures = [shot.picture, own.picture];
+        seen.pictures = [shot.picture, own.map_or_else(|| "".into(), |own| own.picture)];
         Ok(seen)
     }
 
@@ -1591,27 +1826,20 @@ impl Bench<'_> {
         controls: &[Control],
     ) -> Result<Report, Failure> {
         let mut report = Report::default();
+        let mut quiet = Report::default();
         let state = visit.state(name);
-        if self
-            .reach(desk, pair, scene, visit, &state, &mut Report::default())?
-            .is_none()
-        {
+        let Some(shot) = self.wanted(desk, pair, scene, visit, &mut quiet)? else {
             return Ok(report);
-        }
+        };
+        let reached = !visit.lost
+            && self.given(&desk.page, pair, scene, visit, &shot, &state, &mut quiet)?.is_some();
         for control in controls {
             // A difference that is there without the mouse has been told.
-            if good {
-                self.touched(
-                    &desk.judge,
-                    [&desk.design, &desk.page],
-                    control,
-                    scene.width,
-                    &mut report,
-                    &state,
-                )?;
-            }
+            self.touched(desk, good && reached, control, scene.width, &mut report, &state)?;
             if control.leaves() {
-                self.leads(&desk.page, control, &mut report, &state)?;
+                if reached {
+                    self.leads(&desk.page, control, &mut report, &state)?;
+                }
             } else if !control.presses() {
                 report.leave(
                     "because the comparison does not know how to change such a field",
@@ -1622,7 +1850,89 @@ impl Bench<'_> {
         Ok(report)
     }
 
-    /// Whether two pictures are the same. If not, the report says why.
+    /// One form of the design as somebody fills it in: badly, well, sent, on paper and cleared.
+    /// Every step is one picture. If the form of the design belongs to the browser, the one of the
+    /// page may ask for nothing and has to stay at its address.
+    #[expect(clippy::too_many_arguments)]
+    fn fill<'a>(
+        &'a self,
+        desk: &mut Desk<'a>,
+        pair: &Pair,
+        name: &str,
+        scene: &Scene,
+        visit: &Visit,
+        on: bool,
+        form: &Form,
+    ) -> Result<Report, Failure> {
+        let mut report = Report::default();
+        let mut quiet = Report::default();
+        let state = visit.state(name);
+        let (width, height) = (scene.width, scene.height);
+        let Some(shot) = self.wanted(desk, pair, scene, visit, &mut quiet)? else {
+            return Ok(report);
+        };
+        let mut reached = on
+            && !visit.lost
+            && self.given(&desk.page, pair, scene, visit, &shot, &state, &mut quiet)?.is_some();
+        let address = |tab: &Tab| ask(tab, json!({"do":"address"}));
+        let start = [&desk.design, &desk.page].map(|tab| tab.wanted().len());
+        let mut before = [address(&desk.design)?, Value::Null];
+        if reached {
+            before[1] = address(&desk.page)?;
+        }
+        let mut why = LOST;
+        for (step, deeds) in form.steps() {
+            let state = format!("{state} > {}, {step}", cut(&form.called()));
+            for deed in &deeds {
+                if !deed.done(&desk.design)? {
+                    report.leave(COVERED, form.called());
+                    return Ok(report);
+                }
+            }
+            let shot = settled(&desk.design, width, height, None, Duration::from_millis(60))?;
+            if desk.design.sent() {
+                report.leave(LEFT, form.called());
+                return Ok(report);
+            }
+            if !reached {
+                report.missed(&state, why);
+                continue;
+            }
+            let mut absent = None;
+            for deed in &deeds {
+                if !deed.done(&desk.page)? {
+                    absent = deed.control();
+                    break;
+                }
+            }
+            if let Some(control) = absent {
+                report.absent(control, &state);
+                continue;
+            }
+            let own = settled(&desk.page, width, height, Some(&shot), Duration::from_millis(300))?;
+            let asked = [&desk.design, &desk.page].map(Tab::wanted);
+            let stays = asked[0].len() == start[0] && address(&desk.design)? == before[0];
+            if form.quiet && stays {
+                let now = address(&desk.page)?;
+                let new = asked[1].get(start[1]).cloned();
+                let new = new.or_else(|| now.as_str().filter(|_| now != before[1]).map(str::to_owned));
+                if let Some(new) = new {
+                    let own = new.strip_prefix(&self.origin).unwrap_or(&new);
+                    report.add("Y022", "leaves", shown![
+                        "The form with ", Foreign(&cut(&form.called())), " stays in the browser in the design. On the page it asks for ",
+                        Foreign(&cut(own)), ", so what somebody types can leave the browser. Write it with html.local_form."
+                    ].into(), None, &state);
+                    (reached, why) = (false, "A form of the page asks for something, and the one of the design does not");
+                    report.missed(&state, why);
+                    continue;
+                }
+            }
+            self.judge(desk, scene, [&shot, &own], &mut report, &state)?;
+        }
+        Ok(report)
+    }
+
+    /// Whether two pictures are the same. The report counts them, and says why they are not.
     fn judge(
         &self,
         desk: &Desk,
@@ -1633,7 +1943,7 @@ impl Bench<'_> {
     ) -> Result<bool, Failure> {
         let [design, page] = shots;
         if design.picture == page.picture {
-            return Ok(true);
+            return Ok(report.same());
         }
         // The runtime of a design artifact puts each value of a sentence into an element of its
         // own, and the letters at such a seam stand a little elsewhere. An author may write the
@@ -1641,25 +1951,26 @@ impl Bench<'_> {
         ask(&desk.design, json!({"do":"join"}))?;
         let joined = shoot(&desk.design, scene.width, scene.height)?;
         if joined.picture == page.picture {
-            return Ok(true);
+            return Ok(report.same());
         }
         let seams = (joined.picture != design.picture).then_some(&*design.picture);
         let parts = |tab: &Tab| ask(tab, json!({"do":"parts"}));
         let question = json!({"design":&*joined.picture, "page":&*page.picture, "seams":seams, "soft":SOFT,
             "wanted":parts(&desk.design)?, "given":parts(&desk.page)?});
         let answer = desk.judge.ask(PIXELS, question)?;
-        if answer["pixels"] == 0 {
-            return Ok(true);
-        }
-        self.told(&answer, report, state);
-        Ok(false)
+        Ok(self.told(&answer, report, state))
     }
 
-    fn told(&self, answer: &Value, report: &mut Report, state: &str) {
+    /// Count a picture by the pixels that differ, and say which parts do.
+    fn told(&self, answer: &Value, report: &mut Report, state: &str) -> bool {
+        if answer["pixels"] == 0 {
+            return report.same();
+        }
         report
             .apart
             .push(json!({"state":state, "pixels":answer["pixels"], "most":answer["most"]}));
         let found = answer["found"].as_array().map_or(&[][..], Vec::as_slice);
+        report.miss(state, found.iter().filter_map(cause).collect());
         for one in found.iter().take(MOST) {
             if let Some(message) = finding(one) {
                 report.add(
@@ -1680,48 +1991,61 @@ impl Bench<'_> {
                 state,
             );
         }
+        false
     }
 
-    /// The same control under the mouse and with the keyboard on it, in the strip around it.
+    /// The same control under the mouse and with the keyboard on it, in the strip around it. If
+    /// the page is not there, its picture is missing.
     fn touched(
         &self,
-        judge: &Tab,
-        tabs: [&Tab; 2],
+        desk: &Desk,
+        there: bool,
         control: &Control,
         width: u32,
         report: &mut Report,
         state: &str,
     ) -> Result<(), Failure> {
+        let tabs = [&desk.design, &desk.page];
+        let top = (control.middle[1] - 60.0).max(0.0);
+        let away = |tab: &Tab, focus: bool| -> Result<(), Failure> {
+            tab.mouse(0.0, 0.0)?;
+            ask(tab, json!({"do":"calm", "focus":focus, "stay":true}))?;
+            Ok(())
+        };
         for (how, said) in [
             ("mouse", "with the mouse on "),
             ("keyboard", "with the keyboard on "),
         ] {
-            let mut shots = Vec::new();
-            let mut place = Value::Null;
-            let top = (control.middle[1] - 60.0).max(0.0);
-            let away = |tab: &Tab, focus: bool| -> Result<(), Failure> {
-                tab.mouse(0.0, 0.0)?;
-                ask(tab, json!({"do":"calm", "focus":focus, "stay":true}))?;
-                Ok(())
-            };
-            for tab in tabs {
+            let shot = |tab: &Tab| -> Result<Option<(String, Value)>, Failure> {
                 let Some(found) = pick(tab, control)? else {
-                    return Ok(());
+                    return Ok(None);
                 };
                 let what = if how == "keyboard" { "focus" } else { "show" };
-                let Some([x, y]) = act(tab, what, &found)? else {
-                    return Ok(());
+                let Some([x, y]) = act(tab, what, &found, TYPED)? else {
+                    return Ok(None);
                 };
                 match how {
                     "mouse" => tab.mouse(x, y)?,
                     _ => away(tab, true)?,
                 }
-                shots.push(tab.strip(top, width, 120)?);
-                place = found["place"].clone();
+                Ok(Some((tab.strip(top, width, 120)?, found["place"].clone())))
+            };
+            let Some((design, _)) = shot(tabs[0])? else {
+                return Ok(());
+            };
+            let state = format!("{state}, {said}{}", cut(&control.called()));
+            if !there {
+                report.missed(&state, LOST);
+                away(tabs[0], false)?;
+                continue;
             }
-            report.states += 1;
-            if shots[0] == shots[1] {
-                report.same += 1;
+            let Some((page, place)) = shot(tabs[1])? else {
+                report.absent(control, &state);
+                away(tabs[0], false)?;
+                continue;
+            };
+            if design == page {
+                report.same();
             } else {
                 let parts = || -> Result<[Value; 2], Failure> {
                     Ok([
@@ -1736,17 +2060,14 @@ impl Bench<'_> {
                     tabs[0].strip(top, width, 120)?,
                     tabs[1].strip(top, width, 120)?,
                 ];
-                let question = json!({"design":shots[0], "page":shots[1], "rest":rest, "soft":SOFT, "from":[0, whole(top)],
+                let question = json!({"design":design, "page":page, "rest":rest, "soft":SOFT, "from":[0, whole(top)],
                     "wanted":wanted, "given":given, "before":parts()?});
-                let mut answer = judge.ask(PIXELS, question)?;
-                if answer["pixels"] == 0 {
-                    report.same += 1;
-                } else {
+                let mut answer = desk.judge.ask(PIXELS, question)?;
+                if answer["pixels"] != 0 {
                     answer["found"][0]["place"] = place;
                     answer["found"][0]["how"] = json!(how);
-                    let state = format!("{state}, {said}{}", cut(&control.called()));
-                    self.told(&answer, report, &state);
                 }
+                self.told(&answer, report, &state);
             }
             away(tabs[0], false)?;
             away(tabs[1], false)?;
@@ -1872,8 +2193,6 @@ impl Bench<'_> {
             let given = ask(&own, json!({"do":"parts"}))?;
             let answer = judge.ask(PIXELS, json!({"design":design, "page":&*shot.picture, "soft":SOFT, "given":given, "scale":scale, "near":scale}))?;
             self.told(&answer, report, name);
-            report.states += 1;
-            report.same += usize::from(answer["pixels"] == 0);
             Ok(())
         };
         Ok(run().err().map(|failure| failure.why()))
@@ -2112,7 +2431,7 @@ fn finish(
     refused: &BTreeSet<String>,
     drawn: Option<String>,
 ) -> Result<bool, Diagnostic> {
-    let good = report.found.is_empty();
+    let good = report.found.is_empty() && report.same == report.states;
     let total = report.found.len();
     if !args.json {
         report.found.truncate(SHOWN);
@@ -2135,11 +2454,20 @@ fn finish(
         args.json,
         |name| Foreign(name).into(),
     )?;
+    let sources = crate::project::load(root)?;
+    // The reason with the most pictures first.
+    let mut causes: Vec<_> = std::mem::take(&mut report.causes).into_iter().collect();
+    causes.sort_by_key(|(_, states)| std::cmp::Reverse(states.len()));
+    let causes: Vec<_> = causes
+        .into_iter()
+        .map(|((why, place), states)| (why, place.and_then(|place| location(app, &sources, &place)), states))
+        .collect();
     let more = refused.len().saturating_sub(ADDRESSES);
     let refused: Vec<_> = refused.iter().take(ADDRESSES).map(|own| cut(own)).collect();
     if args.json {
         show::json(
-            &json!({"ok":good, "artboards":report.boards, "states":report.states, "same":report.same, "different":report.apart, "findings":findings,
+            &json!({"ok":good, "artboards":report.boards, "states":report.states, "same":report.same, "different":report.apart,
+            "causes":causes.iter().map(|(why, place, states)| json!({"cause":why, "place":place, "pictures":states.len(), "states":states})).collect::<Vec<_>>(), "findings":findings,
             "not_pressed":report.left, "without_a_page":unnamed, "forms_to":report.forms, "refused":refused, "refused_more":more, "words":WORDS, "drawn_by":drawn.map(|sum| format!("{RUNTIME} {sum}"))}),
         );
         return Ok(good);
@@ -2150,6 +2478,10 @@ fn finish(
             total - SHOWN,
             " more findings. Repair these first, or read all of them with --json."
         ]);
+    }
+    for (why, place, states) in causes.iter().take(SHOWN) {
+        let place = place.as_ref().map_or_else(|| "".into(), |place| shown![" · ", Name(place)]);
+        say(shown!["In ", states.len(), " of ", report.states, " pictures · ", why, place]);
     }
     for (why, controls) in &report.left {
         let names = controls

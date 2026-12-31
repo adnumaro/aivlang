@@ -77,6 +77,8 @@ struct Heard {
     said: BTreeMap<String, String>,
     /// How often each tab has loaded a document.
     loads: BTreeMap<String, usize>,
+    /// What each tab has asked for since it was opened, in order and with every repetition.
+    wants: BTreeMap<String, Vec<String>>,
 }
 
 pub struct Browser {
@@ -253,6 +255,10 @@ impl Browser {
                         keep(&mut notes.asked, url);
                         // The frame of a tab itself has the name of its target.
                         let tab = reply["sessionId"].as_str().unwrap_or_default();
+                        let wants = notes.wants.entry(tab.to_owned()).or_default();
+                        if wants.len() < super::server::KEPT && !url.starts_with("data:") {
+                            wants.push(url.chars().take(500).collect());
+                        }
                         let own = notes
                             .frames
                             .get(tab)
@@ -424,6 +430,19 @@ impl Tab<'_> {
         more(&heard.left) || more(&heard.shown)
     }
 
+    /// Everything that the page has asked for since it was opened, its own files included.
+    pub fn wanted(&self) -> Vec<String> {
+        let heard = self.browser.heard.lock().expect("the notes");
+        heard.wants.get(&self.id).cloned().unwrap_or_default()
+    }
+
+    /// Whether the page is drawn for paper or for the screen.
+    pub fn paper(&self, on: bool) -> Result<(), Failure> {
+        let media = json!({"media":if on { "print" } else { "" }, "features":[{"name":"prefers-reduced-motion", "value":"reduce"}]});
+        self.call("Emulation.setEmulatedMedia", media)?;
+        Ok(())
+    }
+
     pub fn still(&self) -> Result<(), Failure> {
         let script = json!({"source":STILL, "worldName":"aivk"});
         self.call("Page.addScriptToEvaluateOnNewDocument", script)?;
@@ -458,6 +477,7 @@ impl Tab<'_> {
         let mut heard = self.browser.heard.lock().expect("the notes");
         heard.left.remove(&self.id);
         heard.shown.remove(&self.id);
+        heard.wants.remove(&self.id);
         drop(heard);
         let said = self.call("Page.navigate", json!({"url":address}))?;
         if let Some(why) = said["errorText"].as_str().filter(|why| !why.is_empty()) {

@@ -159,7 +159,9 @@ async (ask) => {
   const told = (e, at) => {
     const [x, y, w, h] = box(target(e).getBoundingClientRect());
     const href = e.getAttribute("href");
-    return { at, words: words(e).slice(0, 8), kind: kind(e), x, y, w, h, href: href && short(href, 500), action: e.form?.getAttribute("action") ? short(e.form.getAttribute("action"), 500) : null, place: e.dataset.aivPlace };
+    // A field can have the name "method" or "action", so only the attributes of a form count.
+    const form = e.form && { at: [...document.forms].indexOf(e.form), quiet: /^dialog$/i.test(e.form.getAttribute("method") ?? "") };
+    return { at, words: words(e).slice(0, 8), kind: kind(e), x, y, w, h, href: href && short(href, 500), action: e.form?.getAttribute("action") ? short(e.form.getAttribute("action"), 500) : null, form, type: e.matches("input, button") ? e.type : "", required: !!e.required, checked: !!e.checked, place: e.dataset.aivPlace };
   };
 
   if (ask.do === "controls") {
@@ -168,10 +170,12 @@ async (ask) => {
     return all.map(told).filter((c) => c.w >= 1 && c.h >= 1);
   }
 
+  if (ask.do === "address") return location.href;
+
   // Does something with the control of this number. The Kit has chosen it from the list above, so
   // no word of the design comes in here. `click()` gives a page no more rights than it had, and a
   // press of the browser does.
-  if (ask.do === "press" || ask.do === "type" || ask.do === "focus" || ask.do === "show") {
+  if (ask.do === "press" || ask.do === "type" || ask.do === "enter" || ask.do === "focus" || ask.do === "show") {
     const e = controls()[ask.at];
     if (!e) return null;
     const pressed = target(e);
@@ -181,6 +185,12 @@ async (ask) => {
     const top = document.elementFromPoint(x, y);
     if (!(top && (pressed.contains(top) || top.contains(pressed) || e.contains(top)))) return null;
     if (ask.do === "press") e.click();
+    // Enter presses the first button that sends the form, also one that nobody sees.
+    if (ask.do === "enter" && e.form) {
+      const button = [...e.form.elements].find((own) => own.matches("button, input") && /^(submit|image)$/.test(own.type));
+      if (button) button.click();
+      else HTMLFormElement.prototype.requestSubmit.call(e.form);
+    }
     if (ask.do === "focus") e.focus({ focusVisible: true, preventScroll: true });
     if (ask.do === "type") {
       e.focus({ preventScroll: true });
