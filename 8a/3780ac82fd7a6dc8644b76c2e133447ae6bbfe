@@ -1,0 +1,27 @@
+pages/browser-check.js
+  s_8277925190c3d2::t_3a73de10773ad8 24,73,75-82
+pages/aiv-droid.svg
+  s_8277925190c3d2::t_ace5277ae72ce3 1-13
+pages/README.md
+  s_8277925190c3d2::t_ace5277ae72ce3 25,102
+pages/build.mjs
+  s_8277925190c3d2::t_ace5277ae72ce3 112,142,144
+pages/shell.mjs
+  s_8277925190c3d2::t_ace5277ae72ce3 8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8a3780ac82fd7a6dc8644b76c2e133447ae6bbfe",
+  "prompts": {},
+  "sessions": {
+    "s_8277925190c3d2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cbf0-5e83-7112-b6ec-a0c1f3ccfd28",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
