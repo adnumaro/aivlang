@@ -999,7 +999,7 @@ main!Print = "titles", "results", "Titles only" |> html.toggle show.part print
 <label><input type="checkbox" id="titles" aria-controls="results"> Titles only</label>
 ```
 
-In the page, give the list `html.id("results")`. For example, `main:has(#titles:checked) #results span { display: none }` hides the summaries in its spans. A class in the list of the toggle goes on its label. A page can have one toggle. Both IDs must be unique on the page, including IDs generated for form fields. A missing target, a repeated ID, a second toggle or a target that holds the box itself gives [Y028](diagnostics.md#y028). The browser check draws the page once with the box empty and once with it ticked. It refuses a box whose two states show the same page, 1280 and 390 pixels wide, and one that a press hides.
+In the page, give the list `html.id("results")`. For example, `main:has(#titles:checked) #results span { display: none }` hides the summaries in its spans. A class in the list of the toggle goes on its label. A page can have one toggle. Both IDs must be unique on the page, including IDs generated for form fields. A missing target, a repeated ID, a second toggle or a target that holds the box itself gives [Y028](diagnostics.md#y028). The browser check draws the page once with the box empty and once with it ticked. It refuses a box that a press hides, and one whose two states show the same page, 1280 and 390 pixels wide. If one call builds the box of several pages, a difference on one of them is enough.
 
 [What stays in the browser](what-stays-in-the-browser.md#three-places) says when a filter is a box and when it is a link.
 

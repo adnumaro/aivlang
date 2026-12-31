@@ -12,6 +12,13 @@ set -- \
     cache::automatic_measurements_follow_the_browser_and_static_files \
     check_says_when_chromium_is_missing \
     both_states_of_a_local_toggle_are_checked_and_compared \
+    local::a_comparison_fills_in_a_form_badly_and_well_and_prints_it \
+    local::a_printed_form_does_not_print_what_comes_after_it \
+    local::a_page_that_fails_early_does_not_make_the_total_smaller \
+    local::a_check_fills_in_every_local_form \
+    local::a_check_refuses_a_box_that_does_nothing_or_hides_itself \
+    local::a_press_that_leaves_an_equation_needs_a_page \
+    a_step_back_brings_no_text_of_a_local_form \
     check_measures_the_generated_stylesheet_in_chromium \
     check_reports_the_page_width_and_the_source_of_the_wide_box \
     check_names_the_page_when_generated_content_has_no_source_position \

@@ -12,8 +12,10 @@ async (at) => {
       e.open = true;
     }
   }
+  // A field can have the name of a property of its form, so these ask the browser's own definition.
+  const all = HTMLFormElement.prototype;
+  const own = [...Object.getOwnPropertyDescriptor(all, "elements").get.call(form)];
   const found = [];
-  const own = [...form.elements];
   const send = own.find((e) => e.matches("button") && e.type === "submit");
   const clear = own.find((e) => e.matches("button") && e.type === "reset");
   const place = (e) => e.closest("[data-aiv-place]")?.dataset.aivPlace;
@@ -36,20 +38,20 @@ async (at) => {
   // A field for a number says so by its pattern. Only spaces are no name, and letters no address.
   const right = (e) => ({ email: "abc@example.org", url: "https://example.org/", date: "2027-09-03" })[e.type] ?? (number(e) ? "12" : "Abc 12");
   const wrong = (e) => (/^(email|url)$/.test(e.type) || number(e) ? "Abc 12" : e.required && e.pattern ? "   " : undefined);
-  const all = () => own.filter(written);
+  const texts = own.filter(written);
 
   for (const field of fields) if (shows(field)) tell("rest", field);
   send?.click();
   for (const field of fields) if (field.needed && !shows(field)) tell("empty", field);
 
-  form.reset();
-  const bad = all().filter((e) => wrong(e) !== undefined);
-  for (const e of all()) type(e, wrong(e) ?? right(e));
+  all.reset.call(form);
+  const bad = texts.filter((e) => wrong(e) !== undefined);
+  for (const e of texts) type(e, wrong(e) ?? right(e));
   send?.click();
   for (const field of fields) if (bad.includes(field.e) && !shows(field)) tell("wrong", field);
 
-  form.reset();
-  for (const e of all()) type(e, right(e));
+  all.reset.call(form);
+  for (const e of texts) type(e, right(e));
   for (const e of own) {
     if (e.localName === "select") {
       const option = [...e.options].find((one) => one.value);
@@ -60,7 +62,7 @@ async (at) => {
   }
   send?.click();
   // Enter sends the form too, also if its button is not there any more.
-  form.requestSubmit();
+  all.requestSubmit.call(form);
   for (const field of fields) if (shows(field)) tell("right", field);
 
   if (clear) {

@@ -100,7 +100,11 @@ tree({error, nil}) -> <<>>.
 
 /// The site of the repository, and its pages for the judge.
 fn example() -> (project::Checked, judged::Judged) {
-    let root = Path::new("../../examples/pages");
+    site("../../examples/pages")
+}
+
+fn site(root: &str) -> (project::Checked, judged::Judged) {
+    let root = Path::new(root);
     let app = project::check(root, &mut project::load(root).unwrap()).unwrap();
     let site = app.pages.as_ref().unwrap();
     let judged = judged::judged(&app, Some((site, None)), &[]).unwrap();
@@ -895,6 +899,8 @@ fn ours(page: &tree::Page, at: usize, depth: usize, out: &mut Lines) {
     }
     let role = match node.role {
         "heading" => format!("heading {}", &node.tag[1..]),
+        // The words of a field, which only our lines leave to the field.
+        "note" => String::new(),
         role => role.to_owned(),
     };
     let shown = !role.is_empty();
@@ -1088,6 +1094,8 @@ fn our_lines(page: &str) -> Lines {
 #[ignore = "requires Chromium"]
 fn chromium_gives_the_same_tree() {
     let mut texts = texts(&example().1);
+    // It has drawings from files, local forms and parts with the name of their heading.
+    texts.extend(self::texts(&site("../../bench/pages/ebb/site").1));
     texts.extend(forms());
     // The deepest page that the judge accepts.
     texts.extend(pages(DEEP, &["fits".into()]));
@@ -1120,6 +1128,8 @@ fn chromium_gives_the_same_tree() {
         ours(&page, page.find("body").unwrap(), 0, &mut own);
         // What a closed part holds comes once a person opens it, and the judge has it at once.
         let html = unmarked(text)
+            // Of the workshops of Ebb Press a browser keeps one open.
+            .replace("<details name=\"workshop\"", "<details")
             .replace("<details", "<details open=\"\"")
             .replace("<dialog popover=\"\"", "<dialog open=\"\"")
             .replace("<div popover=\"\"", "<div popover=\"manual\"");

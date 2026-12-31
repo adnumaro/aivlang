@@ -201,7 +201,8 @@ async (ask) => {
     if (ask.do === "press") e.click();
     // Enter presses the first button that sends the form, also one that nobody sees.
     if (ask.do === "enter" && e.form) {
-      const button = [...e.form.elements].find((own) => own.matches("button, input") && /^(submit|image)$/.test(own.type));
+      const fields = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "elements").get.call(e.form);
+      const button = [...fields].find((own) => own.matches("button, input") && /^(submit|image)$/.test(own.type));
       if (button) button.click();
       else HTMLFormElement.prototype.requestSubmit.call(e.form);
     }

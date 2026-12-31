@@ -1409,11 +1409,11 @@ fn inlined(src: String, alt: Alt, children: List(Node(Anywhere)), rest: List(Str
   let #(own, size, class, inside) = drawing(src)
   let look = shared(both(children, [Class(class)]), "", "", "", [])
   let rest = attributes(look, [inside, "</svg>", ..rest])
-  let rest = [own, ..special(children, "lazy", rest)]
-  let rest = case last(children, "size", "") {
-    "" -> [size, ..rest]
-    size -> [size, ..rest]
+  let size = case last(children, "size", "") {
+    "" -> size
+    given -> given
   }
+  let rest = [size, own, ..special(children, "lazy", rest)]
   let rest = case alt {
     Alt(text) -> [" role=\"img\"", ..words("aria-label", text, rest)]
     Decoration -> [" aria-hidden=\"true\"", ..rest]
@@ -3553,13 +3553,13 @@ fn role(part: Part, around: Open) -> Result(String, Nil) {
     "sub" -> Ok("subscript")
     "sup" -> Ok("superscript")
     "time" -> Ok("time")
-    // The words of a mistake belong to their field, wherever they stand.
+    // A hint and the words of a mistake belong to their field, wherever they stand.
     "span" ->
       case around.local {
         "" -> Ok("")
         form ->
-          case split(got(part, "id"), form), split(got(part, "id"), "-error") {
-            ["", _], [_, ""] -> Ok("mistake")
+          case split(got(part, "id"), form), cut(got(part, "id"), ["-error", "-hint"], []) {
+            ["", _], [_, ""] -> Ok("note")
             _, _ -> Ok("")
           }
       }
@@ -3891,7 +3891,7 @@ fn heard_part(part: Part, noted: List(String), before: Hearing) -> Hearing {
     "progress", role -> added(Heard(role, part.name, part.name, 0, states(part)), before)
     // The table has said its caption, and the fields their legend.
     "img", _ | "svg", _ | "input", "" | "caption", _ | "legend", _ | "head", _ -> before
-    _, "mistake" -> before
+    _, "note" -> before
     // A control says its label and its notes itself.
     "label", _ -> each_heard(ticks(part.children, []), [], before)
     "small", _ | "strong", _ | "span", _ ->

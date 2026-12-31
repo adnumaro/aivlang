@@ -121,6 +121,28 @@ fn a_comparison_fills_in_a_form_badly_and_well_and_prints_it() {
     assert_eq!(paper["states"], json!(["no_paper > Check, printed"]));
 }
 
+/// The pictures after the one on paper are for the screen again.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_printed_form_does_not_print_what_comes_after_it() {
+    let css = "@media print { h1 { display: none } }\n";
+    let dir = folder(
+        "view page = case page\n  Home(..) -> sample\nsample = frame([html.h1(\"Boats\"), html.form(Ask(name: _), asking), more(\"One\"), more(\"Two\"), more(\"Three\"), more(\"Four\"), more(\"Five\"), more(\"Six\")])\nmore name = html.summary(name), [html.id(name), html.p(\"Open.\"), html.details(html.summary(\"More about \" <> name), [html.id(name <> \"-more\"), html.text(\"More.\")])] |> html.details\nasking name = [html.label_for(name, []), html.input(name, \"Name\", []), html.submit(\"Find\")]\n",
+        css,
+    );
+    let root = dir.path().join("site");
+    projects::edit(&root, "src/site.aivl", "  Home(..) -> sample\n", "  Home(..) -> sample\n  Ask(..) -> sample\n");
+    projects::write(&root, "src/sitemap.aivl", "Page = Home(open Bool) | Ask(name String)\n");
+    projects::fill(&root, "pages/sitemap", &["Ask.path=/ask", "Ask.state=name \"\""]);
+    let more = ["One", "Two", "Three", "Four", "Five", "Six"].map(|name| format!("<details><summary>{name}</summary><p>Open.</p><details><summary>More about {name}</summary>More.</details></details>"));
+    let body = format!("<main><h1>Boats</h1><form action=\"/find\"><label for=\"a\">Name</label><input id=\"a\" name=\"name\"><button>Find</button></form>{}</main>", more.concat());
+    projects::write(dir.path(), "design/Main.html", html(css, &body));
+    let (report, _) = compared(dir.path(), &["Main=site.sample"]);
+    same(&report);
+    // This form of the design goes to a service, so nobody sends it filled in.
+    assert!(!report.to_string().contains("and sent"), "{report:#}");
+}
+
 /// A page that fails in its first picture hides what comes after, and not how much that is.
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
@@ -200,6 +222,11 @@ fn a_check_refuses_a_box_that_does_nothing_or_hides_itself() {
         assert_eq!(found["file"], "src/site.aivl");
     }
     assert_eq!(first("main:has(#short:checked) { display: none }")["rule"], "toggle-hides");
+    // A list with nothing to hide proves nothing, if the same box hides something in another one.
+    projects::edit(&root, "src/site.aivl", "sample = frame([html.h1(\"Boats\"), html.toggle(\"short\", \"list\", \"Titles only\"), html.p([html.id(\"list\"), html.text(\"Kept.\")])])\n",
+        "sample = listed(html.span(\"Kept.\"))\nempty = listed([])\nlisted parts = frame([html.h1(\"Boats\"), html.toggle(\"short\", \"list\", \"Titles only\"), html.p([html.id(\"list\"), ..parts])])\n");
+    let css = "main:has(#short:checked) #list span { display: none }";
+    assert_eq!(first(css), Value::Null);
     // One that only a narrow screen shows counts.
     assert_eq!(first("@media (max-width: 500px) { main:has(#short:checked) #list { display: none } }"), Value::Null);
 }

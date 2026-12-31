@@ -48,12 +48,18 @@ test_pair first_local second_local
 test_pair judge_choices twice_choices
 # Compare the judge with a built site, an empty message position and generated pages.
 # A checked site must also build without rewriting the repository.
-judge_case=judge::tests::the_judge_reads_the_page_that_the_program_writes
-sources_case=project::corrected::tests::a_build_rewrites_no_source_of_this_repository
-output=$("${CARGO:-cargo}" test --locked -p aivlang "$profile" --bin aivk -- --exact --format pretty "$judge_case" "$sources_case") ||
-    { printf '%s\n' "$output"; exit 1; }
-printf '%s\n' "$output"
-require_passes "$output" "$judge_case" "$sources_case"
+# A drawing of somebody else stands in a page only after the list of the Kit has read it.
+unit_tests() {
+    output=$("${CARGO:-cargo}" test --locked -p aivlang "$profile" --bin aivk -- --exact --format pretty "$@") ||
+        { printf '%s\n' "$output"; return 1; }
+    printf '%s\n' "$output"
+    require_passes "$output" "$@"
+}
+unit_tests judge::tests::the_judge_reads_the_page_that_the_program_writes \
+    project::corrected::tests::a_build_rewrites_no_source_of_this_repository \
+    pages::drawing::tests::a_drawing_keeps_its_shapes_and_gets_ids_of_its_own \
+    pages::drawing::tests::the_styles_of_a_drawing_count_as_in_a_browser \
+    pages::drawing::tests::whatever_is_on_no_list_is_refused_with_its_repair
 threads=1 filtered_tests html every_part_has_its_text every_part_has_its_text
 threads=1 filtered_tests lessons lessons_and_discovery_use_the_checked_program lessons_and_discovery_use_the_checked_program
 threads=1 filtered_tests needs the_lessons_for_each_kind_of_program_stay_small the_lessons_for_each_kind_of_program_stay_small
@@ -64,6 +70,14 @@ threads=1 filtered_tests styles '' \
 # The plain example and the rule checks protect different mistakes.
 threads=1 filtered_tests pages a_class_needs_more_than_an_empty_rule a_class_needs_more_than_an_empty_rule
 threads=1 filtered_tests pages a_toggle_belongs_to_a_page_and_names_the_part_it_controls a_toggle_belongs_to_a_page_and_names_the_part_it_controls
+threads=1 filtered_tests pages local:: \
+    local::a_local_form_has_no_address_and_ties_each_mistake_to_its_field \
+    local::a_local_form_that_could_send_something_is_refused \
+    local::a_mistake_and_a_legend_are_heard_with_their_fields \
+    local::a_name_from_a_heading_needs_a_part_and_a_heading \
+    local::a_box_that_hides_itself_is_refused \
+    local::a_drawing_from_a_file_stands_in_the_page_itself \
+    local::a_drawing_that_could_do_more_than_draw_is_refused
 threads=1 filtered_tests pages the_style_library \
     the_style_library_keeps_the_words_of_a_page the_style_library_reports_each_missing_tone \
     the_style_library_moves_to_another_site

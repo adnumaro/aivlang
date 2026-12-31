@@ -471,6 +471,7 @@ pub(super) fn contrast(
     let mut keys = BTreeMap::new();
     let mut offscreen = BTreeMap::new();
     let mut key_lines = BTreeMap::new();
+    let mut boxes: BTreeMap<_, Vec<(Ticked, String)>> = BTreeMap::new();
     let run = || -> Result<(), Diagnostic> {
         let browser = browser?;
         let looked = rendered.as_mut().expect("rendered pages");
@@ -490,20 +491,20 @@ pub(super) fn contrast(
                 let tab = browser.tab()?;
                 tab.still()?;
                 let address = format!("http://127.0.0.1:{}/", server.port);
-                let useless = if toggle { useless(&tab, &address)? } else { None };
+                let pressed = if toggle { Some(ticked(&tab, &address)?) } else { None };
                 tab.size(1280, 800, 1)?;
                 tab.open(&address)?;
                 let colors = ask(&tab, json!({"do":"contrast", "toggle":toggle}))?;
                 let actual = layout::overflow(&tab)?;
                 let stress = reflow::simulated(&tab, &actual)?;
                 let focus = keyboard::sample(&tab)?;
-                Ok((colors, actual, stress, focus, useless))
+                Ok((colors, actual, stress, focus, pressed))
             };
-            let (answer, actual, stress, focus, useless) = draw().map_err(|why| fail(shown![
+            let (answer, actual, stress, focus, pressed) = draw().map_err(|why| fail(shown![
                 "Chromium could not check ", Name(name), ". ", Foreign(&why.why())
             ]))?;
-            if let Some((rule, message, place)) = useless {
-                looked.found.push(Defect { code: "Y028", rule, message, place, pages: BTreeSet::from([name.clone()]) });
+            if let Some((does, place)) = pressed {
+                boxes.entry(place).or_default().push((does, name.clone()));
             }
             let Some(outside) = focus["outside"].as_array() else {
                 return Err(fail("Chromium gave no keyboard sample."));
@@ -592,6 +593,19 @@ pub(super) fn contrast(
                 });
                 looked.found[index].pages.insert(name.clone());
             }
+        }
+        // One call builds the box of several pages, and a list with nothing to hide proves nothing.
+        for (place, all) in boxes {
+            let of = |own: Ticked| all.iter().filter(move |(does, _)| *does == own).map(|(_, name)| name.clone()).collect::<BTreeSet<_>>();
+            let (hides, nothing) = (of(Ticked::Hides), of(Ticked::Nothing));
+            let (rule, message, pages) = if !hides.is_empty() {
+                ("toggle-hides", "A press on html.toggle hides the box itself, so nobody can untick it. Hide only the part that it controls.", hides)
+            } else if nothing.len() == all.len() {
+                ("toggle-same", "Both states of html.toggle draw the same page, so the box does nothing. Write a rule for the ticked one, as main:has(#titles:checked) #results span { display: none }, and compare the id in it with the one of the box. If the page has nothing to hide, add a page or a case that has.", nothing)
+            } else {
+                continue;
+            };
+            looked.found.push(Defect { code: "Y028", rule, message: message.into(), place, pages });
         }
         let mut same: BTreeMap<_, usize> = BTreeMap::new();
         for (at, name) in &looked.local {
@@ -686,13 +700,19 @@ pub(super) fn contrast(
     Ok((lines, detail))
 }
 
-/// Why the box of a page has no use, if both of its states draw the same page on a wide and on a
-/// narrow screen, or if nobody finds it again after a press. The box itself does not count.
-type Useless = (&'static str, Message, Option<(String, u32)>);
+/// What a press on the local box of a page does. The box itself does not count.
+#[derive(PartialEq)]
+enum Ticked {
+    /// The page is another one, on a wide or on a narrow screen.
+    Changes,
+    Nothing,
+    /// Nobody finds the box again.
+    Hides,
+}
 
-fn useless(tab: &Tab, address: &str) -> Result<Option<Useless>, Failure> {
+fn ticked(tab: &Tab, address: &str) -> Result<(Ticked, Option<(String, u32)>), Failure> {
     let mut place = None;
-    let mut changes = false;
+    let mut does = Ticked::Nothing;
     for width in [1280, 390] {
         tab.size(width, 800, 1)?;
         tab.open(address)?;
@@ -702,12 +722,13 @@ fn useless(tab: &Tab, address: &str) -> Result<Option<Useless>, Failure> {
         let full = shoot(tab, width, 800)?;
         place = wanted_place(&start["place"]);
         if start["shows"] == true && ticked["shows"] != true {
-            return Ok(Some(("toggle-hides", "A press on html.toggle hides the box itself, so nobody can untick it. Hide only the part that it controls.".into(), place)));
+            return Ok((Ticked::Hides, place));
         }
-        changes |= empty.picture != full.picture;
+        if empty.picture != full.picture {
+            does = Ticked::Changes;
+        }
     }
-    let why = "Both states of html.toggle draw the same page, so the box does nothing. Write a rule for the ticked one, as main:has(#titles:checked) #results span { display: none }, and compare the id in it with the one of the box.";
-    Ok((!changes).then(|| ("toggle-same", why.into(), place)))
+    Ok((does, place))
 }
 
 /// The page at the top and at rest, whole.
@@ -1907,6 +1928,23 @@ impl Bench<'_> {
     /// page may ask for nothing and has to stay at its address.
     #[expect(clippy::too_many_arguments)]
     fn fill<'a>(
+        &'a self,
+        desk: &mut Desk<'a>,
+        pair: &Pair,
+        name: &str,
+        scene: &Scene,
+        visit: &Visit,
+        on: bool,
+        form: &Form,
+    ) -> Result<Report, Failure> {
+        let told = self.filled(desk, pair, name, scene, visit, on, form);
+        // The tab of the page goes on to other pictures, and those are for the screen.
+        desk.page.paper(false)?;
+        told
+    }
+
+    #[expect(clippy::too_many_arguments)]
+    fn filled<'a>(
         &'a self,
         desk: &mut Desk<'a>,
         pair: &Pair,
