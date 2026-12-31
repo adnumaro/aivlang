@@ -109,7 +109,7 @@ const example = '<div class="pair">' + named + refusal + '</div>'
 site.set('.nojekyll', '')
 site.set('site.css', read(join(root, 'site.css')))
 site.set('archive.js', read(join(root, 'archive.js')))
-for (const name of ['aiv-sloth.svg', 'aiv-hero.svg']) site.set(name, read(join(root, name)))
+for (const name of ['aiv-droid.svg', 'aiv-sloth.svg', 'aiv-hero.svg']) site.set(name, read(join(root, name)))
 // Keep the public footer URL while sharing the header's drawing.
 site.set('aiv-wordmark.svg', read(join(root, 'aiv-integrated.svg')))
 for (const [name, page] of [['index.html', 'home'], ['research.html', 'research'], ['version-notes.html', 'notes']]) {
@@ -139,9 +139,9 @@ for (const [file, text] of site) {
   screen(file, text)
   if (!file.endsWith('.html')) continue
   const head = text.slice(0, text.indexOf('</head>'))
-  const icon = posix.relative(posix.dirname(file), 'aiv-sloth.svg')
+  const icon = posix.relative(posix.dirname(file), 'aiv-droid.svg')
   assert.deepEqual(Array.from(head.matchAll(/<link rel="icon"[^>]* href="([^"]+)"/g), m => m[1]), [icon],
-    'Expected one sloth favicon in ' + file)
+    'Expected one droid favicon in ' + file)
   const ids = Array.from(text.matchAll(/\sid="([^"]+)"/g), m => m[1])
   targets.set(file, new Set(ids))
   assert.equal(ids.length, targets.get(file).size, 'Duplicate anchor in ' + file)
