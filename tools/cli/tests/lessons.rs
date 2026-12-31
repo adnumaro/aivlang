@@ -112,6 +112,7 @@ fn lessons_and_discovery_use_the_checked_program() {
     assert!(kit(&site, &["build"]).ends_with(" · 2 pages · 404.html · 0 other files\nTasks · No file, because its address has a state, and a host of files does not read one.\n"));
     // The lesson on acts is about a service, so its form and its commands stand in one.
     let acts = kit(root, &["teach", "--acts"]);
+    assert!(acts.contains(r#"html.reset("Clear") restores the initial values."#));
     let line = |start: &str| acts.lines().find(|line| line.starts_with(start)).unwrap();
     kit(root, &["new", "service", "--web"]);
     let service = root.join("service");

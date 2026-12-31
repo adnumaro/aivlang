@@ -97,7 +97,7 @@ Before you write "Nothing is sent" on a page, look for `url(` in its stylesheets
 - It computes nothing. No Aiv code gets the fields, so a price, a count of letters or two fields that have to agree need an act.
 - It stands in no `html.dialog`, because a browser closes the dialog when somebody submits the form. A `popover` or a `details` can hold it.
 - The Kit asks the browser to keep nothing that somebody types. What a browser offers to fill in by itself, and what it stores or synchronizes, no page can decide. So a sentence such as "Nothing is sent" says nothing about the browser.
-- It is a form for the host too. The page of a site on a server gets [the script of the Kit](serving-a-site.md#what-comes-with-each-page), also if a local form is its only one, and the policy lets that script ask the site. The script empties the form before the browser keeps the page for a step back. It sends nothing of the form.
+- It is a form for the host too. The page of a site on a server gets [the script of the Kit](serving-a-site.md#what-comes-with-each-page), also if a local form is its only one, and the policy lets that script ask the site. Before the browser keeps the page for a step back, the script restores the initial values of the form. A field that started with a value gets that value back. It sends nothing of the form.
 - Chromium does not tell a screen reader that a field is wrong. The focus goes to the first wrong field, and its description has the words.
 
 In the next guide we give several pages an address and link them to [a site](a-site.md).

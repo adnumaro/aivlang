@@ -12,7 +12,7 @@ The [test runner](workspace.md#running-tests) checks the selected names of the c
 
 One [toggle](../guide/modules/aiv-html.md#toggle) on a sample page has two states. A local stylesheet can respond to the browser's checked state. The browser check visits both and refuses a box that changes nothing. No application script runs. The [Harbour comparison](../../bench/pages/harbour/README.md) catches a missing rule in the checked state.
 
-**Unreleased.** A [drawing from a file](../guide/modules/aiv-html.md#inline) stands in the page after the Kit has checked it against a closed list. A [local form](../guide/pages/what-stays-in-the-browser.md) stays in the browser: it has no address, and no Aiv code reads its fields. The browser check fills in each one in four states and fails if a request leaves in one of them. It does not try every state of a field in which a stylesheet can load a file of the site. Nobody has tried either in Firefox or Safari, or with a screen reader. [`aivk compare`](../guide/pages/comparing-with-a-design.md) takes its total from the design alone, and fills in, sends, prints and clears the forms of a design. Both [Ebb Press deliveries](../../bench/pages/ebb/README.md) show all 132 pictures of their design at two widths. One element of the design has another name in Aiv, so two rules of its stylesheet have another selector.
+A [drawing from a file](../guide/modules/aiv-html.md#inline) stands in the page after the Kit has checked it against a closed list. A [local form](../guide/pages/what-stays-in-the-browser.md) stays in the browser: it has no address, and no Aiv code reads its fields. The browser check fills in each one in four states and fails if a request leaves in one of them. It does not try every state of a field in which a stylesheet can load a file of the site. Nobody has tried either in Firefox or Safari, or with a screen reader. [`aivk compare`](../guide/pages/comparing-with-a-design.md) takes its total from the design alone, and fills in, sends, prints and clears the forms of a design. Both [Ebb Press deliveries](../../bench/pages/ebb/README.md) show all 132 pictures of their design at two widths. One element of the design has another name in Aiv, so two rules of its stylesheet have another selector.
 
 In [a menu](../guide/pages/menus-and-dialogs.md), a confirmation can keep the menu open. A second refusal shows the alert again after the person closes its section.
 
@@ -110,7 +110,7 @@ The number of a version [counts what its reader could see](../guide/pages/access
 
 ## New in 0.3.1-dev.4
 
-The [local checkbox](../guide/modules/aiv-html.md#toggle) changes what a page shows at the same address. [Measurements](../../bench/pages/state-delivery/README.md) cover a public list with two states. A [pure compiled function](../../bench/pages/browser-function/README.md) passed four cases offline. It is an experiment outside the page renderer.
+The [local checkbox](../guide/modules/aiv-html.md#toggle) changes what a page shows at the same address. Pages also support inline drawings and local forms. [Ebb Press](../../bench/pages/ebb/README.md) matched both designs in four Chromium comparisons, each with 132 pictures. [Measurements](../../bench/pages/state-delivery/README.md) cover a public list with two states. A [pure compiled function](../../bench/pages/browser-function/README.md) passed four cases offline. It is an experiment outside the page renderer.
 
 ## In 0.3.1-dev.3
 

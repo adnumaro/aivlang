@@ -28,14 +28,14 @@ The comparison tolerates small color differences inside an image, as [the guide]
 
 ### The way there
 
-Until 0.3.1-dev.4 the command counted only what it reached. A state that differed ended the walk, so the total was 9 or 10. These rows keep the counts of their time.
+The earlier Kit, including the filter-only candidate at `48fa128d`, counted only the states it reached. A state that differed ended the walk, so the total was 9 or 10. These rows keep the counts of their time.
 
 | Site and Kit | First delivery, alike | Waiting list, alike | Y021, first / changed | Y022, first / changed |
 | --- | --- | --- | --- | --- |
 | Starting site, dev.3 | 0 of 9 | 0 of 9 | 82 / 80 | 1 / 1 |
 | Inline thumbnails and date, dev.3 | 0 of 9 | 0 of 9 | 82 / 81 | 1 / 1 |
-| Filter added, dev.4 | 0 of 10 | 0 of 10 | 93 / 94 | 0 / 0 |
-| The dev.4 site, counted from the design | 0 of 132 | not counted | 93 findings in all | |
+| Filter-only candidate, before the drawings and slips | 0 of 10 | 0 of 10 | 93 / 94 | 0 / 0 |
+| The same candidate, counted from the design | 0 of 132 | not counted | 93 findings in all | |
 
 Four causes were in the way, and each one alone failed every picture that it was in. At 390 and 1440 the large print differed in 31,472 and 67,413 pixels of the first picture, because a browser draws an SVG file into a box of whole pixels. The words of the note differed in 2,761 and 3,177, and the edge of the mark in 30 and 33. The slips were missing.
 
