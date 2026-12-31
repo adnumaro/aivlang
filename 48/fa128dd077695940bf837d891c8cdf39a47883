@@ -1,0 +1,26 @@
+bench/pages/state-delivery/README.md
+  s_1f216073481f8a::t_2e9595b723ce43 35-36
+bench/pages/state-delivery/src/main.aivl
+  s_1f216073481f8a::t_d077b3b2d689dc 2-4
+docs/research/Aiv.sha256
+  s_1f216073481f8a::t_d6933c7f8576f3 1
+tools/round-check.sh
+  s_1f216073481f8a::t_e1db583ad94a2a 52-53,56
+  s_1f216073481f8a::t_2e9595b723ce43 50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "48fa128dd077695940bf837d891c8cdf39a47883",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
