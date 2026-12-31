@@ -1,0 +1,229 @@
+docs/Aiv-tour.html
+  s_8277925190c3d2::t_3b9bacdd000c73 3
+docs/Aiv-tour.sha256
+  s_8277925190c3d2::t_2dc5c7f167447d 1
+docs/Aiv.html
+  s_8277925190c3d2::t_a5cdef73d10010 10
+docs/Aiv.sha256
+  s_8277925190c3d2::t_00a1bd004921e8 1
+docs/SHA256SUMS
+  s_8277925190c3d2::t_f18a931f3f1e3f 2-6,11,14-65,68-107,109-110
+docs/aiv-droid.svg
+  s_8277925190c3d2::t_f74e6de666ed6f 1-13
+docs/branching-stories/index.html
+  s_8277925190c3d2::t_2830f07b6cb845 136
+docs/design-research/index.html
+  s_8277925190c3d2::t_9faae5debc25b7 105
+docs/docs/a-site.html
+  s_8277925190c3d2::t_3b8f64b841c40e 7
+docs/docs/access-and-roles.html
+  s_8277925190c3d2::t_b01af1e0ee6429 7
+docs/docs/aiv-clock.html
+  s_8277925190c3d2::t_c049ab0693c2d9 7
+docs/docs/aiv-colors.html
+  s_8277925190c3d2::t_8f84d21c39051e 7
+docs/docs/aiv-console.html
+  s_8277925190c3d2::t_ced497b924cc13 7
+docs/docs/aiv-day.html
+  s_8277925190c3d2::t_a17486e0a62994 7
+docs/docs/aiv-dict.html
+  s_8277925190c3d2::t_2615612f73a3f6 7
+docs/docs/aiv-external-decimal.html
+  s_8277925190c3d2::t_5aff7ec7e8b076 7
+docs/docs/aiv-external-gleam-string.html
+  s_8277925190c3d2::t_a1d1e22ac1b5bd 7
+docs/docs/aiv-flow.html
+  s_8277925190c3d2::t_20cf93300105d7 7
+docs/docs/aiv-html.html
+  s_8277925190c3d2::t_72dc1105b28914 7
+docs/docs/aiv-json.html
+  s_8277925190c3d2::t_6dfc0e1e331aa7 7
+docs/docs/aiv-list.html
+  s_8277925190c3d2::t_d338907ed31d0f 7
+docs/docs/aiv-machine.html
+  s_8277925190c3d2::t_e7ee5dee630d60 7
+docs/docs/aiv-observe.html
+  s_8277925190c3d2::t_4430b94d4b3dfb 7
+docs/docs/aiv-once-name.html
+  s_8277925190c3d2::t_f15b52e70601fb 7
+docs/docs/aiv-outbound.html
+  s_8277925190c3d2::t_3b8497872e77ed 7
+docs/docs/aiv-person.html
+  s_8277925190c3d2::t_7377b8878b36ef 7
+docs/docs/aiv-privacy.html
+  s_8277925190c3d2::t_eeeb50394c1322 7
+docs/docs/aiv-protocol.html
+  s_8277925190c3d2::t_43d63e7508f238 7
+docs/docs/aiv-store-name.html
+  s_8277925190c3d2::t_0b822ff4855456 7
+docs/docs/aiv-store.html
+  s_8277925190c3d2::t_3288a561980541 7
+docs/docs/aiv-style.html
+  s_8277925190c3d2::t_638d8d532a9a59 7
+docs/docs/aiv-text.html
+  s_8277925190c3d2::t_783d65945d9a4e 7
+docs/docs/aiv-toml.html
+  s_8277925190c3d2::t_c980525c4be891 7
+docs/docs/aiv-tx.html
+  s_8277925190c3d2::t_9fc419792a01d3 7
+docs/docs/aiv-ui.html
+  s_8277925190c3d2::t_d886cffb1dd7b6 7
+docs/docs/aivk-commands.html
+  s_8277925190c3d2::t_d4b42bde20ee75 7
+docs/docs/basic-types.html
+  s_8277925190c3d2::t_64b55c02b870d9 7
+docs/docs/browser-clients.html
+  s_8277925190c3d2::t_3cd3c769c8d101 7
+docs/docs/cases-of-a-page.html
+  s_8277925190c3d2::t_aa2dfa8b295c31 7
+docs/docs/chains.html
+  s_8277925190c3d2::t_a95469033c8a55 7
+docs/docs/changelog.html
+  s_8277925190c3d2::t_7b65bde2657a3f 7
+docs/docs/comparing-with-a-design.html
+  s_8277925190c3d2::t_03f114b1409f96 7
+docs/docs/contracts.html
+  s_8277925190c3d2::t_1e04570025d20a 7
+docs/docs/cost-and-authorship.html
+  s_8277925190c3d2::t_c0ccbeae75277f 7
+docs/docs/decision-rows-and-case.html
+  s_8277925190c3d2::t_4c92a5ca357595 7
+docs/docs/decisions.html
+  s_8277925190c3d2::t_a069a69a4bdf54 7
+docs/docs/declaring-types.html
+  s_8277925190c3d2::t_21d968c3876a10 7
+docs/docs/delivery-and-recovery.html
+  s_8277925190c3d2::t_f0e6e13976e34c 7
+docs/docs/deployment.html
+  s_8277925190c3d2::t_0938e44891f788 7
+docs/docs/diagnostics.html
+  s_8277925190c3d2::t_f8fec3f578f83c 7
+docs/docs/dictionaries.html
+  s_8277925190c3d2::t_6f12b14d60d22a 7
+docs/docs/editing-one-operation.html
+  s_8277925190c3d2::t_5a5f6ac5265ac8 7
+docs/docs/effects.html
+  s_8277925190c3d2::t_55eb8ce0c7487b 7
+docs/docs/erasing-a-person.html
+  s_8277925190c3d2::t_3d80581cc4f79e 7
+docs/docs/first-web-service.html
+  s_8277925190c3d2::t_14a326e54a7175 7
+docs/docs/forms-and-acts.html
+  s_8277925190c3d2::t_fc69e13e37508f 7
+docs/docs/functions.html
+  s_8277925190c3d2::t_32006bff6811b5 7
+docs/docs/gleam-and-elixir-packages.html
+  s_8277925190c3d2::t_127cfc3b94f208 7
+docs/docs/going-through-a-list.html
+  s_8277925190c3d2::t_079bf81ec5dc7a 7
+docs/docs/html-pages.html
+  s_8277925190c3d2::t_cbd186ef555037 7
+docs/docs/icons-and-states.html
+  s_8277925190c3d2::t_eba9fc6d593469 7
+docs/docs/introduction-to-the-kit.html
+  s_8277925190c3d2::t_fd76213fd798f2 7
+docs/docs/introduction.html
+  s_8277925190c3d2::t_d310d0b6dc96d2 7
+docs/docs/json-and-workers.html
+  s_8277925190c3d2::t_ae13b758659200 7
+docs/docs/judging-a-page.html
+  s_8277925190c3d2::t_47fe96b0cc662b 7
+docs/docs/kernel-forms.html
+  s_8277925190c3d2::t_17bfcfbf738a90 7
+docs/docs/kernel.html
+  s_8277925190c3d2::t_f9544ef7f74a36 7
+docs/docs/learning-on-demand.html
+  s_8277925190c3d2::t_f04924f5914451 7
+docs/docs/linux-arm64.html
+  s_8277925190c3d2::t_0401d433de93e3 7
+docs/docs/lists-and-documents.html
+  s_8277925190c3d2::t_81b89332d4ef89 7
+docs/docs/lists-and-tuples.html
+  s_8277925190c3d2::t_265b24c366cdb6 7
+docs/docs/menus-and-dialogs.html
+  s_8277925190c3d2::t_8804a3b07ce7c8 7
+docs/docs/modules-and-permissions.html
+  s_8277925190c3d2::t_31b9056fb863b3 7
+docs/docs/operation.html
+  s_8277925190c3d2::t_78e9b799d684f3 7
+docs/docs/operators.html
+  s_8277925190c3d2::t_ad4e76675e368a 7
+docs/docs/outside-services.html
+  s_8277925190c3d2::t_d10b1c598fce96 7
+docs/docs/pages-of-a-service.html
+  s_8277925190c3d2::t_637f317513822b 7
+docs/docs/pattern-matching.html
+  s_8277925190c3d2::t_c00d44bd15e8b3 7
+docs/docs/patterns-and-guards.html
+  s_8277925190c3d2::t_052a64d5c124a2 7
+docs/docs/records.html
+  s_8277925190c3d2::t_61730412116bef 7
+docs/docs/recursion.html
+  s_8277925190c3d2::t_d1902943d0fe74 7
+docs/docs/repairing-a-project.html
+  s_8277925190c3d2::t_794c156f9e18b4 7
+docs/docs/results-and-errors.html
+  s_8277925190c3d2::t_55c1853b462134 7
+docs/docs/reviewing-a-requirement.html
+  s_8277925190c3d2::t_2736f321dd6668 7
+docs/docs/serving-a-site.html
+  s_8277925190c3d2::t_8a5fb97fa0ccdc 7
+docs/docs/several-kinds.html
+  s_8277925190c3d2::t_b7337b6cb03559 7
+docs/docs/storage-keys-and-audit.html
+  s_8277925190c3d2::t_da48b83ad9b82b 7
+docs/docs/strings-and-templates.html
+  s_8277925190c3d2::t_3bf05a79359602 7
+docs/docs/syntax-reference.html
+  s_8277925190c3d2::t_b6c56f4b24f555 7
+docs/docs/transactions-and-votes.html
+  s_8277925190c3d2::t_723bffa03df7da 7
+docs/docs/trust-and-known-limits.html
+  s_8277925190c3d2::t_fba6f6375ad863 7
+docs/docs/trust-and-verification.html
+  s_8277925190c3d2::t_b1f0111432ec7b 7
+docs/docs/typed-styles.html
+  s_8277925190c3d2::t_2142a5d3955947 7
+docs/docs/walking-through-a-site.html
+  s_8277925190c3d2::t_373d936e727c6d 7
+docs/docs/what-counts-as-an-assumption.html
+  s_8277925190c3d2::t_8e5d91025a2a4f 7
+docs/docs/what-is-computed-and-when.html
+  s_8277925190c3d2::t_145c9e7a4c0915 7
+docs/index.html
+  s_8277925190c3d2::t_57c2c0d43dea54 8
+docs/research.html
+  s_8277925190c3d2::t_c0ebf9975c0313 8
+docs/security-research/index.html
+  s_8277925190c3d2::t_358f3911ddc0c0 105
+docs/ui-research/index.html
+  s_8277925190c3d2::t_18a619c460f894 105
+docs/version-notes.html
+  s_8277925190c3d2::t_eb7531205a7839 8
+pages/README.md
+  s_8277925190c3d2::t_acc48305bc46ac 25,102
+pages/aiv-droid.svg
+  s_8277925190c3d2::t_d554d4f3e064ef 1-13
+pages/browser-check.js
+  s_8277925190c3d2::t_ca3a47497d6e01 24,73,75-82
+pages/build.mjs
+  s_8277925190c3d2::t_fc1f84425e8a37 112,142,144
+pages/shell.mjs
+  s_8277925190c3d2::t_8bfb15ec8a8df4 8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "54272401cb81c58a28bdcd8dbae834364d2fe35d",
+  "prompts": {},
+  "sessions": {
+    "s_8277925190c3d2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cbf0-5e83-7112-b6ec-a0c1f3ccfd28",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
