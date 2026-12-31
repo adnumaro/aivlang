@@ -80,8 +80,15 @@ Y021 · The text "Lark" at 24,… stands 2 px higher than in the design, and so 
   |   lark = [html.class("boat"), html.text("Lark "), when] |> html.p
   |                                                            ^
 Y022 · The design has a link "Count the days" at …, and the page has nothing to press with these words or at this place.
-4 findings · 1 of 1 artboard · 0 of 1 pictures the same
+In 2 of 4 pictures · The page differs in an earlier picture, so the comparison did not press on
+In 1 of 4 pictures · A box has another look · src/main.aivl:5:60
+In 1 of 4 pictures · The page has nothing to press where the design has a control
+In 1 of 4 pictures · The text "Count the days" of the design is not on the page
+In 1 of 4 pictures · The text "Lark" stands elsewhere, with what follows it
+4 findings · 1 of 1 artboard · 0 of 4 pictures the same
 ```
+
+The last line counts the pictures that the design has, and how many of them the page shows. The design has four here: the page, the page after a press on the link, and the link with the mouse and with the keyboard on it. The design alone decides that number. A picture that the page does not reach is not the same, so a page that fails early does not get a smaller total. Above the last line stands each reason with the number of pictures that it is in.
 
 A finding names the part by its text or its size, where it stands in pixels from the top left corner, and both values. Below it stands the line of the source that builds the part. If one part is too high or too low, everything below it moves too, so the message comes once and counts the others.
 
@@ -119,7 +126,7 @@ aivk compare design Boats=/ --project shop
 OK · 1 of 1 artboard · 4 of 4 pictures the same
 ```
 
-The command drew four pictures of each side: the page, the page after a press on the link, and the link with the mouse and with the keyboard on it. In the design a script changes the text, and in Aiv a [link to a page with another state](a-site.md) does. The comparison only asks whether a person sees the same.
+Now all four are the same. In the design a script changes the text, and in Aiv a [link to a page with another state](a-site.md) does. The comparison only asks whether a person sees the same.
 
 The command ends with an error as long as there is a finding, so a script can stop there. `--json` gives the whole report.
 
@@ -127,7 +134,7 @@ The command ends with an error as long as there is a finding, so a script can st
 
 For a [local checkbox](aiv-html.md#toggle), include a visible checkbox with the same label in the design. Compare the initial page and name the checked state explicitly when a difference earlier in the path would stop the visit. A control on the Aiv page alone does not add a visit.
 
-`aivk compare` finds everything in the design that somebody can press: links, buttons, menus and choices. It presses each of them in the design and on the page. It takes the control with the same words, or the one at the same place if the words differ. Into a text field it writes a few letters. What a press brings, such as the items of a menu, is pressed too. A state that differs is not pressed any further, because everything after it would differ as well.
+`aivk compare` finds everything in the design that somebody can press: links, buttons, menus and choices. It presses each of them in the design and on the page. It takes the control with the same words, or the one at the same place if the words differ. Into a text field it writes a few letters. What a press brings, such as the items of a menu, is pressed too. After a page that differs it goes on in the design alone, because everything after it would differ as well. Those pictures count as not the same.
 
 If one part of the design has several pages in a command, a later one presses only what is new there.
 
@@ -135,11 +142,23 @@ After the findings it lists what it could not compare, with the reason:
 
 - A control that changes nothing in the design. A drawing often has such buttons, and it does not say what they do.
 - A link to another part of the design. That part is compared with its own page.
-- A choice in a list, a slider or a file.
+- A choice in a list, a slider or a file. A form that needs one is not right in the third step above.
 - What only the finger or the mouse of a person does: a press beside a menu, a drag, a double click. The command calls `click()`, which gives a design no rights, and it sends no key.
 - Everything after 200 states of one part.
 
-It writes the same letters into every field, so it does not reach what follows a form that somebody has filled in well.
+## What it does with a form
+
+If a form of the design has a text field, the command fills it in as a person would, in the design and on the page, and compares a picture after each step:
+
+1. The same letters in every field, which are no address and no number.
+2. Spaces in place of a text.
+3. Values that fit the type of each field.
+4. The page on paper, under the rules of `@media print`.
+5. The form after its button with `type="reset"`.
+
+A form of the design with `method="dialog"` stays in the browser. The command also sends that one, badly, well and after clearing it. If the page then asks for something or its address changes, that is a finding: what somebody types would leave the browser. In Aiv such a form is an [`html.local_form`](what-stays-in-the-browser.md).
+
+Any other form of a design goes to a service or a script, and what follows has [a page of its own](#which-page). The command presses its button once, with the fields as they are at first.
 
 ## Which page
 
@@ -153,7 +172,7 @@ A page is an address of a [site](a-site.md), or an equation without parameters t
 | `'Ask=site.sample > More about Lark > Remove'` | `Ask` with the page after somebody has pressed two things on it |
 | `'Main > Save=site.saved'` | the design after a press on `Save` with another page |
 
-The last row is for a form or a button with an [act](forms-and-acts.md). Behind the page of an equation is no service, so the act leads nowhere. `html.after_done` and `html.after_refused` give [the page after an act](cases-of-a-page.md), and the design shows its own after the press.
+The last row is for a form or a button with an [act](forms-and-acts.md). Behind the page of an equation is no service, so the act leads nowhere. If the design shows something after that press and the command names no page for it, that is a finding. `html.after_done` and `html.after_refused` give [the page after an act](cases-of-a-page.md), and the design shows its own after the press.
 
 Parts of the design without a page are named at the end, and the last line counts them. So `1 of 4 artboards` means that three were not looked at.
 

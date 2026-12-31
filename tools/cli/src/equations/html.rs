@@ -28,8 +28,9 @@ const HINT_FOR: &str = "aiv/html.hint_for";
 /// The types that no source writes, with the words that an author reads for them. The name
 /// itself stays free for a type of the application, so the printer puts the module in front
 /// and `plainly` takes it away.
-pub(crate) const SILENT: [(&str, &str); 10] = [
+pub(crate) const SILENT: [(&str, &str); 11] = [
     ("Asked", "Act"),
+    ("Local", "Value"),
     ("Target", "ActOrPage"),
     ("Goal", "Page"),
     ("Dressed", "Look"),
@@ -437,7 +438,7 @@ fn setting(place: &Term) -> bool {
     let own = |own: &Term| matches!(own.name.as_str(), "InCell" | "InGroup" | "WithName");
     matches!(
         place.name.as_str(),
-        "InControl" | "NoContent" | "InDetails" | "InDrawing"
+        "InControl" | "NoContent" | "InDetails" | "InFieldset" | "InDrawing"
     ) || place.args.get(1).is_some_and(own)
 }
 
@@ -545,11 +546,12 @@ impl Module {
         self.parts.iter().find(|part| part.name == name)
     }
 
-    /// Text and elements. An attribute stands anywhere, so its place is open.
+    /// Text and elements. An attribute stands anywhere, so its place is open. `named_by` is one that
+    /// the judge places, and no String ever means it.
     fn content(&self) -> impl Iterator<Item = &Part> {
         self.parts
             .iter()
-            .filter(|part| part.stands().is_some_and(|place| !place.open()))
+            .filter(|part| part.name != "named_by" && part.stands().is_some_and(|place| !place.open()))
     }
 
     /// The same for this place. What stands only in a form or sets one element is no answer
@@ -1153,7 +1155,7 @@ pub(crate) fn unfit(why: &str, line: &str) -> String {
         "leaf" => format!("{shown} stands inside a line with text, and nothing stands inside a text. Give both the same spaces."),
         "wordless" => format!("{shown} has no words. Write text with the words that a person hears."),
         "level" => format!("A heading has its level, as in \"heading 1 {}\". If the level does not matter, write \"text {0}\".", if name.is_empty() { "Tasks" } else { name }),
-        "nameless" if matches!(role, "row" | "listitem" | "article") => format!("Nobody hears a name for {role}, so {shown} would never be there. \"item {name}\" is the part of a list or of a table in which a person hears these words."),
+        "nameless" if matches!(role, "row" | "listitem") => format!("Nobody hears a name for {role}, so {shown} would never be there. \"item {name}\" is the part of a list or of a table in which a person hears these words."),
         "nameless" => format!("Nobody hears a name for {role}, so {shown} would never be there. Write {role} alone, and what is in it below it with one more space."),
         _ => format!("{shown} begins with no word for a part of a page. aivk judge --tree prints the lines that a case can have. If only the words count, write \"text {own}\"."),
     }

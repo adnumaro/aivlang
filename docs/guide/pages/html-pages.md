@@ -226,7 +226,7 @@ note = [html.text("Note"), html.p("Prices change on Monday")] |> html.p
 ```
 
 ```output
-T001 · html.p cannot hold html.p. Take the inner html.p out, or replace the outer html.p with one of these: article, blockquote, div, figure, footer, header, section. html.p takes these parts: a, br, cite, code, em, img, kbd, mark, progress, q, small, span, strong, sub, sup, svg, text, time.
+T001 · html.p cannot hold html.p. Take the inner html.p out, or replace the outer html.p with one of these: article, blockquote, div, figure, footer, header, section. html.p takes these parts: a, br, cite, code, em, img, inline, kbd, mark, progress, q, small, span, strong, sub, sup, svg, text, time.
   src/main.aivl:2:66
   | , html.p("Prices change on Monday")] |> html.p
   |                                         ^

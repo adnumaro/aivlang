@@ -80,6 +80,7 @@ fn every_part_has_its_text() {
         ("details summary", r#"html.details(html.summary([html.id("s"), html.text("a")]), [html.id("d"), html.text("b")])"#, r#"<details id="d"><summary id="s">a</summary>b</details>"#.to_owned()),
         ("current label", r##"html.a(html.fragment("x"), [html.current(True), html.current(False), html.label("b & c"), html.current(True), html.text("b")])"##, r##"<a href="#x" aria-label="b &amp; c" aria-current="true">b</a>"##.to_owned()),
         ("data", r#"html.p([html.data("part", "1"), html.class("x"), html.data("tone-2", "a \"b\""), html.data("part", 62)])"#, r#"<p class="x" data-part="62" data-tone-2="a &quot;b&quot;"></p>"#.to_owned()),
+        ("named_by", r#"html.article([html.named_by("x&y"), html.class("x"), html.text("a")])"#, r#"<article aria-labelledby="x&amp;y" class="x">a</article>"#.to_owned()),
         ("group", r#"html.group("Days", [html.class("x"), html.text("a")])"#, r#"<section role="group" aria-label="Days" class="x">a</section>"#.to_owned()),
         ("toggle", r#"html.toggle("x&y", "results", "Titles only")"#, r#"<label><input type="checkbox" id="x&amp;y" aria-controls="results"> Titles only</label>"#.to_owned()),
         ("output", r#"html.output("3")"#, "<output>3</output>".to_owned()),
@@ -140,6 +141,8 @@ fn every_part_has_its_text() {
         // These need an act, and tools/cli/tests/acts.rs has them.
         let form = "form form_error button submit choose input textarea number date checkbox select radios checkboxes option choice label_for hint_for error_for optional required hint placeholder autocomplete signed pressed disabled wrong refused done go password sign_in sign_out";
         let form = form.split(' ').any(|own| own == name);
+        // A drawing needs a file, and tools/cli/tests/pages/local.rs has it and the local form.
+        let form = form || ["inline", "local_form", "reset", "fieldset", "legend"].contains(&name.as_str());
         assert!(other || form || words.contains(&name.as_str()), "{name}");
     }
 }
@@ -414,7 +417,7 @@ fn repair(part: &str, more: &str) -> String {
 }
 
 const HOME: &str = "home = html.fragment(\"\")\n";
-const LINE: &str = "a, br, cite, code, em, img, kbd, mark, progress, q, small, span, strong, sub, sup, svg, text, time";
+const LINE: &str = "a, br, cite, code, em, img, inline, kbd, mark, progress, q, small, span, strong, sub, sup, svg, text, time";
 const BLOCKS: &str = "article, blockquote, div, figure, footer, header, section";
 
 /// A parser would close, move or drop an element in each of these. One element between the
@@ -436,14 +439,14 @@ fn a_part_in_the_wrong_place_gets_the_element_that_it_needs() {
         ("html.figure([html.div([html.figcaption([])])])", "html.div cannot hold html.figcaption. Put html.figcaption in html.figure."),
         ("html.figure([html.a(\"https://example.org\", [html.figcaption([])])])", "html.a cannot hold html.figcaption. Put html.figcaption in html.figure."),
         ("html.div([html.colspan(2)])", "html.div cannot hold html.colspan. html.colspan goes in html.td or html.th."),
-        ("html.p([html.lazy])", "html.p cannot hold html.lazy. html.lazy goes in html.img."),
+        ("html.p([html.lazy])", "html.p cannot hold html.lazy. html.lazy goes in html.img or html.inline."),
         ("html.div([html.summary([]), html.p([])])", "html.div cannot hold html.summary. html.summary goes in html.details, html.dialog or html.popover, before its list."),
         ("html.details(html.summary([]), [html.summary([])])", "html.details cannot hold html.summary. html.summary goes in html.details, html.dialog or html.popover, before its list."),
         ("html.dialog(html.p([]), [])", "html.dialog cannot hold html.p. Take html.p out. Here html.dialog takes html.summary."),
         ("html.close(\"a\")", "html.close goes in html.dialog or html.popover only, however deep, and closes the one around it."),
         ("html.section([html.div([html.close(\"a\")])])", "html.close goes in html.dialog or html.popover only, however deep, and closes the one around it."),
-        ("html.p([html.label(\"a\")])", "html.p cannot hold html.label. html.label goes in these elements: a, button, choose, close, sign_out, submit, summary."),
-        ("html.a(\"#a\", [html.pressed(True)])", "html.a cannot hold html.pressed. html.pressed goes in html.button, html.choose or html.submit."),
+        ("html.p([html.label(\"a\")])", "html.p cannot hold html.label. html.label goes in these elements: a, button, choose, close, reset, sign_out, submit, summary."),
+        ("html.a(\"#a\", [html.pressed(True)])", "html.a cannot hold html.pressed. html.pressed goes in html.button, html.choose, html.reset or html.submit."),
         ("html.div(html.shape(\"M1 1\"))", "html.div cannot hold html.shape. html.shape goes in html.g or html.svg."),
         ("html.svg(1, 1, Decoration, html.p(\"a\"))", "html.svg cannot hold html.p. Take html.p out. Here html.svg takes html.circle, html.g, html.rect or html.shape."),
         ("html.popover(html.summary(\"a\"), [html.name(\"b\")])", "html.popover cannot hold html.name. html.name goes in html.details."),
@@ -548,7 +551,7 @@ fn a_value_of_another_type_gets_the_way_to_its_place() {
         ("html.p(names)", "html.p takes parts, and this is a list of String values. Write map(names, html.text)."),
         (r#"html.ul("a")"#, "A String goes in as html.text(text). html.ul cannot hold html.text. Put html.text in html.li."),
         (r#"html.stylesheet("/x")"#, "The main of Html takes parts, and this is of type Head. It goes in the head of Html."),
-        ("html.p([home])", "html.p takes parts, and this is of type Url. It goes in html.a(href, children), html.at(page, id), html.icon(href), html.img(src, alt, attributes), html.preview(image, alt) or html.stylesheet(href)."),
+        ("html.p([home])", "html.p takes parts, and this is of type Url. It goes in html.a(href, children), html.at(page, id), html.icon(href), html.img(src, alt, attributes), html.inline(src, alt, attributes), html.preview(image, alt) or html.stylesheet(href)."),
         ("html.a(True, [])", "Expected Url and found Bool. Write a page of the program, an address in quotes as \"https://example.org\", or html.fragment(id). For a String from data, html.url(text) gives a Result."),
         (r#"html.a(html.url("https://example.org"), [])"#, "Expected Url and found a Result with one. Match it with case, Ok(x) and Error(_)."),
         (r#"html.img(home, "a", [])"#, "Expected Alt and found String. Write Alt(String) or Decoration."),
@@ -777,7 +780,7 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
         kit.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
         let out = kit.wait_with_output().unwrap();
         let text = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
-        for hidden in ["Inside", "InList", "InTerms", "InTable", "InRow", "FlowContent", "PhrasingContent", "WithLinks", "NoLinks", "WithCaption", "NoCaption", "NoContent", "Around", "InForm", "NoForm", "InButton", "InControl", "InSummary", "InCell", "InDetails", "InGroup", "InBox", "NoBox", "WithName", "InLink", "InPress", "InOpener", "InDrawing", "Dressed"] {
+        for hidden in ["Inside", "InList", "InTerms", "InTable", "InRow", "FlowContent", "PhrasingContent", "WithLinks", "NoLinks", "WithCaption", "NoCaption", "NoContent", "Around", "InForm", "NoForm", "InButton", "InControl", "InSummary", "InCell", "InDetails", "InGroup", "InBox", "NoBox", "WithName", "InLink", "InPress", "InOpener", "InDrawing", "InFieldset", "Dressed"] {
             assert!(!text.contains(hidden), "aivk {args}\n{text}");
         }
         text
@@ -789,7 +792,7 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
         }
     };
     let card = "view.card goes in before, main and after of Html, and in these elements: a, article, aside, blockquote, dd, details, dialog, div, figcaption, figure, footer, group, header, li, nav, popover, section, td, th";
-    let word = "view.word goes in before, main and after of Html, and in every element except these: dl, img, ol, svg, table, tbody, tfoot, thead, tr, ul";
+    let word = "view.word goes in before, main and after of Html, and in every element except these: dl, img, inline, ol, svg, table, tbody, tfoot, thead, tr, ul";
     says("describe view.row", &["public view.row(name String) -> Node", "view.row goes in html.ol or html.ul"]);
     says("describe view.page --signature", &["view.page(rows List(Node))->Html", "view.page takes html.li"]);
     says("describe view.card", &[card]);
@@ -801,15 +804,17 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
     says("teach --library=html", &[
         "html.ELEMENT(List(Node))->Node for each element without a line of its own.",
         "One part, or one text, stands without a list, as in html.p(html.br) and html.p(\"a\").",
-        "html.a takes what its own place takes, except these: a, button, details, dialog, figcaption, form, page_message, popover, sign_in, sign_out, toggle",
+        "html.a takes what its own place takes, except these: a, button, details, dialog, figcaption, form, local_form, page_message, popover, sign_in, sign_out, toggle",
         "html.toggle(String,String,List(Node))->Node",
-        "html.toggle takes these parts: br, cite, code, em, img, kbd, mark, q, small, span, strong, sub, sup, svg, text, time",
+        "html.toggle takes these parts: br, cite, code, em, img, inline, kbd, mark, q, small, span, strong, sub, sup, svg, text, time",
         "html.colspan rowspan go in html.td or html.th",
-        "html.img takes html.lazy or html.size",
+        "html.img inline take html.lazy or html.size",
+        "html.local_form(Value,List(Node))->Node",
+        "html.legend goes in html.fieldset, before its list",
         "html.close goes in the list of html.dialog or html.popover",
         "html.name goes in html.details",
-        "html.label goes in these elements: a, button, choose, close, sign_out, submit, summary",
-        "html.disabled pressed go in html.button, html.choose or html.submit",
+        "html.label goes in these elements: a, button, choose, close, reset, sign_out, submit, summary",
+        "html.disabled pressed go in html.button, html.choose, html.reset or html.submit",
         "html.current goes in html.a",
         "html.circle g rect shape go in html.g or html.svg",
         "html.class data id lang look go in the list of any element",
@@ -818,7 +823,7 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
         "html.button(Act,List(Node))->Node",
         "html.number(Field(Int),String,List(Node))->Node",
         "html.done(Page,String)->Done",
-        "html.form sign_in take the name of a function that gives the list, see --acts",
+        "html.form local_form sign_in take the name of a function that gives the list, see --acts",
         "html.nav(String,List(Node))->Node",
         "html.figure takes every part except these: caption, dd, dt, li, tbody, td, tfoot, th, thead, tr",
         "html.ol ul take html.li",

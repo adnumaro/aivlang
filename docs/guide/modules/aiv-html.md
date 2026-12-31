@@ -387,11 +387,19 @@ Says where the words about a mistake in a field show, with the parts that stand 
 
 It shows only while something is wrong with the field, and holds no control. Without it the words go to the [alert for the whole form](#form-error).
 
+In a [`local_form`](#local-form) nobody answers, so its parts are the words, and they are always in the page. The stylesheet shows them for a wrong field.
+
 ### expect
 
 Says what a person has to hear on a page. An equation without parameters that calls it is a case, and [`aivk judge`](cases-of-a-page.md) holds it.
 
 Each line has a role and a name, as `heard` writes them, and one more space puts it inside the line above. `no` in front says that nobody hears it, `text` finds whole words in any part, and `item` a part of a list or a table with these words. Aiv refuses a line of the source that no page could have.
+
+### fieldset
+
+Fields of a form that belong together, under a [`legend`](#legend) that shows. A person hears the legend with them.
+
+`html.legend("Your details"), [...] |> html.fieldset` stands in the list of a form and takes what the form takes. Use [`group`](#group) for a name that only a listener needs, or outside a form.
 
 ### figcaption
 
@@ -542,6 +550,12 @@ show.part(html.img("https://example.org/boat.png", Alt("A boat"), [])) == "<img 
 show.part(html.img("https://example.org/line.png", Decoration, [])) == "<img src=\"https://example.org/line.png\" alt=\"\">"
 ```
 
+### inline
+
+The drawing of an SVG file in the page itself, with its address, the words for a listener and its attributes, as in `html.inline("/boat.svg", Alt("A boat"), html.class("art"))`.
+
+The source names a file of `static`. The Kit reads it, checks it and writes it anew with ids of its own. It takes shapes, gradients, patterns, masks and filters. A script, a link, an animation, a text, an address outside the file and anything that the Kit does not know give [`H016`](diagnostics.md#h016). Without a [`size`](#size) the drawing has the one of the file or of the stylesheet. [Icons, states and values](icons-and-states.md#a-drawing-from-a-file) shows one.
+
 ### input
 
 The control for a line of text, without its label. `input` of [aiv/ui](aiv-ui.md#input) is the whole field, and this is its control alone.
@@ -582,11 +596,21 @@ It stands in the list of an `img`. Give such an image its `size`, so that the pa
 show.part(html.img("https://example.org/boat.png", Decoration, [html.size(640, 480), html.lazy])) == "<img src=\"https://example.org/boat.png\" alt=\"\" width=\"640\" height=\"480\" loading=\"lazy\">"
 ```
 
+### legend
+
+The title of a [`fieldset`](#fieldset), which stands before its list. It takes text and inline elements.
+
 ### li
 
 An `li`, an item of a `ul` or an `ol`.
 
 It takes text and any element that is no part of a list, a table or a figure.
+
+### local_form
+
+A form that stays in the browser, as in `html.local_form(Slip(name: _, email: _), filling)`. It has no address, asks nobody and gives no Aiv code its fields.
+
+The first value has a type of the program with a control for each field. The second is the name of a function, as in [`form`](#form). The browser refuses an empty or wrong field, and each such field needs its words in an [`error_for`](#error-for). A local form in a `dialog`, a field without words and a button with a value give [`Y029`](diagnostics.md#y029). [What stays in the browser](what-stays-in-the-browser.md) builds one.
 
 ### look
 
@@ -611,6 +635,16 @@ show.part(html.details(html.summary("Who pays?"), [html.name("rent"), html.text(
 ```
 
 Of all `details` with one name in a page at most one is open. When somebody opens another one, the browser closes it.
+
+### named_by
+
+Gives a part of the page the words of its heading as a name, by the `id` of the heading. A person who jumps from part to part hears it.
+
+It goes in the list of a `section`, an `article` or a form, or of the `header` or the `footer` of the page. `nav`, `aside` and `group` take their name first. Anywhere else, or without a heading with that `id`, the judge refuses it with [`Y007`](diagnostics.md#y007).
+
+```values
+show.part(html.section([html.named_by("news"), html.h2([html.id("news"), html.text("News")])])) == "<section aria-labelledby=\"news\"><h2 id=\"news\">News</h2></section>"
+```
 
 ### nav
 
@@ -776,6 +810,10 @@ It accepts every page that compiles. The result has no line break at the end. Th
 
 Holds parts that show only if the field cannot stay empty, as in `html.required(title, "*")`. A screen reader says it anyway.
 
+### reset
+
+A button that puts each field of a [`local_form`](#local-form) back as it was, as in `html.reset("Clear")`. In any other form the judge refuses it with [`Y029`](diagnostics.md#y029).
+
 ### rowspan
 
 Lets a cell go over several rows of its `thead`, `tbody` or `tfoot`.
@@ -784,7 +822,7 @@ It works as [`colspan`](#colspan) does. Each further row that it goes over has o
 
 ### section
 
-A `section`, a part of the page with a heading.
+A `section`, a part of the page with a heading. With [`named_by`](#named-by) it has the name of that heading.
 
 It takes text and any element that is no part of a list, a table or a figure.
 
@@ -882,7 +920,7 @@ The values are the width and the height of its grid, an [`Alt`](#alt-type) and i
 show.part(html.svg(18, 18, Decoration, html.shape("M3 9h12"))) == "<svg width=\"18\" height=\"18\" viewBox=\"0 0 18 18\" aria-hidden=\"true\"><path d=\"M3 9h12\"></path></svg>"
 ```
 
-It takes `shape`, `circle`, `rect` and `g`. Its colors and lines come from the stylesheet. It holds no text, no address and no script. See [Icons, states and values](icons-and-states.md).
+It takes `shape`, `circle`, `rect` and `g`. Its colors and lines come from the stylesheet. It holds no text, no address and no script. [`inline`](#inline) takes a drawing with colors of its own from a file. See [Icons, states and values](icons-and-states.md).
 
 ### table
 
@@ -951,7 +989,7 @@ It takes text, inline elements and links. Aiv does not compare the words with th
 
 ### toggle
 
-Put a checkbox in a block outside a form. Its label takes inline text and images. A link or a second control cannot be part of the label. Give it its own ID, the ID of the part it controls and its visible label. The browser keeps the checked state. Ticking the box does not submit a form or navigate. CSS may load assets when the state changes. A stylesheet can use `:checked` to change what shows.
+Put a checkbox in a block outside a form. Its label takes inline text and images. A link or a second control cannot be part of the label. Give it its own ID, the ID of the part it controls and its visible label. Only the open page has the checked state: the box is empty again when the page loads again, and in another tab. Ticking the box does not submit a form or navigate. CSS may load assets when the state changes. A stylesheet can use `:checked` to change what shows.
 
 ```aiv
 main!Print = "titles", "results", "Titles only" |> html.toggle show.part print
@@ -961,7 +999,9 @@ main!Print = "titles", "results", "Titles only" |> html.toggle show.part print
 <label><input type="checkbox" id="titles" aria-controls="results"> Titles only</label>
 ```
 
-In the page, give the list `html.id("results")`. For example, `main:has(#titles:checked) #results span { display: none }` hides the summaries in its spans. A class in the list of the toggle goes on its label. A page can have one toggle. Both IDs must be unique on the page, including IDs generated for form fields. A missing target, a repeated ID or a second toggle gives [Y028](diagnostics.md#y028). The browser check draws the page once with the box empty and once with it ticked.
+In the page, give the list `html.id("results")`. For example, `main:has(#titles:checked) #results span { display: none }` hides the summaries in its spans. A class in the list of the toggle goes on its label. A page can have one toggle. Both IDs must be unique on the page, including IDs generated for form fields. A missing target, a repeated ID, a second toggle or a target that holds the box itself gives [Y028](diagnostics.md#y028). The browser check draws the page once with the box empty and once with it ticked. It refuses a box whose two states show the same page, 1280 and 390 pixels wide, and one that a press hides.
+
+[What stays in the browser](what-stays-in-the-browser.md#three-places) says when a filter is a box and when it is a link.
 
 ### tr
 

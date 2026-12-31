@@ -33,6 +33,55 @@ Its colors and lines come from the stylesheet, because each of them is a propert
 
 As for an image, we write `Alt` with the words that a person hears, or `Decoration` if the text beside the icon says the same.
 
+## A drawing from a file
+
+A designer hands over a larger drawing as an SVG file. We put it in `static`, and `html.img` shows it. A browser draws such a file into a box of whole pixels, so fine lines and noise can look a little different from the same drawing in the page. `html.inline` takes the same file and puts the drawing into the page itself:
+
+```text shop/static/boat.svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <defs><linearGradient id="sea"><stop stop-color="#0b5f6a"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>
+  <path fill="url(#sea)" d="M2 20h20v2H2z"/>
+  <path style="mix-blend-mode:multiply" d="M4 18L12 3l8 15z"/>
+</svg>
+```
+
+```aiv main
+main!Print = page |> html.render print
+page = Html(lang: "en", title: "Boats", head: [], before: [], main: boat, after: [])
+boat = "/boat.svg", Alt("A boat at sea"), html.id("boat") |> html.inline html.p
+```
+
+```run
+aivk run shop
+```
+
+```output
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Boats</title><link rel="stylesheet" href="/drawing.css?v=8f6558c987a3"></head><body><main><p><svg role="img" aria-label="A boat at sea" viewBox="0 0 24 24" id="boat"><defs><linearGradient id="aiv-draw-1-sea"><stop stop-color="#0b5f6a"></stop><stop offset="1" stop-color="#ffffff"></stop></linearGradient></defs><path fill="url(#aiv-draw-1-sea)" d="M2 20h20v2H2z"></path><path d="M4 18L12 3l8 15z" class="aiv-draw-multiply"></path></svg></p></main></body></html>
+```
+
+The Kit gives each `id` a name of its own, so the same drawing can stand in a page twice. No page of Aiv loads a style that stands in it. So the Kit turns a style of the drawing into attributes, and what no attribute can say goes into `/drawing.css`, which it writes and which the page loads by itself.
+
+A drawing in a page could do more than draw. So the Kit takes only shapes, gradients, patterns, masks and filters, and refuses everything else with the line of the file:
+
+```text shop/static/boat.svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <a href="https://boats.example/"><path d="M4 18L12 3l8 15z"/></a>
+</svg>
+```
+
+```run
+aivk check shop
+```
+
+```output
+H016 · "static/boat.svg" · line 2 · The drawing has the element a. It is a link inside a drawing, which nobody sees as one. Take it out, and put html.a around html.inline.
+  src/main.aivl:3:8
+  | boat = "/boat.svg", Alt("A boat at sea"), html.id("boat") |> html.inline h
+  |        ^
+```
+
+Each visit loads the drawing again with its page, and a browser keeps a file. So write `html.img` unless the design shows a difference or the stylesheet has to color the parts. The Kit cannot tell whether a rule such as `path { fill: none }` changes the drawing. [A comparison with the design](comparing-with-a-design.md) shows it.
+
 ## Words for a sign
 
 A button that shows only an icon or a sign needs words. `html.label` gives them, and a link and a `summary` take it too:
@@ -59,7 +108,7 @@ Three functions take a `Bool`, so the state comes from the data without a `case`
 | `html.pressed(on)` | in the list of a button | that what the button turns on is on, or that it is off |
 | `html.disabled(off)` | in the list of a button | that nobody can press the button now |
 
-A filter or a tab is a link to [another state of the page](a-site.md#the-state-of-a-page). `html.group` holds the links together and gives them a name:
+A tab, or a filter that a link has to say, is a link to [another state of the page](a-site.md#the-state-of-a-page). [What stays in the browser](what-stays-in-the-browser.md#three-places) has the rule for the others. `html.group` holds the links together and gives them a name:
 
 ```aiv
 main!Print = page |> html.render print

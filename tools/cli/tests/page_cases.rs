@@ -242,7 +242,7 @@ const UNFIT: &[(&[&str], &str)] = &[
         &["heading Harbour"],
         "A heading has its level, as in \"heading 1 Harbour\".",
     ),
-    (&["no form Rename"], "Nobody hears a name for form"),
+    (&["no main Rename"], "Nobody hears a name for main"),
     (&["no row South"], "Nobody hears a name for row"),
     (&[" table"], "\"table\" has more than one space more"),
     (

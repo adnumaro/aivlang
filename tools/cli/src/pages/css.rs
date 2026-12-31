@@ -44,15 +44,16 @@ pub(crate) struct Look {
     generated: bool,
 }
 
-/// That of each stylesheet, by the name of its file.
+/// That of each stylesheet, by the name of its file, with the one of the dress and the one of the
+/// drawings, if the Kit writes them.
 #[derive(Clone, Default)]
-pub(crate) struct Looks(pub(crate) BTreeMap<String, Look>, Vec<&'static str>);
+pub(crate) struct Looks(pub(crate) BTreeMap<String, Look>, [Option<&'static str>; 2]);
 
 impl Looks {
     /// Only the generated sheet says whether a look has a nonempty row.
     pub(crate) fn dresses(&self, name: &str) -> bool {
-        self.0.values().filter(|sheet| sheet.generated)
-            .any(|sheet| sheet.classes.contains(&format!("aiv-look-{name}")))
+        self.1[0].and_then(|file| self.0.get(file))
+            .is_some_and(|sheet| sheet.classes.contains(&format!("aiv-look-{name}")))
     }
 
     pub(crate) fn loads_dress(&self, loaded: &BTreeSet<&str>) -> bool {
@@ -99,7 +100,7 @@ impl Looks {
                 "value",
             ),
         };
-        let file = |name: &str| match self.1.contains(&name) {
+        let file = |name: &str| match self.1.contains(&Some(name)) {
             true => format!("the generated stylesheet /{name}"),
             false => format!("{DIR}/{name}"),
         };
@@ -120,7 +121,7 @@ impl Looks {
             ));
         }
         // A repair can add a rule only to a stylesheet of the author.
-        let own = |name: &&str| !self.1.contains(name);
+        let own = |name: &&str| !self.1.contains(&Some(*name));
         let mut sheets: Vec<_> = loaded.iter().copied().filter(own).collect();
         if sheets.is_empty() {
             sheets.extend(self.0.keys().map(String::as_str).filter(own));
@@ -353,7 +354,7 @@ impl Files {
             (name.clone(), look)
         };
         let drawn = self.has_rules().then_some(DRAWN);
-        Looks(sheets.keys().map(whole).collect(), self.generated.into_iter().chain(drawn).collect())
+        Looks(sheets.keys().map(whole).collect(), [self.generated, drawn])
     }
 
     /// The first address of a stylesheet that is no file of this folder. A rule can ask for

@@ -10,7 +10,9 @@ The [test runner](workspace.md#running-tests) checks the selected names of the c
 
 ## Interface support
 
-One [toggle](../guide/modules/aiv-html.md#toggle) on a sample page has two states. A local stylesheet can respond to the browser's checked state. The browser check visits both. No application script runs. The [Harbour comparison](../../bench/pages/harbour/README.md) catches a missing rule in the checked state. Both [Ebb Press deliveries](../../bench/pages/ebb/README.md) have a working availability filter. Each matched zero of the nine original pictures and zero of one extra picture with the filter on.
+One [toggle](../guide/modules/aiv-html.md#toggle) on a sample page has two states. A local stylesheet can respond to the browser's checked state. The browser check visits both and refuses a box that changes nothing. No application script runs. The [Harbour comparison](../../bench/pages/harbour/README.md) catches a missing rule in the checked state.
+
+**Unreleased.** A [drawing from a file](../guide/modules/aiv-html.md#inline) stands in the page after the Kit has checked it against a closed list. A [local form](../guide/pages/what-stays-in-the-browser.md) stays in the browser: it has no address, and no Aiv code reads its fields. The browser check fills in each one and fails if a request leaves. Nobody has tried either in Firefox or Safari, or with a screen reader. [`aivk compare`](../guide/pages/comparing-with-a-design.md) takes its total from the design alone, and fills in, sends, prints and clears the forms of a design. Both [Ebb Press deliveries](../../bench/pages/ebb/README.md) show all 132 pictures of their design at two widths. One element of the design has another name in Aiv, so two rules of its stylesheet have another selector.
 
 In [a menu](../guide/pages/menus-and-dialogs.md), a confirmation can keep the menu open. A second refusal shows the alert again after the person closes its section.
 
@@ -112,7 +114,7 @@ The [local checkbox](../guide/modules/aiv-html.md#toggle) changes what a page sh
 
 ## In 0.3.1-dev.3
 
-The Kit [writes a stylesheet](../guide/modules/aiv-style.md) from Aiv and measures the colors a site declares. A [browser check](../guide/pages/judging-a-page.md#text-and-background-colors) measures a sample of the rendered page. A form or page can [position the message](../guide/modules/aiv-html.md#page-message) it receives. The [Ebb Press trial](../../bench/pages/ebb/README.md) matched none of nine views in either revision. The availability filter and printable slips remain missing. The handoff preserves the design files but lacks a record of the original brief, model and prompt.
+The Kit [writes a stylesheet](../guide/modules/aiv-style.md) from Aiv and measures the colors a site declares. A [browser check](../guide/pages/judging-a-page.md#text-and-background-colors) measures a sample of the rendered page. A form or page can [position the message](../guide/modules/aiv-html.md#page-message) it receives. In that version the [Ebb Press trial](../../bench/pages/ebb/README.md) matched none of nine views in either revision, and it had neither the availability filter nor the printable slips. The handoff preserves the design files but lacks a record of the original brief, model and prompt.
 
 ## In 0.3.1-dev.2
 

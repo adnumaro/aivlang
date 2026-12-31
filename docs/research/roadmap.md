@@ -42,7 +42,7 @@ The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Ki
 
 **Exit test.** Independently verify that the implementation preserves the supplied design and its later change, including the interactions, without handwritten application JavaScript. Keep the references, the designer's brief, model and prompt, and the measurements. Both applications must pass `aivk check`. The second must change its appearance through generated styles alone, with its page structure unchanged.
 
-**Still open.** [Ebb Press](../../bench/pages/ebb/README.md) documents the gaps. Recording a difference does not satisfy the exit test. The handoff cannot establish the designer's independence. The availability filter works. The local printable slips are missing and the large illustration paints differently.
+**Still open.** [Ebb Press](../../bench/pages/ebb/README.md) documents the gaps. Recording a difference does not satisfy the exit test. The handoff cannot establish the designer's independence. The availability filter, the printable slips and the illustrations match the design and its later change in one Chromium at two widths. Nobody outside the project has verified it.
 
 ### What 0.3.0 left open
 
@@ -51,7 +51,11 @@ The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Ki
 
 ### Available in 0.3.1-dev.4
 
-A [local choice](../guide/modules/aiv-html.md#toggle) outside a form can select what a page shows. [Harbour search](../../bench/pages/harbour/README.md) hides summaries and [Ebb Press](../../bench/pages/ebb/README.md) filters out full workshops. A [comparison of three deliveries](../../bench/pages/state-delivery/README.md) favors a local checkbox for three public rows at one address. With 80 ms added latency the first change took 90.5 ms on demand, 8.6 ms after a successful hover and 0.5 ms locally. The local page cost 58 extra bytes on entry. In an [offline browser prototype](../../bench/pages/browser-function/README.md), a pure Aiv function received two validity flags and chose the three messages of a printable slip. Keep page integration for dev.5. Review the event binding, public code and data flows with the security team before enabling it by default. The target for Ebb is all nine original states of each delivery, including the illustrations. Neither delivery matched any of the nine or the additional desktop filter state.
+A [local choice](../guide/modules/aiv-html.md#toggle) outside a form can select what a page shows. [Harbour search](../../bench/pages/harbour/README.md) hides summaries and [Ebb Press](../../bench/pages/ebb/README.md) filters out full workshops. A [comparison of three deliveries](../../bench/pages/state-delivery/README.md) favors a local checkbox for three public rows at one address. With 80 ms added latency the first change took 90.5 ms on demand, 8.6 ms after a successful hover and 0.5 ms locally. The local page cost 58 extra bytes on entry. In an [offline browser prototype](../../bench/pages/browser-function/README.md), a pure Aiv function received two validity flags and chose the three messages of a printable slip. Keep page integration for dev.5. Review the event binding, public code and data flows with the security team before enabling it by default. In that version neither delivery of Ebb matched any of its nine original states or the additional desktop filter state.
+
+### Unreleased work after 0.3.1-dev.4
+
+A page takes [a drawing from a file](../guide/modules/aiv-html.md#inline) and has [a form that stays in the browser](../guide/pages/what-stays-in-the-browser.md). The [comparison](../guide/pages/comparing-with-a-design.md) takes its total from the design. It fills in, sends, prints and clears a form of the design. [Ebb Press](../../bench/pages/ebb/README.md) matches 132 of 132 pictures in each delivery. None of it runs Aiv in the browser, so it needs no compiled function.
 
 ### Available in 0.3.1-dev.3
 
@@ -72,7 +76,7 @@ A complete audit of the language covers security by default and the base of the 
 
 ### Planned interface work
 
-The [external design](../../bench/pages/ebb/README.md) still differs from its Aiv implementation. A visitor needs to filter the programme locally and complete, reset and print a slip without a service. The [second application](../../examples/looks) changes layout and color in its dress with the same view equations.
+A visitor of the [external design](../../bench/pages/ebb/README.md) filters the programme and completes, clears and prints a slip without a service. It has no act, no search and nothing that computes while somebody types, so it says nothing about those. The [second application](../../examples/looks) changes layout and color in its dress with the same view equations.
 
 ## After 0.3.1
 

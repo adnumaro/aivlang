@@ -124,7 +124,7 @@ fn unmarked(text: &str) -> String {
     (out + rest).replace(" class=\"\"", "")
 }
 
-const ASKS: [&str; 4] = ["form", "button", "sign_in", "sign_out"];
+const ASKS: [&str; 5] = ["form", "local_form", "button", "sign_in", "sign_out"];
 
 struct Random(u64);
 impl Random {
@@ -192,8 +192,9 @@ fn parts(random: &mut Random, place: &str, depth: usize) -> String {
         fitting(place)
     };
     // They need the acts of a program. `forms` has them.
-    // A toggle needs its own target and can only appear once. Add the pair in generated.
-    fits.retain(|(name, _)| !ASKS.contains(name) && *name != "toggle");
+    // A toggle needs its own target and can only appear once. Add the pair in generated. A drawing
+    // from a file needs that file, and these programs have none.
+    fits.retain(|(name, _)| !ASKS.contains(name) && !["toggle", "inline"].contains(name));
     let mut chosen: Vec<_> = (0..if depth == 0 || fits.is_empty() {
         0
     } else {
@@ -222,7 +223,7 @@ fn parts(random: &mut Random, place: &str, depth: usize) -> String {
         }
         let to = format!("html.fragment({})", literal(random.pick(WORDS)));
         list.push(match (*name, inner) {
-            (name @ ("text" | "name"), _) => {
+            (name @ ("text" | "name" | "named_by"), _) => {
                 format!("html.{name}({})", literal(random.pick(WORDS)))
             }
             ("a", Some(inner)) => format!("html.a({to}, {inner})"),
@@ -1316,7 +1317,9 @@ pending = Html(lang: "en", title: "T", head: [], before: [], main: [html.p("A"),
         .filter(|(name, _)| *name != "text" && !ASKS.contains(name))
     {
         let tag = match name {
-            "page_message" => continue, // Checked between the two paragraphs above.
+            // The first is checked between the two paragraphs above, the next one in the examples
+            // of the guide, and the last one is no element.
+            "page_message" | "inline" | "named_by" => continue,
             "popover" => "div",
             "close" => "button",
             "group" => "section",
