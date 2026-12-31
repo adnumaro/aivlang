@@ -131,6 +131,18 @@ The name after `--postgres` is the *namespace*, the part of the database that be
 
 `aivk deploy` generates the tables and their permissions from the forms, `aiv.toml` and the types. With `--dry-run` it prints the SQL and changes nothing.
 
+## Inspecting the storage format
+
+Use the service login to read the declaration on one database without the root key.
+
+```sh
+aivk audit shop --postgres shop --format-only --json
+```
+
+`declared_storage_format` is the number in the contract table's check constraint. It is `null` for an unnumbered table. A missing table or a malformed declaration fails the command. For a service with several primaries, select one with `AIV_SHARD` and its matching connection address. Repeat for each primary.
+
+This reads the PostgreSQL catalog in a read-only transaction. It neither opens the rows nor checks whether this Kit can use them. Run the full audit separately.
+
 ## Checking
 
 `aivk audit` compares what is installed with what the project says: roles, permissions, tables, columns, policies and functions. With `--deep` it also opens every version of every record, the row of every person and of every record that stands for one, and the seal of every token and role. If a version needs the key of somebody whose row is gone, it names both. It compares what `records` says about the name and about who may see a record with its last version, and it looks for tokens and roles of a person who has no row. That needs the key:

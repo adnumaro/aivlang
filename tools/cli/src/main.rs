@@ -665,6 +665,9 @@ enum Action {
     Audit {
         #[command(flatten)]
         db: database::Target,
+        /// Read only the declared storage format on one primary. Does not verify the data.
+        #[arg(long, conflicts_with_all = ["deep", "active", "erased"])]
+        format_only: bool,
         /// Authenticate every stored frame and check revision continuity.
         #[arg(long)]
         deep: bool,
@@ -1253,12 +1256,15 @@ fn execute(
             false => db.grants(&app, *expect, *disable, leave)?,
         },
         #[cfg(feature = "server")]
+        Audit { db, format_only: true, json, .. } => db.declared_format(&app, *json)?,
+        #[cfg(feature = "server")]
         Audit {
             db,
             deep,
             active,
             erased,
             json,
+            ..
         } => db.audit(&app, *deep, *active, *json, erased.as_deref())?,
         #[cfg(feature = "server")]
         Migrate { db, about: true, expect, .. } => db.answers(&app, *expect)?,

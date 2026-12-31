@@ -1715,6 +1715,27 @@ impl Target {
         Ok(report)
     }
 
+    pub fn declared_format(&self, app: &Checked, machine: bool) -> Result<()> {
+        selected_primary(app)?;
+        let role = contract(app)?.1;
+        if machine {
+            TOLD.call_once(|| ());
+        }
+        let (mut db, exchange) = connected(false, role)?;
+        let format = db_policy::declared_format(&mut db, &self.postgres, role)
+            .map_err(|why| Diagnostic::project("P404", why))?;
+        if machine {
+            show::json(&node_report(app, json!({
+                "namespace": self.postgres, "declared_storage_format": format,
+                "key_exchange": exchange, "scope": "catalog declaration only"
+            }))?);
+        } else {
+            let label = format.map_or_else(|| "unnumbered".to_string(), |n| n.to_string());
+            show::say(shown![Name(&self.postgres), " · declared storage format · ", Name(&label)]);
+        }
+        Ok(())
+    }
+
     pub fn audit(&self, app: &Checked, deep: bool, active: bool, machine: bool, erased: Option<&Path>) -> Result<()> {
         if machine {
             TOLD.call_once(|| ()); // The report has a field for it.
