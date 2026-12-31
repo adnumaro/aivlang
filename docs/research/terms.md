@@ -41,10 +41,9 @@ The [search](../../tools/cli/src/terms.rs) reads each path, part by part, and th
 | `aivk inspect`, `context`, `describe`, `focus` and the other commands that print | No | Nothing. They print names and source |
 | `aivk check-private PATH...` | **Yes** | Every file and directory that you name |
 | `aivc` | No | Nothing |
-| `just docs` | **Yes** | Each source of the book with its path, then both pages |
+| `just docs` | **Yes, and refuses `none`** | Documentation sources and the generated pages, script and stylesheet |
 | `node pages/build.mjs`, also with `--check` | **Yes, and refuses `none`** | The sources of the site, then each file of the site |
 | `just build`, the other Kits and the [Linux images](linux.md) | No | Nothing. The images carry examples |
-| The recordings of the [language tour](tour.md) | No | Nothing when they are recorded. `just docs` reads them later as sources |
 | A file of a release, the text of a release or of a pull request | No | Nothing. Name the file in `aivk check-private -- FILE` before you send it |
 | `just push-check UPSTREAM` | **Yes, and refuses `none`** | [What a push sends](#before-a-push) |
 | `git push` with the hook of `just push-hook` | **Yes, and refuses `none`** | The same, for each branch and tag of the push |
@@ -72,9 +71,9 @@ AIV_PRIVATE_TERMS=/path/outside/list.txt just docs
 AIV_PRIVATE_TERMS=/path/outside/list.txt node pages/build.mjs
 ```
 
-With `none`, `just docs` writes the book and says `NOT SEARCHED`. The book says it too. `Aiv.html` holds `<meta name="aiv-private-terms" content="searched">` or `not searched`, and the site refuses the second. `just docs-check` needs no declaration. It compares digests, writes nothing and says which of the two books it found.
+Use `just guide` for a local copy. `just docs-check` checks the documentation and research index without publishing. Neither needs the operator's list.
 
-The book leaves out some tracked files. This line searches the tracked files of the checkout as they are on disk now:
+To search all tracked files of the checkout as they are on disk now, run this command.
 
 ```sh
 git ls-files -z | AIV_PRIVATE_TERMS=/path/outside/list.txt xargs -0 bin/aivk check-private --

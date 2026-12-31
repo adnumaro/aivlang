@@ -14,7 +14,7 @@ Read the [Aiv changelog](../../CHANGELOG.md) for the canonical record by version
 Edit [the current chapter](current.md), relevant technical notes, source and tests together. Preserve failed attempts and distinguish measured behavior from proposals. Check the [current recipes](../../justfile) with `just --list`. Archived recording and watcher recipes have been retired.
 
 1. Run `just brief` for a short introduction and `just build` for the compiler.
-2. Run `just docs` to regenerate the interactive guide and its tracked digest. Direct edits to the generated HTML disappear on regeneration.
-3. Run `just docs-check` to compare a fresh rendering with the digest and any existing local HTML. Use `just test` with disposable PostgreSQL for the workspace checks. Replay the saved author responses at [its tag](../../bench/README.md#replay-an-old-trial).
+2. Edit the sources of [Docs](../guide/README.md) and run `just guide` to preview them. The owner uses `just docs` to check the publication.
+3. Run `just docs-check` to check the examples and research index. Use `just test` with disposable PostgreSQL for the workspace checks. Replay the saved author responses at [its tag](../../bench/README.md#replay-an-old-trial).
 
 A local digest can detect drift in a checkout. Someone who can replace both the sources and the digest can change the reference. Keep acceptance evidence and authority to publish under independent control.

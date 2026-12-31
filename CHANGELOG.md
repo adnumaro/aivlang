@@ -2,6 +2,10 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- [Docs](docs/guide/README.md) replaces the standalone product book and language tour. Use `just guide` for local pages, `just docs-check` for the examples and research index, and `just docs` for a checked publication. Remove the two HTML downloads, their digests and tour replays from release scripts. Earlier results remain in their tagged sources.
+
 ## 0.3.1-dev.3
 
 This development build follows 0.3.1-dev.2. The stable release is still 0.3.0. **Before upgrading a site**, check it with Chromium. The server Kit now tries to render styled pages by default. A browser finding fails `aivk check`. The same project can pass on a machine without Chromium. Use `--browser` for a fresh, required check in CI or `--no-browser` to skip rendering. Drawing many views can make the first run slower. The automatic check caches a successful judgment separately from complete measurements when it can identify the browser executable.

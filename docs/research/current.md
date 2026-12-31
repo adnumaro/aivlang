@@ -2,13 +2,15 @@
 
 **0.3.1-dev.3 · 30 December 2026**
 
+**Unreleased work** · [Docs](../guide/pages/introduction.md) is the sole documentation build. Run `just guide` locally and `just docs-check` to verify it. [Research](README.md) stays in Markdown.
+
 **New in this build** · A site can [describe its looks](../guide/modules/aiv-style.md) in Aiv. The Kit writes a stylesheet and measures every declared pair of colors. A [recipe](../../examples/looks) changes its layout and colors without changing its views. A page chooses the position of [a refusal](../guide/modules/aiv-html.md#form-error) or [a confirmation](../guide/modules/aiv-html.md#page-message). The server Kit can [check pages in Chromium](../guide/pages/judging-a-page.md#text-and-background-colors) for identical text and background colors, horizontal scrolling and keyboard focus. A finding fails the check. Use `--browser` to require a fresh measurement or `--no-browser` to skip it. A class needs a nonempty rule in a sheet the page loads. Install jq, Bash and Chromium or Google Chrome for the round checks.
 
 **In the stable release** · An operator can [erase a person](../guide/pages/erasing-a-person.md), or a record that stands for one: `aivk people erase` destroys the key under which everything about them is encrypted. Whoever is being erased is closed first for some days, and `--undo` takes them back. After a restore of a backup, a list that lies outside the database says who has to be erased again. `aivk walk` names an act that copies a field about somebody into one that an erasure leaves. Nothing here says that this fulfils a law. A namespace with its people in the database that an earlier version deployed does not open any more, and no command brings its records over. `aivk check` [judges the pages](../guide/pages/judging-a-page.md#the-check-judges-too) of a site, and those of a service as each person gets them, so a finding of the judge fails the check. The whole repository is licensed under the [Apache License 2.0](../../LICENSE), with a [notice](../../NOTICE) that names Gleam as the origin of the compiler core.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
-**Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Read the [language tour](tour.md) or the [reference](reference.md). Before a change, read the [agent handoff](handoff.md). Use `just brief offline docs-check` with cached dependencies or `just test` with disposable PostgreSQL. The stable release is 0.3.0.
+**Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Read the [documentation](../guide/pages/introduction.md). Before a change, read the [agent handoff](handoff.md). Use `just brief offline docs-check` with cached dependencies or `just test` with disposable PostgreSQL. The stable release is 0.3.0.
 
 **Work on a program**
 

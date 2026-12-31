@@ -7,7 +7,7 @@ import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 // Always this checkout's Kit. A variable could name a program that approves everything.
-const kit = fileURLToPath(new URL('../../../bin/aivk', import.meta.url));
+const kit = fileURLToPath(new URL('../bin/aivk', import.meta.url));
 
 // The Kit starts in another directory, so a relative path is resolved here, once.
 const list = process.env.AIV_PRIVATE_TERMS;
@@ -33,6 +33,3 @@ export function refusePrivateOutput(files) {
   }
   return refusePrivate(stage, ['.']);
 }
-
-/** What a built page says about itself. */
-export const marker = searched => `<meta name="aiv-private-terms" content="${searched ? 'searched' : 'not searched'}">`;

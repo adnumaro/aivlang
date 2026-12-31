@@ -91,7 +91,7 @@ Four escapes. The check recognised one spelling of a program and missed an equiv
 | Handle a `Result` | `let _ = ~e"bad"` | The same value used in only one of two rows |
 | Count open decisions | Three refusals and `_ -> True` | One permission and `_ -> False` |
 
-The pass that guards `Unknown` names 8 of the 24 forms an expression can take and leaves the rest to a catch-all. The [tour](tour.md#inventory) counts several spellings for 33 of 147 sampled operations. Every extra spelling is one more shape that each check must remember.
+The pass that guards `Unknown` names 8 of the 24 forms an expression can take and leaves the rest to a catch-all. The [archived inventory](https://github.com/aiv-lang/aiv/blob/v0.3.1-dev.3/docs/research/tour.md#inventory) counts several spellings for 33 of 147 sampled operations. Every extra spelling is one more shape that each check must remember.
 
 ### An event nobody listed
 

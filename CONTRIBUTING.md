@@ -35,7 +35,7 @@ Keep one change per PR. Write project text in English and preserve upstream attr
 | Packages or Kit profiles | `just workspace-check` |
 | Database or service | With Docker and disposable databases, run `sh packages/postgres/test.sh` from the repository root |
 
-Use only a disposable database for tests. Leave `AIV_TEST_DATABASE_URL` unset to let the database script start PostgreSQL 19 locally. The owner rebuilds the product book and verifies its digest for publication. A stale digest after source edits is expected until that step.
+Use only a disposable database for tests. Leave `AIV_TEST_DATABASE_URL` unset to let the database script start PostgreSQL 19 locally. The owner runs the publication checks. Contributors can build and check Docs without the operator's list.
 
 ## Open a pull request
 

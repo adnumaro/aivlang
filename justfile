@@ -343,47 +343,35 @@ postgres-migration-bench:
 demo: build
     ./bin/aivk run examples/intent
 
-# Print the current agent briefing without compiling or opening the book.
+# Print the current agent briefing directly from the research notes.
 brief:
-    @node docs/research/portal/pack.mjs --brief
+    @node docs/research/index.mjs --brief
 
 # List the live reading paths and IDs.
 chapters:
-    @node docs/research/portal/pack.mjs --list
+    @node docs/research/index.mjs --list
 
 # Read one chapter or a single section, such as chapter roadmap 0.2.
 chapter id section="":
-    @node docs/research/portal/pack.mjs --read {{quote(id)}} {{quote(section)}}
+    @node docs/research/index.mjs --read {{quote(id)}} {{quote(section)}}
 
-# Replay the tour with the installed Kit and local OTP. No sockets or database.
-tour-check:
-    node docs/research/tour/verify.mjs
-
-# Replay the separate integer transition with aivc and a local C++ toolchain.
-tour-native-check:
-    node docs/research/tour/native.mjs
-
-# Requires two already prepared console adapters. No installation or database.
-tour-adapters-check:
-    node docs/research/tour/adapters.mjs
-
-# Generate the standalone product book, language tour and digests.
+# Prepare the current documentation for publication with the operator's checks.
 docs:
-    node docs/research/portal/pack.mjs
+    node docs/guide/build.mjs --publish
 
-# Check the chapter registry, changelog, internal links and saved digest.
-docs-check:
-    node docs/research/portal/pack.mjs --check
+# Check Docs and the research index without publishing or writing pages.
+docs-check: guide-check
+    node docs/research/index.mjs --check
 
-# Run the new or changed examples of the new documentation and write its pages to pages/build/aivlang/docs.
+# Run the new or changed examples of the documentation and write its pages to pages/build/guide.
 guide:
     node docs/guide/build.mjs
 
-# Run the examples of the new documentation that need a service or another Kit. It needs Docker, Node.js, Chromium, javascript-kit, native-kit and beam-libs.
+# Run the examples of the documentation that need a service or another Kit. It needs Docker, Node.js, Chromium, javascript-kit, native-kit and beam-libs.
 guide-live:
     node docs/guide/build.mjs --live
 
-# Run every other example of the new documentation without writing its pages.
+# Run every other example of the documentation without writing its pages.
 guide-check:
     node docs/guide/build.mjs --check
 
