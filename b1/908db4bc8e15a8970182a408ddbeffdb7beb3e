@@ -1,0 +1,64 @@
+pages/terms.mjs
+  s_1f216073481f8a::t_ddaff6904858e8 1-35
+docs/guide/build.mjs
+  s_1f216073481f8a::t_ddaff6904858e8 2,10-11,18-27,302-303
+docs/research/changelog.md
+  s_1f216073481f8a::t_ddaff6904858e8 17-18
+docs/research/README.md
+  s_1f216073481f8a::t_ddaff6904858e8 1,3,7,28,32
+CONTRIBUTING.md
+  s_1f216073481f8a::t_ddaff6904858e8 38
+docs/guide/README.md
+  s_1f216073481f8a::t_ddaff6904858e8 25-27
+docs/research/roadmap.md
+  s_1f216073481f8a::t_ddaff6904858e8 130,132
+docs/research/escapes.md
+  s_1f216073481f8a::t_ddaff6904858e8 94
+docs/research/index.mjs
+  s_1f216073481f8a::t_ddaff6904858e8 1-132
+tools/cli/tests/terms.rs
+  s_1f216073481f8a::t_ddaff6904858e8 13,379,432,463,467-470,479,483-484,491,493,497,500,505-506,510,512,524-526,534,538,540,545,548-550,552-555,559,562-565,572,578-581,583-584,586,588-591,594-596
+CHANGELOG.md
+  s_1f216073481f8a::t_ddaff6904858e8 35-36
+docs/research/release.md
+  s_1f216073481f8a::t_ddaff6904858e8 57-58
+AGENTS.md
+  s_1f216073481f8a::t_ddaff6904858e8 11,23,33
+docs/research/status.md
+  s_1f216073481f8a::t_ddaff6904858e8 155
+docs/research/workspace.md
+  s_1f216073481f8a::t_ddaff6904858e8 3,99
+pages/build.mjs
+  s_1f216073481f8a::t_ddaff6904858e8 11
+docs/research/current.md
+  s_1f216073481f8a::t_75af3708d0aa87 7
+  s_1f216073481f8a::t_ddaff6904858e8 15
+pages/render.mjs
+  s_1f216073481f8a::t_ddaff6904858e8 7
+docs/guide/markdown.mjs
+  s_1f216073481f8a::t_ddaff6904858e8 1-115
+docs/research/terms.md
+  s_1f216073481f8a::t_ddaff6904858e8 44,74,76
+justfile
+  s_1f216073481f8a::t_ddaff6904858e8 346,348,352,356,358,360,362-364,366,370,374
+docs/research/handoff.md
+  s_1f216073481f8a::t_ddaff6904858e8 33,63,77
+docs/guide/pages/gleam-and-elixir-packages.md
+  s_1f216073481f8a::t_ddaff6904858e8 73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b1908db4bc8e15a8970182a408ddbeffdb7beb3e",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
