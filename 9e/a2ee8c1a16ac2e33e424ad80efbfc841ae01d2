@@ -1,0 +1,29 @@
+docs/guide/pages/storage-keys-and-audit.md
+  s_1f216073481f8a::t_4509966dedf1e5 134-137,142-146,148,150,158-164,166,279
+packages/postgres/src/policy/catalog.rs
+  s_1f216073481f8a::t_6a547c9714f8ed 1
+docs/research/roadmap.md
+  s_1f216073481f8a::t_1282fe2b694b4f 16,47-49,51-54,58,81
+tools/cli/tests/native_host.rs
+  s_1f216073481f8a::t_6a547c9714f8ed 787-795
+tools/cli/tests/verdicts.rs
+  s_1f216073481f8a::t_6a547c9714f8ed 72,251
+tools/cli/src/main.rs
+  s_1f216073481f8a::t_6a547c9714f8ed 668
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9ea2ee8c1a16ac2e33e424ad80efbfc841ae01d2",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
