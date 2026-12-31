@@ -127,9 +127,9 @@ Linux ARM64, JavaScript and console programs are targets of the language like Er
 
 ### Language and Kit
 
-**Syntax.** Use the [syntax inventory](tour.md#inventory) as a baseline for syntax changes. Before removing a spelling, test it, its expansion and a case where an apparently similar expression changes a binding or result. Extend the sample as new operations appear. The measured counts apply to the sampled contexts only.
+**Syntax.** Use the [syntax inventory](https://github.com/aiv-lang/aiv/blob/v0.3.1-dev.3/docs/research/tour.md#inventory) as a baseline for syntax changes. Before removing a spelling, test it, its expansion and a case where an apparently similar expression changes a binding or result. Extend the sample as new operations appear. The measured counts apply to the sampled contexts only.
 
-Track [Aiv source, manifests and infrastructure](tour.md#inventory) separately. Keep the [parenthesis probes](Aiv-tour.html#tour-syntax-review) and [annotation cases](Aiv-tour.html#tour-explicit-parameters) reproducible when testing a change of the grammar.
+Track [Aiv source, manifests and infrastructure](https://github.com/aiv-lang/aiv/blob/v0.3.1-dev.3/docs/research/tour.md#inventory) separately. Keep the parenthesis probes and annotation cases reproducible when testing a change of the grammar.
 
 **Distribution.** [Component selection](external.md#prepare-a-project) avoids installing the full library set. Compare cold download bytes, advisory traffic, warm verification and final executable size separately.
 

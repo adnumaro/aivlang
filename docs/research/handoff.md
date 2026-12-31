@@ -30,7 +30,7 @@ just chapter roadmap 0.2
 just chapter language
 ```
 
-`just chapter` accepts a chapter ID and an optional unique heading prefix. The offline book contains the same chapters. Read the `aiv-state` JSON at the top for the version, summary, paths and IDs. Each live chapter is an `article[data-live]`. Source files live in `details[data-path]`. The earlier studies through dev.11 are folded into one historical section. Their syntax, setup and results belong to those snapshots.
+`just chapter` accepts a chapter ID and an optional unique heading prefix. The earlier studies through dev.11 describe the syntax, setup and results of those versions.
 
 ## First session
 
@@ -60,7 +60,7 @@ For service manifest changes, use `aiv_transition::manifest`. It normalizes the 
 | HTTP applications | [Service](web.md), [compiler](../../tools/cli/src/web.rs), [transport](../../packages/http/web.hrl) | `just tasks-check` and the live [query tests](../../tools/cli/tests/access_postgres/query.rs) |
 | Data or delivery | [PostgreSQL](../../tools/cli/src/database.rs), [catalog](../../packages/postgres/src/policy/catalog.rs), [worker](../../packages/server/dispatch_pool.hrl) | `just test` with disposable PostgreSQL, then targeted recovery trials |
 | Product intent | [Example requirement](../../examples/review/product.toml), [advisor](../../tools/cli/src/advice.rs), [generator](../../tools/cli/src/derive.rs) | Run `just acceptance` for public controls. Verify the approved revision separately and run independent behavior cases |
-| Release | [Changelog](../../CHANGELOG.md), [sources](changelog.md), [generator](portal/pack.mjs) | Follow the [publication checks](../../AGENTS.md#official-publication-checks), including `just release-check` |
+| Release | [Changelog](../../CHANGELOG.md), [sources](changelog.md), [Docs generator](../guide/build.mjs) | Follow the [publication checks](../../AGENTS.md#official-publication-checks), including `just release-check` |
 
 ## Next assignment
 
@@ -74,4 +74,4 @@ Calibrate the [observer](../../bench/observer/README.md) with `just observe` and
 
 ## Keep the guide current
 
-Edit the affected pages of the [documentation](../guide/README.md) and their examples beside the code. The chapters of this book that say how to build and run something are frozen, and their first lines name the guide to change. Update the live summary, roadmap and version entry with the change, evidence, remaining risks and next falsifiable test. Use [the admission questions](principles.md) for a new mechanism. Keep older results attached to their original versions. Keep private applications, real identities and credentials outside the public tree. Only release the generated HTML with its matching checksum.
+Edit the affected pages of the [documentation](../guide/README.md) and their examples beside the code. The research chapters that say how to build and run something are frozen, and their first lines name the guide to change. Update the live summary, roadmap and version entry with the change, evidence, remaining risks and next falsifiable test. Use [the admission questions](principles.md) for a new mechanism. Keep older results attached to their original versions. Keep private applications, real identities and credentials outside the public tree.

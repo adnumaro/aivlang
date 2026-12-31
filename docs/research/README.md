@@ -1,11 +1,10 @@
-# Aiv product book
+# Aiv research and evidence
 
-Start with [Aiv today](current.md) or run `just brief` from the repository root. Read the [agent handoff](handoff.md) before changing an operation. Run `just docs` to generate the interactive book at `docs/research/Aiv.html`. The source chapters and [digest](Aiv.sha256) are versioned together.
+Read the [documentation](../guide/pages/introduction.md) for the current language. Start with [Aiv today](current.md) or run `just brief` for current research. Read the [agent handoff](handoff.md) before changing an operation.
 
 | Question | Current chapters |
 |---|---|
-| What does Aiv look like and how many spellings work? | [Language tour](tour.md), [syntax inventory](tour.md#inventory), [replay](tour.md#reproduce-the-sample) |
-| Where are the complete examples by subject? | [Reading paths](tour.md#reading-paths), [types](Aiv-tour.html#tour-reference), [PostgreSQL](Aiv-tour.html#tour-postgres-ledger), [native](Aiv-tour.html#tour-native) |
+| Where do I start? | [Introduction](../guide/pages/introduction.md), [Kit](../guide/pages/introduction-to-the-kit.md), [examples](../../examples) |
 | Which Kit and release should I use? | [Workspace](workspace.md), [release readiness](release.md) |
 | How do I ship a service? | [Starter](starter.md), [Linux](linux.md), [collections](collection.md), [deployment](bundle.md), [BEAM compatibility](../../bench/beam/README.md) |
 | How can I build a standalone program? | [Freestanding Linux ARM64](arm64.md), [optional inference example](../../examples/qwen/README.md) |
@@ -26,8 +25,8 @@ Start with [Aiv today](current.md) or run `just brief` from the repository root.
 
 The [documentation](../guide/pages/introduction.md) says what the current version does. Most chapters under Build and Run are frozen at an earlier version. The first lines of each name that version and the page of the documentation to read instead. The others are current.
 
-Use `just chapters` to list the chapters and `just chapter changelog 0.3.1-dev.1` to read one version. Run `just docs-check` after editing. The interactive page embeds the Markdown, project sources, tests, results and historical exhibits. Its source inventory excludes build output, credentials and private applications.
+Use `just chapters` to list the chapters and `just chapter changelog 0.3.1-dev.1` to read one version. Run `just docs-check` after editing.
 
 ## Research history
 
-The development record through dev.11 is preserved inside the book under **Through dev.11**. It includes the earlier product proposal, architecture alternatives, use cases, platform research and measured failures. Its setup instructions belong to those versions. Start current work from the live index above. See [the evidence index](changelog.md) to trace an older result to a version.
+The earlier product proposal, architecture alternatives, use cases, platform research and measured failures through dev.11 belong to their original versions. See [the evidence index](changelog.md) to trace an older result to a version.

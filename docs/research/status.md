@@ -152,7 +152,7 @@ The [Linux ARM64 experiment](arm64.md) uses an optional Rust backend and a separ
 
 The [JavaScript backend](../../backends/javascript/README.md) is an optional Rust dependency. The [console and server Kits](workspace.md#select-a-kit) omit it. Run `just javascript-kit` to enable it in `bin/javascript/aivk` or [select a client Kit](workspace.md#build-a-browser-client) with `just kit-for PROJECT DESTINATION javascript`. The compiler fingerprint records the enabled features and their sources.
 
-The [language tour](tour.md) compares 150 operation contexts across 68 complete lessons. The [inventory](tour.md#inventory) separates equivalent spellings from formatting and changes in behavior. The 608 inputs cover program output, worker streams, service routes, generated files and diagnostics. Nine guides include separate adapter and native transition replays. Live database checks remain separate.
+Read [Docs](../guide/pages/introduction.md) for the current language and [the research index](README.md) for earlier measurements. The [archived syntax sample](https://github.com/aiv-lang/aiv/blob/v0.3.1-dev.3/docs/research/tour.md#inventory) compared 150 operation contexts across 68 lessons. Its results describe that version. Current examples run with `just docs-check` and `just guide-live`.
 
 All BEAM database profiles use Aiv's [PostgreSQL client](../../packages/postgres/README.md). Generated services require OTP 29. The Kit retains its separate Rust administrative client.
 

@@ -54,6 +54,8 @@ For both `0.2.0` and `0.3.0-dev.1`, the book generator rejected a stale status h
 
 ## Promote a verified revision
 
+These steps describe the 0.2.0 release. For the current process follow [Official publication checks](../../AGENTS.md#official-publication-checks).
+
 Record the exact revision and profile with each observation.
 
 1. Select the feature set and freeze a candidate. Assign independent owners for the issuer, approved policy, hidden cases and release decision. Preserve any failed attempts. A successful public replay alone cannot close acceptance.

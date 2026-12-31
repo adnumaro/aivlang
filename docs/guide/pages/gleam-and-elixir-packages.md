@@ -70,4 +70,4 @@ Somebody may find a security problem in a package after we have fixed its versio
 
 We used `skip` in this guide so that the example works without a connection. The Kit sends Hex the names and versions of the packages, and nothing about your project.
 
-@checks just external-check, just tour-adapters-check, tools/cli/tests/external.rs
+@checks just external-check, tools/cli/tests/external.rs

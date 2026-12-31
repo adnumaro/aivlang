@@ -1,6 +1,6 @@
 # Workspace and packages
 
-The offline tour separates [generated read plans](Aiv-tour.html#tour-native-reads) and the [standalone integer transition](Aiv-tour.html#tour-native). Run `just tour-native-check` to reproduce the last example with the local transition compiler.
+For standalone programs and target checks, see [Linux ARM64](../guide/pages/linux-arm64.md).
 
 An application owns its manifest and Aiv sources. It can live outside the compiler checkout. The operator chooses a trusted Kit for the build machine. A deployed [service bundle](bundle.md) only needs a compatible OTP installation, its configured database and operator inputs.
 
@@ -96,7 +96,7 @@ cargo test --release --locked --offline -p aivlang --no-default-features --featu
 
 Use `just acceptance` or `just aiv-check` for focused work. Both overlap with `just offline`, which uses cached crates, local OTP and a loopback socket for delivery. The [offline recipe](../../tools/offline.sh) includes the [disconnected cases](../../tools/test-disconnected.sh) from the observer, audit and infrastructure suites. It leaves the PostgreSQL [HTTP listener](../../packages/postgres/src/http.rs) and tests that need a database to `just test`.
 
-The [round](../../tools/round-check.sh) needs Bash and jq for the local web standards and model capture fixtures. It compiles the Docker cases in `dev_web`, which run with `just dev-check`. Both round and offline use [two groups](../../tools/test-groups.sh) with two Rust test threads each for independent targets. Other binaries use Cargo's ordinary scheduling. `AIV_TEST_JOBS` accepts 1 through 16. One runs the groups in sequence. Larger values give each group half the budget, rounded down. The setting also limits the worker pools for each generated corpus and each delivery scenario. `AIV_PROMISES_JOBS` further controls the promises pool. It never changes the seeds. `AIV_TOUR_JOBS` selects 1 through 16 workers for the tour, up to four by default.
+The [round](../../tools/round-check.sh) needs Bash and jq for the local web standards and model capture fixtures. It compiles the Docker cases in `dev_web`, which run with `just dev-check`. Both round and offline use [two groups](../../tools/test-groups.sh) with two Rust test threads each for independent targets. Other binaries use Cargo's ordinary scheduling. `AIV_TEST_JOBS` accepts 1 through 16. One runs the groups in sequence. Larger values give each group half the budget, rounded down. The setting also limits the worker pools for each generated corpus and each delivery scenario. `AIV_PROMISES_JOBS` further controls the promises pool. It never changes the seeds.
 
 The [fixture library](../../tools/cli/tests/support/Cargo.toml) is a development dependency. `just test` and `just delivery-check` give the people, access and delivery PostgreSQL fixtures a [temporary directory](../../tools/test-beam.sh) for generated code. Only identical compilation or packaging inputs in the same run of the same Kit can reuse a successful result. Every service gets its own files. Tests with a custom compiler path still use that path. Direct Cargo runs use ordinary OTP. The two shard groups run on four disposable Docker primaries after the workspace finishes. Set `AIV_TEST_JOBS=1` for two primaries at a time.
 

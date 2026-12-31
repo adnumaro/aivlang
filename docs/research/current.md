@@ -4,7 +4,7 @@
 
 **Unreleased work** · A page takes [a drawing from a file](../guide/pages/icons-and-states.md#a-drawing-from-a-file) as its design has it, after the Kit has checked the file. A [form can stay in the browser](../guide/pages/what-stays-in-the-browser.md), with the words of each mistake at its field, and the page proves that it has no address. A part of the page can have [the name of its heading](../guide/modules/aiv-html.md#named-by). A [comparison](../guide/pages/comparing-with-a-design.md) counts every picture that the design has, fills in its forms and prints them. [Ebb Press](../../bench/pages/ebb/README.md) shows all pictures of both designs, 132 of each, without a script of the application.
 
-**New in this build** · A [local checkbox](../guide/modules/aiv-html.md#toggle) outside a form can hide a summary or filter a list. A stylesheet responds to the checked state. The server Kit tries both states in Chromium. Use `--browser` to require the visits. A [comparison with a design](../guide/pages/comparing-with-a-design.md) needs a control on both sides.
+**New in this build** · [Docs](../guide/pages/introduction.md) is the sole documentation build. Run `just guide` locally and `just docs-check` to verify it. A [local checkbox](../guide/modules/aiv-html.md#toggle) outside a form can hide a summary or filter a list. A stylesheet responds to the checked state. The server Kit tries both states in Chromium. Use `--browser` to require the visits. A [comparison with a design](../guide/pages/comparing-with-a-design.md) needs a control on both sides.
 
 **Also in this development line** · A site can [describe its looks](../guide/modules/aiv-style.md) in Aiv. The Kit writes a stylesheet and measures every declared pair of colors. A [recipe](../../examples/looks) changes its layout and colors without changing its views. A page chooses the position of [a refusal](../guide/modules/aiv-html.md#form-error) or [a confirmation](../guide/modules/aiv-html.md#page-message). The server Kit can [check pages in Chromium](../guide/pages/judging-a-page.md#text-and-background-colors) for identical text and background colors, horizontal scrolling and keyboard focus. A finding fails the check. Use `--browser` to require a fresh measurement or `--no-browser` to skip it. A class needs a nonempty rule in a sheet the page loads. Install jq, Bash and Chromium or Google Chrome for the round checks.
 
@@ -12,7 +12,7 @@
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
-**Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Read the [language tour](tour.md) or the [reference](reference.md). Before a change, read the [agent handoff](handoff.md). Use `just brief offline docs-check` with cached dependencies or `just test` with disposable PostgreSQL. The stable release is 0.3.0.
+**Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Read the [documentation](../guide/pages/introduction.md). Before a change, read the [agent handoff](handoff.md). Use `just brief offline docs-check` with cached dependencies or `just test` with disposable PostgreSQL. The stable release is 0.3.0.
 
 **Work on a program**
 

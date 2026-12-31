@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { strict as assert } from 'node:assert'
 import { homeRelease, render, sourceBase } from './render.mjs'
 import { decorate } from './interiors.mjs'
-import { refusePrivate, refusePrivateOutput } from '../docs/research/portal/terms.mjs'
+import { refusePrivate, refusePrivateOutput } from './terms.mjs'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const args = new Set(process.argv.slice(2))

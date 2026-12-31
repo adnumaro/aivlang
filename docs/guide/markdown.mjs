@@ -1,4 +1,4 @@
-// The offline guide accepts a small Markdown subset. Raw HTML is always text.
+// The documentation accepts a small Markdown subset. Raw HTML is always text.
 export function escape(text) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
