@@ -1,10 +1,12 @@
-# Aiv
+# aiv programming languaje
 
 [![Latest stable release](https://img.shields.io/github/v/release/adnumaro/aivlang?label=stable)](https://github.com/adnumaro/aivlang/releases/latest)
 [![Pull request checks](https://github.com/adnumaro/aivlang/actions/workflows/round.yml/badge.svg?event=pull_request)](https://github.com/adnumaro/aivlang/actions/workflows/round.yml)
 [![Apache License 2.0](https://img.shields.io/github/license/adnumaro/aivlang)](LICENSE)
 [![Documentation](https://img.shields.io/badge/docs-guide-006b7a)](https://adnumaro.github.io/aivlang/)
 [![Pull requests welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
+
+<p align="center"><img src="pages/aiv-integrated.svg" alt="Aiv" width="480"></p>
 
 Aiv is an experimental programming language for software that an AI agent writes from the requirements of a person. It has static types and runs on the Erlang virtual machine. Its compiler checks which modules may call each other, and what each function may do besides computing a value, such as printing or writing to a database.
 

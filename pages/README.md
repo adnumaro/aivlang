@@ -22,7 +22,8 @@ The only publishable directory is `pages/build/aivlang/`. The existing repositor
 The following files make up the complete public inventory.
 
 - `index.html`, `research.html`, `version-notes.html`, `site.css`, `archive.js`
-- `aiv-sloth.svg` for browser tabs, `aiv-hero.svg` for the home page and `aiv-wordmark.svg` for the footer. The shared header embeds `aiv-integrated.svg` so it also works in a standalone document.
+- `aiv-sloth.svg` is the square sloth avatar and tab icon. The shared header embeds `aiv-integrated.svg` so it also works in a standalone document. The footer serves the same artwork at `aiv-wordmark.svg`.
+- `aiv-hero.svg` shows the sloth on the greater-than sign. In the six-second loop the droid types on a laptop and signals the sloth, who looks over and nods. With reduced motion the scene stays still.
 - `docs/PAGE.html` for each page in `docs/guide/menu.json`, `docs/guide.css` and `docs/guide.js`
 - `Aiv.html`, `Aiv.sha256`, `Aiv-tour.html`, `Aiv-tour.sha256` generated from the verified documents
 - `branching-stories/index.html`, `branching-stories/meter.csv`, `branching-stories/prompt.txt`
@@ -98,5 +99,5 @@ A shortened example uses the existing parentheses comparison.
 The publishing coordinator maintains a separate branch named `codex/github-pages`. GitHub Pages serves **only `/docs` on that branch**. Run the generator in the full checkout, where the original book and changelog live. Never replace the project's documentation tree there.
 
 1. Prepare the separate publishing checkout. Put the **contents** of the verified `pages/build/aivlang/` directly in its `/docs`, including `.nojekyll`. Do not add a nested `aivlang` folder. Compare with `diff -r pages/build/aivlang "$PUBLISH_CHECKOUT/docs"` from the full checkout and run `(cd "$PUBLISH_CHECKOUT/docs" && shasum -a 256 -c SHA256SUMS)`. Review all differences, including stale files.
-2. Keep the sources under `/pages` on that branch outside the served tree. Copy only `.gitattributes`, `README.md`, `build.mjs`, `render.mjs`, `shell.mjs`, `interiors.mjs`, `serve.mjs`, `browser-check.js`, `archive.js`, `site.css`, `guide-theme.css`, `aiv-integrated.svg`, `aiv-hero.svg`, `aiv-sloth.svg`, `aiv-wordmark.svg`, `versions.json`, `current.json`, `services.json`, `experiments.json`, `history.json` and the three listed pilot inputs. Leave build output, screenshots, browser settings and development files out of the source copy.
+2. Keep the sources under `/pages` on that branch outside the served tree. Copy only `.gitattributes`, `README.md`, `build.mjs`, `render.mjs`, `shell.mjs`, `interiors.mjs`, `serve.mjs`, `browser-check.js`, `archive.js`, `site.css`, `guide-theme.css`, `aiv-integrated.svg`, `aiv-hero.svg`, `aiv-sloth.svg`, `versions.json`, `current.json`, `services.json`, `experiments.json`, `history.json` and the three listed pilot inputs. Leave build output, screenshots, browser settings and development files out of the source copy.
 3. Review the branch diff before publication. After deployment verify the public home page, the exact tour fragment, the book, the version notes, an old `research.html#study-ID` link, pilot return links and the manifest against the reviewed package. The coordinator manages remote access and deployment separately.
