@@ -7,6 +7,12 @@ mod people;
 
 use postgres::{Client, IsolationLevel, Transaction};
 
+/// Version of the Kit's PostgreSQL layout, independent of application types.
+pub const STORAGE_FORMAT: i32 = 1;
+// The activation helper cannot lock the contract a second time. Its caller
+// checks both this constraint and the row before starting the helper.
+pub(crate) const FORMAT_CHECK: &str = "contract_storage_format_1_check";
+
 #[derive(Clone, Copy)]
 pub struct Plan<'a> {
     pub namespace: &'a str,
@@ -78,6 +84,7 @@ impl Plan<'_> {
 type Column = (&'static str, &'static str, &'static str);
 const CONTRACT: &[Column] = &[
     ("singleton", "boolean", "singleton"),
+    ("storage_format", "integer", "(storage_format = 1)"),
     (
         "shape",
         "text",
@@ -261,6 +268,9 @@ fn create(schema: &str, role: &str, people: bool, table: &str, columns: &[Column
     let name = format!("{schema}.{table}");
     let fields = columns.iter().map(|&(column, ty, check)| {
         let collation = if ty == "text" { r#" COLLATE "C""# } else { "" };
+        if column == "storage_format" {
+            return format!("{column} {ty} NOT NULL CONSTRAINT {FORMAT_CHECK} CHECK ({check})");
+        }
         format!("{column} {ty}{collation} NOT NULL CHECK ({check})")
     });
     let keys = keys(people, true, true)
@@ -322,7 +332,7 @@ fn insert(schema: &str, guarded: bool, people: bool) -> String {
         ("", "")
     };
     format!(
-        "INSERT INTO {schema}.contract (singleton, shape, proof{columns}) VALUES (true, $1, $2{values})"
+        "INSERT INTO {schema}.contract (singleton, storage_format, shape, proof{columns}) VALUES (true, {STORAGE_FORMAT}, $1, $2{values})"
     )
 }
 
@@ -435,6 +445,16 @@ fn format_declaration(tx: &mut Transaction<'_>, schema: &str) -> Result<Option<i
         .ok_or_else(|| invalid.into())
 }
 
+fn require_format(tx: &mut Transaction<'_>, schema: &str) -> Result<(), String> {
+    match format_declaration(tx, schema)? {
+        Some(STORAGE_FORMAT) => Ok(()),
+        found => {
+            let label = found.map_or_else(|| "unnumbered".to_owned(), |n| n.to_string());
+            Err(format!("Unsupported storage format ({label}). This Kit requires format {STORAGE_FORMAT}. Use a new namespace. There is no automatic conversion."))
+        }
+    }
+}
+
 /// Only whether something has the name of the table. The audit says whether it is the table.
 fn has(tx: &mut Transaction<'_>, schema: &str, table: &str) -> Result<bool, String> {
     tx.query_one(
@@ -448,6 +468,9 @@ fn has(tx: &mut Transaction<'_>, schema: &str, table: &str) -> Result<bool, Stri
 
 /// What the tables are, without a look at what is in them.
 fn drift(tx: &mut Transaction<'_>, plan: &Plan<'_>, schema: &str) -> Result<Vec<String>, String> {
+    if let Err(why) = require_format(tx, schema) {
+        return Ok(vec![why]);
+    }
     if plan.sessions && !has(tx, schema, SESSIONS)? {
         return Ok(vec!["This service has pages now, and its namespace has no table for their sessions. Run aivk deploy once more, which adds it.".into()]);
     }
@@ -503,6 +526,10 @@ fn kept(db: &mut Client, plan: &Plan<'_>, column: &str, value: &[u8]) -> Result<
     let schema = plan.schema()?;
     let mut tx = db.build_transaction().read_only(true).start().map_err(failure)?;
     configure(&mut tx)?;
+    if !has(&mut tx, &schema, "contract")? {
+        return Ok(None);
+    }
+    require_format(&mut tx, &schema)?;
     if !installed(&mut tx, plan, &schema)?.is_empty() {
         return Ok(None);
     }
@@ -527,7 +554,7 @@ fn findings(
             ""
         };
         let sql = format!(
-            "SELECT singleton AND shape=$1 AND proof=$2{grants} FROM {schema}.contract"
+            "SELECT singleton AND storage_format={STORAGE_FORMAT} AND shape=$1 AND proof=$2{grants} FROM {schema}.contract"
         );
         let rows = tx.query(&sql, &plan.contract()).map_err(failure)?;
         if rows.len() != 1 || !rows[0].get::<_, bool>(0) {
@@ -807,11 +834,25 @@ pub fn deploy_with_issuer(
         )
         .map_err(failure)?
         .get(0);
-    let installed = exists
+    // The optimistic lookup of wrapped keys happened before the deployment
+    // lock. Recheck the declaration before any DDL, even for an upgrade.
+    if exists {
+        require_format(&mut tx, &schema)?;
+    }
+    let installed_people = exists
         .then(|| namespace_people(&mut tx, plan.namespace))
         .transpose()?;
-    if installed.is_some_and(|people| people != plan.people) {
+    if installed_people.is_some_and(|people| people != plan.people) {
         return Err(elsewhere(plan.people).into());
+    }
+    if exists && keys.is_some() {
+        // A failed catalog check also suppresses the initial key lookup.
+        // Report the underlying mismatch instead of suggesting a futile retry.
+        let issues = installed(&mut tx, plan, &schema)?;
+        if !issues.is_empty() {
+            return Err(issues.join(" "));
+        }
+        return Err("The namespace already exists. Retry deployment to read its installed contract and keys.".into());
     }
     if exists && plan.people {
         tx.batch_execute(&people::months(&schema))

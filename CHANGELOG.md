@@ -4,6 +4,11 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+**Breaking storage change.** A new PostgreSQL transaction namespace uses Kit storage format 1. The Kit refuses unnumbered namespaces, including those from 0.3.0 and 0.3.1-dev.4, and other format numbers. It has no upgrade path for their data. Preserve old databases and backups and keep the corresponding Kit if you need to open them. Choose a fresh namespace for new data. Do not mix builds across this boundary.
+
+- New deployments record the storage format separately from application record definitions. The server Kit reports `required_storage_format` in `inspect --json`. A successful deployment and `audit --json` report `storage_format`. Update consumers that compare complete JSON objects.
+- Each service checks the format when it starts. Two first deployments that both see a free name cannot replace one another's contract. The second must retry against the installed namespace.
+
 - Removed `aivk migrate --import-v1` for the experimental plaintext history. An occupied name still blocks deployment. Leave the old database intact and choose a fresh namespace. The options `--from` and `--about` retain their existing purpose.
 
 - Inspect the [declared storage format](docs/guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format) with `aivk audit PROJECT --postgres NAME --format-only --json`. This uses the service login without the root key. It reports an unnumbered table as `null` and makes no decision about compatibility.

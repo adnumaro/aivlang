@@ -133,6 +133,12 @@ The name after `--postgres` is the *namespace*, the part of the database that be
 
 ## Inspecting the storage format
 
+The Kit writes **storage format 1** when it creates a PostgreSQL transaction namespace. This number describes the tables of the Kit. The type of a record and the version of an individual record have separate checks.
+
+The server Kit shows the number it needs in the field `required_storage_format` of `aivk inspect shop --json`. A successful deployment and a full `audit --json` return `storage_format`. A service checks the format at startup on each primary. Requests keep their usual check of the contract.
+
+Only format 1 opens. A namespace created by 0.3.0 or 0.3.1-dev.4 has no number. A new deployment refuses it without converting its data. Preserve the old database and the Kit that wrote it. Use a fresh namespace for new data. A backup keeps its original format. Adding a number by hand cannot convert it.
+
 Older development Kits could import a plaintext history with `migrate --import-v1`. That option has been removed. Deployment refuses to reuse a name in that history. Keep its database intact and choose another name for a new service.
 
 Use the service login to read the declaration on one database without the root key.

@@ -292,11 +292,12 @@ fn local_storage_shape(app: &Checked) -> String {
 #[cfg(feature = "server")]
 pub(crate) fn contract_shape(app: &Checked) -> String {
     let shape = storage_shape(app);
-    if app.gate.is_some() {
+    let binding = if app.gate.is_some() {
         shape_id(&format!("aiv/access grants v1 {shape}"))
     } else {
         shape
-    }
+    };
+    shape_id(&format!("aiv/storage {} {binding}", crate::db_policy::STORAGE_FORMAT))
 }
 
 #[cfg(feature = "server")]
@@ -312,7 +313,8 @@ pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
         crate::web::sessions(app),
     )?;
     policy.push_str(&format!(
-        "\naiv_contract_shape() -> <<\"{}\">>.\n",
+        "\naiv_storage_format() -> {}.\naiv_contract_shape() -> <<\"{}\">>.\n",
+        crate::db_policy::STORAGE_FORMAT,
         contract_shape(app)
     ));
     if let Some(gate) = &app.gate

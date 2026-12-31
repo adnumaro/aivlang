@@ -1593,6 +1593,16 @@ people_corrected(Name, Numbers) ->
         Only = [list_to_integer(Number) || Number <- string:lexemes(Numbers, ",")],
         {ok, {told, All}} = pg_transaction(pg_connect("AIV_ADMIN_DATABASE_URL"), fun(Conn) ->
             pg_query(Conn, <<"SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY">>, []),
+            %% The activating connection validates the row and holds contract
+            %% exclusively. Check the versioned constraint without locking it.
+            Check = <<"contract_storage_format_", (integer_to_binary(aiv_storage_format()))/binary, "_check">>,
+            #{rows := [[true]]} = pg_query(Conn, <<
+                "SELECT EXISTS (SELECT FROM pg_catalog.pg_constraint k "
+                "JOIN pg_catalog.pg_class c ON c.oid=k.conrelid "
+                "JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace "
+                "WHERE n.nspname::text=$1 AND c.relname='contract' AND c.relkind='r' "
+                "AND k.conname::text=$2 AND k.contype='c' AND k.convalidated)"
+            >>, [pg_schema(Ns), Check]),
             {_, Seal} = pg_storage(Conn, Ns),
             people_said(Conn, pg_schema(Ns), Seal, Only, fun
                 ({_, Same, Same, _}, Told) -> Told;

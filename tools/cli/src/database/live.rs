@@ -855,13 +855,14 @@ fn check_proof(bytes: &[u8]) -> Result<&str> {
     Ok(proof)
 }
 
-fn reject(issues: Vec<String>) -> Result<()> {
-    if issues.is_empty() {
-        return Ok(());
-    }
+fn catalog_error(issues: Vec<String>) -> Diagnostic {
     let mut d = Diagnostic::project("P404", issues.join(" "));
     d.issues = Some(issues.into_iter().map(Message::from).collect());
-    Err(d)
+    d
+}
+
+fn reject(issues: Vec<String>) -> Result<()> {
+    if issues.is_empty() { Ok(()) } else { Err(catalog_error(issues)) }
 }
 
 /// A failed reload may already have committed an activation. Use the actual
@@ -1083,7 +1084,7 @@ impl Target {
 
     /// The keys that the namespace has now, or new ones.
     fn keys(&self, app: &Checked, program: &Path, shape: &str, db: &mut Client, names: &[&str], mode: HostInputs<'_>) -> Result<Confirmed> {
-        let row = db_policy::wrapped(db, &self.plan(app, shape, "")?).map_err(|e| Diagnostic::project("P404", e))?;
+        let row = db_policy::wrapped(db, &self.plan(app, shape, "")?).map_err(|e| catalog_error(vec![e]))?;
         confirm(app, program, &self.postgres, row, names, mode)
     }
 
@@ -1443,6 +1444,7 @@ impl Target {
             let mut report = json!({
                 "ok": true, "namespace": plan.namespace, "role": plan.role,
                 "cipher": seal.cipher, "key_id": seal.key_id,
+                "storage_format": db_policy::STORAGE_FORMAT,
             });
             if people {
                 report["people"] = json!("database");
@@ -1748,6 +1750,7 @@ impl Target {
             if machine {
                 report["ok"] = json!(true);
                 report["storage"] = storage_report(app).expect("checked storage");
+                report["storage_format"] = json!(db_policy::STORAGE_FORMAT);
                 report["issues"] = json!([]);
                 show::json(&report);
             } else {
@@ -1789,6 +1792,7 @@ impl Target {
             let storage = storage_report(app).expect("checked storage");
             let mut report = json!({
                 "ok": true, "namespace": self.postgres, "role": role,
+                "storage_format": db_policy::STORAGE_FORMAT,
                 "cipher": seal.cipher, "key_id": seal.key_id, "issues": [],
                 "history_rows": history_rows, "scope":"transaction ledger", "storage":storage,
                 "key_exchange": key_exchange,
@@ -1830,7 +1834,8 @@ impl Target {
                 Name(&seal.cipher),
                 " · ",
                 Name(&seal.key_id),
-                " · catalog, RLS, grants and key binding"
+                " · catalog, RLS, grants and key binding · storage format ",
+                db_policy::STORAGE_FORMAT as i64
             ]);
             let fields = ledger_fields(app);
             let names = if fields.is_empty() {

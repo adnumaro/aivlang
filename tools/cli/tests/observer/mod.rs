@@ -198,6 +198,7 @@ fn contract(f: &mut Fixture, epoch: u64, directory: &str) -> Result<(), Error> {
     let approved = policy::approved();
     let shape = approved["transaction"]["namespace_shape"].as_str().unwrap();
     let binding = fingerprint(format!("aiv/access grants v1 {shape}").as_bytes());
+    let binding = fingerprint(format!("aiv/storage 1 {binding}").as_bytes());
     if row.get::<_, i64>(0) != epoch as i64
         || row.get::<_, String>(1) != directory
         || row.get::<_, String>(2) != binding
@@ -496,7 +497,7 @@ fn run_cases() {
         let deployment = admin(&f.cli(project, "deploy")).expect("deployment failed");
         assert!(
             deployment
-                == json!({"ok":true,"namespace":f.ns,"role":"aiv_review","cipher":"aes-256-gcm","key_id":"v1"})
+                == json!({"ok":true,"namespace":f.ns,"role":"aiv_review","cipher":"aes-256-gcm","key_id":"v1","storage_format":1})
         );
         f.directory(&policy, 1, &["bob", "cam"], false);
         let directory = fingerprint(&fs::read(f.root.path().join("directory")).unwrap());

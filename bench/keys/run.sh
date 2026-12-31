@@ -57,12 +57,11 @@ measure() {
         "$kit" form web/tasks list=true owned=1000000 --project "$app" >/dev/null
         "$kit" deploy "$app" --postgres "$ns" >/dev/null
         "$kit" grants "$app" --postgres "$ns" --expect 0 >/dev/null
-        shape=$(sql -c "SELECT shape FROM aiv_tx_$ns.contract")
         kind=$(sql -c "SELECT kind || ':' || sealed::text FROM aiv_tx_$ns.kinds")
     else
         "$kit" deploy "$app" --postgres "$ns" >/dev/null
-        shape=$("$kit" inspect "$app" --json | jq -r .transaction.namespace_shape)
     fi
+    shape=$("$kit" inspect "$app" --json | jq -er .transaction.namespace_shape)
     keys=$(sql -c "SELECT encode(mark, 'hex') || ':' || encode(sealed, 'hex') FROM aiv_tx_$ns.keys")
     escript bench/keys/rows.escript "$ns" "$shape" "$keys" "$kind" "$r" "$g" "$persons" "$bytes" "$run/data" >/dev/null
     for table in $tables; do

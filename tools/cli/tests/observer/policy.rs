@@ -26,6 +26,7 @@ pub(super) fn audit(report: &Value, ns: &str, epoch: u64, rows: usize) -> Result
         "issues": [],
         "history_rows": rows,
         "scope": "transaction ledger",
+        "storage_format": 1,
         "storage": storage,
         "key_exchange": "none",
         "grants": {"epoch": epoch, "enabled": true},
@@ -69,6 +70,7 @@ fn the_complete_contract_is_required_even_with_a_matching_policy_digest() {
         ("/access/sql_plaintext", json!(["status", "title"])),
         ("/storage/sql_plaintext", json!(["status", "title"])),
         ("/transaction/namespace_shape", json!("other")),
+        ("/required_storage_format", json!(2)),
         ("/effects/document.main", json!(["External"])),
         ("/modules/document/grants", json!(["External"])),
     ] {
@@ -85,6 +87,7 @@ fn the_complete_contract_is_required_even_with_a_matching_policy_digest() {
 fn an_active_audit_must_match_the_observed_ledger_and_approved_storage() {
     let report = json!({
         "ok": true, "namespace": "review", "scope": "transaction ledger",
+        "storage_format": 1,
         "role": "aiv_review", "cipher": "aes-256-gcm", "key_id": "v1",
         "issues": [], "history_rows": 2, "storage": approved()["storage"], "key_exchange": "none",
         "grants": {"epoch": 3, "enabled": true}, "active_directory_match": true
@@ -98,6 +101,7 @@ fn an_active_audit_must_match_the_observed_ledger_and_approved_storage() {
         ("/grants/enabled", json!(false)),
         ("/issues", json!(["unexpected grant"])),
         ("/history_rows", Value::Null),
+        ("/storage_format", json!(2)),
         ("/storage/sql_plaintext", json!(["status", "content"])),
     ] {
         let mut changed = report.clone();
