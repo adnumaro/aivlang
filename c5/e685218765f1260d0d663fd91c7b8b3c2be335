@@ -1,0 +1,40 @@
+docs/research/Aiv.sha256
+  s_8ffedc2c25acb0::t_3797c1575c59c4 1
+docs/research/portal/pack.mjs
+  s_8ffedc2c25acb0::t_3797c1575c59c4 253-258
+pages/README.md
+  s_8ffedc2c25acb0::t_3797c1575c59c4 25-26,102
+pages/build.mjs
+  s_8ffedc2c25acb0::t_3797c1575c59c4 112-114
+pages/render.mjs
+  s_8ffedc2c25acb0::t_3797c1575c59c4 315
+tools/cli/tests/terms.rs
+  s_8ffedc2c25acb0::t_3797c1575c59c4 570-575
+pages/aiv-sloth.svg
+  s_8ffedc2c25acb0::t_3797c1575c59c4 1-4,6,8,11,14-23,25-34,50
+pages/aiv-hero.svg
+  s_8ffedc2c25acb0::t_3797c1575c59c4 96,102,105,108-117,186-187
+pages/browser-check.js
+  s_8ffedc2c25acb0::t_3797c1575c59c4 28-33,73,75-81,83-85,117-118
+pages/aiv-integrated.svg
+  s_8ffedc2c25acb0::t_3797c1575c59c4 1-9,11,22-30,33,36,42-51
+README.md
+  s_8ffedc2c25acb0::t_3797c1575c59c4 1,9
+  s_8ffedc2c25acb0::t_50afb5b75a2c06 10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c5e685218765f1260d0d663fd91c7b8b3c2be335",
+  "prompts": {},
+  "sessions": {
+    "s_8ffedc2c25acb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15dc05d6-6978-44b5-b941-4622c6abea13",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
