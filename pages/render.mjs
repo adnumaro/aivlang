@@ -312,7 +312,7 @@ ${siteHeader(page)}
 ${body()}
 </main>
 <footer><div class="wrap">
-  <a href="index.html" class="brand" aria-label="Aiv home"><img src="aiv-wordmark.svg" width="63" height="36" alt="Aiv"></a>
+  <a href="index.html" class="brand" aria-label="Aiv home"><img src="aiv-wordmark.svg" width="80" height="46" alt="Aiv"></a>
   <a href="version-notes.html">Version notes</a>
   <a href="docs/trust-and-known-limits.html">Known limits</a>
   <a href="https://github.com/adnumaro/aivlang">Licence: Apache 2.0</a>

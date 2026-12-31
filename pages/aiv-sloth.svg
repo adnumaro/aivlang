@@ -1,51 +1,38 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="544" height="544" viewBox="90 213 544 544" role="img" aria-labelledby="aiv-sloth-title aiv-sloth-description">
-  <title id="aiv-sloth-title">Aiv — Sloth</title>
-  <desc id="aiv-sloth-description">The Aiv sloth resting on a greater-than sign.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="134 187 262 262" role="img" aria-labelledby="aiv-sloth-title aiv-sloth-description">
+  <title id="aiv-sloth-title">Aiv — Sloth avatar</title>
+  <desc id="aiv-sloth-description">A close-up of the Aiv sloth resting its head on its arm.</desc>
+  <rect x="134" y="187" width="262" height="262" fill="#FAF0E4"/>
   <defs>
-    <path id="aiv-sloth-chevron" d="M0 0 H105 L326 166 105 332 H0 V284 L165 166 0 48 Z"/>
-    <clipPath id="aiv-sloth-perch-clearance">
-      <path transform="translate(-12 -9)" d="M0 0 H379 V500 L411.5 516.5 C377.6 546 368 595 387 621 L410 585 H600 V930 H0 Z"/>
-    </clipPath>
+    <path id="aiv-sloth-chevron" d="M0 0 H105 L412 166 105 332 H0 V272 L199 166 0 60 Z"/>
   </defs>
-  <g id="aiv-sloth-perch" fill="#1A1A1A" clip-path="url(#aiv-sloth-perch-clearance)">
+  <g id="aiv-sloth-perch" fill="#1A1A1A">
     <use xlink:href="#aiv-sloth-chevron" transform="translate(142 411)"/>
   </g>
-  <g id="aiv-sloth-sloth" transform="translate(-12 -9)">
+  <g id="aiv-sloth-sloth" transform="translate(-24 -9)">
     <path id="aiv-sloth-coat" fill="#BC5859" d="
       M186.3 398.7
-      C175.8 358.5 179.1 321.6 207.8 284.3
-      C230 255.5 263 240.6 294 240.6
+      C179.5 372.6 178.5 346.5 188.2 320.3
+      C197.5 304.6 218.3 301.6 234 314.4
+      C238.3 317.8 241.5 316.2 241.5 310.5
+      C241.5 296.3 226 281.1 208.4 283.4
+      C222.1 267.4 250.1 274.2 262.5 291.3
+      C265.4 295.3 269 295.6 270.6 290.7
+      C274.8 277 265.1 256 247.7 253
+      C266.7 246.5 287.6 258.3 295 275.7
+      C296.8 280 300.4 280 302.6 276.2
+      C308.2 266.5 305.1 250.6 292.8 240.6
       C335 240.6 375.7 262 401 294.9
-      C513 311.5 593.3 398.7 593.3 502
-      C593.3 569.1 552.4 624.5 504.6 624.5
-      C484.1 624.5 478.9 610.8 464 610.8
-      C446.9 610.8 427.4 630.3 408.7 630.3
-      C391.2 630.3 382.1 620.7 382.1 604.6
-      C382.1 551.1 424 503.4 474.4 503.4
-      C496.6 503.4 520.7 513.3 535 525.4
-      C516.4 495.4 471.9 481.6 434.4 499
-      C451.5 475.9 460.1 453.8 461.3 432.3
-      C442.6 481.8 401.4 523.7 352.4 523.7
-      C298.5 523.7 273.8 474.5 224.9 459.1
-      C198 450.6 164 455.1 164 425.5
+      C501 310 563 395 563 478
+      C563 537 541 570 509 570
+      C489 570 438 545 414 534
+      C401 528 397 521 401 508
+      C415 471 476 459 529 504
+      C510 473 461 451 427 470
+      C441 450 453 428 453 406
+      C440 448 394 472 393 508
+      C352 531 281 475 222 463
+      C195 457 164 454 164 425.5
       C164 412 173.7 402.3 186.3 398.7 Z"/>
-    <g id="aiv-sloth-claws" fill="#FAF0E4">
-      <path d="M188.2 320.3
-        C181.1 300.8 199.3 281.1 215.7 283.4
-        C229.7 285.4 241.5 298.3 241.5 310.5
-        C241.5 316.2 238.3 317.8 234 314.4
-        C218.3 301.6 197.5 304.6 188.2 320.3 Z"/>
-      <path d="M208.4 283.4
-        C215.3 258.8 232.6 246.8 252.5 254.1
-        C265.1 258.7 274.8 277 270.6 290.7
-        C269 295.6 265.4 295.3 262.5 291.3
-        C250.1 274.2 222.1 267.4 208.4 283.4 Z"/>
-      <path d="M247.7 253
-        C259.6 235.7 279.8 230.2 292.8 240.7
-        C305.1 250.6 308.2 266.5 302.6 276.2
-        C300.4 280 296.8 280 295 275.7
-        C287.6 258.3 266.7 246.5 247.7 253 Z"/>
-    </g>
     <g id="aiv-sloth-face">
       <path id="aiv-sloth-face-patch" fill="#FAF0E4" d="
         M210.3 405.1
@@ -60,7 +47,7 @@
           C218.1 374.1 241.1 353.8 257.9 353.8
           C270.3 353.8 277.6 362.4 275.3 376.5
           C272.6 393.5 254.5 395.2 244.1 409.7
-          Q224.7 406.5 210.3 405.1
+          Q224.7 407 210.3 405.1
           Q208.6 400.9 207.6 396.6 Z"/>
         <path d="M396.9 332
           C374.6 320.6 326.7 314.6 322.2 338.1
@@ -71,11 +58,6 @@
           C285.2 365.3 306.2 354.6 317.6 359.2
           C328.9 363.8 323.3 379.2 310.1 383.4
           C301.1 386.3 288.8 384.2 287.4 376.8 Z"/>
-        <path id="aiv-sloth-smile" d="M283.3 399.6
-          C280.8 397.8 283 393.8 286 395.1
-          C296 399.9 307.9 398.5 318.3 394.7
-          C321.2 393.7 320.1 397.3 318.4 399.1
-          C312.7 405.4 292.8 407.2 283.3 399.6 Z"/>
       </g>
       <g id="aiv-sloth-eyes" transform="translate(250 378) rotate(-18.6)">
         <g fill="#FAF0E4">

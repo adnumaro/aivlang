@@ -250,7 +250,12 @@ function link(href, origin) {
 
 function chapterPage({id, file, group, label}, index) {
   if (id === 'tour') return tour.book;
-  const {contents, body} = renderCurrent(read(file), href => link(href, file), id);
+  // Keep the GitHub logo in the source listing. The offline chapter renders raw HTML as text.
+  const source = read(file);
+  const markdown = file === 'README.md'
+    ? source.replace(/^<p align="center"><img src="pages\/aiv-integrated\.svg" [^>]+><\/p>$/m, '')
+    : source;
+  const {contents, body} = renderCurrent(markdown, href => link(href, file), id);
   // A frozen chapter names its own version under the title.
   const current = /^# .+\n\n> \*\*Frozen at /.test(read(file)) ? '' : ` <i>/</i> Aiv ${version}`;
   const next = chapters[index+1] ?? {id:'archive',label:'Source and evidence'};
