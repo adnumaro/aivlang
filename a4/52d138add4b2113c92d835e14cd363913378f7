@@ -1,0 +1,59 @@
+docs/research/portal/pack.mjs
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 156-159,242,256,259-261
+pages/shell.mjs
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 3,8,42
+SECURITY.md
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 1-23
+pages/aiv-droid.svg
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 1-13
+pages/build.mjs
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 1,9,11,59-62,98,107,122,124,144-145
+pages/render.mjs
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 10-12,32-33,268,270-272
+  s_8ffedc2c25acb0::t_34dc632dc06d2f 7
+docs/research/Aiv.sha256
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 1
+pages/interiors.mjs
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 1,15-19,24-25,30
+pages/history.json
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 10,20,30,40,50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200,210,220,230,240,250,260,270,280,290,300,310,320,330,340,350,360,370,380,390,400,410,420,430,440,450,460,470,480,490,500,510,520,530,540,550,560,570,580,590,600,610,620,630
+tools/cli/tests/terms.rs
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 474,512-517,545-559,564,583,589-594,600,603,608
+pages/services.json
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 10,20,30,40,50,60,70,80
+README.md
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 3-6,11,18,20,26,29-30,32,35,37-38,40,42,44,46,48,50,52,54,56,58,60,64,66
+  s_8ffedc2c25acb0::t_34dc632dc06d2f 22
+docs/guide/pages/access-and-roles.md
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 538
+CONTRIBUTING.md
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 3,7-9,13,18,53
+pages/browser-check.js
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 23,72,74-81,151-152,202-205,207,210-212,262-263
+pages/experiments.json
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 10,20,30,40,50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200,210,220,230,240,250,260,270,280,290,300,310,320,330,340,350,360,370,380,390,400,410,420,430
+pages/README.md
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 3,5,7,9,11,19,24,43,57,68,72,75-76,91,97,100-101
+docs/guide/build.mjs
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 34-35
+CODE_OF_CONDUCT.md
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 1-22
+pages/current.json
+  s_8ffedc2c25acb0::t_bbbff441e9d2c1 10,20,30,40,50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200,210
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a452d138add4b2113c92d835e14cd363913378f7",
+  "prompts": {},
+  "sessions": {
+    "s_8ffedc2c25acb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15dc05d6-6978-44b5-b941-4622c6abea13",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
