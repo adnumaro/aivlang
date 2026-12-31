@@ -1,0 +1,36 @@
+pages/aiv-sloth.svg
+  s_8277925190c3d2::t_37a43ee9dfdd06 1,4
+  s_8277925190c3d2::t_30cbc604de8b69 14-23,50
+  s_8277925190c3d2::t_e1428ab35dac23 2-3
+  s_8277925190c3d2::t_763399f98e53c2 6,8,11,25-34
+pages/build.mjs
+  s_8277925190c3d2::t_b8a55b5c952a03 112-114
+pages/render.mjs
+  s_8277925190c3d2::t_b8a55b5c952a03 315
+pages/README.md
+  s_8277925190c3d2::t_b8a55b5c952a03 25,102
+  s_8277925190c3d2::t_b414209379a463 26
+pages/browser-check.js
+  s_8277925190c3d2::t_3246c3e2fbf4a1 28-33,73,75-81,83-85,117-118
+pages/aiv-integrated.svg
+  s_8277925190c3d2::t_763399f98e53c2 1,3,14-22,25,28,34-43
+pages/aiv-hero.svg
+  s_8277925190c3d2::t_c98427b67a0867 96,102,105
+  s_8277925190c3d2::t_b414209379a463 108-117,186-187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "458e9bb06bfc3eb28652edadf822126340ac7f9e",
+  "prompts": {},
+  "sessions": {
+    "s_8277925190c3d2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cbf0-5e83-7112-b6ec-a0c1f3ccfd28",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
