@@ -5,6 +5,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 ## Unreleased
 
 - Fixed a regression in dev.5 that could stop `aivk grants --expect` from closing a service or activating forms during the [history walk of an erasure](docs/guide/pages/erasing-a-person.md#the-end). The short write batches still check the contract.
+- The service and `aivk migrate` now name an unsupported [storage format](docs/guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format). A migration refused for that reason before any write reports `P404`. An unconfirmed commit still reports `P405`.
 
 - The [base theme](docs/guide/pages/a-base-theme.md) gives a site a starting palette, spacing, panels, a wrapping row, a grid and a style for actions. Copy two folders from [Walks from the mill](examples/theme). The site keeps its own `Look` and `dress`. Existing projects need no change.
 - The [navigation bar](docs/guide/pages/a-base-theme.md#a-row-of-links) marks the current link in words and with `aria-current`. The application supplies the labels and destinations.

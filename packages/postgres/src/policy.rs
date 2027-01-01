@@ -7,7 +7,9 @@ mod people;
 
 use postgres::{Client, IsolationLevel, Transaction};
 
-/// Version of the Kit's PostgreSQL layout, independent of application types.
+/// Bump this number when the Kit changes the layout of a PostgreSQL transaction
+/// namespace. Update the constraint and review the DDL digests below in the same
+/// change. Application record types and revisions have their own checks.
 pub const STORAGE_FORMAT: i32 = 1;
 // The activation helper cannot lock the contract a second time. Its caller
 // checks both this constraint and the row before starting the helper.
@@ -261,6 +263,44 @@ fn ddl(
     statements
 }
 
+/// Hash exactly the SQL that deploy_with_issuer sends for a new transaction
+/// namespace. Even a change in whitespace calls for review. A change to the
+/// spelling alone can keep the number if the installed layout stays the same.
+#[test]
+fn storage_format_matches_the_deployed_ddl() {
+    const FORMAT: i32 = 1;
+    // Only a directory can expose a projection. Both a directory and people
+    // stored in rows can have browser sessions.
+    let layouts = [
+        // Name, [read_only, projected, guarded, people, sessions], SHA-256
+        ("private", [true, false, false, false, false], "ed01dd07f83df7b0288927d524723c81fa9e863ff36940915ee053ee9f7eb8bb"),
+        ("transaction", [false, false, false, false, false], "8d06b41598f3b6cba5df506166bfbaa997dc89a7f72e9c8d4a07b22d95c19825"),
+        ("directory", [false, false, true, false, false], "85071f8afd284d5239de06f10702b972960307694ae7dffff3734417aff832d3"),
+        ("directory with sessions", [false, false, true, false, true], "6b6c65b7129f71ef1d677572a476f8342bd77752ecd399fb5a24a45381ee0d69"),
+        ("projected directory", [false, true, true, false, false], "da288cd8be38eab3399d6d0528e810c6df4d97d581c42ad508e098bbc6a507bb"),
+        ("projected directory with sessions", [false, true, true, false, true], "26a0ccbbbee332c5cebd1712132d4bf6e8a0a3f2b601097c59696a1503db88e0"),
+        ("people in rows", [false, false, true, true, false], "48de7219b2d8203df62f1e9be274e2f10a3e6824c280b02660fc41c7d71988c0"),
+        ("people in rows with sessions", [false, false, true, true, true], "85b48f7c8ec1c0fbd9e0bd159665ec8cc0b69157bac3ded35fe21c88c8fa6c8f"),
+    ];
+    let declaration = format!(
+        "storage_format integer NOT NULL CONSTRAINT contract_storage_format_{STORAGE_FORMAT}_check CHECK ((storage_format = {STORAGE_FORMAT}))"
+    );
+    let mut changed = Vec::new();
+    for (name, [read_only, projected, guarded, people, sessions], expected) in layouts {
+        let sql = ddl("aiv_tx_sample", "sample_service", read_only, projected, guarded, people, sessions).join("; ");
+        assert!(sql.contains(&declaration), "{name} must declare storage format {STORAGE_FORMAT}");
+        let digest = crate::hash(&sql);
+        if digest != expected {
+            changed.push(format!("{name} = {digest}"));
+        }
+    }
+    assert!(
+        STORAGE_FORMAT == FORMAT && changed.is_empty(),
+        "Reviewed storage format {FORMAT}, current format {STORAGE_FORMAT}. Review changes to the deployed DDL.\n{}",
+        changed.join("\n")
+    );
+}
+
 /// One table with everything that belongs to it alone.
 fn create(schema: &str, role: &str, people: bool, table: &str, columns: &[Column]) -> Vec<String> {
     let mut statements = Vec::new();
@@ -422,18 +462,19 @@ pub fn declared_format(db: &mut Client, namespace: &str, role: &str) -> Result<O
     Ok(number)
 }
 
+/// Also used by a generated host to explain a rejected catalog. No row of
+/// the contract itself can be trusted yet. Two matches already mean ambiguity.
+pub const FORMAT_DECLARATION: &str = "SELECT a.attnum, pg_get_expr(k.conbin, k.conrelid)
+    FROM pg_namespace n JOIN pg_class c ON c.relnamespace=n.oid
+    LEFT JOIN pg_attribute a ON a.attrelid=c.oid AND a.attname='storage_format'
+        AND a.attnum>0 AND NOT a.attisdropped
+    LEFT JOIN pg_constraint k ON k.conrelid=c.oid AND k.contype='c'
+        AND k.convalidated AND k.conkey=ARRAY[a.attnum]
+        AND a.atttypid='integer'::regtype AND a.attnotnull AND a.attgenerated=''
+    WHERE n.nspname=$1 AND c.relname='contract' AND c.relkind='r' LIMIT 2";
+
 fn format_declaration(tx: &mut Transaction<'_>, schema: &str) -> Result<Option<i32>, String> {
-    let rows = tx.query(
-        "SELECT a.attnum, pg_get_expr(k.conbin, k.conrelid)
-         FROM pg_namespace n JOIN pg_class c ON c.relnamespace=n.oid
-         LEFT JOIN pg_attribute a ON a.attrelid=c.oid AND a.attname='storage_format'
-             AND a.attnum>0 AND NOT a.attisdropped
-         LEFT JOIN pg_constraint k ON k.conrelid=c.oid AND k.contype='c'
-             AND k.convalidated AND k.conkey=ARRAY[a.attnum]
-             AND a.atttypid='integer'::regtype AND a.attnotnull AND a.attgenerated=''
-         WHERE n.nspname=$1 AND c.relname='contract' AND c.relkind='r'",
-        &[&schema],
-    ).map_err(failure)?;
+    let rows = tx.query(FORMAT_DECLARATION, &[&schema]).map_err(failure)?;
     let invalid = "Missing contract table or ambiguous storage format declaration.";
     let [row] = rows.as_slice() else { return Err(invalid.into()) };
     if row.get::<_, Option<i16>>(0).is_none() {

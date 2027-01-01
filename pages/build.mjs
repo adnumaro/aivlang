@@ -115,8 +115,9 @@ site.set('.nojekyll', '')
 for (const name of ['site.css', 'archive.js', 'home.css', 'home.js', 'aiv-droid.svg', 'aiv-sloth.svg', 'aiv-hero.svg']) {
   site.set(name, read(join(root, name)))
 }
-// Keep the public footer URL while sharing the header's drawing.
-site.set('aiv-wordmark.svg', read(join(root, 'aiv-integrated.svg')))
+// The footer is always light. Keep the README's dark-mode rules out of its copy.
+const wordmark = read(join(root, 'aiv-integrated.svg'))
+site.set('aiv-wordmark.svg', wordmark.replace(/\s*<style>[\s\S]*?<\/style>/, ''))
 for (const [name, page] of [['index.html', 'home'], ['research.html', 'research'], ['version-notes.html', 'notes']]) {
   site.set(name, render(page, { versions, topics, entries, pilot: !preview, art: site.get('aiv-hero.svg') }))
 }

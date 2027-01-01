@@ -391,12 +391,42 @@ pg_contract(Conn, Schema, Seal, Isolation) ->
     {Role, []} = pg_check_binding(Seal, Isolation, Row),
     Role.
 
-pg_audit(Conn, Ns) ->
+pg_audit(Conn, Ns) -> pg_audit(Conn, Ns, audit).
+
+pg_audit(Conn, Ns, Operation) ->
     pg_query(Conn, <<"SET LOCAL search_path = pg_catalog, pg_temp">>, []),
     pg_query(Conn, <<"SET LOCAL quote_all_identifiers = off">>, []),
     pg_query(Conn, <<"SET LOCAL row_security = on">>, []),
-    #{rows := [[true]]} = pg_query(Conn, pg_policy_query(Ns), []),
-    pg_storage_format(Conn, pg_schema(Ns)).
+    Schema = pg_schema(Ns),
+    case pg_query(Conn, pg_policy_query(Ns), []) of
+        #{rows := [[true]]} -> pg_storage_format(Conn, Schema);
+        #{rows := [[false]]} when Operation =:= open ->
+            throw({aiv_storage_format, pg_format_refusal(Conn, Schema)});
+        #{rows := [[false]]} when Operation =:= migrate ->
+            %% Both migrations check here before their first write.
+            throw({aiv_refused, {storage_format, pg_format_refusal(Conn, Schema)}});
+        _ -> error(aiv_catalog_drift)
+    end.
+
+%% The catalog gate has already refused this namespace. Read only the declaration
+%% used by audit --format-only, never a row of the rejected contract. A missing
+%% table, an ambiguous check or drift in a supported format stays a general refusal.
+pg_format_refusal(Conn, Schema) ->
+    #{rows := Rows} = pg_query(Conn, pg_format_query(), [Schema]),
+    Required = aiv_storage_format(),
+    Label = case Rows of
+        [[nil, nil]] -> <<"unnumbered">>;
+        [[_, <<"(storage_format = ", Rest/binary>>]] when byte_size(Rest) > 1, byte_size(Rest) =< 12 ->
+            Size = byte_size(Rest) - 1,
+            <<Digits:Size/binary, ")">> = Rest,
+            N = binary_to_integer(Digits),
+            true = N =/= Required andalso N >= -2147483648 andalso N =< 2147483647,
+            integer_to_binary(N);
+        _ -> error(aiv_catalog_drift)
+    end,
+    <<"Unsupported storage format (", Label/binary,
+      "). This Kit requires format ", (integer_to_binary(Required))/binary,
+      ". Use a new namespace. There is no automatic conversion.">>.
 
 %% Check once when opening a namespace, after the catalog gate. Requests
 %% continue to compare the existing contract binding without another query.
@@ -416,7 +446,7 @@ pg_start(Conn, Ns, {Schema, _} = Storage) ->
 pg_begin(Conn, Ns) -> pg_begin(Conn, Ns, pg_scope(Ns)).
 pg_begin(Conn, Ns, Scope) ->
     pg_snapshot(Conn, pg_schema(Ns)),
-    pg_audit(Conn, Ns),
+    pg_audit(Conn, Ns, open),
     Storage = pg_storage(Conn, Ns, Scope),
     pg_service(Conn, Storage, <<"repeatable read">>),
     Storage.
@@ -644,7 +674,7 @@ pg_migrate(Ns, Operation) ->
 %% Another root wraps the same keys. Only a start of the service reads this row, so one that runs
 %% notices nothing, and no record is read or written.
 pg_wrap(Conn, Ns, Schema, Former) ->
-    pg_audit(Conn, Ns),
+    pg_audit(Conn, Ns, migrate),
     pg_hold(Conn, Ns, Schema, pg_former(Conn, Ns, Schema, Former)),
     0.
 
@@ -674,7 +704,7 @@ pg_renew(Conn, Ns, Schema, Former) ->
         "LOCK TABLE ", Schema/binary, ".contract, ", Schema/binary, ".keys, ", Schema/binary, ".ledger",
         (iolist_to_binary(people_tables(Schema)))/binary, " IN ACCESS EXCLUSIVE MODE"
     >>, []),
-    pg_audit(Conn, Ns),
+    pg_audit(Conn, Ns, migrate),
     Keys = pg_former(Conn, Ns, Schema, Former),
     Next = seal_renew(Keys),
     [Old, New] = [seal_keys(pg_scope(Ns), aiv_shape(), Own) || Own <- [Keys, Next]],
