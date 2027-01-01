@@ -1560,9 +1560,10 @@ people_said(Conn, Schema, Seal, Only, Visit, Acc) ->
                 %% One that does not open is named with the rows of the ledger.
                 invalid -> Now;
                 {#{<<"key">> := Key, <<"value">> := Value}, [_ | Parts]} ->
-                    %% If a part of somebody who is erased is still there, so is what the table has from it,
-                    %% and the end of that erasure takes both (erase.hrl).
-                    case [One || {_, Fields, erased} <- Parts, One <- Fields, One =:= Field orelse is_map_key(One, When)] of
+                    %% If a part of somebody who is erased is still there, the table can have what came from it
+                    %% until that erasure ends (erase.hrl). To the audit that is no damage. Whoever writes the
+                    %% table goes by what is left, and such a field says nothing.
+                    case [One || Only =:= all, {_, Fields, erased} <- Parts, One <- Fields, One =:= Field orelse is_map_key(One, When)] of
                         [] -> Visit({[Entity, Number, Parent, Above, Shown, Sealed], {Shown, Name},
                                      {people_shown(K, Value), people_label(Seal, K, Parent, Value)}, <<(maps:get(name, K))/binary, "/", Key/binary>>}, Now);
                         _ -> Now
@@ -1699,9 +1700,11 @@ people_answers(Conn, Ns, Schema, Expect) ->
         pg_convert(Conn, Schema, fun(Batch) -> people_answer(Conn, Schema, Seal, Others, Batch) end)
     end),
     people_correct(Conn, Schema, Seal, Numbers),
-    [#{num_rows := 1} = pg_query(Conn, <<"UPDATE ", Schema/binary, ".kinds SET sealed=$2 WHERE kind=$1">>,
-        [Number, people_seal(Seal, <<"kind">>, [<<Number:64>>], Tag, <<Type/binary, "\n\n", Answers/binary>>)])
-     || Tag := {#{answers := Answers}, Number, Type, _} <- Others],
+    %% Until an activation these records go by what this program says about them, also if nobody ever
+    %% activates its forms. With `said` the next activation knows that.
+    [#{num_rows := 1} = pg_query(Conn, <<"UPDATE ", Schema/binary, ".kinds SET sealed=$2, said=$3 WHERE kind=$1">>,
+        [Number, people_seal(Seal, <<"kind">>, [<<Number:64>>], Tag, <<Type/binary, "\n\n", Answers/binary>>), people_says(Seal, K)])
+     || Tag := {#{answers := Answers} = K, Number, Type, _} <- Others],
     #{rows := [[Epoch]]} = pg_query(Conn, <<
         "UPDATE ", Schema/binary, ".contract SET grant_epoch=grant_epoch+1, grant_digest='' WHERE singleton RETURNING grant_epoch"
     >>, []),

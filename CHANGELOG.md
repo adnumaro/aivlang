@@ -4,6 +4,13 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- Fixed a regression in dev.5 that could stop `aivk grants --expect` from closing a service or activating forms during the [history walk of an erasure](docs/guide/pages/erasing-a-person.md#the-end). The short write batches still check the contract.
+- `aivk people erase` now follows the active forms when it encrypts old versions again. From a project whose forms were not active, it could show everybody what lies in a record that the active forms hide. Now it leaves the versions of such a record and reports `P469`. Run it again with [the project whose forms are active](docs/guide/pages/erasing-a-person.md#the-end), and give your timer that project whenever you activate other forms.
+- `aivk grants` with stricter forms now also hides what lies in a record if the erasure of somebody with a part in it has not ended. Before, that waited for the end of the erasure.
+- `aivk grants` now also corrects the records of a kind that you had [left](docs/guide/pages/several-kinds.md#when-a-type-changes) and that comes back. Before, a stricter `public.when` did not count for the records that were there, so everybody could still see what lies in one that it hides.
+- `aivk migrate --about` works out who may see the records with the forms of its project, and now it notes that. Before, if you activated other forms afterwards, the records kept what those of the migration said, and everybody could see what lies in a record that the active forms hide.
+- `aivk audit --deep` names each row of `records` that an earlier version left with the wrong visibility or name. To correct all of them, activate another `public.when` for their kind and then yours again. Start no service with the forms in between.
+
 - **Deployment change.** The Kit passes the absolute path in `AIV_KEY_FILE` to the host, which reads the root key from a file outside the project. To upgrade from dev.6, [move the existing key into a file](docs/guide/pages/storage-keys-and-audit.md#moving-an-existing-key-into-a-file) and remove `[encryption]` from `aiv.toml`. Review and sign any contracts for outside services again before rebuilding. Run `aivk grants` again for services with forms in `contracts/records/`.
 - The host ignores the old key variable. For a [key change](docs/guide/pages/storage-keys-and-audit.md#another-key), put the new key above the old one in the file. The `--from` option of `aivk migrate` is gone. The storage format is unchanged.
 
@@ -35,7 +42,6 @@ In a PostgreSQL test, the 0.3.1-dev.4 reader refused to open a format 1 namespac
 - Update scripts that compare complete JSON reports. The server Kit adds `required_storage_format` to `inspect --json` for transaction services. A successful deployment and a full `audit --json` report `storage_format`.
 - Each service checks the format on every primary at startup. Each request compares a binding that includes the expected number. A running service does not reread the declaration for each request. When two first deployments both see the same name free, one creates the namespace and the other must retry against the installed tables and keys.
 - With people in the database, keep the same PostgreSQL session for the deployment connection throughout `aivk grants --expect` when activating forms that change the names or visibility of stored records.
-- Schedule `aivk grants --expect` separately from [long erasures](docs/guide/pages/erasing-a-person.md#the-end). An activation waiting for the erasure to release the contract table can also delay new requests.
 - The Kit no longer imports experimental plaintext history with `aivk migrate --import-v1`. A name in that history still blocks deployment. The options `--from` and `--about` retain their existing purpose.
 
 ## 0.3.1-dev.4

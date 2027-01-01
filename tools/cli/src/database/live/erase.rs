@@ -538,6 +538,12 @@ impl Target {
         if !lost.is_empty() {
             return Err(damaged(&lost, "P469", "Not everybody in the list is erased. These rows of the table keys belong to somebody in it and do not open, so each one is as it was. With a row from a backup that person is there again. Put each one back, and run the command again:"));
         }
+        if left > 0 && done["inactive"] == true {
+            return Err(Diagnostic::project("P469", format!(
+                "Their keys are destroyed, and one step is left for {}: some versions still have a piece of theirs, which nobody opens. The active forms say something else about those records than the forms of this project, such as who sees them, so this command left them as they are. Run it again with the project whose forms are active, or activate the forms of this one first: aivk grants PROJECT --postgres {}",
+                many(left, "holder"), plan.namespace
+            )));
+        }
         if left > 0 && done["waited"] == "busy" {
             return Err(Diagnostic::project("P469", format!(
                 "Their keys are destroyed, and one step is left for {}: the file of the table keys still has the old rows, because somebody reads the database for longer, such as a backup. Run the command again when it has ended. If nobody does, the log of PostgreSQL says why it did not write that file anew.",

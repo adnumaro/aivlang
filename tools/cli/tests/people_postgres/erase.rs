@@ -72,7 +72,7 @@ impl Site {
     }
 
     /// Everything of it, also what comes after the statement that is the erasure.
-    fn gone(&self, whom: &str) -> Value {
+    pub(super) fn gone(&self, whom: &str) -> Value {
         self.at_once();
         self.close(whom);
         self.due().unwrap()
@@ -770,6 +770,57 @@ fn a_command_that_somebody_kills_goes_on() {
     assert!(!all.site.opened(&["parts"]).contains("erased"));
 }
 
+/// Stop the history walk after the keys are gone, before its first short write.
+/// Both changes of the contract must finish while that snapshot is still open.
+#[test]
+fn an_operator_can_close_and_activate_the_service_during_the_erasure_walk() {
+    let mut all = practice_with(&[], |root| projects::fill(root, "people/service", &["erase_days=0"]));
+    let site = &mut all.site;
+    site.close(&format!("client={}", all.a));
+    assert!(site.read("owner", "/practices/main").is_some());
+
+    // Start both Kits up front. The database client has a five second receive
+    // timeout, so only the lock and the actual changes belong inside the pause.
+    let pause = |mut command: Command, way: super::keys::Between| {
+        let child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        way.stopped.recv_timeout(WAIT).expect("command did not reach its transaction");
+        move || {
+            way.go.send(true).unwrap();
+            child.wait_with_output().unwrap()
+        }
+    };
+    let lock = "SELECT pg_advisory_xact_lock(1095325200, hashtext($1))";
+    let mut grants = |args: &[&str]| {
+        let way = between(&site.app, lock);
+        site.app.through = Some(way.port);
+        let mut command = site.app.kit("grants");
+        command.args(args);
+        site.app.through = None;
+        pause(command, way)
+    };
+    let close = grants(&["--expect", "1", "--disable"]);
+    let activate = grants(&["--expect", "2"]);
+    let way = between(&site.app, "pg_catalog.octet_length(l.frame)");
+    site.app.through = Some(way.port);
+    let command = site.erasing(&["--due"], &["--list", site.list().to_str().unwrap()]);
+    site.app.through = None;
+    let resume = pause(command, way);
+
+    let closed = close();
+    let reply = site.ask("owner", "GET", "/practices/main", &GONE);
+    let opened = activate();
+    let out = resume();
+    assert!(closed.status.success(), "{closed:?}");
+    assert_eq!(reply, (403, json!({"error":"denied"})));
+    assert!(opened.status.success(), "{opened:?}");
+    assert_eq!(serde_json::from_slice::<Value>(&opened.stdout).unwrap()["epoch"], 3);
+    assert!(out.status.success(), "{out:?}");
+    let done: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(done["erased"], 1, "{done}");
+    assert!(done["versions"].as_i64().unwrap() > 0, "{done}");
+    assert!(site.read("owner", "/practices/main").is_some());
+}
+
 /// A backup holds every table for as long as it takes, and no request waits for that. So the erasure does not
 /// happen while it runs. If somebody has an older view of the database after the erasure, PostgreSQL keeps
 /// the old row of `keys` for them, and the command says that this step is left.
@@ -1120,4 +1171,113 @@ fn the_form_says_for_how_many_days_somebody_can_come_back() {
     assert!(ends.len() == 20 && ends.ends_with('Z'), "{ends}");
     let bob = site.people().into_iter().find(|one| one["person"] == "bob").unwrap();
     assert_eq!(bob["closed_until"], ends);
+}
+
+/// The operator activates stricter forms while an erasure with the former ones walks over the history.
+/// Only the active forms say who sees a record. So the erasure leaves the versions about which they say
+/// something else, and ends as soon as it runs with forms that say the same.
+#[test]
+fn stricter_forms_during_the_erasure_walk_keep_what_they_hide() {
+    let mut site = Site::new("blog", json!({"name":"Notes"}), &[], |root| {
+        for (file, from, to) in [
+            ("domain", "status Status)", "status Status, tip Result(String, Nil))"),
+            ("asks", "body String, status Status) | Edit", "body String, status Status, tip Result(String, Nil)) | Edit"),
+            ("site", "body: _, status: Draft)", "body: _, status: Draft, tip: Error(Nil))"),
+            ("site", "writing _ slug title body _ =", "writing _ slug title body _ _ ="),
+        ] {
+            projects::edit(root, &format!("src/{file}.aivl"), from, to);
+        }
+        // The tip is about the owner of the blog, so each post has a version to write again.
+        projects::fill(root, "access/post", &["public.when=none", "tip=editor", "tip.about=above"]);
+        projects::fill(root, "people/service", &["erase_days=0"]);
+    });
+    let root = site.app.project().to_owned();
+    let value = json!({"blog":"main","slug":"one","title":"First","body":"Hello","status":"Draft","tip":"mine"});
+    let post = site.done("editor", "POST", "/posts", json!({"id":"one","value":value}));
+    let say = |name: &str, text: &str| site.done(name, "POST", "/comments", json!({"id":text,"value":{"post":post,"text":text}}));
+    let (said, _) = (say("member", "Early"), say("owner", "Mine"));
+    let sees = |site: &Site| [format!("/posts/{post}"), format!("/comments/{said}")].map(|path| site.read("", &path).is_some());
+    assert_eq!(sees(&site), [true, true]);
+    site.close("owner");
+
+    // Both Kits are ready before the pause, because the client waits five seconds for an answer.
+    let pause = |mut command: Command, way: super::keys::Between| {
+        let child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        way.stopped.recv_timeout(WAIT).expect("command did not reach its transaction");
+        move || {
+            way.go.send(true).unwrap();
+            child.wait_with_output().unwrap()
+        }
+    };
+    projects::fill(&root, "access/post", &["public.when=status.Published"]);
+    let way = between(&site.app, "SELECT pg_advisory_xact_lock(1095325200, hashtext($1))");
+    site.app.through = Some(way.port);
+    let mut command = site.app.kit("grants");
+    command.args(["--expect", "1"]);
+    site.app.through = None;
+    let activate = pause(command, way);
+    projects::fill(&root, "access/post", &["public.when=none"]);
+    let way = between(&site.app, "pg_catalog.octet_length(l.frame)");
+    site.app.through = Some(way.port);
+    let command = site.erasing(&["--due"], &["--list", site.list().to_str().unwrap()]);
+    site.app.through = None;
+    let resume = pause(command, way);
+
+    let opened = activate();
+    let erased = resume();
+    assert!(opened.status.success(), "{opened:?}");
+    let again = site.again().1.unwrap_err();
+    projects::fill(&root, "access/post", &["public.when=status.Published"]);
+    site.host = site.app.serve();
+    // The draft is hidden, and so is what lies in it.
+    assert_eq!(sees(&site), [false, false], "{erased:?}");
+    // The comment of the owner went, because both forms say the same about a comment.
+    let (done, why) = (serde_json::from_slice::<Value>(&erased.stdout).unwrap(), String::from_utf8_lossy(&erased.stderr));
+    assert_eq!([&done["ok"], &done["erased"], &done["versions"], &done["left"]], [&json!(false), &json!(1), &json!(1), &json!(1)], "{done}");
+    assert!(!erased.status.success());
+    for why in [&why, again.as_str()] {
+        assert!(why.contains("P469") && why.contains("The active forms say something else"), "{why}");
+    }
+    assert_eq!(site.audited(&["--active"]).unwrap()["erasures"]["unfinished"], 1);
+
+    // Forms that say the same about these records end it, also if they are not the active ones.
+    projects::fill(&root, "people/service", &["erase_days=9"]);
+    let done = site.due().unwrap();
+    assert_eq!([&done["ok"], &done["erased"], &done["versions"], &done["left"]], [&json!(true), &json!(0), &json!(1), &GONE], "{done}");
+    assert_eq!(sees(&site), [false, false]);
+    site.at_once();
+    site.audited(&["--active"]).unwrap();
+}
+
+/// A command that stopped after the keys were gone has not corrected what the tables say about the records.
+/// Stricter forms hide such a record all the same, and nothing waits for the next run.
+#[test]
+fn stricter_forms_hide_what_an_unfinished_erasure_has_left() {
+    let mut site = Site::new("blog", json!({"name":"Notes"}), &[], |root| {
+        // A post goes with the owner of the blog, and a comment stays with whoever wrote it.
+        projects::fill(root, "access/post", &["public.when=none", "about.whom=above"]);
+        projects::fill(root, "people/service", &["erase_days=0"]);
+    });
+    let root = site.app.project().to_owned();
+    let value = json!({"blog":"main","slug":"one","title":"First","body":"Hello","status":"Draft"});
+    let post = site.done("editor", "POST", "/posts", json!({"id":"one","value":value}));
+    let said = site.done("member", "POST", "/comments", json!({"id":"say","value":{"post":post,"text":"Early"}}));
+    let sees = |site: &Site| site.read("", &format!("/comments/{said}")).is_some();
+    site.close("owner");
+    let way = between(&site.app, "pg_catalog.octet_length(l.frame)");
+    way.go.send(false).unwrap();
+    site.app.through = Some(way.port);
+    let stopped = site.due();
+    site.app.through = None;
+    assert!(stopped.is_err(), "{stopped:?}");
+    assert_eq!(site.audited(&["--active"]).unwrap()["erasures"]["unfinished"], 1);
+    assert!(sees(&site));
+
+    projects::fill(&root, "access/post", &["public.when=status.Published"]);
+    site.app.activate(1);
+    site.host = site.app.serve();
+    assert!(!sees(&site));
+    site.due().unwrap();
+    assert!(!sees(&site));
+    site.audited(&["--active"]).unwrap();
 }

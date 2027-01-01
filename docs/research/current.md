@@ -2,7 +2,9 @@
 
 **0.3.1-dev.6 · 1 January 2027**
 
-**Unreleased work** · The service reads the namespace root key from a file at startup. When upgrading from dev.6, [move the existing key into a file](../guide/pages/storage-keys-and-audit.md#moving-an-existing-key-into-a-file) and set `AIV_KEY_FILE` to its absolute path. The storage format is unchanged.
+**Unreleased work** · `aivk people erase`, `aivk grants` and `aivk migrate --about` go by the active forms when they work out who may see a record. Another `public.when` also counts for the records of a kind that [comes back](../guide/pages/several-kinds.md#when-the-forms-change). During the long part of an [erasure](../guide/pages/erasing-a-person.md#the-end) an operator can close the service or activate other forms.
+
+**Also unreleased** · The service reads the namespace root key from a file at startup. When upgrading from dev.6, [move the existing key into a file](../guide/pages/storage-keys-and-audit.md#moving-an-existing-key-into-a-file) and set `AIV_KEY_FILE` to its absolute path. The storage format is unchanged.
 
 **Changed syntax** · Write [effects](../guide/pages/effects.md) immediately after the function name, as in `greeting!Print name = print(f"Hello, $name!")`. Keep calls such as `greeting("Ada")` as they are. The Kit accepts the list in any other place of the header, and `aivk build` moves it to the name.
 

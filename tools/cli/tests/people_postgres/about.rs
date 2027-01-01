@@ -341,7 +341,8 @@ fn another_answer_takes_the_same_command_before_the_first_record() {
 }
 
 /// The clients get another type, and the operator leaves the old ones behind. A bill that names one
-/// of them goes on, and its address is still about them.
+/// of them goes on, and its address is still about them. An erasure takes that and the card, whose type
+/// no form knows any more.
 #[test]
 fn a_client_who_is_left_behind_is_still_the_one_of_the_bill() {
     let mut all = practice(&[]);
@@ -355,6 +356,9 @@ fn a_client_who_is_left_behind_is_still_the_one_of_the_bill() {
     let value = json!({"practice":"main","client":all.a,"total":6,"phone":"222","address":"Street c","remark":"Pays late"});
     all.site.done("editor", "PUT", &all.path("bills"), json!({"id":"next","version":1,"value":value}));
     assert_eq!(all.parts(&all.bill)[1], "2 client/A=address editor=phone nobody=client,practice,total owner=remark");
+    let done = all.site.gone(&format!("client={}", all.a));
+    assert_eq!([&done["ok"], &done["left"]], [&json!(true), &GONE], "{done}");
+    assert!(!all.site.opened(&["parts"]).contains(&format!("client/{}", all.a)));
 }
 
 /// The keys of people come with a second question. If the namespace gets other keys in between, no
