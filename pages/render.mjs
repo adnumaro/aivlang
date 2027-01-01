@@ -3,8 +3,8 @@ import { siteHeader, siteIcon, siteStyles } from './shell.mjs'
 
 // Review the home page whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.1-dev.6',
-  notesDigest: '2eb10b20079c790a56c145a2a8d2ebb3cacb14bc9c8fcacc9bbb3e0a4011afc4'
+  version: '0.3.1-dev.7',
+  notesDigest: '05b9e8ae1b372d3444bdb1412e1b76236736bda51d6e637c70fd6502eec87e60'
 }
 
 export const sourceBase = 'https://github.com/aiv-lang/aiv/blob/'

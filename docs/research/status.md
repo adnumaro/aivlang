@@ -1,6 +1,6 @@
 # Delivery status
 
-**Aiv 0.3.1-dev.6.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.1-dev.7.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 **Storage compatibility** · The Kit requires [storage format 1](../guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format) for PostgreSQL transaction namespaces. It leaves other formats and unnumbered namespaces intact, including those from 0.3.0 and 0.3.1-dev.4. Keep the matching Kit for each old database. There is no conversion or plaintext history import.
 
@@ -122,7 +122,13 @@ A page has [icons, states and values](../guide/pages/icons-and-states.md): `html
 
 The number of a version [counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version), in JSON, in lists, on pages, in forms and in receipts. A change of something hidden moves nobody else's number and is no reason to refuse another change. Where a form asks for approvals, editors have the number of the owner. Somebody whose token was removed, and whose browser still has the cookie, gets the pages of a visitor and 401 for every form. `just two-check` runs two services whose databases differ in one hidden datum and compares every answer.
 
-## New in 0.3.1-dev.6
+## New in 0.3.1-dev.7
+
+During the [history walk of an erasure](../guide/pages/erasing-a-person.md#the-end), an operator can close the service or activate forms. The [erasure tests](../../tools/cli/tests/people_postgres/erase.rs) pause that walk and verify which records remain visible when the rules change. Each short write batch checks the active forms.
+
+The [activation tests](../../tools/cli/tests/people_postgres/shown.rs) cover a migration with `--about` and the return of a kind of record after `--leave`. Operators with existing records should follow the [deep audit and correction steps](../../CHANGELOG.md#031-dev7).
+
+## In 0.3.1-dev.6
 
 A declared [effect list](../guide/pages/effects.md) stands right after the function name. The [corrections check](../../tools/cli/tests/corrected.rs) gives the Kit a list between two parameters, after the last parameter, behind a space and split over several lists. `aivk check` accepts each header without a message. `aivk build` writes the list at the name and reports the change, and a second build changes nothing.
 
