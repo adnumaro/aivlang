@@ -21,7 +21,8 @@ and `look.css`.
 
 The walks use the [theme](src/base/theme.aivl), [settings](src/base/settings.aivl)
 and [navigation](src/base/navigation.aivl) of this source library. It also
-includes a [table](src/base/table.aivl) with named rows.
+includes a [table](src/base/table.aivl) with named rows and
+[status messages](src/base/status.aivl).
 
 Copy `src/base` and `contracts/modules/base` into another site as shown in
 [A base theme](../../docs/guide/pages/a-base-theme.md). The Kit supplies

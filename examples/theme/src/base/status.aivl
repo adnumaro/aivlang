@@ -1,0 +1,2 @@
+show look words = [html.look(look), html.text(words)] |> html.output
+style t Theme pair = [On(pair), Bold, Padding(t.space /. 5.0), Round(t.radius)]
