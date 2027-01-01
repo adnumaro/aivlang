@@ -1,0 +1,20 @@
+packages/postgres/src/policy.rs
+  s_eaa2468911635a::t_a9d35c3eb923f2 10-12,266-301
+  s_eaa2468911635a::t_1b8d599678bf81 302-303
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8054320bd0b2535512d3ad497a00e8ea99adac72",
+  "prompts": {},
+  "sessions": {
+    "s_eaa2468911635a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d145-e0d7-7dc2-8f24-f92de1e79e9c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
