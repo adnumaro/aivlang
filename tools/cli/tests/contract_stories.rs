@@ -916,7 +916,6 @@ fn stories(seed: u64) -> [usize; 3] {
                     let beside = dice.of(&[
                         "",
                         "",
-                        "\n[encryption]\nkey_env = \"SHOP_KEY\"\n",
                         "\n[broken",
                     ]);
                     let text = format!("entry = \"main\"\n{beside}");

@@ -292,6 +292,7 @@ fn a_record_that_went_with_somebody_is_not_handed_over() {
     // Neither is it after a leak, when its last version has other keys.
     let (mut migrate, _) = renew(&mut site.app);
     site.app.ok(&mut migrate, None);
+    site.app.key.settle();
     let (ok, _, err) = own(&site);
     assert!(!ok && err.starts_with("P461 · Nothing was changed."), "{err}");
     assert_eq!(site.app.space.one::<i64>(state), 11);

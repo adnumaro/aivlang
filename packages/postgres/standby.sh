@@ -37,10 +37,11 @@ hash=$(printf '%s' "$token" | shasum -a 256 | cut -d' ' -f1)
 AIV_IDENTITY_FILE="$work/directory"
 printf '{"namespace":"studio","policy":"%s","tokens":{"%s":"actor"},"records":{"harbour":{"owner":"actor","members":[],"editors":[],"revision":0,"approvals":[]}}}' "$policy" "$hash" > "$AIV_IDENTITY_FILE"
 export AIV_IDENTITY_FILE
-AIV_DOCUMENTS_KEY=$(openssl rand -hex 32)
+AIV_KEY_FILE="$work/root.key"
+"$kit" key new "$AIV_KEY_FILE" --postgres studio >/dev/null
 POSTGRES_PASSWORD=$(openssl rand -hex 32)
 secret=$(openssl rand -hex 32)
-export POSTGRES_PASSWORD AIV_DOCUMENTS_KEY
+export POSTGRES_PASSWORD AIV_KEY_FILE
 start_node() {
     name="$1"; shift
     docker run --rm -d --name "aiv-standby-$nonce-$name" --tmpfs /var/lib/postgresql:rw,nosuid,nodev,size=512m \

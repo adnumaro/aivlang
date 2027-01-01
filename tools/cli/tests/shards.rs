@@ -207,7 +207,7 @@ fn topology_is_bound_on_each_primary_and_independent_of_manifest_order_or_key_ro
     fails_closed(cluster.node("audit", east).env("AIV_SHARD", "west"));
     fails_closed(cluster.node("audit", east).env_remove("AIV_SHARD"));
     // The same server cannot silently start under another distribution or
-    // be used by a standalone document host with the same encryption key.
+    // be used by a standalone document host with the same root key.
     fs::write(&config, original.replace("'west'", "'south'")).unwrap();
     fails_closed(
         cluster
@@ -221,26 +221,20 @@ fn topology_is_bound_on_each_primary_and_independent_of_manifest_order_or_key_ro
             .env("AIV_DATABASE_URL", &east.service),
     );
     // Rotate each primary, verify all history and retry an original request.
-    let old = cluster.root.path().join("old.toml");
-    fs::write(&old, original.replace("AIV_DOCUMENTS_KEY", "AIV_OLD_KEY")).unwrap();
-    fs::write(&config, swapped.replace("v1", "v2")).unwrap();
-    let key = std::mem::replace(&mut cluster.key, support::secret());
+    fs::write(&config, &swapped).unwrap();
+    cluster.key = cluster.key.next();
     for db in &cluster.primaries {
-        let rotated = checked(
-            cluster
-                .node("migrate", db)
-                .arg("--leaked")
-                .arg("--from")
-                .arg(&old)
-                .env("AIV_OLD_KEY", &key),
-        );
+        let rotated = checked(cluster.node("migrate", db).arg("--leaked"));
         assert_eq!(rotated["rows"], 12);
         assert_eq!(rotated["shard"], db.id);
+    }
+    cluster.key.settle();
+    for db in &cluster.primaries {
         let audit = checked(cluster.node("audit", db).args(["--deep", "--json"]));
         assert_eq!(audit["history_rows"], 12);
         assert_eq!(audit["storage_format"], 1);
         let declaration = checked(cluster.node("audit", db).args(["--format-only", "--json"])
-            .env_remove("AIV_DOCUMENTS_KEY"));
+            .env_remove("AIV_KEY_FILE"));
         assert_eq!(declaration["declared_storage_format"], 1);
         assert_eq!(declaration["requested_shard"], db.id);
         assert!(declaration.get("shard").is_none());

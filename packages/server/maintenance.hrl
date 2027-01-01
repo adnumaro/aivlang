@@ -10,41 +10,42 @@ seal_check(Name) ->
 %% confirmation that it compares with the contract, and gets the row that it stores for a new one.
 pg_given(Ns) ->
     {ok, Line} = file:read_line(standard_io),
-    {{Env, _}, Scope} = {aiv_storage(), pg_scope(Ns)},
+    Scope = pg_scope(Ns),
     case string:lexemes(string:trim(Line), " ") of
         [] ->
             {[Mark, Sealed], #{proof := Proof} = Seal} = pg_fresh(Ns),
             {#{proof => Proof, mark => binary:encode_hex(Mark), sealed => binary:encode_hex(Sealed)}, Seal};
         [_, _] = Row ->
-            case seal_unwrap(seal_root(Env), Scope, aiv_shape(), [binary:decode_hex(Hex) || Hex <- Row]) of
-                [_ | _] = Keys -> #{proof := Proof} = Seal = seal_keys(Scope, aiv_shape(), Keys), {#{proof => Proof}, Seal};
-                Why -> {#{refused => Why}, none}
-            end
+            try seal_opened(Ns, Scope, aiv_shape(), [binary:decode_hex(Hex) || Hex <- Row]) of
+                Keys -> #{proof := Proof} = Seal = seal_keys(Scope, aiv_shape(), Keys), {#{proof => Proof}, Seal}
+            catch throw:{aiv_refused, Why} -> {seal_refused(Why, Ns), none} end
     end.
 
 seal_verify(Name) ->
     seal_admin(fun() ->
-        seal_rows(fun() -> #{rows => pg_verify(pg_namespace(Name))} end)
+        seal_rows(Name, fun() -> #{rows => pg_verify(pg_namespace(Name))} end)
     end).
 
-%% Another root. `wrap` leaves everything else as it is, and `renew` gives every value another key. Then
-%% the old row of the service, which opens every version of before, has to leave the file too.
-seal_migrate(Name, Env, What) ->
+%% Another root, with both of them in the file of the operator. `wrap` leaves everything else as it is,
+%% and `renew` gives every value another key. Then the old row of the service, which opens every version
+%% of before, has to leave the files of PostgreSQL too.
+seal_migrate(Name, What) ->
     seal_admin(fun() ->
-        Ns = pg_namespace(Name),
-        case What of
-            "wrap" -> seal_rows(fun() -> #{rows => pg_migrate(Ns, {wrap, seal_root(Env)})} end);
-            "renew" -> seal_rows(fun() ->
-                Rows = pg_migrate(Ns, {renew, seal_root(Env)}),
-                #{rows => Rows, waited => pg_compact(pg_connect("AIV_ADMIN_DATABASE_URL"), pg_schema(Ns))}
-            end)
-        end
+        seal_rows(Name, fun() ->
+            Ns = pg_namespace(Name),
+            case What of
+                "wrap" -> #{rows => pg_migrate(Ns, wrap)};
+                "renew" ->
+                    Rows = pg_migrate(Ns, renew),
+                    #{rows => Rows, waited => pg_compact(pg_connect("AIV_ADMIN_DATABASE_URL"), pg_schema(Ns))}
+            end
+        end)
     end).
 
 %% Other answers about whom the records are. `Expect` is how many values may go with that, or nothing.
 seal_answers(Name, Expect) ->
     seal_admin(fun() ->
-        seal_rows(fun() ->
+        seal_rows(Name, fun() ->
             Most = case Expect of [] -> none; _ -> list_to_integer(Expect) end,
             pg_migrate(pg_namespace(Name), fun(Conn, Ns, Schema) -> people_answers(Conn, Ns, Schema, Most) end)
         end)
@@ -52,11 +53,13 @@ seal_answers(Name, Expect) ->
 
 %% Rows that do not open are an answer for the operator, and so is a key that is not the right one.
 %% Nothing has changed then.
-seal_rows(Fun) ->
+seal_rows(Ns, Fun) ->
     json:encode(try Fun()
                 catch throw:{aiv_unreadable, Rows} -> #{unreadable => lists:sublist(Rows, 100)};
                       throw:{aiv_refused, {Why, More}} -> #{refused => Why, more => More};
-                      throw:{aiv_refused, Why} -> #{refused => Why} end).
+                      %% The Kit has the words for this one, which says nothing about a key.
+                      throw:{aiv_refused, same_answers} -> #{refused => same_answers};
+                      throw:{aiv_refused, Why} -> seal_refused(Why, Ns) end).
 
 seal_admin(Fun) ->
     true = os:putenv("ERL_CRASH_DUMP_SECONDS", "0"),

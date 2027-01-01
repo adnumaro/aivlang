@@ -39,12 +39,10 @@ ALTER SYSTEM SET log_line_prefix = '%u ';
 SELECT pg_reload_conf();
 SQL
 AIV_ADMIN_DATABASE_URL="postgresql://deployer:$login@127.0.0.1:$port/grants"
-AIV_TASKS_KEY=$(random)
-AIV_SHOP_KEY=$(random)
 alice=$(random)
 bob=$(random)
 # Everything here is disposable and never published.
-export AIV_ADMIN_DATABASE_URL AIV_TASKS_KEY AIV_SHOP_KEY AIV_PRIVATE_TERMS=none
+export AIV_ADMIN_DATABASE_URL AIV_PRIVATE_TERMS=none
 for who in alice bob; do
     printf 'header = "Authorization: Bearer %s"\nheader = "Content-Type: application/json"\n' "${!who}" > "$run/$who"
 done
@@ -62,7 +60,8 @@ serve() {
     [ "$mode" != shop ] || example=shop
     cp -R "examples/$example/." "$app"
     sed "s/aiv_$example/aiv_$mode/" "examples/$example/aiv.toml" > "$app/aiv.toml"
-    export AIV_DATABASE_URL="postgresql://aiv_$mode:$login@127.0.0.1:$port/grants"
+    export AIV_DATABASE_URL="postgresql://aiv_$mode:$login@127.0.0.1:$port/grants" AIV_KEY_FILE=$run/$mode.key
+    "$kit" key new "$AIV_KEY_FILE" --postgres "$mode" >/dev/null
     unset AIV_IDENTITY_FILE
     case $mode in
         file) "$kit" form web/tasks list=true --project "$app" >/dev/null ;;

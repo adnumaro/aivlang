@@ -16,11 +16,7 @@ const SERVICE: &str = r#"main key next Board prior =
   _ -> Commit
 "#;
 
-const BASE: &str = r#"[encryption]
-cipher = "aes-256-gcm"
-key_id = "v1"
-key_env = "AIV_BOARD_KEY"
-[postgres]
+const BASE: &str = r#"[postgres]
 role = "aiv_board"
 [access]
 read = { cards = "editor", labels = "member" }

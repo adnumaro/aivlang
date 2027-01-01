@@ -208,14 +208,12 @@ fn a_service_never_infers_authority_from_application_code() {
     let dir = projects::example("tasks");
     fs::remove_dir_all(dir.path().join("contracts/access")).unwrap();
     refused(dir.path(), "U015", "aivk form access/RECORD");
-    for (section, code) in [("postgres", "P401"), ("encryption", "P401")] {
-        let dir = projects::example("tasks");
-        let file = dir.path().join("aiv.toml");
-        let mut config: toml::Table = fs::read_to_string(&file).unwrap().parse().unwrap();
-        config.remove(section).unwrap();
-        fs::write(file, config.to_string()).unwrap();
-        refused(dir.path(), code, "");
-    }
+    let dir = projects::example("tasks");
+    let file = dir.path().join("aiv.toml");
+    let mut config: toml::Table = fs::read_to_string(&file).unwrap().parse().unwrap();
+    config.remove("postgres").unwrap();
+    fs::write(file, config.to_string()).unwrap();
+    refused(dir.path(), "P401", "");
     for (file, before, after, code) in [
         (
             "src/domain.aivl",

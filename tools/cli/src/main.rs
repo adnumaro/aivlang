@@ -62,6 +62,8 @@ mod repair;
 #[cfg(feature = "server")]
 mod repartition;
 mod resources;
+#[cfg(feature = "server")]
+mod root_key;
 mod runtime;
 mod samples;
 mod single;
@@ -321,6 +323,21 @@ impl PeopleChange {
             _ => Ok(&db.path),
         }
     }
+}
+
+#[cfg(feature = "server")]
+#[derive(Subcommand)]
+enum KeyChange {
+    /// Write a new root key and the name of its namespace into a new file, which only this account
+    /// can read. For another key of a namespace that is there, put the line of the old file under
+    /// the new one and run aivk migrate.
+    New {
+        /// Outside every project. AIV_KEY_FILE has its absolute path later.
+        file: PathBuf,
+        /// The namespace that this key is for, as the other commands name it.
+        #[arg(long, value_name = "NAMESPACE")]
+        postgres: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -698,19 +715,23 @@ enum Action {
         #[arg(long)]
         key: String,
     },
-    /// Give a namespace another root key, as when somebody who knew it leaves. It takes a moment,
-    /// touches no record, and a service that runs goes on. The old key still opens the records with
-    /// the row of the table keys from before, which is in every backup.
+    /// Make the file with the root key of a namespace.
+    #[cfg(feature = "server")]
+    Key {
+        #[command(subcommand)]
+        change: KeyChange,
+    },
+    /// Give a namespace another root key, as when somebody who knew it leaves. The file that
+    /// AIV_KEY_FILE names has two lines for that, the new key and under it the old one. It takes a
+    /// moment, touches no record, and a service that runs goes on. The old key still opens the
+    /// records with the row of the table keys from before, which is in every backup.
     Migrate {
         #[command(flatten)]
         db: database::Target,
-        /// The aiv.toml from before, which names the variable of the old key. Both keys have to be there.
-        #[arg(long, required_unless_present = "about", conflicts_with = "about")]
-        from: Option<PathBuf>,
         /// One hand may have the old key and the row of the table keys from before, or somebody was
         /// inside the service. Seal every record again with new keys. No request is answered
         /// meanwhile, and afterwards no older key opens the records.
-        #[arg(long, requires = "from")]
+        #[arg(long, conflicts_with = "about")]
         leaked: bool,
         /// The forms say that something is about somebody else than the active ones did. Seal the
         /// versions that are there again for those people. No request is answered meanwhile, and the
@@ -1024,6 +1045,10 @@ fn execute(
         Dev { path } => return dev::run(path, sources),
         #[cfg(feature = "server")]
         Repartition(args) => return args.run(),
+        #[cfg(feature = "server")]
+        Key {
+            change: KeyChange::New { file, postgres },
+        } => return root_key::new(file, postgres),
         Single { check, json } => return single::run(sources, *check, *json),
         Deploy { db, .. }
         | Rebalance { db, .. }
@@ -1179,6 +1204,24 @@ fn execute(
             "Database lifecycle commands require an isolated transaction project.",
         ));
     }
+    // The hosts of these commands read the root key. That of a service or of a pipe says by itself
+    // that the file has a second line, and a change of the key needs it.
+    #[cfg(feature = "server")]
+    match cmd {
+        Migrate { about: false, .. }
+        | Audit { format_only: false, json: true, .. }
+        | Serve { postgres: Some(_), .. }
+        | Run { postgres: Some(_), .. } => root_key::given(&[root], false)?,
+        Dispatch(_)
+        | Rebalance { .. }
+        | Deploy { dry_run: false, .. }
+        | Grants { .. }
+        | People { .. }
+        | Audit { format_only: false, .. }
+        | Migrate { .. }
+        | Provision { .. } => root_key::given(&[root], true)?,
+        _ => {}
+    }
     match cmd {
         #[cfg(feature = "server")]
         Dispatch(opts) => dispatch::run(&app, opts)?,
@@ -1262,9 +1305,7 @@ fn execute(
         #[cfg(feature = "server")]
         Migrate { db, about: true, expect, .. } => db.answers(&app, *expect)?,
         #[cfg(feature = "server")]
-        Migrate { db, from, leaked, .. } => {
-            db.migrate(&app, from.as_deref().expect("required --from"), *leaked)?
-        }
+        Migrate { db, leaked, .. } => db.migrate(&app, *leaked)?,
         Discover {
             operation,
             query,
@@ -1278,7 +1319,7 @@ fn execute(
             ..
         } => describe::show(&app, operation, *json, *signature)?,
         #[cfg(feature = "server")]
-        Dev { .. } | Repartition(_) => unreachable!(),
+        Dev { .. } | Repartition(_) | Key { .. } => unreachable!(),
         Impact { .. }
         | Evidence(_)
         | Witness { .. }

@@ -57,7 +57,7 @@ const COVERED: &[&str] = &[
     "deploy PROJECT --postgres pay --dry-run",
     "grants PROJECT --postgres pay --expect 1",
     "people remove bob PROJECT --postgres pay",
-    "migrate PROJECT --postgres pay --from FILE",
+    "migrate PROJECT --postgres pay",
     "rebalance PROJECT --postgres pay",
     "placement PROJECT --postgres pay --key k",
     "provision PROJECT --postgres pay",
@@ -98,6 +98,7 @@ const OUTSIDE: &[(&str, &str)] = &[
         "contract files before anybody approved them. contracts.rs says which of its commands refuses what",
     ),
     ("form", "one form of contracts/, before the rest is there"),
+    ("key", "the name of a namespace. It writes a file outside every project"),
     ("help", "nothing"),
 ];
 
@@ -135,7 +136,7 @@ fn output(row: &str, project: &Path, other: &Path) -> (bool, String, String) {
         "AIV_DATABASE_URL",
         "AIV_ADMIN_DATABASE_URL",
         "AIV_DISPATCH_DATABASE_URL",
-        "AIV_PAYMENTS_KEY",
+        "AIV_KEY_FILE",
         "AIV_DISPATCH_KEY",
     ] {
         command.env_remove(name);

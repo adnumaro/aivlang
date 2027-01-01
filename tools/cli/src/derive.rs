@@ -72,12 +72,7 @@ fn predicate(doc: &advice::Document) -> String {
 
 fn manifest(role: &str) -> String {
     format!(
-        r#"[encryption]
-cipher = "aes-256-gcm"
-key_id = "v1"
-key_env = "AIV_EDITORIAL_KEY"
-
-[postgres]
+        r#"[postgres]
 role = "{role}"
 "#
     )

@@ -789,11 +789,7 @@ calls = []
 
 #[test]
 fn a_generated_view_is_named_like_any_other_type() {
-    let policy = "[encryption]
-cipher = 'aes-256-gcm'
-key_id = 'v1'
-key_env = 'AIV_SECRET'
-[postgres]
+    let policy = "[postgres]
 role = 'aiv_service'
 [web]
 service = 'item'
@@ -933,12 +929,11 @@ fn the_service_lesson_is_a_complete_project() {
     let dir = project("main = 1");
     let teach = |topic: &str| success(kit(dir.path(), &["teach", topic], ""));
     let service = teach("--service");
-    let (_, rest) = service.split_once('\n').unwrap();
-    let (_, rest) = rest.split_once("The forms:\n").unwrap();
+    let (_, rest) = service.split_once("aiv.toml, without an entry:\n").unwrap();
+    let (config, rest) = rest.split_once("The forms:\n").unwrap();
     let (forms, rest) = rest.split_once("src/domain.aivl\n").unwrap();
     let (domain, item) = rest.split_once("src/item.aivl\n").unwrap();
-    let config = teach("--encryption");
-    let app = files(&config, &[("domain", domain), ("item", item)]);
+    let app = files(config, &[("domain", domain), ("item", item)]);
     projects::command(app.path(), forms);
     success(kit(app.path(), &["check"], ""));
 }

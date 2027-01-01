@@ -14,7 +14,7 @@ const APP: &str = "app.escript";
 /// Whether this program can become a bundle in this directory.
 pub(crate) fn fits(app: &Checked, plans: &infra::Bundle, out: &Path) -> Result<(), Diagnostic> {
     if !pages::sited(app) {
-        database::contract(app)?;
+        database::login(app)?;
     }
     if !plans.files.is_empty() {
         return Err(Diagnostic::project(

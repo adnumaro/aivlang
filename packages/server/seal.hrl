@@ -104,12 +104,114 @@ seal_standing() -> <<3, (crypto:strong_rand_bytes(16))/binary>>.
 %% is what a second key needs.
 -define(KEPT_TEXT, 256).
 
-%% The one place that reads the root key. The approved policy names the environment variable,
-%% never the secret. No default, password or fallback.
-seal_root(Env) ->
-    ok = seal_known(),
-    try <<_:32/binary>> = binary:decode_hex(list_to_binary(os:getenv(Env)))
-    catch error:_ -> throw({aiv_refused, no_root}) end.
+%% ---- the root key ----
+
+-include_lib("kernel/include/file.hrl").
+
+%% The root key of the operator comes from a file, whose absolute path is in AIV_KEY_FILE. A key in a
+%% variable stands in `ps` for every program of the same account, also after this one has taken the
+%% variable away.
+%%
+%%   line      name of the namespace, space, 64 hexadecimal digits in lower case
+%%
+%% The name is there so that nobody gives a namespace the root of another one, above all not
+%% `aivk deploy`, which would make a new one with it. The first line of a namespace is its root. A
+%% second one is the root from before a change, and only `aivk migrate` opens anything with it. If a
+%% service took both, somebody could put back the tables from before a leak, and it would start.
+%% `aivk repartition` gets a line for each of its two namespaces.
+%%
+%% Anything else is refused, so a later program can mean something by it. A directory of files has no
+%% name that an operator gave it, so it takes the first line of any file.
+seal_root(Ns) -> hd(seal_roots(Ns)).
+
+seal_roots(Ns) ->
+    %% Startup and migration run in one process. A change of file between
+    %% primaries or between unwrapping and wrapping must not change its keys.
+    Lines = [{Other, _} | _] = case get(aiv_root_lines) of
+        undefined ->
+            ok = seal_known(),
+            Read = seal_lines(Ns),
+            put(aiv_root_lines, Read),
+            Read;
+        Read -> Read
+    end,
+    case [Root || {Name, Root} <- Lines, Ns =:= any orelse Name =:= Ns] of
+        [] -> seal_unusable(["It is for the namespace ", Other, " and not for ", Ns, ". Each namespace has a file of its own."]);
+        [<<Byte, _/binary>> = Root | _] = Roots ->
+            %% The one from before can be like that, or nobody could leave it.
+            Root =:= binary:copy(<<Byte>>, 32) andalso
+                seal_unusable("Its root key is one byte again and again, so anybody can guess it. aivk key new FILE --postgres NAMESPACE makes a random one."),
+            Roots
+    end.
+
+%% The one place that reads the file. A line feed at the end can be missing, because a store of
+%% secrets often gives a value without one. Two files that are glued together that way make a line
+%% that is none.
+seal_lines(Ns) ->
+    Path = os:getenv("AIV_KEY_FILE", ""),
+    Whose = case Ns of any -> ""; _ -> [" of the namespace ", Ns] end,
+    absolute =:= filename:pathtype(Path) orelse
+        seal_stops(["Set AIV_KEY_FILE to the absolute path of the file with the root key", Whose, ". aivk key new FILE --postgres NAMESPACE makes one for a new namespace."]),
+    %% Opening a pipe would wait for a writer. Check the file itself once it is open.
+    seal_read(case filelib:is_regular(Path) andalso file:open(Path, [read, raw, binary]) of
+        {ok, File} -> try seal_file(File) after file:close(File) end;
+        _ -> none
+    end).
+
+seal_file(File) ->
+    case file:read_file_info(File, [{time, posix}]) of
+        {ok, #file_info{type = regular, uid = Uid, mode = Mode}} when is_integer(Uid), is_integer(Mode) ->
+            case seal_key_mode(Uid, Mode) of
+                true -> file:read(File, 512);
+                false -> exposed
+            end;
+        _ -> none
+    end.
+
+%% A service manager can give one group read access to a file owned by root.
+seal_key_mode(0, Mode) -> Mode band 8#037 =:= 0;
+seal_key_mode(_, Mode) -> Mode band 8#077 =:= 0.
+
+seal_read(exposed) ->
+    seal_unusable(["Other accounts of this computer can reach it. Let only the account of the service read it: chmod 600 ",
+                   os:getenv("AIV_KEY_FILE"), ". In a container give the secret the mode 0400 or 0440."]);
+seal_read(eof) -> seal_unusable("It is empty.");
+seal_read({ok, <<16#EF, 16#BB, 16#BF, _/binary>>}) ->
+    seal_unusable("It begins with a byte order mark, which some editors write. Save it without one.");
+seal_read({ok, Text}) ->
+    nomatch =:= binary:match(Text, <<"\r">>) orelse
+        seal_unusable("It has a carriage return, as files of Windows do. Save it with the line ends of Unix."),
+    Lines = binary:split(re:replace(Text, "\n\\z", "", [{return, binary}]), <<"\n">>, [global]),
+    lists:member(<<>>, Lines) andalso seal_unusable("It has an empty line. Take it out."),
+    length(Lines) > 2 andalso
+        seal_unusable("It has more than two lines. The first one has the root key, and only a change of it needs a second one, with the key from before."),
+    Roots = [case re:run(Line, "\\A([a-z][a-z0-9_]{0,40}) ([0-9a-f]{64})\\z", [{capture, all_but_first, binary}]) of
+        {match, [Name, Hex]} -> {Name, binary:decode_hex(Hex)};
+        nomatch -> seal_unusable(["Line ", integer_to_list(N), " is not the name of the namespace, a space and 64 hexadecimal digits in lower case."])
+    end || {N, Line} <- lists:enumerate(Lines)],
+    length(lists:uniq([Root || {_, Root} <- Roots])) =:= length(Roots) orelse
+        seal_unusable("Both lines have the same key. The first one is for the new key and the second one for the key from before."),
+    Roots;
+seal_read(_) -> seal_unusable("This account cannot read a file there.").
+
+seal_unusable(Why) -> seal_stops(["AIV_KEY_FILE names ", os:getenv("AIV_KEY_FILE", ""), ". ", Why]).
+
+%% Without the root nothing goes on. Whoever started this program reads one line about it, which has
+%% nothing of the file but the name of a namespace. The Kit knows the status and shows that line.
+seal_stops(Why) ->
+    io:format(standard_error, "~ts~n", [Why]),
+    halt(79).
+
+%% Nobody needs the root after the keys are open. A service says that its file has a second line,
+%% because no command looks at that file.
+seal_forget() ->
+    case erase(aiv_root_lines) of
+        [_, _] ->
+            io:format(standard_error, "The file that AIV_KEY_FILE names has a second line. Only aivk migrate and aivk repartition read it. Take it out when they are done, and keep the old key apart from the backups.~n", []);
+        _ -> ok
+    end,
+    true = os:unsetenv("AIV_KEY_FILE"),
+    ok.
 
 %% Where values belong: a namespace, one of its primaries or a directory of files.
 seal_scope(Place) -> seal_bound(Place).
@@ -244,17 +346,30 @@ seal_mark(Root, Scope) ->
     <<Mark:8/binary, _/binary>> = seal_mac(Root, [<<"aiv/root/mark/1">>, Scope]),
     Mark.
 
-%% The same for whoever cannot go on without them, and what the operator reads then.
-seal_opened(Root, Scope, Shape, Row) ->
+%% The same for whoever cannot go on without them. The root from before never opens the row here. Its
+%% mark only says what has happened.
+seal_opened(Ns, Scope, Shape, [Mark, _] = Row) ->
+    [Root | Before] = seal_roots(Ns),
     case seal_unwrap(Root, Scope, Shape, Row) of
         [_ | _] = Keys -> Keys;
-        Why -> throw({aiv_refused, Why})
+        closed -> throw({aiv_refused, closed});
+        other_root ->
+            throw({aiv_refused, case [seal_mark(Old, Scope) || Old <- Before] of [Mark] -> former_root; _ -> other_root end})
     end.
 
-seal_refusal(no_root, Env) -> ["Supply 32 random bytes as 64 hexadecimal digits in ", Env, "."];
-seal_refusal(other_root, Env) ->
-    ["The key in ", Env, " is not the one that wraps the keys of these records. Give the one with which they were deployed or last migrated. "
+%% What the operator reads then.
+seal_refused(Why, Ns) -> #{refused => Why, says => unicode:characters_to_binary(seal_refusal(Why, Ns))}.
+
+seal_refusal(other_root, Ns) ->
+    ["The root key in the file that AIV_KEY_FILE names is not the one that wraps the keys of ", Ns, ". Give the one with which it was deployed or last migrated. "
      "If that is this one, somebody has put older tables in the place of yours. Give no older key then, because after a leak it is the leaked one."];
+seal_refusal(former_root, Ns) ->
+    ["The second line of the file that AIV_KEY_FILE names has the root key that wraps the keys of ", Ns, ", and not the first one. If you are changing the key, run aivk migrate PROJECT --postgres ", Ns, ". "
+     "If that is done already, somebody has put older tables in the place of yours. Bring back the ones from after the change then, and do not migrate, because after a leak the older key is the leaked one."];
+seal_refusal(one_root, _) ->
+    "aivk migrate needs both root keys in the file that AIV_KEY_FILE names, the new one in the first line and the one from before in the second.";
+seal_refusal(same_root, Ns) ->
+    ["The root key in the first line of the file that AIV_KEY_FILE names already wraps the keys of ", Ns, ". This change is done."];
 seal_refusal(closed, _) -> "The keys of these records do not open for this program. Run aivk audit, which says why.".
 
 seal_mac(Key, Parts) -> crypto:mac(hmac, sha256, Key, seal_bound(Parts)).

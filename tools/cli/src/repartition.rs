@@ -4,7 +4,7 @@ use aiv_transition::show::{self, Message};
 use crate::{
     Diagnostic, backend, database, db_policy,
     project::{self, Checked},
-    runtime,
+    root_key, runtime,
 };
 use erlang_generation::ErlangModuleName;
 use serde_json::Value;
@@ -20,7 +20,8 @@ pub(crate) struct Args {
     aggregate: PathBuf,
     /// Checked project with the same model partitioned into documents.
     documents: PathBuf,
-    /// Existing aggregate namespace on AIV_ADMIN_DATABASE_URL.
+    /// Existing aggregate namespace on AIV_ADMIN_DATABASE_URL. The file that AIV_KEY_FILE names has
+    /// a line for each of the two namespaces.
     #[arg(long)]
     postgres: String,
     /// Fresh document namespace, or the original copy for rollback.
@@ -115,8 +116,7 @@ impl Args {
                 "Keep the exact record type, references, limits and field and collection roles across layouts.",
             ));
         }
-        let (source, role) = database::contract(&old)?;
-        let (target, new_role) = database::contract(&new)?;
+        let (role, new_role) = (database::login(&old)?, database::login(&new)?);
         if role == new_role {
             return Err(invalid(
                 "Provision a distinct restricted PostgreSQL login for the document namespace.",
@@ -127,6 +127,7 @@ impl Args {
         if self.postgres == self.into {
             return Err(invalid("Use two distinct PostgreSQL namespaces."));
         }
+        root_key::given(&[&self.aggregate, &self.documents], false)?;
         let stage = tempfile::tempdir()?;
         compile_old(&old, stage.path())?;
         let entry = old_name(&old.entry);
@@ -140,14 +141,13 @@ impl Args {
         let admin = format!(
             r#"{vote}
 rp_source() -> <<"{}">>.
-rp_storage() -> {{"{}", <<"{role}">>}}.
+rp_role() -> <<"{role}">>.
 rp_shape() -> <<"{}">>.
 rp_contract() -> <<"{}">>.
 rp_policy() -> <<{}/utf8>>.
 rp_pin() -> <<"{old_pin}{new_pin}">>.
 {}"#,
             self.postgres,
-            source.key_env,
             runtime::storage_shape(&old),
             runtime::contract_shape(&old),
             serde_json::to_string(&policy).unwrap(),
@@ -160,7 +160,7 @@ rp_pin() -> <<"{old_pin}{new_pin}">>.
             )
         };
         let out =
-            runtime::service_command(&[&source.key_env, &target.key_env, "AIV_ADMIN_DATABASE_URL"])
+            runtime::service_command(&[database::KEY_FILE, "AIV_ADMIN_DATABASE_URL"])
                 .arg(program)
                 .args([
                     "--repartition",
@@ -170,11 +170,10 @@ rp_pin() -> <<"{old_pin}{new_pin}">>.
                     &self.expect_documents.unwrap_or(0).to_string(),
                 ])
                 .stdin(Stdio::null())
-                .stderr(Stdio::null())
                 .output()
                 .map_err(|_| failed())?;
         if !out.status.success() {
-            return Err(database::stopped(out.status, failed));
+            return Err(database::stopped(&out, failed));
         }
         let result: Value = serde_json::from_slice(&out.stdout).map_err(|_| failed())?;
         if result["ok"] != true {

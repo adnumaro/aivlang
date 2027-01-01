@@ -64,13 +64,12 @@ export AIV_IDENTITY_FILE="$work/directory" AIV_PG_CA_FILE="$work/db.ca"
 printf '{"namespace":"tasks","policy":"%s","tokens":{"%s":"alice"},"records":{"demo":{"owner":"alice","members":[],"editors":[],"revision":0,"approvals":[]}}}' \
     "$policy" "$hash" > "$AIV_IDENTITY_FILE"
 echo '{"bind":"0.0.0.0","host":"app.test","cert_file":"/tmp/app.crt","key_file":"/tmp/app.key"}' > "$work/https"
-AIV_TASKS_KEY=$(openssl rand -hex 32)
-export AIV_TASKS_KEY
+export AIV_KEY_FILE="$work/root.key"
+"$kit" key new "$AIV_KEY_FILE" --postgres tasks >/dev/null
 admin=$(openssl rand -hex 32)
 service=$(openssl rand -hex 32)
 printf '%s' "$admin" > "$work/admin"
 printf '%s' "$service" > "$work/service-password"
-printf '%s' "$AIV_TASKS_KEY" > "$work/storage"
 printf 'local all all trust\nhostssl all all all scram-sha-256\n' > "$work/pg_hba.conf"
 network=$(docker network create "aiv-remote-$(openssl rand -hex 8)")
 volume=$(docker volume create)
@@ -139,11 +138,11 @@ for n in 1 2 3; do
         --entrypoint sh "$otp" -ec '
         cd /tmp
         until test -f ready; do sleep 0.1; done
-        export AIV_TASKS_KEY=$(cat storage) AIV_IDENTITY_FILE=/tmp/directory AIV_PG_CA_FILE=/tmp/db.ca AIV_PG_KEY_EXCHANGE=hybrid
+        export AIV_KEY_FILE=/tmp/root.key AIV_IDENTITY_FILE=/tmp/directory AIV_PG_CA_FILE=/tmp/db.ca AIV_PG_KEY_EXCHANGE=hybrid
         export AIV_DATABASE_URL="postgresql://aiv_tasks:$(cat service-password)@db.test:5432/tasks"
         exec escript service/app.escript --postgres tasks --port 8443 --https /tmp/https
     ')
-    deliver "$id" directory service-password storage db.ca app.ca app.crt app.key https service/app.escript
+    deliver "$id" directory service-password root.key db.ca app.ca app.crt app.key https service/app.escript
 done
 for n in 1 2 3; do
     i=0
@@ -169,7 +168,7 @@ check_tls
 probe() {
     docker exec "$id" sh -ec '
         cd /tmp
-        export AIV_TASKS_KEY=$(cat storage) AIV_IDENTITY_FILE=/tmp/directory AIV_PG_CA_FILE="/tmp/$2"
+        export AIV_KEY_FILE=/tmp/root.key AIV_IDENTITY_FILE=/tmp/directory AIV_PG_CA_FILE="/tmp/$2"
         export AIV_DATABASE_URL="postgresql://aiv_tasks:$(cat service-password)@$1:5432/tasks"
         exec timeout 25 escript service/app.escript --postgres tasks
     ' sh "$1" "$2" </dev/null > "$work/probe.out" 2> "$work/probe.err"

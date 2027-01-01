@@ -7,7 +7,7 @@
 %% synthetic.
 
 probe() ->
-    Names = ["SHOP_TOKEN", "GATEWAY_KEY", "AIV_PAYMENTS_KEY", "AIV_DISPATCH_KEY", "AIV_DATABASE_URL",
+    Names = ["SHOP_TOKEN", "GATEWAY_KEY", "AIV_KEY_FILE", "AIV_DISPATCH_KEY", "AIV_DATABASE_URL",
              "AIV_DISPATCH_DATABASE_URL", "AIV_ADMIN_DATABASE_URL", "AIV_TEST_DATABASE_URL"],
     Named = [Name || Name <- registered(), lists:prefix("aiv", atom_to_list(Name))],
     lists:foreach(fun({Key, Find}) ->

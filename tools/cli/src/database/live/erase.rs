@@ -93,10 +93,16 @@ impl<'a> List<'a> {
         let mut lines = BTreeMap::new();
         for (at, line) in text.lines().enumerate().filter(|(_, line)| !line.is_empty()) {
             let (holder, day) = Self::line(line).ok_or_else(|| {
-                Self::refuse(path, match text.ends_with('\n') || at + 1 < text.lines().count() {
-                    true => format!("has something else in line {}. Every line has 34 hexadecimal digits, a blank and a day, as aivk people erased prints them.", at + 1),
-                    false => format!("ends in the middle of line {}, so lines can be missing. Take a whole copy. If this is the file that aivk people erase --due writes, its next run repairs it.", at + 1),
-                })
+                let last = !text.ends_with('\n') && at + 1 == text.lines().count();
+                if last && Self::begun(line) {
+                    return Self::refuse(path, format!("ends in the middle of line {}, so lines can be missing. Take a whole copy. If this is the file that aivk people erase --due writes, its next run repairs it.", at + 1));
+                }
+                let what = match last && lines.is_empty() {
+                    true => "is no list of aivk people erase".into(),
+                    false => format!("has something else in line {}", at + 1),
+                };
+                let option = if file.is_some() { "--list" } else { "--from or --erased" };
+                Self::refuse(path, format!("{what}. Nothing in it was changed. The option {option} names this file. Every line of a list has 34 hexadecimal digits, a blank and a day, as aivk people erased prints them."))
             })?;
             lines.insert(holder.to_owned(), day.to_owned());
         }
@@ -302,7 +308,7 @@ fn stays(own: &Kind, going: &[&str]) -> String {
 impl Target {
     /// Ask the host, which says why if it does nothing.
     fn asked(&self, app: &Checked, program: &Path, args: &[&str], input: Option<&str>) -> Result<std::result::Result<Value, (String, Value)>> {
-        let bytes = host_input(program, contract(app)?.0, args, mode(app), input)?;
+        let bytes = host_input(program, args, mode(app), input)?;
         let told: Value = serde_json::from_slice(&bytes).map_err(|_| unconfirmed())?;
         Ok(match told["refused"].as_str() {
             Some(why) => Err((why.to_owned(), told["more"].clone())),
@@ -653,6 +659,22 @@ mod tests {
         fs::write(&path, line(ANA, "2027-01-04") + &line(BOB, "2027-01-05")).unwrap();
         let list = List::read(&path).ok().unwrap();
         assert!(list.past("2027-01-05").is_ok() && list.past("2027-01-04").is_err());
+    }
+
+    /// Whoever has given the path of another file reads that, and in which option it stands. Nothing of the
+    /// file is in the message, because this can be the one with the root key.
+    #[test]
+    fn another_file_is_no_list_and_its_option_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("root.key");
+        for (end, says) in [("", "is no list of aivk people erase. "), ("\n", "has something else in line 1. ")] {
+            let key = format!("shop {}{end}", "5a".repeat(32));
+            fs::write(&path, &key).unwrap();
+            for (why, option) in [(why(free(&path, true)), "--list"), (why(free(&path, false)), "--list"), (why(List::read(&path)), "--from or --erased")] {
+                assert!(why.contains(&format!(" {says}Nothing in it was changed. The option {option} names this file.")) && !why.contains("shop 5a"), "{why}");
+            }
+            assert_eq!(fs::read_to_string(&path).unwrap(), key);
+        }
     }
 
     /// Whoever writes the list has it alone. Only `--due` makes one that is not there, and reading one needs

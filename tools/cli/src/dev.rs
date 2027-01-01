@@ -4,7 +4,7 @@ use aiv_transition::{show, shown};
 use crate::{
     Diagnostic, database,
     devdb::{self, DevDb},
-    infra, pages, project, runtime,
+    infra, pages, project, root_key, runtime,
 };
 use serde_json::{Value, json};
 use std::{
@@ -380,10 +380,10 @@ fn site(root: &Path, app: &project::Checked) -> Result<()> {
 
 /// What the database of this run was made for. Another record needs another one.
 fn stored(app: &project::Checked) -> Result<String> {
-    let (seal, role) = database::contract(app)?;
+    let role = database::login(app)?;
     let shape = runtime::contract_shape(app);
     let kinds: Vec<_> = app.rows.iter().flat_map(|_| &app.kinds).map(|kind| (kind.tag(), kind.answers())).collect();
-    Ok(json!([shape, role, seal.cipher, seal.key_id, seal.key_env, kinds, bases(app)]).to_string())
+    Ok(json!([shape, role, kinds, bases(app)]).to_string())
 }
 
 /// The address of each kind of record.
@@ -430,8 +430,7 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
             "Development mode requires a single web service without separate infrastructure.",
         ));
     }
-    let (seal, role) = database::contract(&app)?;
-    let key_env = seal.key_env.clone();
+    let role = database::login(&app)?;
     let work = prepared()?;
     let dir = work.path().canonicalize()?;
     let all = bases(&app);
@@ -472,7 +471,9 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
     let site = app.pages.is_some();
     let role = role.to_owned();
     let first = build(app, &folder(&dir, 0, None)?)?;
-    let key = devdb::random_hex(32)?;
+    // It lies in the folder of this run and goes with it.
+    let key = dir.join("root.key");
+    private(&key, &root_key::line(NAMESPACE)?)?;
     if stopped() {
         return Ok(());
     }
@@ -498,7 +499,7 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
                 .args(["--postgres", NAMESPACE, "--port", port])
                 .current_dir(&dir)
                 .env("AIV_DATABASE_URL", db.service_url())
-                .env(&key_env, &key);
+                .env(database::KEY_FILE, &key);
             if let Some(file) = identity {
                 cmd.env("AIV_IDENTITY_FILE", file);
             }

@@ -49,7 +49,7 @@ fn project() -> TempDir {
         root,
         r#"entry = "main"
 
-[encryption.visible]
+[visible]
 cards = 'id title owner note pinned'
 entries = 'id ordinal card_id label weight x y'
 tags = 'id entry_id kind tag'

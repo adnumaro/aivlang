@@ -11,6 +11,9 @@ order. Use the individual constants when assembling a worker. The caller
 supplies the generated declarations, ordering, separators and entry bindings.
 The HTTP transport lives in [aiv-http](../http/README.md).
 
+Without a usable root key a worker writes what is wrong with its file to the
+standard error and ends with the status 79, which the Kit reports as `P403`.
+
 Keep deployment credentials and identity files outside the package. The
 worker reads them at runtime. To add a template, list the header and its
 constant in the inventory and test the interface used by the caller.

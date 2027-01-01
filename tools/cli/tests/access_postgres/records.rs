@@ -18,7 +18,6 @@ fn records_with(f: &Fixture, configure: impl FnOnce(&Path)) -> (PathBuf, Value) 
     let project = f.root.path().join("records");
     projects::place("records", &project);
     projects::edit(&project, "aiv.toml", "aiv_records", &f.login);
-    projects::edit(&project, "aiv.toml", "AIV_RECORDS_KEY", "AIV_EDITORIAL_KEY");
     projects::fill(&project, "records/tasks", &["test_clock=true"]);
     configure(&project);
     deploy_records(f, project)

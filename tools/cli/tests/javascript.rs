@@ -85,7 +85,7 @@ fn plan_a_pure_client_without_installing_a_backend_or_emitting_files() {
     for spec in [
         CLIENT.replace("imports=", "grants=['Machine']\nimports="),
         // A program with a key is a service.
-        format!("{CLIENT}[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_KEY'\n[postgres]\nrole='aiv_tour'\n"),
+        format!("{CLIENT}[postgres]\nrole='aiv_tour'\n"),
     ] {
         projects::modules(&root, &spec);
         refused(plan(), "J001");
@@ -213,7 +213,7 @@ fn unapproved_targets_and_services_never_emit_a_client() {
         CLIENT.replace("['shared/domain']", "['shared/domain','aiv/console']"),
         CLIENT.replace("['shared/domain']", "['shared/domain','aiv/html']"),
         // A program with a key is a service.
-        format!("{CLIENT}[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_KEY'\n[postgres]\nrole='aiv_tour'\n"),
+        format!("{CLIENT}[postgres]\nrole='aiv_tour'\n"),
     ] {
         projects::modules(&root, &spec);
         refused(build(root).output().unwrap(), "J001");

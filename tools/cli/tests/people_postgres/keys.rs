@@ -12,35 +12,22 @@ use std::{
     process::{Command, Stdio},
     sync::mpsc::{Receiver, Sender, channel},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 /// Give the project another root key and every row other keys. The command still has to run.
-pub(super) fn renew(app: &mut App) -> (Command, String) {
+pub(super) fn renew(app: &mut App) -> (Command, projects::RootKey) {
     let (mut command, key) = another_root(app);
     command.arg("--leaked");
     (command, key)
 }
 
-/// Give the project another root key. The command still has to run.
-pub(super) fn another_root(app: &mut App) -> (Command, String) {
-    let root = app.project().to_owned();
-    let previous = root.join("previous.toml");
-    let config = fs::read_to_string(root.join("aiv.toml")).unwrap();
-    let old = config.replace("AIV_TASKS_KEY", "AIV_OLD_TASKS_KEY");
-    fs::write(&previous, old).unwrap();
-    if config.contains("\"v1\"") {
-        projects::edit(&root, "aiv.toml", "\"v1\"", "\"v2\"");
-    }
-    // The other way round it is another key, and twice the first one again.
-    let next = app.key.chars().rev().collect();
+/// Give the project another root key, with the one from before in the second line of the file. The
+/// command still has to run.
+pub(super) fn another_root(app: &mut App) -> (Command, projects::RootKey) {
+    let next = app.key.next();
     let key = std::mem::replace(&mut app.key, next);
-    let mut command = app.kit("migrate");
-    command
-        .arg("--from")
-        .arg(previous)
-        .env("AIV_OLD_TASKS_KEY", &key);
-    (command, key)
+    (app.kit("migrate"), key)
 }
 
 /// A way to PostgreSQL that stops the first message with `needle`.
@@ -95,6 +82,160 @@ pub(super) fn between(app: &App, needle: &'static str) -> Between {
 
 pub(super) const WAIT: Duration = Duration::from_secs(30);
 
+/// Keep both copies on the test connection, outside the namespace. Reading
+/// grant_history includes all its partitions.
+fn save_tables(app: &mut App, copy: &str) {
+    for table in KEPT {
+        app.space.run(&format!(
+            "CREATE TEMP TABLE {copy}_{table} AS SELECT * FROM $S.{table}"
+        ));
+    }
+}
+
+fn restore_tables(app: &mut App, copy: &str) {
+    for table in KEPT {
+        app.space.run(&format!(
+            "TRUNCATE $S.{table}; INSERT INTO $S.{table} SELECT * FROM {copy}_{table}"
+        ));
+    }
+}
+
+/// Every occurrence of each row in binary, with the partition and position so that
+/// even an update that wrote back the same values shows up.
+fn table_bytes(app: &mut App) -> [Vec<Vec<u8>>; KEPT.len()] {
+    let count: i64 = app.space.one(
+        "SELECT count(*) FROM pg_class WHERE relnamespace = '$S'::regnamespace
+         AND relkind IN ('r', 'p') AND NOT relispartition",
+    );
+    assert_eq!(count as usize, KEPT.len());
+    KEPT.map(|table| {
+        app.space.one(&format!(
+            "SELECT ARRAY(SELECT record_send(ROW(t.tableoid, t.ctid, t.*))
+             FROM $S.{table} t ORDER BY t.tableoid, t.ctid)"
+        ))
+    })
+}
+
+/// On Unix the Kit becomes the host. A refusal must end it before it prints a
+/// listening address. Bound the wait in case it starts serving instead.
+#[track_caller]
+fn refused_start(app: &mut App, reasons: &[&str]) {
+    let before = table_bytes(app);
+    let mut child = app
+        .kit("serve")
+        .args(["--port", "0"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let deadline = Instant::now() + WAIT;
+    while child.try_wait().unwrap().is_none() {
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("The service did not stop for {reasons:?}");
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    let out = child.wait_with_output().unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(79), "{err}");
+    assert!(out.stdout.is_empty());
+    for reason in reasons {
+        assert!(err.contains(*reason), "{err}");
+    }
+    let after = table_bytes(app);
+    for (i, table) in KEPT.iter().enumerate() {
+        assert!(
+            before[i] == after[i],
+            "{table} changed on refusal for {reasons:?}"
+        );
+    }
+}
+
+#[test]
+fn restored_tables_need_the_root_key_of_the_day_of_the_copy() {
+    for leaked in [false, true] {
+        let mut app = App::new("owner", "5", &["alice", "bob"]);
+        let host = app.serve();
+        let one = host.create("alice", "one");
+        host.share("alice", &one, "bob", "member");
+        let path = format!("/{one}");
+        drop(host);
+        save_tables(&mut app, "before");
+
+        let (mut change, previous) = if leaked {
+            renew(&mut app)
+        } else {
+            another_root(&mut app)
+        };
+        assert_eq!(app.ok(&mut change, None)["rows"], u64::from(leaked));
+        let (old, new) = (previous.line(), app.key.line());
+        drop(previous);
+        app.key.settle();
+        // Bob can tell the copies apart even when only the root key changed.
+        let host = app.serve();
+        assert_eq!(host.ask("alice", "PUT", &path, &done("end", "one")).0, 200);
+        drop(host);
+        save_tables(&mut app, "after");
+
+        let copies = [("before", &old, &new, 1), ("after", &new, &old, 2)];
+        for (copy, right, wrong, version) in copies {
+            restore_tables(&mut app, copy);
+            app.key.write(wrong);
+            refused_start(
+                &mut app,
+                &[
+                    "is not the one that wraps the keys of",
+                    "somebody has put older tables in the place of yours",
+                ],
+            );
+            if copy == "before" {
+                app.key.write(&format!("{new}{old}"));
+                refused_start(
+                    &mut app,
+                    &[
+                        "The second line of the file",
+                        "run aivk migrate PROJECT --postgres",
+                        "Bring back the ones from after the change",
+                    ],
+                );
+            }
+            fs::remove_file(app.key.path()).unwrap();
+            refused_start(&mut app, &["This account cannot read a file there."]);
+
+            app.key.write(right);
+            let before = table_bytes(&mut app);
+            let seen = app.serve().get("bob", &path);
+            assert_eq!(seen["value"]["title"], "Task one");
+            assert_eq!(seen["version"], version, "{copy}, leaked={leaked}");
+            assert!(before == table_bytes(&mut app), "{copy}, leaked={leaked}");
+        }
+    }
+}
+
+#[test]
+fn a_running_service_needs_its_root_key_file_only_at_startup() {
+    let mut app = App::new("owner", "5", &["alice"]);
+    let host = app.serve();
+    let path = format!("/{}", host.create("alice", "one"));
+    app.key.write("");
+    assert_eq!(host.ask("alice", "PUT", &path, &done("end", "one")).0, 200);
+    refused_start(&mut app, &["It is empty."]);
+
+    fs::remove_file(app.key.path()).unwrap();
+    assert_eq!(host.get("alice", &path)["version"], 2);
+    let two = host.create("alice", "two");
+    drop(host);
+    refused_start(&mut app, &["This account cannot read a file there."]);
+
+    app.key.settle();
+    let restarted = app.serve();
+    assert_eq!(restarted.get("alice", &path)["version"], 2);
+    assert_eq!(restarted.get("alice", &format!("/{two}"))["version"], 1);
+}
+
 #[test]
 fn another_key_keeps_tokens_roles_records_and_receipts() {
     let mut app = App::new("owner", "5", &["alice", "bob"]);
@@ -139,7 +280,7 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
     assert_eq!(app.space.one::<i64>("SELECT count(*) FROM $S.ledger"), 3);
     let digest = hex(token("eve").as_bytes());
     let add = &mut app.command(&["people", "add", "eve"]);
-    let (ok, _, _) = app.told(add.env("AIV_TASKS_KEY", &key), Some(&digest));
+    let (ok, _, _) = app.told(add.env("AIV_KEY_FILE", &key), Some(&digest));
     assert!(!ok);
     drop(old);
 
@@ -147,7 +288,7 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
     let swap = "WITH k AS (SELECT * FROM kept_$S.keys) UPDATE $S.keys n SET mark = k.mark, sealed = k.sealed FROM k WHERE k.holder = n.holder";
     app.space.run("CREATE TABLE kept_$S.now AS SELECT * FROM $S.keys");
     app.space.run(swap);
-    app.refused(app.kit("audit").env("AIV_TASKS_KEY", &key), "P404", "");
+    app.refused(app.kit("audit").env("AIV_KEY_FILE", &key), "P404", "");
     app.space.run(&swap.replace(".keys)", ".now)"));
 
     // Nobody has to activate the forms again.
@@ -155,10 +296,7 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
         app.kit("audit").args(["--json", "--deep", "--active"]),
         None,
     );
-    assert_eq!(
-        (&report["history_rows"], &report["key_id"]),
-        (&json!(3), &json!("v2"))
-    );
+    assert_eq!(report["history_rows"], 3);
     let host = app.serve();
     assert_eq!(host.keys("alice"), [one.as_str(), &two]);
     assert_eq!(host.keys("second"), host.keys("alice"));
@@ -251,6 +389,37 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
     );
 }
 
+/// `ps` shows the variables of a program to every other program of the account. It has the path of the
+/// file, so the question reaches these programs, and it never has a key.
+#[test]
+fn no_process_shows_the_root_key() {
+    let app = App::placed("owner", "5");
+    let (path, first) = (app.key.path(), app.key.to_string());
+    let (mut app, [named, shown]) = projects::listed([&path, &first], || app.deployed(&["alice", "bob"]));
+    assert!(named > 0 && shown == 0, "{named} {shown}");
+    let (mut migrate, _) = another_root(&mut app);
+    let (path, second) = (app.key.path(), app.key.to_string());
+    let ((), [named, old, new]) = projects::listed([&path, &first, &second], || {
+        app.ok(&mut migrate, None);
+        app.ok(app.kit("audit").args(["--deep", "--active", "--json"]), None);
+        let host = app.serve();
+        host.create("alice", "one");
+        let (ok, all, _) = app.told(&mut app.command(&["people", "list"]), None);
+        assert!(ok && all.lines().count() == 2, "{all}");
+        app.refused(app.kit("migrate").arg("--about"), "P462", "");
+        // Somebody is erased, and the command that a timer runs ends it.
+        projects::fill(app.project(), "people/service", &["erase_days=0"]);
+        let (ok, says, err) = app.told(&mut app.command(&["people", "erase", "bob"]), None);
+        assert!(ok, "{err}");
+        let digest = says.trim_end().rsplit(' ').next().unwrap();
+        app.ok(app.command(&["people", "erase", "bob"]).args(["--expect", digest]), None);
+        let list = app.project().join("erased.txt");
+        let ended = app.ok(app.command(&["people", "erase", "--due"]).args(["--list", list.to_str().unwrap()]), None);
+        assert_eq!(ended["erased"], 1);
+    });
+    assert!(named > 0 && [old, new] == [0, 0], "{named} {old} {new}");
+}
+
 /// Somebody who knew the root leaves. One row changes, the two services never stop, every person,
 /// token, role and place in a list stays as it is, and only the new root opens the namespace.
 #[test]
@@ -291,15 +460,15 @@ fn another_root_leaves_everything_as_it_is() {
     app.ok(app.kit("audit").args(["--deep", "--active", "--json"]), None);
     app.add("carol", "carol");
     // The old root opens nothing any more.
-    for command in [&["audit"][..], &["people", "list"], &["migrate", "--from", "aiv.toml"]] {
+    for command in [&["audit"][..], &["people", "list"], &["migrate"]] {
         let mut command = app.command(command);
-        app.refused(command.env("AIV_TASKS_KEY", &key), "P40", "");
+        app.refused(command.env("AIV_KEY_FILE", &key), "P40", "");
     }
     // Only the one row of the keys from before brings it back. That is the way out if the new key is
     // lost, and also what somebody who writes the tables does. So the refusal of the new key warns.
     app.space.run("UPDATE $S.keys n SET mark = k.mark, sealed = k.sealed FROM kept_$S.keys k WHERE k.holder = n.holder AND substr(n.holder, 1, 1) = '\\x01'; DROP SCHEMA kept_$S CASCADE");
     app.refused(&mut app.kit("audit"), "P40", "somebody has put older tables in the place of yours");
-    app.ok(app.kit("audit").args(["--deep", "--active", "--json"]).env("AIV_TASKS_KEY", &key), None);
+    app.ok(app.kit("audit").args(["--deep", "--active", "--json"]).env("AIV_KEY_FILE", &key), None);
 }
 
 #[test]
@@ -338,7 +507,6 @@ fn a_request_during_the_change_is_refused_and_a_lost_change_leaves_the_old_key()
             continue;
         }
         app.key = key;
-        projects::edit(app.project(), "aiv.toml", "\"v2\"", "\"v1\"");
         waiting(&mut app.space, 0);
         app.ok(app.kit("audit").args(["--deep", "--json"]), None);
         assert_eq!(old.get("bob", &format!("/{one}"))["version"], 1);
@@ -465,8 +633,8 @@ fn an_operator_lists_the_people() {
         list(&app)[1],
         json!({"person":"bob","records":0,"tokens":0})
     );
-    app.key = "00".repeat(32);
-    app.refused(&mut app.command(&["people", "list"]), "P403", "The key in AIV_TASKS_KEY is not the one");
+    app.key = projects::RootKey::new(&app.space.ns);
+    app.refused(&mut app.command(&["people", "list"]), "P403", "is not the one that wraps the keys of");
 }
 
 fn sized(id: &str, bytes: usize) -> Value {
@@ -576,6 +744,5 @@ fn a_record_that_comes_back_changed_stops_the_change() {
     let (ok, _, err) = app.told(&mut migrate, None);
     assert!(!ok && err.contains("P405"), "{err}");
     app.key = key;
-    projects::edit(app.project(), "aiv.toml", "\"v2\"", "\"v1\"");
     app.ok(app.kit("audit").args(["--deep", "--json"]), None);
 }

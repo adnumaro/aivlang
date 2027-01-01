@@ -48,6 +48,6 @@ fn transaction_workers_keep_their_distinct_call_contracts() {
 #[test]
 fn deployment_values_are_resolved_by_the_host() {
     assert!(ACCESS.contains(r#"os:getenv("AIV_IDENTITY_FILE")"#));
-    assert!(SEAL.contains("os:getenv(Env)"));
+    assert!(SEAL.contains(r#"os:getenv("AIV_KEY_FILE", "")"#));
     assert!(POSTGRES.contains("os:getenv(Env)"));
 }

@@ -63,7 +63,7 @@ struct Fixture {
     member: String,
     /// Somebody whom the service knows, without a role on any record.
     stranger: String,
-    key: String,
+    key: projects::RootKey,
 }
 impl Drop for Fixture {
     fn drop(&mut self) {
@@ -101,6 +101,7 @@ impl Fixture {
             ))
             .unwrap();
         let db = format!("postgresql://{login}:{password}@{endpoint}");
+        let key = projects::RootKey::new(&ns);
         Self {
             kit: KIT.into(),
             root: tempdir().unwrap(),
@@ -113,7 +114,7 @@ impl Fixture {
             editor: secret(),
             member: secret(),
             stranger: secret(),
-            key: secret(),
+            key,
         }
     }
     fn generate(&self, revision: u8) -> (PathBuf, Value) {
@@ -156,23 +157,9 @@ impl Fixture {
         fs::rename(path, self.root.path().join("directory")).unwrap();
     }
     fn rotate_and_audit(&mut self, project: &Path, rows: i64) {
-        let previous = self.root.path().join("previous.toml");
-        let path = project.join("aiv.toml");
-        let config = fs::read_to_string(&path).unwrap();
-        fs::write(
-            &previous,
-            config.replace("AIV_EDITORIAL_KEY", "AIV_OLD_EDITORIAL_KEY"),
-        )
-        .unwrap();
-        fs::write(path, config.replace("v1", "v2")).unwrap();
-        let old_key = std::mem::replace(&mut self.key, secret());
-        let mut command = self.cli(project, "migrate");
-        command
-            .arg("--leaked")
-            .arg("--from")
-            .arg(previous)
-            .env("AIV_OLD_EDITORIAL_KEY", old_key);
-        assert_eq!(output(&mut command, true)["rows"], rows);
+        self.key = self.key.next();
+        assert_eq!(output(self.cli(project, "migrate").arg("--leaked"), true)["rows"], rows);
+        self.key.settle();
         assert_eq!(
             output(self.cli(project, "audit").args(["--deep", "--json"]), true)["history_rows"],
             rows
@@ -184,7 +171,7 @@ impl Fixture {
         c.arg(action)
             .arg(project)
             .args(["--postgres", &self.ns])
-            .env("AIV_EDITORIAL_KEY", &self.key)
+            .env("AIV_KEY_FILE", &self.key)
             .env("AIV_PRIVATE_TERMS", "none")
             .env("ERL_FLAGS", "+S 1:1 +A 1")
             .env_remove("AIV_DATABASE_URL")

@@ -273,12 +273,20 @@ fn the_web_hint_stays_short() {
     }
 }
 
+/// The lesson about a service: its aiv.toml, and the rest after the line "The forms:".
+fn service(root: &Path) -> (String, String) {
+    let lesson = success(root, &["teach", "--service"]);
+    let (config, rest) = lesson.split_once("The forms:\n").unwrap();
+    let config = config.strip_prefix("aiv.toml, without an entry:\n").unwrap();
+    (config.into(), rest.into())
+}
+
 /// The configuration of a program about the record Project, which `main` judges.
 fn record_service(root: &Path) {
-    let encryption = success(root, &["teach", "--encryption"]);
+    let (config, _) = service(root);
     let modules = "[modules.project]\nexports=['main']\nimports=['domain']\ncalls=[]\n[modules.domain]\nexports=[]\n";
     fs::create_dir(root.join("src")).unwrap();
-    projects::modules(&root, &format!("{modules}{encryption}"));
+    projects::modules(&root, &format!("{modules}{config}"));
 }
 
 /// Run each command of a lesson about forms, as an author would.
@@ -326,14 +334,11 @@ Project(title String, plans List(Plan), teams List(Team), tasks List(Task))
 }
 
 #[test]
-fn service_and_encryption_cards_build_a_checked_two_module_project() {
+fn the_service_card_builds_a_checked_two_module_project() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    let lesson = success(root, &["teach", "--service"]);
-    let encryption = success(root, &["teach", "--encryption"]);
-    let card = lesson.strip_prefix("aiv.toml has --encryption and no entry\n").unwrap();
-    let (card, sources) = card.split_once("src/domain.aivl\n").unwrap();
-    let forms = card.strip_prefix("The forms:\n").unwrap();
+    let (config, card) = service(root);
+    let (forms, sources) = card.split_once("src/domain.aivl\n").unwrap();
     let web = success(root, &["teach", "--web"]);
     assert!(web.contains("aivk form web/tasks") && web.contains("aivk form queries/estimate"));
     let (domain, service) = sources.split_once("src/item.aivl\n").unwrap();
@@ -346,7 +351,7 @@ fn service_and_encryption_cards_build_a_checked_two_module_project() {
         assert!(success(root, &args).contains(header));
     }
     fs::create_dir(root.join("src")).unwrap();
-    projects::modules(&root, &encryption);
+    projects::modules(&root, &config);
     fs::write(root.join("src/domain.aivl"), domain).unwrap();
     fs::write(root.join("src/item.aivl"), service).unwrap();
     fill(root, forms);

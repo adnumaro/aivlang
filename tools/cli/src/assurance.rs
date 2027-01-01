@@ -147,8 +147,8 @@ fn storage(app: &project::Checked, bundle: &infra::Bundle) -> Value {
             "status":"declared", "mode":"visible",
             "plaintext_fields":columns.values().map(|s| s.split_ascii_whitespace().count()).sum::<usize>()
         }),
-        Some(database::Storage::Transaction(seal, _, read_only)) => json!({
-            "status":"declared", "mode":"sealed", "cipher":seal.cipher,
+        Some(database::Storage::Transaction(_, read_only)) => json!({
+            "status":"declared", "mode":"sealed", "cipher":database::CIPHER,
             "read_only":read_only, "guarded":app.guarded(),
             "plaintext_fields":app.gate.as_ref().map_or(0, |g| g.exposed.len())
         }),
@@ -227,6 +227,10 @@ fn observe(args: &Args, root: &Path, report: &mut Value) -> Result<(), Diagnosti
         }
         if !bundle.files.is_empty() {
             controls["postgres"] = json!({"status":"fail","code":"P401"});
+            return Ok(());
+        }
+        if let Err(d) = crate::root_key::given(&[root], true) {
+            controls["postgres"] = failed(d);
             return Ok(());
         }
         let target = database::Target {

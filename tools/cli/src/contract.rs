@@ -17,7 +17,7 @@ mod review;
 mod seal;
 mod sheet;
 mod store;
-mod trust;
+pub(crate) mod trust;
 mod types;
 
 use crate::{Diagnostic, MANIFEST};
@@ -264,32 +264,8 @@ struct Parts {
     approved: Signatures,
     samples: Option<String>,
     recorded: Signatures,
-    beside: Beside,
-}
-
-/// What aiv.toml says that a destination has to fit.
-#[derive(Clone, Default, PartialEq)]
-struct Beside {
-    /// Nobody can read it.
+    /// Nobody can read aiv.toml.
     broken: bool,
-    /// The variable with the key of the database.
-    key_env: Option<String>,
-}
-
-impl Beside {
-    fn of(manifest: &str) -> Self {
-        let Ok(manifest) = manifest.parse::<toml::Table>() else {
-            return Self {
-                broken: true,
-                ..Self::default()
-            };
-        };
-        let key = manifest.get("encryption").and_then(|e| e.get("key_env"));
-        Self {
-            broken: false,
-            key_env: key.and_then(|key| key.as_str()).map(str::to_owned),
-        }
-    }
 }
 
 /// The files of one destination, as they are now.
@@ -313,7 +289,7 @@ fn files(root: &Path, name: &str, manifest: &str) -> Result<Parts, Diagnostic> {
         approved: signatures(root, &place(name, SEAL))?,
         samples: text(root, &format!("samples/{name}.toml"))?,
         recorded: signatures(root, &format!("samples/{name}.toml"))?,
-        beside: Beside::of(manifest),
+        broken: manifest.parse::<toml::Table>().is_err(),
     })
 }
 

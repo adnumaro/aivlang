@@ -128,7 +128,7 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
             "Use a typed transaction and --on field=Tag with a top-level enum in the proposed record.",
         ));
     }
-    let (seal, service) = database::contract(app)?;
+    let service = database::login(app)?;
     let name = |s: &str| {
         s.len() <= 41
             && s.starts_with(|c: char| c.is_ascii_lowercase())
@@ -149,10 +149,6 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
                     )
                     || role == service
             })
-        || matches!(
-            seal.key_env.as_str(),
-            "AIV_DISPATCH_KEY" | "AIV_DISPATCH_PREVIOUS_KEY" | "AIV_DISPATCH_DATABASE_URL"
-        )
         || opts
             .cancel
             .as_ref()
@@ -160,12 +156,12 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
     {
         return Err(Diagnostic::project(
             "Q501",
-            "Use a lowercase namespace, an independent sender login, separate key references and a 64-digit hexadecimal ticket for cancellation.",
+            "Use a lowercase namespace, an independent sender login and a 64-digit hexadecimal ticket for cancellation.",
         ));
     }
 
     if let Some(action) = opts.followers {
-        return followers::execute(app, opts, action, &on, &seal.key_env);
+        return followers::execute(app, opts, action, &on);
     }
 
     // Only the trusted host runs with keys. No user-authored function or source
@@ -186,7 +182,7 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
             runtime::storage_host(app)?
         ),
     )?;
-    let mut inputs = vec![seal.key_env.as_str(), "AIV_DISPATCH_KEY"];
+    let mut inputs = vec![database::KEY_FILE, "AIV_DISPATCH_KEY"];
     if let Some(delivery) = external {
         app.contracts.release()?;
         let secrets = outbound::credentials(app);
@@ -249,7 +245,6 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
         .args(external.map(|_| "--dispatch"))
         .args(args)
         .stdin(Stdio::null())
-        .stderr(Stdio::null())
         .output()
         .map_err(|_| error())?;
     if !output.status.success() {
@@ -258,7 +253,7 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
             serde_json::Value::String(module) => refusal(module),
             serde_json::Value::Object(lost) if lost.contains_key("unstored") => unstored(lost),
             serde_json::Value::Object(open) => forgotten(open),
-            _ => database::stopped(output.status, error),
+            _ => database::stopped(&output, error),
         });
     }
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|_| error())?;

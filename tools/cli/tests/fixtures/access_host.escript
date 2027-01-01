@@ -223,4 +223,4 @@ pg_authorize(_,_) -> error(unexpected).
 pg_authorize(_,_,_) -> error(unexpected).
 pg_row(_,_,_) -> error(unexpected).
 pg_read(_,_,_) -> error(unexpected).
-aiv_storage() -> error(unexpected).
+aiv_role() -> error(unexpected).

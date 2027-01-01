@@ -7,7 +7,8 @@
 
 %% Write the rows of a large namespace for COPY, sealed as the service seals them.
 %% `aivk audit --deep` opens every one, so a difference from the host would show.
-%% Usage: rows.escript NAMESPACE SHAPE KEYS KIND RECORDS GRANTS PEOPLE BYTES DIRECTORY, with the key in AIV_TASKS_KEY.
+%% Usage: rows.escript NAMESPACE SHAPE KEYS KIND RECORDS GRANTS PEOPLE BYTES DIRECTORY, with the root key in the file
+%% that AIV_KEY_FILE names.
 %% KEYS is the row of the wrapped keys as MARK:SEALED, both in hex. KIND is the row of the kind of
 %% record as NUMBER:HEX, or none with the people in a file.
 aiv_shape() -> <<"typed">>.
@@ -17,7 +18,7 @@ main([Ns, Shape, Keys, Kind, Records, Grants, People, Bytes, Dir]) ->
     Notes = binary:copy(<<"n">>, list_to_integer(Bytes)),
     {Scope, Own} = {seal_scope([<<"postgres">>, list_to_binary(Ns)]), list_to_binary(Shape)},
     Wrapped = [binary:decode_hex(list_to_binary(Hex)) || Hex <- string:split(Keys, ":")],
-    #{people := Wraps, number := Now} = Seal = seal_keys(Scope, Own, seal_unwrap(seal_root("AIV_TASKS_KEY"), Scope, Own, Wrapped)),
+    #{people := Wraps, number := Now} = Seal = seal_keys(Scope, Own, seal_unwrap(seal_root(list_to_binary(Ns)), Scope, Own, Wrapped)),
     {Number, Tag} = case string:split(Kind, ":") of
         [_] -> {none, <<>>};
         [Text, "\\x" ++ Hex] ->

@@ -45,7 +45,7 @@ struct Fixture {
     ns: String,
     service: String,
     sender: String,
-    key: String,
+    key: projects::RootKey,
     dispatch_key: String,
 }
 impl Drop for Fixture {
@@ -90,7 +90,7 @@ impl Fixture {
         fs::write(project.path().join("src/chapter.aivl"), VOTER).unwrap();
         fs::write(project.path().join("src/domain.aivl"), CHAPTER).unwrap();
         let manifest = format!(
-            "entry='chapter'\n[modules.chapter]\nexports=['main']\nimports=['aiv/tx','domain']\ncalls=[]\n[modules.domain]\n[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='{service}'\n{access}"
+            "entry='chapter'\n[modules.chapter]\nexports=['main']\nimports=['aiv/tx','domain']\ncalls=[]\n[modules.domain]\n[postgres]\nrole='{service}'\n{access}"
         );
         projects::manifest(project.path(), &manifest);
         let f = Self {
@@ -98,10 +98,10 @@ impl Fixture {
             owner_url,
             service_url,
             sender_url,
+            key: projects::RootKey::new(&ns),
             ns,
             sender,
             service,
-            key: random(),
             dispatch_key: random(),
         };
         f.ok(f.cmd("build"));
@@ -120,7 +120,7 @@ impl Fixture {
             .env_remove("AIV_DISPATCH_DATABASE_URL")
             .env_remove("AIV_IDENTITY_FILE")
             .env("AIV_PRIVATE_TERMS", "none")
-            .env("AIV_SECRET", &self.key)
+            .env("AIV_KEY_FILE", &self.key)
             .env("AIV_DISPATCH_KEY", &self.dispatch_key);
         if !matches!(action, "build" | "inspect") {
             cmd.args(["--postgres", &self.ns]);
@@ -239,7 +239,7 @@ impl Fixture {
             .env_remove("AIV_TEST_DATABASE_URL")
             .env_remove("AIV_ADMIN_DATABASE_URL")
             .env("AIV_DATABASE_URL", &self.service_url)
-            .env("AIV_SECRET", &self.key)
+            .env("AIV_KEY_FILE", &self.key)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -522,20 +522,25 @@ fn interrupted_leases_and_lost_acknowledgements_preserve_one_materialization() {
     assert_eq!(f.count("SELECT count(*) FROM jobs WHERE state='active'"), 0);
 }
 
+#[test]
+fn no_process_of_the_queue_shows_the_root_key() {
+    let f = Fixture::new();
+    let (path, key) = (f.key.path(), f.key.to_string());
+    let (sent, [named, shown]) = projects::listed([&path, &key], || {
+        f.install();
+        f.publish(1);
+        f.dispatch(&[])["sent"].clone()
+    });
+    assert_eq!(sent, 1);
+    assert!(named > 0 && shown == 0, "{named} {shown}");
+}
+
 fn rotate(f: &mut Fixture) {
-    let manifest = f.project.path().join("aiv.toml");
-    let previous = f.project.path().join("previous.toml");
-    let old = fs::read_to_string(&manifest).unwrap();
-    fs::write(&previous, old.replace("AIV_SECRET", "AIV_PREVIOUS_SECRET")).unwrap();
-    fs::write(&manifest, old.replace("v1", "v2")).unwrap();
-    let old_key = std::mem::replace(&mut f.key, random());
+    f.key = f.key.next();
     let mut migrate = f.cmd("migrate");
-    migrate
-        .arg("--leaked")
-        .arg("--from")
-        .arg(&previous)
-        .env("AIV_PREVIOUS_SECRET", &old_key);
+    migrate.arg("--leaked");
     f.ok(migrate);
+    f.key.settle();
 }
 
 #[test]

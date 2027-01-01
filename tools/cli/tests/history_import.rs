@@ -10,7 +10,6 @@ use tempfile::tempdir;
 const FIRST: &str = r#"{"id":"old-0","key":"keep-private","version":0,"value":{"amount":1}}"#;
 const SECOND: &str = r#"{"id":"old-1","key":"keep-private","version":1,"value":{"amount":2}}"#;
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
-const KEY: &str = "1112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30";
 
 struct Sandbox {
     admin: Client,
@@ -103,11 +102,11 @@ fn plaintext_history_cannot_be_imported_or_shadowed() {
         include_str!("../../../examples/reservation/src/main.aivl"),
     )
     .unwrap();
-    let kit = |cmd: &str, namespace: &str| {
+    let kit = |cmd: &str, namespace: &str, key: &projects::RootKey| {
         let mut c = Command::new(KIT);
         c.arg(cmd)
             .arg(dir.path())
-            .env("AIV_SECRET", KEY)
+            .env("AIV_KEY_FILE", key)
             .env("AIV_PRIVATE_TERMS", "none")
             .env("ERL_FLAGS", "+S 1")
             .env_remove("AIV_TEST_DATABASE_URL")
@@ -126,21 +125,23 @@ fn plaintext_history_cannot_be_imported_or_shadowed() {
     assert_eq!(before["contracts"].as_array().unwrap().len(), 2);
     assert_eq!(before["ledger"].as_array().unwrap().len(), 3);
 
-    let import = kit("migrate", "history").arg("--import-v1").output().unwrap();
+    let history = projects::RootKey::new("history");
+    let import = kit("migrate", "history", &history).arg("--import-v1").output().unwrap();
     assert_eq!(import.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&import.stderr).contains("--import-v1"));
     assert_eq!(histories(&mut db), before);
 
-    let blocked = kit("deploy", "history").output().unwrap();
+    let blocked = kit("deploy", "history", &history).output().unwrap();
     assert!(!blocked.status.success());
     let reason = String::from_utf8_lossy(&blocked.stderr);
     assert!(reason.contains("P407") && reason.contains("plaintext history"), "{reason}");
     assert_eq!(histories(&mut db), before);
 
     // A different name still works on this database with the same project and logins.
-    let fresh = kit("deploy", "fresh").output().unwrap();
+    let key = projects::RootKey::new("fresh");
+    let fresh = kit("deploy", "fresh", &key).output().unwrap();
     assert!(fresh.status.success(), "{fresh:?}");
-    let audit = kit("audit", "fresh").args(["--deep", "--json"]).output().unwrap();
+    let audit = kit("audit", "fresh", &key).args(["--deep", "--json"]).output().unwrap();
     assert!(audit.status.success(), "{audit:?}");
     assert_eq!(serde_json::from_slice::<Value>(&audit.stdout).unwrap()["history_rows"], 0);
     assert_eq!(histories(&mut db), before);

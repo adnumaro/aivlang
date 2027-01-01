@@ -15,11 +15,6 @@ A person has a role for each record, and not one for the whole service:
 We keep pages. Each one has a title, a draft and some notes:
 
 ```toml
-[encryption]
-cipher = "aes-256-gcm"
-key_id = "v1"
-key_env = "AIV_SHOP_KEY"
-
 [postgres]
 role = "aiv_shop"
 ```
@@ -329,7 +324,7 @@ PostgreSQL ends each statement of a request after 1.5 seconds, and the service s
 
 If somebody could have the key and a copy of the tables, or only of the table `keys`:
 
-1. Take a new key and run `aivk migrate` with `--leaked`. Without that option the service keeps [the keys that encrypt the records](storage-keys-and-audit.md#the-key), and the old key opens them with the copy.
+1. Make [a new root key](storage-keys-and-audit.md#another-key) and run `aivk migrate` with `--leaked`. Without that option the service keeps [the keys that encrypt the records](storage-keys-and-audit.md#the-key), and the old key opens them with the copy.
 2. Read `aivk people list`. Take away the tokens of every name that you do not know, with `aivk people remove`. The name stays on the list, with no token.
 3. Replace every token of the people that you know. `aivk people remove` with only a name takes away all tokens of a person, also one that somebody else added. Then add a new one.
 4. Only then start the service again with the new key. A token that somebody else added works until step 3 takes it away.
@@ -483,11 +478,6 @@ Aiv does not check passwords, and it does not offer a page to sign up. Who a per
 The form of access can also ask for reviews before something is published. `publish.field` names the field with the state, and `publish.minimum` how many people have to agree:
 
 ```toml
-[encryption]
-cipher = "aes-256-gcm"
-key_id = "v1"
-key_env = "AIV_SHOP_KEY"
-
 [postgres]
 role = "aiv_shop"
 ```

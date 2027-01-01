@@ -7,11 +7,6 @@ This module is for one kind of program. A person asks for the email address that
 ```toml
 entry = "main"
 
-[encryption]
-cipher = "aes-256-gcm"
-key_id = "v1"
-key_env = "AIV_CONTACT_KEY"
-
 [postgres]
 role = "aiv_contact"
 ```

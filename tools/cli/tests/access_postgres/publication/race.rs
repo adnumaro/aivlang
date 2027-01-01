@@ -1,5 +1,5 @@
 //! Exercise both orders of the old-to-new policy transition. The two
-//! namespaces share the same review rules, encryption key and editor tokens.
+//! namespaces share the same review rules, root key and editor tokens.
 use super::*;
 
 fn connect(f: &Fixture) -> Client {
@@ -188,9 +188,9 @@ fn two_editors_one_publication_per_project_across_overlapping_policies() {
     east_inbox.drain(&east, &new, 8, 1);
 
     // P407 isolates the ledger login. Only the PostgreSQL role changes in
-    // the service specification. Keep the encryption key and actors fixed.
+    // the service specification. Keep the root key and actors fixed.
     let mut west = Fixture::new();
-    west.key.clone_from(&east.key);
+    west.key = crate::projects::RootKey::of(&west.ns, &east.key);
     assert_ne!(east.ns, west.ns);
     assert_ne!(east.login, west.login);
     let east_project = new;

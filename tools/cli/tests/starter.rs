@@ -11,8 +11,7 @@ fn run(dir: &Path, args: &[&str], success: bool) -> String {
         .current_dir(dir)
         .env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap())
-        .env("AIV_TASKS_KEY", CANARY)
-        .env("AIV_RECORDS_KEY", CANARY)
+        .env("AIV_KEY_FILE", CANARY)
         .env("AIV_DATABASE_URL", CANARY)
         .env("AIV_ADMIN_DATABASE_URL", CANARY)
         .env("AIV_IDENTITY_FILE", CANARY)
@@ -56,16 +55,16 @@ fn count_the_request_separately_from_the_generated_program() {
         "main key String next Task prior Result(Task,Nil) =",
     );
     assert_ne!(explicit, source);
-    for (name, encoder) in [
-        ("o200k_base", tiktoken_rs::o200k_base_singleton()),
-        ("cl100k_base", tiktoken_rs::cl100k_base_singleton()),
+    for (name, encoder, counts) in [
+        ("o200k_base", tiktoken_rs::o200k_base_singleton(), (8, 6, 202, 196)),
+        ("cl100k_base", tiktoken_rs::cl100k_base_singleton(), (8, 6, 203, 197)),
     ] {
         let generate = encoder.encode_ordinary("aivk new workshop --web\n").len();
         let start = encoder.encode_ordinary("aivk dev workshop\n").len();
         let generated = encoder.encode_ordinary(&source).len();
         let annotated = encoder.encode_ordinary(&explicit).len();
         println!("{name} new={generate} dev={start} explicit={annotated} generated={generated}");
-        assert_eq!((generate, start, annotated, generated), (8, 6, 232, 226));
+        assert_eq!((generate, start, annotated, generated), counts);
     }
 }
 

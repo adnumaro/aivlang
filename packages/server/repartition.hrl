@@ -31,17 +31,17 @@ rp_run(Conn, Mode, Old, New, A, B) ->
     end, lists:sort([Old, New])),
     From = pg_schema(Old),
     Into = pg_schema(New),
-    %% Each side has its own keys. The root of either can be another one.
+    %% Each side has its own keys, and the file has a line with the root of each.
     Source = rp_stage(source, fun() ->
         rp_lock(Conn, From),
-        rp_check(Conn, From, rp_policy(), rp_scope(Old), rp_shape(), rp_contract(), rp_storage(), A, Mode =:= rollback)
+        rp_check(Conn, Old, rp_policy(), rp_shape(), rp_contract(), rp_role(), A, Mode =:= rollback)
     end),
     Target = rp_stage(target, fun() ->
         case Mode of
             split -> 0 = B, rp_create(Conn, New);
             rollback -> rp_lock(Conn, Into)
         end,
-        rp_check(Conn, Into, pg_policy_query(New), pg_scope(New), aiv_shape(), aiv_contract_shape(), aiv_storage(), B, false)
+        rp_check(Conn, New, pg_policy_query(New), aiv_shape(), aiv_contract_shape(), aiv_role(), B, false)
     end),
     CopyEpoch = case Mode of split -> A + 1; rollback -> A end,
     Scope = doc_hash([<<"repartition/v1">>, Old, New, <<CopyEpoch:64>>, rp_pin()]),
@@ -68,22 +68,20 @@ rp_run(Conn, Mode, Old, New, A, B) ->
                              ".contract DROP CONSTRAINT aiv_split_fence">>, []),
             Next
     end,
-    rp_check(Conn, From, rp_policy(), rp_scope(Old), rp_shape(), rp_contract(), rp_storage(), NextA, Mode =:= split),
-    rp_check(Conn, Into, pg_policy_query(New), pg_scope(New), aiv_shape(), aiv_contract_shape(), aiv_storage(),
-             NextB, Mode =:= rollback),
+    rp_check(Conn, Old, rp_policy(), rp_shape(), rp_contract(), rp_role(), NextA, Mode =:= split),
+    rp_check(Conn, New, pg_policy_query(New), aiv_shape(), aiv_contract_shape(), aiv_role(), NextB, Mode =:= rollback),
     #{ok => true, action => Mode, projects => Projects, document_count => Documents,
       links => Links, receipts => retained_in_aggregate,
       aggregate => #{namespace => Old, epoch => NextA, enabled => false, rows => Rows},
       documents => #{namespace => New, epoch => NextB, enabled => false, rows => Frames}}.
-
-rp_scope(Ns) -> seal_scope([<<"postgres">>, Ns]).
 
 rp_lock(Conn, Schema) ->
     pg_query(Conn, <<"LOCK TABLE ONLY ", Schema/binary, ".contract, ONLY ",
                      Schema/binary, ".ledger IN ACCESS EXCLUSIVE MODE">>, []).
 
 %% The keys of this side, once everything about it is what this command expects.
-rp_check(Conn, Schema, Policy, Scope, Own, Shape, {Env, Role}, Epoch, Frozen) ->
+rp_check(Conn, Ns, Policy, Own, Shape, Role, Epoch, Frozen) ->
+    {Schema, Scope} = {pg_schema(Ns), pg_scope(Ns)},
     %% Inspect the live catalog before executing any query on the tables.
     #{rows := [[true]]} = pg_query(Conn, Policy, []),
     pg_storage_format(Conn, Schema),
@@ -94,7 +92,7 @@ rp_check(Conn, Schema, Policy, Scope, Own, Shape, {Env, Role}, Epoch, Frozen) ->
         "WHERE conrelid='", Schema/binary, ".contract'::regclass "
         "AND conname='aiv_split_fence')"
     >>, []),
-    Keys = seal_opened(seal_root(Env), Scope, Own, pg_wrapped(Conn, Schema)),
+    Keys = seal_opened(Ns, Scope, Own, pg_wrapped(Conn, Schema)),
     #{proof := Proof} = Seal = seal_keys(Scope, Own, Keys),
     #{rows := [[Admin, Admin, <<"read committed">>, <<"on">>, Shape, Proof, Epoch, <<>>]]} = pg_query(Conn, <<
         "SELECT ", (pg_contract_fields())/binary, ", grant_epoch, grant_digest FROM ",

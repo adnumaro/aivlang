@@ -121,7 +121,7 @@ pub struct Cluster {
     pub ns: String,
     pub primaries: Vec<Primary>,
     pub member: String,
-    pub key: String,
+    pub key: projects::RootKey,
     owner: String,
     editor: String,
 }
@@ -208,9 +208,9 @@ impl Cluster {
             .collect();
         let fixture = Self {
             root,
+            key: projects::RootKey::new(&ns),
             ns,
             primaries,
-            key: secret(),
             owner,
             editor,
             member,
@@ -235,7 +235,7 @@ impl Cluster {
             .args(["--postgres", &self.ns])
             .env("ERL_FLAGS", "+S 1:1 +A 1")
             .env("AIV_PRIVATE_TERMS", "none")
-            .env("AIV_DOCUMENTS_KEY", &self.key)
+            .env("AIV_KEY_FILE", &self.key)
             .env("AIV_IDENTITY_FILE", self.root.path().join("directory"));
         cmd
     }

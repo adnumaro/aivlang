@@ -154,7 +154,7 @@ fn entity_projections_count_real_sql_columns_without_exporting_names() {
     assert_eq!(c["mode"], "sealed");
     assert_eq!(c["plaintext_fields"], 1);
     assert_eq!(c["guarded"], true);
-    assert!(!review.to_string().contains("AIV_EDITORIAL_KEY"));
+    assert!(!review.to_string().contains("AIV_KEY_FILE"));
 }
 
 #[test]

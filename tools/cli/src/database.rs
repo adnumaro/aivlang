@@ -1,11 +1,11 @@
 //! The compiler fixes the storage policy. Neither a request nor an Aiv function
-//! can select an SQL role, a key reference, or a more permissive cipher.
+//! can select an SQL role, and no project selects a cipher.
 use aiv_transition::show::{Message};
 use crate::{
     Diagnostic,
     project::{Checked, Entry},
 };
-use aiv_transition::{Encryption, Postgres, Seal};
+use aiv_transition::Postgres;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::PathBuf};
 
@@ -15,8 +15,14 @@ mod live;
 #[cfg(feature = "server")]
 pub(crate) use live::{People, STARTED, policy_template, probe_cipher, stopped, token_fingerprint};
 
+/// The variable with the path of the file that has the root key of a namespace.
+pub(crate) const KEY_FILE: &str = "AIV_KEY_FILE";
+
+/// The one cipher, which no project chooses.
+pub(crate) const CIPHER: &str = "xaes-256-gcm";
+
 pub(crate) enum Storage {
-    Transaction(Seal, String, bool),
+    Transaction(String, bool),
     Visible(BTreeMap<String, String>),
 }
 
@@ -32,8 +38,8 @@ fn ledger_fields(app: &Checked) -> &[String] {
 
 pub(crate) fn storage_report(app: &Checked) -> Option<Value> {
     Some(match app.storage.as_ref()? {
-        Storage::Transaction(seal, role, read_only) => json!({
-            "encryption":seal, "role":role, "policy":if *read_only {"read-only"} else {"append-only"},
+        Storage::Transaction(role, read_only) => json!({
+            "encryption":CIPHER, "role":role, "policy":if *read_only {"read-only"} else {"append-only"},
             "visible":LEDGER_METADATA, "sql_plaintext":ledger_fields(app)
         }),
         Storage::Visible(fields) => {
@@ -61,6 +67,15 @@ fn name(s: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
 }
 
+/// The name after --postgres, which the file with the root key has too.
+#[cfg(feature = "server")]
+pub(crate) fn namespace(own: &str) -> Result<()> {
+    match name(own) {
+        true => Ok(()),
+        false => Err(invalid("Use a lowercase PostgreSQL namespace matching [a-z][a-z0-9_]{0,40}.")),
+    }
+}
+
 pub(crate) fn valid_service_role(role: &str) -> bool {
     name(role)
         && !role.starts_with("pg_")
@@ -72,86 +87,35 @@ pub(crate) fn valid_service_role(role: &str) -> bool {
 
 pub(crate) fn storage(
     mode: &Entry,
-    encryption: Option<Encryption>,
+    visible: BTreeMap<String, String>,
     postgres: Option<Postgres>,
-    distributed: bool,
 ) -> Result<Option<Storage>> {
-    match (mode, encryption, postgres) {
-        (
-            Entry::Transaction | Entry::Private,
-            Some(Encryption::Sealed(seal)),
-            Some(Postgres { role, .. }),
-        ) => {
-            if seal.cipher != "aes-256-gcm" {
-                return Err(invalid(
-                    "Aiv has one cipher. Write cipher = \"aes-256-gcm\" in [encryption].",
-                ));
-            }
-            if !seal.key_id.starts_with(|c: char| c.is_ascii_alphanumeric())
-                || seal.key_id.len() > 63
-                || !seal
-                    .key_id
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
-            {
-                return Err(invalid(
-                    "Use a non-secret key_id of 1–63 ASCII letters, digits, dots, underscores or hyphens starting with a letter or digit.",
-                ));
-            }
-            if !(1..=63).contains(&seal.key_env.len())
-                || !seal.key_env.starts_with(|c: char| c.is_ascii_uppercase())
-                || !seal
-                    .key_env
-                    .bytes()
-                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
-                || aivlang::BEAM_ENV.contains(&seal.key_env.as_str())
-                || distributed
-                    && (seal.key_env.starts_with("AIV_DATABASE_URL_")
-                        || seal.key_env == "AIV_SHARD")
-                || matches!(
-                    seal.key_env.as_str(),
-                    "AIV_ADMIN_DATABASE_URL"
-                        | "AIV_DATABASE_URL"
-                        | "AIV_PG_CA_FILE"
-                        | "AIV_PG_KEY_EXCHANGE"
-                        | "AIV_TEST_RECORD_TIME"
-                        | "AIV_TEST_DATABASE_URL"
-                        | "AIV_TRACE"
-                        | "AIV_IDENTITY_FILE"
-                        | "ERL_CRASH_DUMP_SECONDS"
-                )
-            {
-                return Err(invalid(
-                    "Set key_env to a dedicated uppercase environment variable name. Never include a key in aiv.toml.",
-                ));
-            }
+    let sealed = matches!(mode, Entry::Transaction | Entry::Private);
+    match postgres {
+        Some(Postgres { role, .. }) if sealed && visible.is_empty() => {
             if !valid_service_role(&role) {
                 return Err(invalid(
                     "Use a dedicated non-owner PostgreSQL login with a short lowercase identifier.",
                 ));
             }
-            Ok(Some(Storage::Transaction(
-                seal,
-                role,
-                *mode == Entry::Private,
-            )))
+            Ok(Some(Storage::Transaction(role, *mode == Entry::Private)))
         }
-        (Entry::Transaction | Entry::Private, ..) => Err(invalid(
-            "Transactions and protected replies require [encryption] cipher, key_id, key_env and [postgres] role in aiv.toml. Plaintext is unavailable.",
+        _ if sealed => Err(invalid(
+            "Transactions and protected replies require [postgres] role in aiv.toml. Plaintext is unavailable.",
         )),
-        (_, None, None) => Ok(None),
-        (_, Some(Encryption::Projection { visible }), None) if !visible.is_empty() => {
-            Ok(Some(Storage::Visible(visible)))
-        }
-        _ => Err(invalid(
+        None if visible.is_empty() => Ok(None),
+        None => Ok(Some(Storage::Visible(visible))),
+        Some(_) => Err(invalid(
             "Only transaction entries use a sealed ledger and PostgreSQL role. SQL projections require a form in contracts/visible/ for each table.",
         )),
     }
 }
 
-pub(crate) fn contract(app: &Checked) -> Result<(&Seal, &str)> {
+/// The login of the service, which only a transaction or a protected reply has.
+#[cfg(feature = "server")]
+pub(crate) fn login(app: &Checked) -> Result<&str> {
     match &app.storage {
-        Some(Storage::Transaction(seal, role, _)) => Ok((seal, role)),
+        Some(Storage::Transaction(role, _)) => Ok(role),
         _ => Err(invalid("Expected an encrypted Aiv transaction entry.")),
     }
 }

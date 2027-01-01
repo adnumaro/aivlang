@@ -192,7 +192,7 @@ fn native_bundle(f: &Fixture, project: &Path, config: &Path) -> Host {
         .args(["app.escript", "--postgres", &f.ns, "--port", "0"])
         .env("AIV_DATABASE_URL", &f.db)
         .env("AIV_IDENTITY_FILE", root.join("directory"))
-        .env("AIV_EDITORIAL_KEY", &f.key);
+        .env("AIV_KEY_FILE", &f.key);
     serve_https(service, config)
 }
 
@@ -371,7 +371,7 @@ fn https_refuses_invalid_deployments_before_announcing_a_listener() {
             .env("AIV_TRACE", "1")
             .env("AIV_DATABASE_URL", &f.db)
             .env("AIV_IDENTITY_FILE", dir.join("directory"))
-            .env("AIV_EDITORIAL_KEY", &f.key)
+            .env("AIV_KEY_FILE", &f.key)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

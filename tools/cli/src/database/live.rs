@@ -13,9 +13,9 @@ use std::{fs, path::Path, process::Stdio, time::Duration};
 mod erase;
 
 /// Run only the trusted codec under the local provider. Application source,
-/// environment key references and credentials never enter the probe.
+/// the root key and credentials never enter the probe.
 pub(crate) fn probe_cipher(app: &Checked) -> Result<()> {
-    contract(app)?;
+    login(app)?;
     let fail = || {
         Diagnostic::project(
             "P423",
@@ -144,17 +144,19 @@ fn exchange(why: &'static str) -> Diagnostic {
 }
 
 /// Why a worker of the Kit failed. Its client of PostgreSQL has a status of its own for a key
-/// exchange, and everything else that it knows stays with it.
-pub(crate) fn stopped(
-    status: std::process::ExitStatus,
-    other: impl FnOnce() -> Diagnostic,
-) -> Diagnostic {
-    match status.code() {
+/// exchange, and so has whoever finds no root key, who says why in the last line of its errors.
+/// Everything else that the worker knows stays with it.
+pub(crate) fn stopped(out: &std::process::Output, other: impl FnOnce() -> Diagnostic) -> Diagnostic {
+    match out.status.code() {
         Some(78) => exchange(
             endpoint::Trust::from_env()
                 .err()
                 .unwrap_or(endpoint::DISAGREED),
         ),
+        Some(79) => {
+            let said = String::from_utf8_lossy(&out.stderr);
+            Diagnostic::project("P403", said.lines().last().unwrap_or_default().to_owned())
+        }
         _ => other(),
     }
 }
@@ -220,8 +222,8 @@ enum HostInputs<'a> {
     Operator,
     SelectedPrimary,
     Local(&'a std::ffi::OsStr),
-    /// The key and the address of the database of `aivk dev`.
-    Development(&'a str, &'a str),
+    /// The file with the key and the address of the database of `aivk dev`.
+    Development(&'a Path, &'a str),
     Cluster(&'a str, &'a str),
 }
 
@@ -232,12 +234,12 @@ fn mode(app: &Checked) -> HostInputs<'static> {
     }
 }
 
-fn host(app: &Checked, program: &Path, seal: &Seal, args: &[&str]) -> Result<Vec<u8>> {
-    host_with(program, seal, args, mode(app))
+fn host(app: &Checked, program: &Path, args: &[&str]) -> Result<Vec<u8>> {
+    host_with(program, args, mode(app))
 }
 
-fn host_with(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>) -> Result<Vec<u8>> {
-    host_input(program, seal, args, mode, None)
+fn host_with(program: &Path, args: &[&str], mode: HostInputs<'_>) -> Result<Vec<u8>> {
+    host_input(program, args, mode, None)
 }
 
 /// The key of the record that `aivk dev` starts of each kind that nobody can create.
@@ -319,13 +321,12 @@ fn hex(bytes: &[u8]) -> String {
 fn confirm(app: &Checked, program: &Path, ns: &str, row: Option<Wrapped>, names: &[&str], mode: HostInputs<'_>) -> Result<Confirmed> {
     let line = |row: &Wrapped| format!("{} {}", hex(&row.mark), hex(&row.sealed));
     let stored = row.as_ref().map(line).unwrap_or_default();
-    let seal = contract(app)?.0;
     let check = if app.rows.is_some() { "--people-check" } else { "--key-check" };
-    let bytes = host_input(program, seal, &[&[check, ns], names].concat(), mode, Some(&stored))?;
+    let bytes = host_input(program, &[&[check, ns], names].concat(), mode, Some(&stored))?;
     let bad = || Diagnostic::project("P403", "The host did not confirm the key.");
     let all: Value = serde_json::from_slice(&bytes).map_err(|_| bad())?;
     match all["refused"].as_str() {
-        Some("other_root") => return Err(Diagnostic::project("P403", other_root(&seal.key_env, ns))),
+        Some("other_root" | "former_root") => return Err(Diagnostic::project("P403", said(&all))),
         // Without a confirmation the next step finds a contract that does not fit, and says so.
         Some(_) => return Ok(Confirmed::default()),
         None => {}
@@ -357,10 +358,9 @@ fn confirm(app: &Checked, program: &Path, ns: &str, row: Option<Wrapped>, names:
     Ok(Confirmed { proof, line, keys, kinds, open, names })
 }
 
-fn other_root(variable: &str, ns: &str) -> String {
-    format!(
-        "The key in {variable} is not the one that wraps the keys of the namespace {ns}. Give the one with which it was deployed or last migrated. If that is this one, somebody has put older tables in the place of yours. Give no older key then, because after a leak it is the leaked one."
-    )
+/// What the host says about a root key that does not fit.
+fn said(refusal: &Value) -> String {
+    refusal["says"].as_str().unwrap_or_default().to_owned()
 }
 
 /// Only the keys of the namespace seal and open the rows of its people.
@@ -383,7 +383,7 @@ fn unhex(text: &str) -> Option<Vec<u8>> {
 /// The kinds that the operator gives up. A kind that has records and that the forms do not have
 /// any more, or not with this type, stops the command until somebody names it.
 fn left_kinds(app: &Checked, program: &Path, plan: &Plan<'_>, leave: &[String]) -> Result<Vec<i64>> {
-    let bytes = host(app, program, contract(app)?.0, &["--people-kinds", plan.namespace])?;
+    let bytes = host(app, program, &["--people-kinds", plan.namespace])?;
     let bad = || Diagnostic::project("P404", "The kinds of record of this namespace do not open. Check the key and the deployment login.");
     let told: Value = serde_json::from_slice(&bytes).map_err(|_| bad())?;
     let all = told["kinds"].as_array().ok_or_else(bad)?;
@@ -511,10 +511,10 @@ fn somebody(db: &mut Client, plan: &Plan<'_>, name: &[u8]) -> Result<Option<Kept
 
 /// Ask the host about the person whom `args` names, and give it their row. It makes one if there is
 /// none. Then `more` is the rest of its input.
-fn about(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>, own: &Confirmed, row: Option<&Kept>, more: &str) -> Result<(Value, Person)> {
+fn about(program: &Path, args: &[&str], mode: HostInputs<'_>, own: &Confirmed, row: Option<&Kept>, more: &str) -> Result<(Value, Person)> {
     let line = row.map(|row| format!("{} {}", hex(&row.holder), hex(&row.keys.sealed)));
     let input = format!("{}\n{}\n{more}", own.line, line.unwrap_or_default());
-    let bytes = host_input(program, seal, args, mode, Some(&input))?;
+    let bytes = host_input(program, args, mode, Some(&input))?;
     let bad = || Diagnostic::project("P403", "The host did not seal the row of this person.");
     let told: Value = serde_json::from_slice(&bytes).map_err(|_| bad())?;
     match (told["refused"].as_str(), told["row"].as_str()) {
@@ -546,7 +546,7 @@ fn about(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>, own: 
 /// Run the host and look at each line of its answer as it comes. False if nobody reads what this
 /// command says any more.
 fn each(app: &Checked, program: &Path, args: &[&str], admin: bool, failed: impl Fn() -> Diagnostic, mut visit: impl FnMut(Value)) -> Result<bool> {
-    let mut inputs = vec![&*contract(app)?.0.key_env, url_name(admin)];
+    let mut inputs = vec![KEY_FILE, url_name(admin)];
     if !app.shards().is_empty() {
         inputs.push("AIV_SHARD");
     }
@@ -555,7 +555,7 @@ fn each(app: &Checked, program: &Path, args: &[&str], admin: bool, failed: impl 
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()?;
     let lines = std::io::BufReader::new(child.stdout.take().expect("piped stdout"));
     for line in std::io::BufRead::lines(lines) {
@@ -569,10 +569,10 @@ fn each(app: &Checked, program: &Path, args: &[&str], admin: bool, failed: impl 
             return Ok(false);
         }
     }
-    let status = child.wait()?;
-    match status.success() {
+    let out = child.wait_with_output()?;
+    match out.status.success() {
         true => Ok(true),
-        false => Err(stopped(status, failed)),
+        false => Err(stopped(&out, failed)),
     }
 }
 
@@ -587,7 +587,7 @@ const CLOSES: &str = r#"{"digest":""}"#;
 /// The row that remembers the next activation. Only the host can seal it.
 fn remembered(app: &Checked, program: &Path, ns: &str, expect: i64, given: &str) -> Result<db_policy::Activation> {
     let bad = || Diagnostic::project("P421", "Nothing has changed. The host did not seal the row of this activation.");
-    let bytes = host_input(program, contract(app)?.0, &["--activation", ns, &expect.to_string()], mode(app), Some(given))?;
+    let bytes = host_input(program, &["--activation", ns, &expect.to_string()], mode(app), Some(given))?;
     let row: Value = serde_json::from_slice(&bytes).map_err(|_| bad())?;
     match (row["at"].as_i64(), row["sealed"].as_str().and_then(unhex)) {
         (Some(at), Some(sealed)) => Ok(db_policy::Activation { at, sealed }),
@@ -640,7 +640,6 @@ fn sealed_token(told: &Value) -> Result<[Vec<u8>; 2]> {
 
 fn host_input(
     program: &Path,
-    seal: &Seal,
     args: &[&str],
     mode: HostInputs<'_>,
     input: Option<&str>,
@@ -667,7 +666,7 @@ fn host_input(
         } else if key_check {
             Diagnostic::project(
                 "P403",
-                "Key confirmation failed. Supply a random 32-byte key as 64 hex digits through the configured variable.",
+                "Key confirmation failed. The host ended and said nothing about the root key. aivk inspect PROJECT --crypto looks at the Erlang/OTP of this computer.",
             )
         } else if args[0] == "--verify" {
             Diagnostic::project(
@@ -677,11 +676,11 @@ fn host_input(
         } else {
             Diagnostic::project(
                 "P405",
-                "Migration did not confirm a commit. Audit the original and target contracts before retrying. Check both keys, history integrity and database access.",
+                "Migration did not confirm a commit. Run audit before retrying. Check the file with both keys, history integrity and database access.",
             )
         }
     };
-    let mut inputs = vec![seal.key_env.as_str()];
+    let mut inputs = vec![KEY_FILE];
     if matches!(mode, HostInputs::SelectedPrimary) {
         inputs.push("AIV_SHARD");
     }
@@ -700,8 +699,7 @@ fn host_input(
         | ["--people-end", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--verify", _] => inputs.push("AIV_DATABASE_URL"),
         ["--people-kinds", _] | ["--people-told", _, _, _]
-        | ["--people-answers" | "--people-told" | "--activation", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
-        ["--migrate", _, previous, _] => inputs.extend(["AIV_ADMIN_DATABASE_URL", *previous]),
+        | ["--people-answers" | "--people-told" | "--activation" | "--migrate", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         _ => return Err(error()),
     }
     let mut cmd = if let HostInputs::Local(value) = mode {
@@ -713,7 +711,7 @@ fn host_input(
         cmd
     } else if let HostInputs::Development(key, url) = mode {
         let mut cmd = runtime::service_command(&[]);
-        cmd.env(&seal.key_env, key).env("AIV_ADMIN_DATABASE_URL", url);
+        cmd.env(KEY_FILE, key).env("AIV_ADMIN_DATABASE_URL", url);
         cmd
     } else {
         runtime::service_command(&inputs)
@@ -733,7 +731,7 @@ fn host_input(
             Stdio::null()
         })
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
         .and_then(|mut child| {
             if let (Some(mut pipe), Some(line)) = (child.stdin.take(), input) {
@@ -743,23 +741,21 @@ fn host_input(
         })
         .map_err(|_| error())?;
     if !output.status.success() {
-        return Err(stopped(output.status, error));
+        return Err(stopped(&output, error));
     }
     Ok(output.stdout)
 }
 
-fn directory_fingerprint(program: &Path, seal: &Seal, namespace: &str) -> Result<String> {
-    Ok(directory_binding(program, seal, namespace)?.0)
+fn directory_fingerprint(program: &Path, namespace: &str) -> Result<String> {
+    Ok(directory_binding(program, namespace)?.0)
 }
 
 fn directory_binding(
     program: &Path,
-    seal: &Seal,
     namespace: &str,
 ) -> Result<(String, Option<String>)> {
     let bytes = host_with(
         program,
-        seal,
         &["--grant-check", namespace],
         HostInputs::Operator,
     )?;
@@ -950,16 +946,15 @@ impl Target {
                 "Rebalance requires a valid namespace and postgres.rebalance = true.",
             ));
         }
-        let seal = contract(app)?.0;
         let urls = runtime::database_inputs(app);
-        let mut inputs = vec![seal.key_env.as_str(), "AIV_IDENTITY_FILE"];
+        let mut inputs = vec![KEY_FILE, "AIV_IDENTITY_FILE"];
         inputs.extend(urls.iter().map(String::as_str));
         if inputs
             .iter()
             .any(|key| std::env::var_os(key).is_none_or(|v| v.is_empty()))
         {
             return Err(invalid(
-                "Supply the storage key, identity file and each primary's service URL.",
+                "Supply the file with the root key, the identity file and each primary's service URL.",
             ));
         }
         let dir = tempfile::tempdir()?;
@@ -977,13 +972,16 @@ impl Target {
                     .map_err(|_| invalid("No confirmed placement report. Rerun rebalance."))?;
                 show::json(&report);
             } else {
-                let why = stopped(result.status, || {
+                let why = stopped(&result, || {
                     invalid(
                         "Rebalance incomplete. Check all primaries, active grants and history. Rerun to resume.",
                     )
                 });
                 // Another round changes nothing about the key exchange of a server, and the worker
-                // has said which one it is.
+                // has said which one it is. The same goes for the root key.
+                if why.code == "P403" {
+                    return Err(why);
+                }
                 if why.code == "P440" {
                     let said = String::from_utf8_lossy(&result.stderr);
                     let last = said.lines().last().unwrap_or_default().to_owned();
@@ -1039,19 +1037,18 @@ impl Target {
         app: &Checked,
         program: &Path,
         db: &crate::devdb::DevDb,
-        key: &str,
+        key: &Path,
         identity: &Path,
     ) -> Result<()> {
-        let (seal, role) = contract(app)?;
+        let role = login(app)?;
         let digest = check_fingerprint(host_with(
             program,
-            seal,
             &["--grant-check", &self.postgres],
             HostInputs::Local(identity.as_os_str()),
         )?)?;
         let shape = runtime::contract_shape(app);
         let mut client = connect_with_roots(true, role, db.admin_url(), None)?.0;
-        let own = self.keys(app, program, &shape, &mut client, &[], HostInputs::Local(key.as_ref()))?;
+        let own = self.keys(app, program, &shape, &mut client, &[], HostInputs::Local(key.as_os_str()))?;
         let plan = self.plan(app, &shape, &own.proof)?;
         db_policy::deploy(&mut client, &plan, own.keys.as_ref()).map_err(|e| Diagnostic::project("P407", e))?;
         let mut service = connect_with_roots(false, role, db.service_url(), None)?.0;
@@ -1073,12 +1070,8 @@ impl Target {
         shape: &'a str,
         proof: &'a str,
     ) -> Result<Plan<'a>> {
-        let role = contract(app)?.1;
-        if !name(&self.postgres) {
-            return Err(invalid(
-                "Use a lowercase PostgreSQL namespace matching [a-z][a-z0-9_]{0,40}.",
-            ));
-        }
+        let role = login(app)?;
+        namespace(&self.postgres)?;
         Ok(Plan {
             namespace: &self.postgres,
             read_only: app.mode == Entry::Private,
@@ -1131,7 +1124,7 @@ impl Target {
         self.plan(app, &shape, "")?;
         let temp = tempfile::tempdir()?;
         let program = runtime::compile(app, temp.path())?;
-        let mut db = connected(admin, contract(app)?.1);
+        let mut db = connected(admin, login(app)?);
         // Without a database the host still says whether it has a key at all.
         let own = match &mut db {
             Ok((db, _)) => self.keys(app, &program, &shape, db, names, mode(app))?,
@@ -1156,7 +1149,7 @@ impl Target {
             };
             let row = somebody(db, plan, &own.names[0])?;
             let args = ["--people-row", plan.namespace, person];
-            let (told, who) = about(program, contract(app)?.0, &args, HostInputs::Operator, own, row.as_ref(), digest.unwrap_or(&none))?;
+            let (told, who) = about(program, &args, HostInputs::Operator, own, row.as_ref(), digest.unwrap_or(&none))?;
             let [token, sealed] = &sealed_token(&told)?;
             let failed = |e| Diagnostic::project("P407", e);
             let mut report = json!({"ok":true,"namespace":plan.namespace,"person":person});
@@ -1209,7 +1202,7 @@ impl Target {
                 )));
             }
             let args = ["--people-name", plan.namespace, old, new];
-            let (_, who) = about(program, contract(app)?.0, &args, HostInputs::Operator, own, Some(&row), "")?;
+            let (_, who) = about(program, &args, HostInputs::Operator, own, Some(&row), "")?;
             let Known::New(named) = who.row else {
                 return Err(Diagnostic::project("P403", "The host did not seal the row of this person."));
             };
@@ -1349,7 +1342,7 @@ impl Target {
             opened(own)?;
             let row = somebody(db, plan, &own.names[0])?;
             let args = ["--people-start", plan.namespace, person, kind, key, "3"];
-            let start = about(program, contract(app)?.0, &args, mode(app), own, row.as_ref(), "")?;
+            let start = about(program, &args, mode(app), own, row.as_ref(), "")?;
             let new = started(db, plan, &start)?;
             let mut report = json!({"ok":true,"namespace":plan.namespace,"person":person,"owns":format!("{kind}={key}"),"new":new});
             let passed: Vec<_> = start.0["passed"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
@@ -1373,14 +1366,14 @@ impl Target {
         app: &Checked,
         program: &Path,
         db: &crate::devdb::DevDb,
-        key: &str,
+        key: &Path,
         people: &[(&str, String)],
     ) -> Result<()> {
-        let (seal, role) = contract(app)?;
+        let role = login(app)?;
         let shape = runtime::contract_shape(app);
         let mut client = connect_with_roots(true, role, db.admin_url(), None)?.0;
         let names: Vec<_> = people.iter().map(|(name, _)| *name).collect();
-        let own = self.keys(app, program, &shape, &mut client, &names, HostInputs::Local(key.as_ref()))?;
+        let own = self.keys(app, program, &shape, &mut client, &names, HostInputs::Local(key.as_os_str()))?;
         let plan = self.plan(app, &shape, &own.proof)?;
         let failed = |e| Diagnostic::project("P407", e);
         db_policy::deploy(&mut client, &plan, own.keys.as_ref()).map_err(failed)?;
@@ -1391,7 +1384,7 @@ impl Target {
             let backend = activation_backend(&mut client)?;
             let again = |kinds: &[i64]| {
                 let mode = HostInputs::Development(key, db.admin_url());
-                told(host_input(program, seal, &["--people-told", &self.postgres, &numbers(kinds), &backend], mode, None))
+                told(host_input(program, &["--people-told", &self.postgres, &numbers(kinds), &backend], mode, None))
             };
             db_policy::activate_people(&mut client, &plan, current.epoch, &forms, &forgotten(), &[], again)
                 .map_err(unchanged)?;
@@ -1408,7 +1401,7 @@ impl Target {
         let ask = |client: &mut Client, args: &[&str], more: &str| {
             let at = names.iter().position(|name| *name == args[2]).ok_or_else(unconfirmed_directory)?;
             let row = somebody(client, &plan, &own.names[at])?;
-            about(program, seal, args, HostInputs::Development(key, db.admin_url()), &own, row.as_ref(), more)
+            about(program, args, HostInputs::Development(key, db.admin_url()), &own, row.as_ref(), more)
         };
         for (person, digest) in people {
             let (told, who) = ask(&mut client, &["--people-row", &self.postgres, person], digest)?;
@@ -1448,13 +1441,11 @@ impl Target {
             return Ok(());
         }
         let people = app.rows.is_some();
-        let seal = contract(app)?.0;
         self.execute(app, true, |_, plan, own, db| {
             db_policy::deploy_with_issuer(db, plan, own.keys.as_ref(), issuer)
                 .map_err(|e| Diagnostic::project("P407", e))?;
             let mut report = json!({
                 "ok": true, "namespace": plan.namespace, "role": plan.role,
-                "cipher": seal.cipher, "key_id": seal.key_id,
                 "storage_format": db_policy::STORAGE_FORMAT,
             });
             if people {
@@ -1476,7 +1467,7 @@ impl Target {
             let others = grants.others(&activation(app, own)?);
             let said = match others.is_empty() {
                 true => Vec::new(),
-                false => told(host(app, program, contract(app)?.0, &["--people-told", plan.namespace, &numbers(&others)])).map_err(people_needed)?,
+                false => told(host(app, program, &["--people-told", plan.namespace, &numbers(&others)])).map_err(people_needed)?,
             };
             let open: Vec<_> = own.open.iter().map(|(kind, _)| *kind).collect();
             let mut seen = db_policy::seen(db, plan, &said, &open).map_err(|e| Diagnostic::project("P404", e))?;
@@ -1534,9 +1525,8 @@ impl Target {
                     return Err(Diagnostic::project("P407", db_policy::elsewhere(true)));
                 }
                 let left = left_kinds(app, program, plan, leave)?;
-                let seal = contract(app)?.0;
                 let backend = activation_backend(db)?;
-                let again = |kinds: &[i64]| told(host(app, program, seal, &["--people-told", plan.namespace, &numbers(kinds), &backend]));
+                let again = |kinds: &[i64]| told(host(app, program, &["--people-told", plan.namespace, &numbers(kinds), &backend]));
                 let forms = activation(app, own)?;
                 let row = remembered(app, program, plan.namespace, expect, &opens(app, forms.digest))?;
                 let epoch = db_policy::activate_people(db, plan, expect, &forms, &row, &left, again)
@@ -1548,7 +1538,6 @@ impl Target {
                 // The host reads the file, so it puts the digest there itself.
                 let summary = host_input(
                     program,
-                    contract(app)?.0,
                     &["--record-activate", plan.namespace, &expect.to_string()],
                     mode(app),
                     Some(&opens(app, "")),
@@ -1564,7 +1553,7 @@ impl Target {
             let (digest, issuer) = if disable {
                 (String::new(), None)
             } else {
-                directory_binding(program, contract(app)?.0, plan.namespace)?
+                directory_binding(program, plan.namespace)?
             };
             let given = if disable { CLOSES.into() } else { opens(app, &digest) };
             let row = remembered(app, program, plan.namespace, expect, &given)?;
@@ -1600,18 +1589,17 @@ impl Target {
         }
         let people = app.rows.is_some();
         self.execute_with(app, false, &[], |program, plan, own, db, key_exchange| {
-            let seal = contract(app)?.0;
             // Without a file, the forms of the project are what an operator activates.
             let approved = || match people {
                 true => Ok(app.rows.as_ref().map_or(String::new(), |rows| rows.digest.clone())),
-                false => directory_fingerprint(program, seal, plan.namespace),
+                false => directory_fingerprint(program, plan.namespace),
             };
             let (grants, history_rows) = audit_samples(
                 || audit_catalog(app, db, plan, own),
                 active.then_some(approved),
                 || {
                     deep.then(|| {
-                        let out = host(app, program, seal, &["--verify", plan.namespace])?;
+                        let out = host(app, program, &["--verify", plan.namespace])?;
                         readable(&out, "P404", "These rows do not open with the key:")?;
                         count(&out)
                     })
@@ -1646,7 +1634,7 @@ impl Target {
         } else {
             runtime::compile(app, temp.path())?
         };
-        let (seal, role) = contract(app)?;
+        let role = login(app)?;
         let ns = &self.postgres;
         let mut nodes = Vec::new();
         let catalog = |db: &mut Client, proof: &str| -> Result<_> {
@@ -1666,7 +1654,7 @@ impl Target {
             let grants = catalog(&mut db, &proof)?;
             nodes.push((id, url, db, proof, grants, key_exchange));
         }
-        let directory = || directory_fingerprint(&program, seal, ns);
+        let directory = || directory_fingerprint(&program, ns);
         let digest = active.then(directory).transpose()?;
         let mut total = 0u64;
         let mut primaries = BTreeMap::new();
@@ -1677,7 +1665,6 @@ impl Target {
             let rows = if deep {
                 let bytes = host_with(
                     &program,
-                    seal,
                     &["--verify", ns],
                     HostInputs::Cluster(id, url),
                 )?;
@@ -1693,7 +1680,7 @@ impl Target {
         }
         let ownership = if owners {
             let urls = runtime::database_inputs(app);
-            let mut vars = vec![seal.key_env.as_str(), "AIV_IDENTITY_FILE"];
+            let mut vars = vec![KEY_FILE, "AIV_IDENTITY_FILE"];
             vars.extend(urls.iter().map(String::as_str));
             let observed = runtime::service_command(&vars)
                 .arg(&program)
@@ -1701,9 +1688,9 @@ impl Target {
                 .stdin(Stdio::null())
                 .output()?;
             if !observed.status.success() {
-                return Err(invalid(
-                    "Project ownership unconfirmed. Verify every primary and resume interrupted moves with rebalance.",
-                ));
+                return Err(stopped(&observed, || {
+                    invalid("Project ownership unconfirmed. Verify every primary and resume interrupted moves with rebalance.")
+                }));
             }
             Some(
                 serde_json::from_slice::<Value>(&observed.stdout)
@@ -1734,7 +1721,7 @@ impl Target {
 
     pub fn declared_format(&self, app: &Checked, machine: bool) -> Result<()> {
         let selected = selected_primary(app)?;
-        let role = contract(app)?.1;
+        let role = login(app)?;
         if machine {
             TOLD.call_once(|| ());
         }
@@ -1804,13 +1791,13 @@ impl Target {
             erasures,
             listed,
         } = self.observe(app, deep, active, erased)?;
-        let (seal, role) = contract(app)?;
+        let role = login(app)?;
         if machine {
             let storage = storage_report(app).expect("checked storage");
             let mut report = json!({
                 "ok": true, "namespace": self.postgres, "role": role,
                 "storage_format": db_policy::STORAGE_FORMAT,
-                "cipher": seal.cipher, "key_id": seal.key_id, "issues": [],
+                "issues": [],
                 "history_rows": history_rows, "scope":"transaction ledger", "storage":storage,
                 "key_exchange": key_exchange,
             });
@@ -1847,10 +1834,6 @@ impl Target {
                 Name(&self.postgres),
                 " · ",
                 Name(role),
-                " · ",
-                Name(&seal.cipher),
-                " · ",
-                Name(&seal.key_id),
                 " · catalog, RLS, grants and key binding · storage format ",
                 db_policy::STORAGE_FORMAT as i64
             ]);
@@ -1904,7 +1887,7 @@ impl Target {
         self.execute(app, true, |program, plan, own, _| {
             opened(own)?;
             let expect = expect.map(|values| values.to_string()).unwrap_or_default();
-            let out = host(app, program, contract(app)?.0, &["--people-answers", plan.namespace, &expect])?;
+            let out = host(app, program, &["--people-answers", plan.namespace, &expect])?;
             readable(&out, "P405", "Nothing was changed. These rows do not open or are gone:")?;
             let told: Value = serde_json::from_slice(&out).unwrap_or_default();
             if told["refused"] == "same_answers" {
@@ -1923,36 +1906,10 @@ impl Target {
         })
     }
 
-    pub fn migrate(&self, app: &Checked, path: &Path, leaked: bool) -> Result<()> {
-        let (new, role) = contract(app)?;
-        if path.is_symlink() || !path.is_file() {
-            return Err(invalid("--from requires the previous regular aiv.toml."));
-        }
-        let m = {
-            // A service with roles starts in the module of its record, and its file does not say so.
-            let roles = app.gate.is_some() || app.rows.is_some();
-            aiv_transition::manifest(&alone(fs::read_to_string(path)?, roles.then_some(&*app.entry)))?
-        };
-        let Some(Storage::Transaction(prior, login, _)) = storage(
-            &app.mode,
-            m.encryption,
-            m.postgres,
-            !app.shards().is_empty(),
-        )?
-        else {
-            return Err(invalid("Missing previous encryption contract."));
-        };
-        if login != role || m.entry != app.entry {
-            return Err(invalid(
-                "Keep the entry and service role unchanged while the key changes.",
-            ));
-        }
-        if new.key_env == prior.key_env {
-            return Err(invalid(format!(
-                "Both files name the variable {}, and this command needs both keys. Name another variable for the new key.",
-                new.key_env
-            )));
-        }
+    /// Give the namespace the root key in the first line of the file. The second one has the key from
+    /// before.
+    pub fn migrate(&self, app: &Checked, leaked: bool) -> Result<()> {
+        let role = login(app)?;
         selected_primary(app)?;
         let shape = runtime::contract_shape(app);
         self.plan(app, &shape, "")?;
@@ -1960,29 +1917,14 @@ impl Target {
         let program = runtime::compile(app, temp.path())?;
         let mut db = connect(true, role)?;
         let what = if leaked { "renew" } else { "wrap" };
-        let out = host(app, &program, new, &["--migrate", &self.postgres, &prior.key_env, what])?;
-        let refused = |why: String| Err(Diagnostic::project("P405", format!("Nothing was changed. {why}")));
+        let out = host(app, &program, &["--migrate", &self.postgres, what])?;
         let told: Value = serde_json::from_slice(&out).unwrap_or_default();
-        match told["refused"].as_str() {
-            Some("storage_format") => {
-                let why = told["more"].as_str().unwrap_or("Unsupported storage format. Run audit --format-only.");
-                return Err(Diagnostic::project("P404", format!("Nothing was changed. {why}")));
-            }
-            Some("same_root") => {
-                return refused(format!(
-                    "The key in {} already opens the namespace {}. Either this change is done, or both variables have the same key.",
-                    new.key_env, self.postgres
-                ));
-            }
-            Some("other_root") => return refused(other_root(&prior.key_env, &self.postgres)),
-            Some("no_root") => {
-                return refused(format!(
-                    "Supply both keys, each as 64 hexadecimal digits: the old one in {} and the new one in {}.",
-                    prior.key_env, new.key_env
-                ));
-            }
-            Some(_) => return refused("The keys of the namespace do not open for this program. Run audit, which says why.".into()),
-            None => {}
+        if told["refused"].as_str() == Some("storage_format") {
+            let why = told["more"].as_str().unwrap_or("Unsupported storage format. Run audit --format-only.");
+            return Err(Diagnostic::project("P404", format!("Nothing was changed. {why}")));
+        }
+        if told["refused"].is_string() {
+            return Err(Diagnostic::project("P405", format!("Nothing was changed. {}", said(&told))));
         }
         readable(&out, "P405", "Nothing was changed. These rows do not open with the old key:")?;
         let rows = count(&out)?;
@@ -1997,16 +1939,20 @@ impl Target {
         if !issues.is_empty() {
             return Err(Diagnostic::project("P406","Commit confirmed. Catalog drift detected. Run audit before serving."));
         }
-        let mut report = json!({
-            "ok": true, "namespace": self.postgres, "cipher": new.cipher,
-            "key_id": new.key_id, "rows": rows,
-        });
-        // Say which of the two changes it was, and for whom it is enough.
-        report["note"] = json!(if leaked {
-            "Every record has new keys, and so do the people and their roles. A service that still runs has the old ones and refuses every request, so start it again with the new key. Whatever somebody copied before stays readable for them. No older key opens the records of today, so keep a copy of the new one: without it they are lost. A role or a token that they made is still there, so replace the tokens and look at the roles."
-        } else {
-            "The new key opens the namespace from now on. No record was touched, and a service that runs goes on. Give it the new key at its next start. This is enough when somebody who knew the old key leaves. It is not if one hand may have the old key and the row of the table keys from before, which is in every copy of the database: these two open the records of today as well. Then run the command again with another new key and --leaked. If you lose the new key, the same two are your way back."
-        });
+        let mut report = json!({"ok": true, "namespace": self.postgres, "rows": rows});
+        // Say which of the two changes it was, for whom it is enough, and what is left to do.
+        let note = [
+            if leaked {
+                "Every record has new keys, and so do the people and their roles. A service that still runs has the old ones and refuses every request, so start it again with the new key. Whatever somebody copied before stays readable for them. No older key opens the records of today, so keep a copy of the new one: without it they are lost. A role or a token that they made is still there, so replace the tokens and look at the roles."
+            } else {
+                "The new key opens the namespace from now on. No record was touched, and a service that runs goes on. Give it the new key at its next start. This is enough when somebody who knew the old key leaves. It is not if one hand may have the old key and the row of the table keys from before, which is in every copy of the database: these two open the records of today as well. Then run the command again with another new key and --leaked. If you lose the new key, the same two are your way back."
+            },
+            match app.shards().is_empty() {
+                true => "Now take the second line out of the file, and keep the old key apart from the backups.",
+                false => "Run it for each primary. Then take the second line out of the file, and keep the old key apart from the backups.",
+            },
+        ];
+        report["note"] = json!(note.join(" "));
         match told["waited"].as_u64() {
             Some(waited) => report["requests_waited_ms"] = json!(waited),
             None if leaked => {
@@ -2021,48 +1967,10 @@ impl Target {
     }
 }
 
-/// A previous aiv.toml without the settings that mean something only beside a form. The
-/// forms of its time are not in it, and a new key needs none of them.
-fn alone(config: String, start: Option<&str>) -> String {
-    let Ok(mut own) = config.parse::<toml::Table>() else {
-        return config;
-    };
-    // A previous key may come from a release that served pages. Only this
-    // old key descriptor ignores that setting. The live manifest rejects it.
-    own.remove("ui");
-    if let Some(start) = start {
-        own.insert("entry".into(), start.into());
-    }
-    if let Some(postgres) = own.get_mut("postgres").and_then(|own| own.as_table_mut()) {
-        postgres.remove("shards");
-        postgres.remove("rebalance");
-    }
-    toml::to_string(&own).unwrap_or(config)
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{alone, audit_samples, db_policy::GrantState};
+    use super::{audit_samples, db_policy::GrantState};
     use std::cell::{Cell, RefCell};
-
-    #[test]
-    fn a_previous_file_is_read_without_the_forms_of_its_time() {
-        let own = "entry = 'board'\n[modules.board]\nexports = ['main']\n[encryption]\ncipher = 'aes-256-gcm'\nkey_id = 'v1'\nkey_env = 'AIV_KEY'\n[postgres]\nrole = 'aiv_board'\n";
-        let shards = format!("{own}shards = ['east', 'west']\nrebalance = true\n[ui]\ncompatibility = 'modern'\n");
-        assert!(aiv_transition::manifest(&shards).is_err());
-        let read = |text: &str| aiv_transition::manifest(&alone(text.into(), None)).unwrap();
-        for text in [own, &shards] {
-            let old = read(text);
-            assert_eq!((old.entry.as_str(), old.encryption.is_some()), ("board", true));
-            assert_eq!(old.postgres.unwrap().role, "aiv_board");
-        }
-        // The file of a service with roles has no entry.
-        let bare = own.replacen("entry = 'board'\n", "", 1);
-        assert!(aiv_transition::manifest(&alone(bare.clone(), None)).is_err());
-        assert_eq!(aiv_transition::manifest(&alone(bare, Some("board"))).unwrap().entry, "board");
-        // What is no TOML keeps its own refusal.
-        assert_eq!(alone("entry = ".into(), None), "entry = ");
-    }
 
     #[test]
     fn file_reads_are_inside_the_catalog_samples_even_without_history() {

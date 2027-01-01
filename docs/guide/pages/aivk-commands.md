@@ -26,9 +26,9 @@ This page lists every command of the Kit that `just build` makes. The Kit for [L
 
 ## Services on PostgreSQL
 
-These commands need a Kit that was built for services, which is what `just build` does. The address of the database, the authority of its certificate and [the key exchange](deployment.md#the-connection-to-the-database) are not among their options. They come in the environment.
+These commands need a Kit that was built for services, which is what `just build` does. The address of the database, the authority of its certificate, [the key exchange](deployment.md#the-connection-to-the-database) and the path of the file with [the root key](storage-keys-and-audit.md#the-key) are not among their options. They come in the environment.
 
-@commands dev serve bundle deploy audit migrate grants people provision dispatch evidence
+@commands dev serve bundle key deploy audit migrate grants people provision dispatch evidence
 
 ## Several databases
 

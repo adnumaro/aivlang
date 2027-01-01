@@ -7,12 +7,7 @@ use aiv_transition::{
 };
 use std::{fs, io::Write, path::Path};
 
-const WEB: &str = r#"[encryption]
-cipher = "aes-256-gcm"
-key_id = "v1"
-key_env = "AIV_TASKS_KEY"
-
-[postgres]
+const WEB: &str = r#"[postgres]
 role = "aiv_tasks"
 "#;
 

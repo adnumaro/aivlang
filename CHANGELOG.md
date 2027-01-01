@@ -4,6 +4,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- **Deployment change.** The Kit passes the absolute path in `AIV_KEY_FILE` to the host, which reads the root key from a file outside the project. To upgrade from dev.5, [move the existing key into a file](docs/guide/pages/storage-keys-and-audit.md#moving-an-existing-key-into-a-file) and remove `[encryption]` from `aiv.toml`. Review and sign any contracts for outside services again before rebuilding. Run `aivk grants` again for services with forms in `contracts/records/`.
+- The host ignores the old key variable. For a [key change](docs/guide/pages/storage-keys-and-audit.md#another-key), put the new key above the old one in the file. The `--from` option of `aivk migrate` is gone. The storage format is unchanged.
+
 - The service and `aivk migrate` now name an unsupported [storage format](docs/guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format). A migration refused for that reason before any write reports `P404`. An unconfirmed commit still reports `P405`.
 
 - The [base theme](docs/guide/pages/a-base-theme.md) gives a site a starting palette, spacing, panels, a wrapping row, a grid and a style for actions. Copy two folders from [Walks from the mill](examples/theme). The site keeps its own `Look` and `dress`. Existing projects need no change.

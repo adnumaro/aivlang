@@ -141,7 +141,7 @@ fn packaged(f: &Fixture, project: &Path) -> Host {
         .env_remove("ERL_LIBS")
         .env("ERL_FLAGS", "+S 1:1 +A 1")
         .env("AIV_DATABASE_URL", &f.db)
-        .env("AIV_EDITORIAL_KEY", &f.key)
+        .env("AIV_KEY_FILE", &f.key)
         .env("AIV_IDENTITY_FILE", f.root.path().join("directory"));
     f.start_command(command)
 }

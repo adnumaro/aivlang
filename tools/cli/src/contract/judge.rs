@@ -6,7 +6,7 @@
 //! A value that nobody has given yet is replaced by a neutral one, which breaks
 //! no rule. So no rule is left out because something else is open.
 use super::{
-    Beside, FORM, Lowered, OUTBOUND, Parts, Problem, Row, Sheet, TYPES, evidence,
+    FORM, Lowered, OUTBOUND, Parts, Problem, Row, Sheet, TYPES, evidence,
     evidence::Sample,
     form::{Place, Slot},
     granted, opened, place, problem, sent, statements,
@@ -129,18 +129,9 @@ pub fn lower(name: &str, parts: &Parts) -> (Option<Lowered>, Vec<Fault>) {
         return (None, found);
     };
     let mut found = Vec::new();
-    // What aiv.toml says is no part of a form, and a value has to fit it.
-    let Beside { broken, key_env } = &parts.beside;
-    if *broken {
+    if parts.broken {
         let why = "Invalid TOML. Nobody can say whether a contract fits it.";
         found.push(Fault::wrong(MANIFEST, problem("A000", 0, "", why)));
-    }
-    if key_env.is_some() && sheet.get("secret_env") == key_env.as_deref() {
-        let why = format!(
-            "{MANIFEST} names this variable in [encryption]. It holds the key of the database, and the host would send it to {name}. Name another one."
-        );
-        let own = problem("U018", 0, "secret_env", why);
-        found.push(Fault::wrong(&file, own));
     }
     let slots = sheet.slots("");
     let calls = sheet.parts().iter();

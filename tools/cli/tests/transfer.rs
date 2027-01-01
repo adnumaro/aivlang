@@ -37,7 +37,7 @@ fn refuses(cluster: &Cluster) {
     let message = String::from_utf8_lossy(&result.stderr);
     assert!(message.contains("Rebalance incomplete"));
     assert!(!message.contains("postgresql://"));
-    assert!(!message.contains(&cluster.key));
+    assert!(!message.contains(&*cluster.key));
 }
 
 #[test]

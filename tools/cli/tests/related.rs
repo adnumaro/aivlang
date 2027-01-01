@@ -19,11 +19,7 @@ books view Summary request Summary = view
 changes view Summary request Summary = view
 "#;
 
-const CONFIG: &str = r#"[encryption]
-cipher = "aes-256-gcm"
-key_id = "v1"
-key_env = "AIV_CATALOG_KEY"
-[postgres]
+const CONFIG: &str = r#"[postgres]
 role = "aiv_catalog"
 [access]
 read = { title = "member", books = "editor", shelves = "member" }

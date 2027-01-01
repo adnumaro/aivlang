@@ -115,9 +115,9 @@ impl Site {
         assert!(built.status.success(), "{built:?}");
         let program = std::fs::read_dir(build).unwrap().map(|file| file.unwrap().path());
         let program = program.into_iter().find(|path| path.extension().is_some_and(|end| end == "escript")).unwrap();
-        let mut open = aivlang::beam_command("escript", &["AIV_TASKS_KEY", "AIV_ADMIN_DATABASE_URL"]);
+        let mut open = aivlang::beam_command("escript", &["AIV_KEY_FILE", "AIV_ADMIN_DATABASE_URL"]);
         open.arg("tests/fixtures/opened.escript").arg(program).arg(&self.app.space.ns).args(what);
-        open.env("AIV_TASKS_KEY", &self.app.key).env("AIV_ADMIN_DATABASE_URL", self.app.space.url("deploy"));
+        open.env("AIV_KEY_FILE", &self.app.key).env("AIV_ADMIN_DATABASE_URL", self.app.space.url("deploy"));
         let out = open.output().unwrap();
         assert!(out.status.success(), "{what:?} {out:?}");
         String::from_utf8(out.stdout).unwrap()

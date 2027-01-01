@@ -40,9 +40,7 @@ fn deploy_with(
 ) -> (PathBuf, Value) {
     let project = f.root.path().join(example);
     projects::place(example, &project);
-    let key = format!("AIV_{}_KEY", example.to_ascii_uppercase());
     projects::edit(&project, "aiv.toml", &format!("aiv_{example}"), &f.login);
-    projects::edit(&project, "aiv.toml", &key, "AIV_EDITORIAL_KEY");
     configure(&project);
     let policy = output(
         Command::new(KIT).arg("inspect").arg(&project).arg("--json"),

@@ -33,13 +33,49 @@ A person, a record, a kind and a name are numbers there that only the key connec
 
 The number of a person is random. One table alone has their name, and that is `keys`, where it is encrypted. Every row there has the same size, so none says how long a name is.
 
-A project with a transaction does not compile without the encryption, as we saw in [aiv.toml](aiv-toml.md#settings).
+The Kit encrypts records for every transaction project. The [project settings](aiv-toml.md#settings) name the database role.
 
 ## The key
 
-`aiv.toml` names a variable, such as `AIV_SHOP_KEY`. Its value is 32 random bytes, written as 64 hexadecimal digits. Take it from the place where you keep secrets, and give it to the process that needs it. It never belongs in the project or in a command.
+Keep the *root key* for each namespace in a file outside every project and repository. Make a new one only for a new namespace or a planned key change. Here we work in a private folder that contains the project folder `shop`.
 
-Without the key nobody can read the records, not even you. Keep a copy apart from the backups of the database.
+```run
+aivk key new shop.key --postgres shop
+```
+
+```output
+Created shop.key with the root key of the namespace shop. Only this account can read it.
+Set AIV_KEY_FILE to its absolute path, and keep a copy apart from the backups of the database. Without this key the records are lost.
+```
+
+The variable `AIV_KEY_FILE` holds the absolute path of the file. The service needs it, and so does each command that opens the records.
+
+```sh
+export AIV_KEY_FILE="$PWD/shop.key"
+aivk deploy shop --postgres shop
+```
+
+Without the key even you lose access to the records. `aivk key new` refuses to overwrite an existing file.
+
+```run
+aivk key new shop.key --postgres shop
+```
+
+```output
+IO02 · Could not create the key file · File exists (os error 17)
+```
+
+On macOS we have seen other programs of the same account read the environment of a running service with `ps`. With the key in a file, they see only its path there. Give the service [its own account](deployment.md#where-the-root-key-comes-from), because other programs of that account can read the file too.
+
+The file normally has one line with the name of the [namespace](#different-logins), a space and 64 hexadecimal digits in lower case. The name prevents `aivk deploy` from creating a namespace with the key of another one by mistake. The final line feed can be missing, as in a value from a store of secrets.
+
+The Kit refuses a file in the project, its repository or another working tree of that repository. On Linux and macOS the host follows a link and checks that it opened a regular file.
+
+Use mode `0600` or `0400`. The host refuses any access for the group or others, with one exception. A file owned by root may grant read access to its group, as with `0640` or `0440`.
+
+If the host refuses the file, it writes the reason to standard error and exits with status 79. The Kit reports that message as `P403`. For example, an extra line feed at the end gives `It has an empty line. Take it out.`
+
+The service reads the file at startup. Removing or replacing it leaves that process running with the same keys. Restart to load another file.
 
 Take another key for each installation. If a test installation has the same key and the same name of the namespace, its tables open in the real one, with every role that somebody has there.
 
@@ -64,44 +100,81 @@ A version of a record is encrypted in pieces. The first one says who wrote the v
 
 With the people in the database, the first piece also has a digest of the request that wrote the version, so that the service knows the same request if it comes again. The digest is made with random bytes from every other piece. So only whoever opens all of them can test a guess about what the request said, and once one of these people is erased nobody can. Sometimes a request says more than the program stores. Then whoever sent it and everybody whom the record is about, before the change or after it, have a piece in the version, also without a field in it.
 
+### Moving an existing key into a file
+
+Keep the key that already opens the namespace. If `aiv.toml` still has an `[encryption]` section, the Kit reports `A000`. When `key_env` names a variable in upper case, the message includes a command to copy the key from that variable.
+
+1. Use the command outside the repository while the variable still holds the key. Replace `NAMESPACE` with the exact namespace name and `FILE` with a new absolute path. The command writes the hexadecimal digits in lower case.
+2. Remove `[encryption]` from `aiv.toml`. Replace the old variable in the deployment settings with `AIV_KEY_FILE` pointing to the new file. Give every primary of the same namespace that file.
+3. If the project has [signed contracts for outside services](contracts.md#signing), review and sign each destination again. The signature covers `aiv.toml`.
+4. Rebuild the service and run `aivk audit` with `--deep`. For forms in `contracts/records/`, run `aivk grants` again with `--expect` and the current epoch. Restart the service with the new settings.
+
+Moving the same key leaves the stored records and the storage format unchanged. Keep a separate copy of the key apart from the database backups.
+
+If the old key repeats one byte 32 times, the host refuses it as the first key because it is easy to guess. Before the audit, put it on the second line under a new random key and follow the steps [after a leak](#after-a-leak-of-the-key).
+
 ### Another key
 
-There are two reasons for another key, and `aivk migrate` has a way for each. Both begin in the same way. Keep a copy of `aiv.toml` as it is, here `previous.toml`. Then put the name of the variable with the new key into the `[encryption]` part of `aiv.toml`, for example `key_env = "AIV_SHOP_KEY_2"`. Both keys have to be in their variables.
-
-The first reason is that somebody who knew the key leaves, or that you change it once a year:
+For both kinds of key change, `aivk migrate` needs a file with two lines for the same namespace. We make a new file and add the line of the old one below the new key.
 
 ```sh
-aivk migrate shop --postgres shop --from previous.toml
+aivk key new next.key --postgres shop &&
+  cat shop.key >> next.key &&
+  export AIV_KEY_FILE="$PWD/next.key"
 ```
 
-It encrypts one row again, with your new key: the one of the service in `keys`. It touches no record and no person, so it takes the same time however many there are, and a service that runs goes on. Give the service the new key before its next start, because the old one does not open the row any more.
+During a key change, only `aivk migrate` uses the old key to open the row of the service. The service and other commands that need the key use the first line and warn about the second.
 
-This is no help against somebody who has the old key and the row of the service from before. That one row is enough, and every copy of the database has it. The old key opens it, and the service still uses the keys that are in it, so both together open the records of today too.
+For `aivk repartition` the two lines serve a different purpose. One names the original namespace and its key, the other the new namespace and its own key.
+
+For either kind of key change, run `aivk migrate` on every [primary](deployment.md#several-databases) before removing the second line. Keep the old file apart from the backups for as long as you keep any backup from before the change.
+
+If the key may have leaked with a copy of the database, go straight to [the next section](#after-a-leak-of-the-key). For a regular change, for example when somebody who knew the key leaves, run this command.
+
+```sh
+aivk migrate shop --postgres shop
+```
+
+The command encrypts the row of the service in `keys` again with your new key. It touches no record and no person. A running service goes on.
+
+Give the service the new key before its next start, because the old one does not open the row any more. The timer that [ends erasures](erasing-a-person.md#the-end) needs it from now on.
+
+Another key is no help against somebody who has the old one and the row of the service from before. That one row is enough, and every copy of the database has it. The old key opens it, and the service still uses the keys that are in it, so both together open the records of today too.
 
 For the same reason they are your way back. If you lose the new key, put the row of the service from a backup into `keys` again and start the service with the old key.
 
 ### After a leak of the key
 
-The second reason is that the old key and that row may be in one hand, or that somebody was inside the service. Then the keys of the service have to be other ones too:
+If somebody may have both the old key and a copy of the database, or had access inside the service, replace the keys of the service too. Use the [file with both keys](#another-key) and add `--leaked`.
 
 ```sh
-aivk migrate shop --postgres shop --from previous.toml --leaked
+aivk migrate shop --postgres shop --leaked
 aivk audit shop --postgres shop --deep
 ```
 
 It makes new random keys and writes the whole history and the rows of the activations again, in one step, so plan a pause. With [the people in the database](access-and-roles.md#people-in-the-database), it also gives each person and each record that stands for one another key, and encrypts every kind, the place of every record, every token, every role and the history of the roles again. Only the third key stays, because with another one the author of an old record would be somebody else. The 16 bytes of a person stay for the same reason. Their number stays too, because the history of the roles knows them by it.
 
-Everything changes together or nothing does. If the command is stopped before its end, the old key still works: run the command again, or put the old `aiv.toml` back. While the command runs, the service keeps running and refuses every request. Afterwards a service that still runs with the old keys goes on refusing them, so start it again with your new one. With the people in the database, the roles stay active and nobody has to run `aivk grants` again. The guide on access says [what else to do](access-and-roles.md#after-a-leak) about tokens and roles.
+PostgreSQL commits all the changes on one primary together. If it rolls them back, the old key still works.
+
+If the command stops or cannot confirm the commit, keep both keys and run `aivk audit` before retrying. With `P406` the commit is already confirmed and the final check failed. Audit the namespace before restarting the service.
+
+While the command runs, the service refuses every request. After the change it goes on refusing them until you restart it with the new key.
+
+With the people in the database, the roles stay active. A key change alone needs no new `aivk grants`. The guide on access says [what else to do](access-and-roles.md#after-a-leak) about tokens and roles.
 
 The old key and an older row of `keys` open none of these records any more. So there is no way back either: if you lose the new key, the records are lost.
 
 At the end the command lets PostgreSQL write the table `keys` anew, because its file still has the old row of the service, and that one opens every version from before. With the people in the database, `aivk deploy` also switches off the statistics of PostgreSQL for the columns `sealed` and `name` of that table, because they would hold copies of old rows. The files of the other tables keep old versions until PostgreSQL writes their pages again, and the log of PostgreSQL for as long as you keep it. So a copy of the files from before the change opens with the old key, like any backup.
 
-With both ways, keep the old key for as long as you keep a backup from before the change, because only the old key opens it.
+### Restoring a backup
+
+For a planned restore, use the key that opened the backup when it was made. To change it on the restored database, put the new key above the old one and run [`aivk migrate`](#another-key).
+
+If only the second key fits, the service stops and says so. If you have already changed the key and did not restore a backup, somebody may have put older tables in place of yours. Bring back the tables from after the change to avoid putting a leaked key back in use.
 
 ## How the key travels
 
-Make the key on the computer that uses it. If it has to go to another one, use a connection with a [hybrid key exchange](deployment.md#the-connection-to-the-database), or carry it there without a network. Never let it cross any other connection. Somebody can record that connection today and open it when a quantum computer exists. With the key they then read every record in every copy of the database that they have.
+Make the root key on the computer that uses it. If it has to go to another one, use a connection with a [hybrid key exchange](deployment.md#the-connection-to-the-database), or carry it there without a network. Never let it cross any other connection. Somebody can record that connection today and open it when a quantum computer exists. With the key they then read every record in every copy of the database that they have.
 
 This is how to recognise a hybrid one:
 
@@ -129,7 +202,7 @@ aivk serve shop --postgres shop --port 8080
 
 The name after `--postgres` is the *namespace*, the part of the database that belongs to this service. You choose it for the first `deploy`, and the other commands have to repeat it. The address of the database is not in the command. It comes in a variable, as the guide on [deployment](deployment.md#what-the-service-needs) explains.
 
-`aivk deploy` generates the tables and their permissions from the forms, `aiv.toml` and the types. With `--dry-run` it prints the SQL and changes nothing.
+The [root key](#the-key) comes in the file that `AIV_KEY_FILE` names. `aivk deploy` generates the tables and their permissions from the forms, `aiv.toml` and the types. With `--dry-run` it prints the SQL and changes nothing.
 
 If two deployments both find the same name free, only one can create the namespace. When the other asks you to retry, check which project took the name. Run `aivk deploy` again for that project to check the installed tables and keys.
 
@@ -278,4 +351,4 @@ This part is young. The Kit generates the tables, and does not yet have a comman
 
 There is a small kind of program for one purpose: a person asks for the email address that the service keeps about them. The rule can refuse, and it can never show the address to anybody else. The module [aiv/privacy](aiv-privacy.md) describes it.
 
-@checks just test, tools/cli/tests/entity_contract.rs, tools/cli/tests/seal_lookup.rs, tools/cli/tests/privacy.rs, tools/cli/tests/people_postgres.rs, tools/cli/tests/native_host.rs, tools/cli/tests/shards.rs
+@checks just test, tools/cli/tests/entity_contract.rs, tools/cli/tests/seal_lookup.rs, tools/cli/tests/storage_policy.rs, tools/cli/tests/privacy.rs, tools/cli/tests/people_postgres.rs, tools/cli/tests/native_host.rs, tools/cli/tests/shards.rs

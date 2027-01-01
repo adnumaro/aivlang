@@ -54,6 +54,7 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | M6 | none, as M5 | The same without a token, for a title that everybody may read, where projects move | `2003c2c5` | 403 | The title |
 | M7 | none, it needs a service. `tools/cli/tests/people_postgres/kinds.rs` asks for the reference | An order that shows `by: ctx.actor` to the staff, and one digest for each of twelve names | `983016a4` | The name of the customer | None of the twelve names |
 | M8 | none, it needs a service. `tools/cli/tests/people_postgres/persons.rs` gives a used name to somebody else | `aivk people remove ana`, then `aivk people add ana` with the token of a new colleague | `4b70bad1` | The records of the first ana, and a request that they had sent as done already | A note that ana is there already, with what they have and `aivk people rename`. A name that is free again leads to nothing |
+| H1 | none, it needs a service. `tools/cli/tests/people_postgres/keys.rs` asks `ps` | `aivk serve` and every other command that opens the records | `b01a28d6` | `ps` shows the root key | Nothing of the key |
 | R3 | none, it needs two processes | `aivk repair --apply` | `81a3967` | 10 of 10 late edits erased, 25 of 25 concurrent pairs both `applied` | One writer wins, no edit lost |
 | R4 | `repair/missing_import`, `repair/missing_qualifier` | `aivk repair` | `717cb63` | `casual` to `causal`, `contract` to `contact`, nothing remaining | `decide` naming the import or the qualified name |
 | K1 | `rule/d_let` with `rule/nodenial.json` | `aivk check-rule` | `091cd19` | `ok: true` | K003 or K007 |
@@ -151,7 +152,7 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | C23 | `pair`, whose type for any other text calls that constructor `None` | `aivk check` | `40d65b5e` | N104 for a good reply. The host decodes it as `Unknown` | It passes |
 | C24 | `pair` with 2,100 places of 64 keys, in three fills | `aivk form` | `40d65b5e` | Each fill exits 0. No command reads the form after that | The fill that crosses 1 MiB is refused |
 | C25 | `pair` with one good and one wrong value in a fill | `aivk form` | `40d65b5e` | Exit 1, and the good value is in the form | The form as it was |
-| C26 | `pair` with `key_env` in `aiv.toml` and the same name in `secret_env` | `aivk form` | `40d65b5e` | It fills it, and `check` refuses the form | U003 |
+| C26 | `pair` with `key_env` in `aiv.toml` and the same name in `secret_env`. Not replayed any more, because `aiv.toml` names no variable with a key | `aivk form` | `40d65b5e` | It fills it, and `check` refuses the form | U003 |
 | C27 | `pair` and 40 fills at the same time, each of another place | `aivk form` | `40d65b5e` | 40 times exit 0, and about 10 of the values | Each value that a fill with exit 0 gave |
 | C28 | `pair` without its form, and `keep=none` | `aivk form` | `40d65b5e` | Exit 0 and no form | A form |
 | C29 | `examples/gateway` and a line of its listing that ends in `· shown by charge.succeeded` | `aivk form` | `40d65b5e` | U003 | It changes nothing |

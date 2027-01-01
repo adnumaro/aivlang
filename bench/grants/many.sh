@@ -39,10 +39,11 @@ GRANT CREATE ON DATABASE many TO deployer;
 SQL
 AIV_ADMIN_DATABASE_URL="postgresql://deployer:$login@127.0.0.1:$port/many"
 AIV_DATABASE_URL="postgresql://aiv_blog:$login@127.0.0.1:$port/many"
-AIV_BLOG_KEY=$(random)
+AIV_KEY_FILE=$run/blog.key
+"$kit" key new "$AIV_KEY_FILE" --postgres blog >/dev/null
 owner=$(random)
 # Everything here is disposable and never published.
-export AIV_ADMIN_DATABASE_URL AIV_DATABASE_URL AIV_BLOG_KEY AIV_PRIVATE_TERMS=none
+export AIV_ADMIN_DATABASE_URL AIV_DATABASE_URL AIV_KEY_FILE AIV_PRIVATE_TERMS=none
 printf 'header = "Authorization: Bearer %s"\nheader = "Content-Type: application/json"\n' "$owner" > "$run/owner"
 app=$run/blog
 mkdir "$app"

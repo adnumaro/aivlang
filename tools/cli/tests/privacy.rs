@@ -8,7 +8,6 @@ const HEADER: &str = "main viewer email";
 // For a body that says nothing about one of its two inputs.
 const TYPED: &str = "main viewer Principal email Email";
 const REPLY: &str = "privacy.reply(viewer,email)";
-const SEAL: &str = "[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n";
 const LOGIN: &str = "[postgres]\nrole='aiv_reader'\n";
 
 fn project(source: &str, imports: &[&str], grants: &[&str]) -> TempDir {
@@ -18,7 +17,7 @@ fn project(source: &str, imports: &[&str], grants: &[&str]) -> TempDir {
     allowed.extend_from_slice(imports);
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("src/main.aivl"), source).unwrap();
-    projects::modules(&root, &format!("entry='main'\n[modules.main]\nexports=['main']\nimports={allowed:?}\ngrants={grants:?}\n{SEAL}{LOGIN}"));
+    projects::modules(&root, &format!("entry='main'\n[modules.main]\nexports=['main']\nimports={allowed:?}\ngrants={grants:?}\n{LOGIN}"));
     dir
 }
 
@@ -27,7 +26,7 @@ fn kit(dir: &TempDir, action: &str) -> Command {
     cmd.arg(action)
         .arg(dir.path())
         .env("ERL_FLAGS", "+S 1:1 +A 1")
-        .env_remove("AIV_SECRET")
+        .env_remove("AIV_KEY_FILE")
         .env_remove("AIV_DATABASE_URL")
         .env_remove("AIV_TEST_DATABASE_URL")
         .env_remove("AIV_ADMIN_DATABASE_URL")
@@ -53,21 +52,15 @@ fn reject(source: &str, imports: &[&str], grants: &[&str], codes: &[&str]) {
 }
 
 #[test]
-fn protected_entries_require_both_encryption_and_a_postgres_login() {
+fn protected_entries_require_a_postgres_login() {
     let dir = project(&format!("{HEADER} = {REPLY}"), &[], &[]);
     let path = dir.path().join("aiv.toml");
     let manifest = fs::read_to_string(&path).unwrap();
-    let base = manifest.split_once("[encryption]").unwrap().0;
-    for incomplete in ["", SEAL, LOGIN] {
-        fs::write(&path, format!("{base}{incomplete}")).unwrap();
-        let out = kit(&dir, "check").arg("--json").output().unwrap();
-        assert!(
-            !out.status.success() && out.stdout.is_empty(),
-            "{incomplete}: {out:?}"
-        );
-        let report: Value = serde_json::from_slice(&out.stderr).unwrap();
-        assert_eq!(report["code"], "P401", "{report}");
-    }
+    fs::write(&path, manifest.split_once("[postgres]").unwrap().0).unwrap();
+    let out = kit(&dir, "check").arg("--json").output().unwrap();
+    assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
+    let report: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert_eq!(report["code"], "P401", "{report}");
 }
 
 #[test]

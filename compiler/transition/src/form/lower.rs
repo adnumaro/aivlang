@@ -243,8 +243,7 @@ impl Forms {
             .map(|(name, sheet)| (name.to_owned(), list(sheet, "columns").join(" ").into()))
             .collect();
         if !visible.is_empty() {
-            let visible = table([("visible", visible.into())]);
-            tables.insert("encryption".into(), visible.into());
+            tables.insert("visible".into(), visible.into());
         }
         let (mut modules, mut intents, mut given) = (Table::new(), Table::new(), Table::new());
         let mut advisories = None;

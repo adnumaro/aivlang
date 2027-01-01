@@ -318,7 +318,7 @@ stored(_) -> error(none).
 main([Name, Shape | Given]) ->
     [Mark, Keys, Id, Row, Seconds] = [binary:decode_hex(list_to_binary(One)) || One <- Given],
     Scope = seal_scope([<<"postgres">>, list_to_binary(Name)]),
-    Own = seal_unwrap(seal_root("AIV_EDITORIAL_KEY"), Scope, list_to_binary(Shape), [Mark, Keys]),
+    Own = seal_unwrap(seal_root(list_to_binary(Name)), Scope, list_to_binary(Shape), [Mark, Keys]),
     Seal = seal_keys(Scope, list_to_binary(Shape), Own),
     <<Began:64, Digest/binary>> = seal_row_open(Seal, <<"session">>, [Id], Row),
     Sealed = seal_row(Seal, <<"session">>, [Id], <<(Began - binary:decode_unsigned(Seconds)):64, Digest/binary>>),
@@ -335,7 +335,7 @@ fn earlier(f: &Fixture, policy: &Value, cookie: &str, seconds: u32) {
     fs::write(&file, EARLIER.replace("ROOT", env!("CARGO_MANIFEST_DIR"))).unwrap();
     let mut script = Command::new("escript");
     script.arg(&file).args([&f.ns, policy["transaction"]["namespace_shape"].as_str().unwrap()]).args(given);
-    let out = script.env("AIV_EDITORIAL_KEY", &f.key).output().unwrap();
+    let out = script.env("AIV_KEY_FILE", &f.key).output().unwrap();
     assert!(out.status.success(), "{out:?}");
     let sql = format!("UPDATE {ns}.sessions SET sealed = decode($1, 'hex') WHERE id = $2");
     admin.execute(&sql, &[&String::from_utf8(out.stdout).unwrap(), &id]).unwrap();

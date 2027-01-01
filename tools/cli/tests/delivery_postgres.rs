@@ -162,7 +162,7 @@ struct Trial {
     service: String,
     sender: String,
     ns: String,
-    key: String,
+    key: projects::RootKey,
     dispatch_key: String,
 }
 
@@ -330,8 +330,8 @@ impl Trial {
             owner_url,
             service,
             sender,
+            key: projects::RootKey::new(&ns),
             ns,
-            key: random(),
             dispatch_key: random(),
             dir,
         };
@@ -472,8 +472,6 @@ impl Trial {
                 .replacen("\"aiv_checkout\"", &format!("{:?}", self.service), 1)
                 .replacen("\"aiv_feed\"", &format!("{:?}", self.service), 1)
                 .replacen("LIBRARY_KEY", "GATEWAY_KEY", 1)
-                .replacen("AIV_FEED_KEY", "AIV_PAYMENTS_KEY", 1)
-                .replacen("AIV_CHECKOUT_KEY", "AIV_PAYMENTS_KEY", 1)
         };
         let types = named("contracts/outbound", ".aivl");
         for file in named("src", ".aivl")
@@ -535,7 +533,7 @@ impl Trial {
             .env("AIV_PRIVATE_TERMS", "none")
             .env("AIV_DATABASE_URL", &self.service_url)
             .env("AIV_DISPATCH_DATABASE_URL", &self.sender_url)
-            .env("AIV_PAYMENTS_KEY", &self.key)
+            .env("AIV_KEY_FILE", &self.key)
             .env("AIV_DISPATCH_KEY", &self.dispatch_key)
             .env("GATEWAY_KEY", TOKEN)
             .env("WAREHOUSE_KEY", SECOND)
@@ -590,7 +588,7 @@ impl Trial {
             .env_remove("ERL_LIBS")
             .env_remove("AIV_TEST_DATABASE_URL")
             .env("AIV_DATABASE_URL", &self.service_url)
-            .env("AIV_PAYMENTS_KEY", &self.key)
+            .env("AIV_KEY_FILE", &self.key)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -1474,22 +1472,16 @@ fn a_delivery_that_nobody_can_name_stops_every_installation() {
     let blind = trial.blind();
     trial.commit(&[("p1", "lost-1")]);
     trial.dispatch(&blind);
-    let again = |text: String| text.swap("key_id = \"v1\"", "key_id = \"v2\"");
-    let next = trial.variant("next", again);
-    let config = fs::read_to_string(blind.join("aiv.toml")).unwrap();
-    let previous = trial.dir.path().join("previous.toml");
-    fs::write(&previous, config.swap("AIV_PAYMENTS_KEY", "AIV_OLD_KEY")).unwrap();
-    let old = std::mem::replace(&mut trial.key, random());
+    let next = trial.variant("next", |text| text.swap("max_bytes=16384", "max_bytes=16385"));
+    trial.key = trial.key.next();
     let mut migrate = trial.command("migrate", &next);
     migrate
         .arg("--leaked")
-        .arg("--from")
-        .arg(&previous)
-        .env("AIV_OLD_KEY", old)
         .env("AIV_ADMIN_DATABASE_URL", &trial.owner_url)
         .env_remove("AIV_DATABASE_URL");
     let moved = trial.quiet(migrate.output().unwrap());
     assert!(moved.status.success(), "{moved:?}");
+    trial.key.settle();
     let former = std::mem::replace(&mut trial.dispatch_key, random());
     for extra in [&[][..], &["--unread-to-review"]] {
         let refused = trial.forgets(&next, extra);

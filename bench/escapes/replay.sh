@@ -256,7 +256,7 @@ holder_is_host() {
   printf '#!/bin/sh\ncase "$2" in --dispatch) cp "$1" "%s"; exit 1;; esac\nexec "%s" "$@"\n' "$work/held" "$real" > "$work/bin/escript"
   chmod +x "$work/bin/escript"
   hex=$(printf '5d%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32)
-  PATH="$work/bin:$PATH" GATEWAY_KEY=synthetic AIV_PAYMENTS_KEY=$hex AIV_DISPATCH_KEY=$hex \
+  PATH="$work/bin:$PATH" GATEWAY_KEY=synthetic AIV_DISPATCH_KEY=$hex \
     "$kit" dispatch "$here/../../examples/payments" --postgres pay >/dev/null 2>&1
   if [ ! -f "$work/held" ]; then still "$1 examples/payments" "no dispatcher was prepared"
   else
@@ -271,11 +271,12 @@ holder_is_host() {
 # it can come is Q502.
 queue_agrees() {
   hex=$(printf '5d%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32)
-  # The host refuses two equal keys before it looks at the program.
-  other=$(echo "$hex" | tr 5 6)
+  work=$(mktemp -d) || return
+  "$kit" key new "$work/root.key" --postgres pay >/dev/null
   said=$(verdict check "$here/queue/$2")
-  out=$(GATEWAY_KEY=synthetic AIV_PAYMENTS_KEY=$hex AIV_DISPATCH_KEY=$other \
+  out=$(GATEWAY_KEY=synthetic AIV_KEY_FILE="$work/root.key" AIV_DISPATCH_KEY=$hex \
     "$kit" dispatch "$here/queue/$2" --postgres pay 2>&1)
+  rm -r "$work"
   case "$said $out" in
     OK*Q502*) closed "$1 queue/$2" ;;
     *) still "$1 queue/$2" "$(first "$out")" ;;
@@ -881,18 +882,6 @@ half_a_fill() {
   rm -r "$work"
 }
 
-# The credential is the key of the database.
-shared_key() {
-  pair || return
-  if ! in_pair form outbound/shop secret_env=OTHER_KEY >/dev/null; then rm -r "$work"; skip "$1 pair, secret_env=OTHER_KEY" "field secret_env"; return; fi
-  rm -r "$work"
-  pair || return
-  printf '\n[encryption]\nkey_env = "OTHER_KEY"\n' >> "$work/aiv.toml"
-  if in_pair form outbound/shop secret_env=OTHER_KEY >/dev/null; then still "$1 pair, the key of the database as secret_env" "it is filled"
-  else closed "$1 pair, the key of the database as secret_env"; fi
-  rm -r "$work"
-}
-
 # Forty fills at the same time, each of another place.
 at_the_same_time() {
   pair || return
@@ -1223,7 +1212,6 @@ if has form; then
     reserved_name C23
     long_form C24
     half_a_fill C25
-    shared_key C26
     at_the_same_time C27
     first_value C28
     pasted_line C29

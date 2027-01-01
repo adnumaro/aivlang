@@ -21,8 +21,6 @@ pub(super) fn audit(report: &Value, ns: &str, epoch: u64, rows: usize) -> Result
         "ok": true,
         "namespace": ns,
         "role": storage["role"],
-        "cipher": storage["encryption"]["cipher"],
-        "key_id": storage["encryption"]["key_id"],
         "issues": [],
         "history_rows": rows,
         "scope": "transaction ledger",
@@ -88,7 +86,7 @@ fn an_active_audit_must_match_the_observed_ledger_and_approved_storage() {
     let report = json!({
         "ok": true, "namespace": "review", "scope": "transaction ledger",
         "storage_format": 1,
-        "role": "aiv_review", "cipher": "aes-256-gcm", "key_id": "v1",
+        "role": "aiv_review",
         "issues": [], "history_rows": 2, "storage": approved()["storage"], "key_exchange": "none",
         "grants": {"epoch": 3, "enabled": true}, "active_directory_match": true
     });

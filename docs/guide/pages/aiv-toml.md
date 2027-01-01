@@ -18,7 +18,7 @@ main = 1
 ```
 
 ```output
-A000 · aiv.toml · It has no start. It holds entry, [encryption] and [postgres], and a contract is a form in contracts/.
+A000 · aiv.toml · It has no start. It holds entry and [postgres], and a contract is a form in contracts/.
 ```
 
 ## Settings
@@ -26,12 +26,11 @@ A000 · aiv.toml · It has no start. It holds entry, [encryption] and [postgres]
 | Name | Says |
 |---|---|
 | `entry` | the module in which the program starts. It has to export `main`, except in a project whose program is [the pages of a site](a-site.md). A service with [roles](access-and-roles.md) has no `entry`: a form such as `access/task` says that it starts with `main` in `src/task.aivl`, which is the rule of a task |
-| `encryption` | the cipher, a name for the key, and the variable that holds it. The key itself never goes into the file |
 | `postgres` | the role of the database that the service uses |
 
-Only a service on PostgreSQL needs the last two. `postgres` can also name [several servers](deployment.md), with `shards` and `rebalance`, and say in `backup_days` for how many days [your backups](erasing-a-person.md#backups) live.
+Only a service on PostgreSQL needs `postgres`. It can also name [several servers](deployment.md), with `shards` and `rebalance`, and say in `backup_days` for how many days [your backups](erasing-a-person.md#backups) live. No password and no key goes into this file. The operator has [the root key](storage-keys-and-audit.md#the-key) in a file outside the project, and the cipher is always the same.
 
-A transaction needs `encryption` and `postgres`, and Aiv refuses a project that leaves them out:
+A transaction needs `postgres`, and Aiv refuses a project that leaves it out:
 
 ```forms
 aivk form modules/main exports=main imports=aiv/tx,shop
@@ -49,7 +48,7 @@ main key next Order prior =
 ```
 
 ```output
-P401 · Transactions and protected replies require [encryption] cipher, key_id, key_env and [postgres] role in aiv.toml. Plaintext is unavailable.
+P401 · Transactions and protected replies require [postgres] role in aiv.toml. Plaintext is unavailable.
 ```
 
 ## Forms in contracts
