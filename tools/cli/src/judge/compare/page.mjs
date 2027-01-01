@@ -107,6 +107,7 @@ async (ask) => {
       return paper ?? canvas;
     };
     const unsure = [], inks = [];
+    let shadow = false;
     const measured = [];
     let skipped = 0;
     for (const e of document.querySelectorAll("body *")) {
@@ -128,24 +129,21 @@ async (ask) => {
         skipped++;
         const fill = css.webkitTextFillColor;
         const even = ["::first-letter", "::first-line"].every((part) => getComputedStyle(e, part).webkitTextFillColor === fill);
-        // Only the part of a text inside its own box gets a color below. The border is not part of it.
-        const border = ["Left", "Top", "Right", "Bottom"].map((side) => parseFloat(css[`border${side}Width`]));
-        const rects = texts.flatMap((node) => {
+        const ranges = texts.map((node) => {
           const range = document.createRange();
           range.selectNodeContents(node);
-          return [...range.getClientRects()].flatMap((r) => [...e.getClientRects()].map((box) => {
-            const [left, top] = [Math.max(r.left, box.left + border[0]), Math.max(r.top, box.top + border[1])];
-            return [left, top, Math.min(r.right, box.right - border[2]) - left, Math.min(r.bottom, box.bottom - border[3]) - top];
-          })).filter(([, , width, height]) => width > 0 && height > 0);
+          return range;
         });
+        const rects = ranges.flatMap((range) => [...range.getClientRects()]).filter((r) => r.width > 0 && r.height > 0);
         if (even && rects.length && css.webkitTextStrokeWidth === "0px" && css.backgroundClip !== "text") {
-          inks.push([e, fill, css.boxShadow]);
+          inks.push([ranges, fill]);
+          shadow ||= css.textShadow !== "none";
           // A text behind a translucent part, such as the page behind a window, is not what somebody reads.
-          const free = rects.every(([x, y, width, height]) => {
-            const top = document.elementFromPoint(x + width / 2, y + height / 2);
+          const free = rects.every((r) => {
+            const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
             return !top || top === e || e.contains(top) || top.contains(e);
           });
-          unsure.push({rects, free, place: globalThis.aivSource(e), text: flat(texts[0].data)});
+          unsure.push({rects: rects.map((r) => [r.x, r.y, r.width, r.height]), free, place: globalThis.aivSource(e), text: flat(texts[0].data)});
         }
         continue;
       }
@@ -154,38 +152,44 @@ async (ask) => {
         text: ink.name === paper.name || ratio < ask.least ? flat(texts[0].data) : undefined});
     }
     globalThis.aivInks = inks;
-    return {measured, skipped, unsure, height: Math.max(html.scrollHeight, document.body.scrollHeight)};
+    return {measured, skipped, unsure, shadow, height: Math.max(html.scrollHeight, document.body.scrollHeight)};
   }
 
   // The same page without its letters. The shadow of a text stays, because it is behind it.
   if (ask.do === "bare") {
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync("*, *::before, *::after, *::marker, *::placeholder { -webkit-text-fill-color: transparent !important }");
+    sheet.replaceSync("*, *::before, *::after, *::marker, *::placeholder { -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important; text-emphasis-color: transparent !important }");
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     return;
   }
 
-  // Then the color of each text fills its box, and its shadow goes. So the browser itself says what becomes of that color
-  // in a translucent part or under a filter.
-  if (ask.do === "inked") {
-    for (const [e, fill, shadow] of globalThis.aivInks) {
-      e.style.setProperty("box-shadow", `inset 0 0 0 9999px ${fill}${shadow === "none" ? "" : `, ${shadow}`}`, "important");
-      e.style.setProperty("text-shadow", "none", "important");
-    }
+  if (ask.do === "plain") {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync("* { text-shadow: none !important }");
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     return;
   }
 
-  // And then the letters come back in another color than that of their box. They say where somebody
-  // sees the text, also if it had the color behind it.
-  if (ask.do === "marked") {
+  // Then each text stands on a stroke of its own color, and after that its letters come back on it in
+  // another one. A highlight is painted right behind the letters, over all that is behind them. So the
+  // browser itself says what becomes of the color in a translucent part or under a filter, and where
+  // somebody sees a letter, also if it had the color behind it.
+  if (ask.do === "inked" || ask.do === "marked") {
     const context = new OffscreenCanvas(1, 1).getContext("2d");
-    for (const [e, fill] of globalThis.aivInks) {
+    const marks = new Map();
+    for (const [ranges, fill] of globalThis.aivInks) marks.set(fill, [...(marks.get(fill) ?? []), ...ranges]);
+    const rules = [...marks].map(([fill, ranges], at) => {
+      CSS.highlights.set(`aiv-${at}`, new Highlight(...ranges));
       context.clearRect(0, 0, 1, 1);
       context.fillStyle = fill;
       context.fillRect(0, 0, 1, 1);
       const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
-      e.style.setProperty("-webkit-text-fill-color", green > 128 && red < 128 && blue < 128 ? "#f0f" : "#0f0", "important");
-    }
+      const letter = ask.do === "inked" ? "transparent" : green > 128 && red < 128 && blue < 128 ? "#f0f" : "#0f0";
+      return `::highlight(aiv-${at}) { background-color: ${fill}; color: ${letter}; -webkit-text-fill-color: ${letter}; text-shadow: none }`;
+    });
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(rules.join(" "));
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     return;
   }
 

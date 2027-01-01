@@ -444,7 +444,9 @@ fn letters([tab, judge]: &[Tab; 2], address: &str, question: Value, colors: &mut
         return Ok(());
     }
     let mut question = json!({"texts":texts, "scale":SMALL, "least":least});
-    for step in ["bare", "inked", "marked"] {
+    // Only a text with a shadow needs the page without shadows too.
+    let shadow = told["shadow"] == true;
+    for step in ["bare", "plain", "inked", "marked"].into_iter().filter(|step| shadow || *step != "plain") {
         ask(tab, json!({"do":step}))?;
         question[step] = json!(tab.window(1280, height, SMALL)?);
     }
