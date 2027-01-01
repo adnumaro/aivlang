@@ -1,0 +1,277 @@
+CHANGELOG.md
+  s_1f216073481f8a::t_271100fb0a205b 9
+  s_1f216073481f8a::t_1836c0c20aaab1 7-8
+tools/cli/tests/observer/mod.rs
+  s_1f216073481f8a::t_41853357bee238 128,426,501
+tools/cli/src/database/live.rs
+  s_1f216073481f8a::t_41853357bee238 16,18,147-150,156-159,225-226,237-238,241-242,325,329,361-363,386,514,517,549,558,572-573,575,590,669,679,683,702,714,734,744,749-750,950,957,975,981-984,1040,1043,1051,1073-1074,1127,1152,1205,1345,1369,1372,1376,1387,1404,1470,1529,1556,1595,1602,1637,1657,1683,1691-1693,1724,1794,1800,1890,1909-1912,1920,1922-1927,1942-1950,1953-1955,1972
+  s_1f216073481f8a::t_3a7be34f65eb42 1951-1952
+tools/cli/tests/transfer.rs
+  s_1f216073481f8a::t_41853357bee238 40
+bench/grants/run.sh
+  s_1f216073481f8a::t_41853357bee238 45,63-64
+docs/guide/pages/trust-and-known-limits.md
+  s_1f216073481f8a::t_41853357bee238 143
+  s_1f216073481f8a::t_1836c0c20aaab1 144-145
+tools/cli/src/database.rs
+  s_1f216073481f8a::t_41853357bee238 2,8,18-23,25,41-42,70-78,90,93-95,101,103-104,106-108,114-116,118
+tools/cli/tests/history_import.rs
+  s_1f216073481f8a::t_41853357bee238 105,109,128-129,134,141-142,144
+packages/server/records.hrl
+  s_1f216073481f8a::t_41853357bee238 309
+runtime/beam/privacy.erl
+  s_1f216073481f8a::t_41853357bee238 10,26,33
+  s_1f216073481f8a::t_e99a77a5ca16d8 29-32
+packages/server/postgres.hrl
+  s_1f216073481f8a::t_41853357bee238 68,91,493,503,585,659,662-663,675,677,680-684,687-688,693,701,707,775-776
+  s_1f216073481f8a::t_e99a77a5ca16d8 686
+tools/cli/tests/support/lib.rs
+  s_1f216073481f8a::t_41853357bee238 4-11,31-132,634-638
+tools/cli/src/assurance.rs
+  s_1f216073481f8a::t_41853357bee238 150-151,232-233
+  s_1f216073481f8a::t_67d1269a2ea85f 234-235
+tools/cli/src/contract/trust.rs
+  s_1f216073481f8a::t_41853357bee238 132-149,173,397-398,408,418-432
+tools/cli/src/repartition.rs
+  s_1f216073481f8a::t_41853357bee238 7,23-24,119,130,144,163,176
+tools/cli/tests/people_postgres/kinds.rs
+  s_1f216073481f8a::t_41853357bee238 118,120
+tools/cli/tests/privacy_postgres.rs
+  s_1f216073481f8a::t_41853357bee238 53,141,154,215,295-301,376,394-395,397-400,404-406,614
+tools/cli/tests/people_postgres/about.rs
+  s_1f216073481f8a::t_41853357bee238 295
+tools/cli/tests/people_postgres/activations.rs
+  s_1f216073481f8a::t_41853357bee238 81,99
+tools/cli/src/root_key.rs
+  s_1f216073481f8a::t_41853357bee238 1-14,17-52,55-57
+  s_1f216073481f8a::t_dcb8bb85957872 15-16,53-54
+tools/cli/src/contract.rs
+  s_1f216073481f8a::t_41853357bee238 20,267,292
+tools/cli/src/starter.rs
+  s_1f216073481f8a::t_41853357bee238 10
+tools/cli/src/database/live/erase.rs
+  s_1f216073481f8a::t_41853357bee238 96-105,311,664-677
+  s_1f216073481f8a::t_deca1c6374e76f 678-679
+packages/server/README.md
+  s_1f216073481f8a::t_41853357bee238 14-16
+tools/cli/tests/seal_lookup.rs
+  s_1f216073481f8a::t_41853357bee238 169,176
+packages/postgres/web-demo.sh
+  s_1f216073481f8a::t_41853357bee238 5,9,90-91,100
+docs/guide/run.mjs
+  s_1f216073481f8a::t_41853357bee238 327
+tools/cli/src/contract/judge.rs
+  s_1f216073481f8a::t_41853357bee238 9,132
+compiler/transition/src/lib.rs
+  s_1f216073481f8a::t_41853357bee238 20-21
+bench/escapes/replay.sh
+  s_1f216073481f8a::t_41853357bee238 259,274-275,277,279
+tools/cli/tests/related.rs
+  s_1f216073481f8a::t_41853357bee238 22
+tools/cli/tests/dev_web.rs
+  s_1f216073481f8a::t_41853357bee238 265-277,279
+tools/cli/tests/people_postgres/service.rs
+  s_1f216073481f8a::t_41853357bee238 34,61,74,98,117,142
+tools/cli/tests/project_seal.rs
+  s_1f216073481f8a::t_41853357bee238 409
+bench/escapes/planted/probe.erl
+  s_1f216073481f8a::t_41853357bee238 10
+tools/cli/tests/infra_maps.rs
+  s_1f216073481f8a::t_41853357bee238 52
+tools/cli/tests/dispatch/followers/concurrent.rs
+  s_1f216073481f8a::t_41853357bee238 77
+packages/server/followers.hrl
+  s_1f216073481f8a::t_41853357bee238 15,17,29-30,113
+compiler/transition/src/form/lower.rs
+  s_1f216073481f8a::t_41853357bee238 246
+compiler/transition/src/manifest.rs
+  s_1f216073481f8a::t_41853357bee238 307-310,354-355,537,563,579-581,583-593,605-624,670
+tools/cli/tests/protocol.rs
+  s_1f216073481f8a::t_41853357bee238 42
+packages/server/maintenance.hrl
+  s_1f216073481f8a::t_41853357bee238 13,19-21,26,29-32,34-42,48,56,60-62
+tools/cli/tests/people_postgres/erase.rs
+  s_1f216073481f8a::t_41853357bee238 623
+bench/keys/run.sh
+  s_1f216073481f8a::t_41853357bee238 45-51,54-55,82,84,86,96,106
+tools/cli/tests/web_service.rs
+  s_1f216073481f8a::t_41853357bee238 211-216
+packages/postgres/standby.sh
+  s_1f216073481f8a::t_41853357bee238 40-41,44
+tools/cli/tests/access_postgres/activations.rs
+  s_1f216073481f8a::t_41853357bee238 35-37
+bench/postgres/restore.sh
+  s_1f216073481f8a::t_41853357bee238 6,12-13,29-30,36,53-55,57
+tools/cli/tests/verdicts.rs
+  s_1f216073481f8a::t_41853357bee238 60,101,139
+tools/cli/tests/observer/policy.rs
+  s_1f216073481f8a::t_41853357bee238 89
+tools/cli/src/gleam.rs
+  s_1f216073481f8a::t_41853357bee238 68,155-156
+bench/escapes/README.md
+  s_1f216073481f8a::t_41853357bee238 57,155
+tools/cli/tests/shards/support.rs
+  s_1f216073481f8a::t_41853357bee238 124,211,238
+bench/keys/rows.escript
+  s_1f216073481f8a::t_41853357bee238 10-11,21
+tools/cli/tests/native_host.rs
+  s_1f216073481f8a::t_41853357bee238 5,44,46,74,89,93,300-301,304,342,345-346,482,508,535,591,608,621,627-630,634,639-641,765,780,1079-1080,1109-1110,1128-1135,1138,1140-1143,1145-1149,1157,1161,1163-1166,1173-1178,1312,1315,1510-1514,1516
+  s_1f216073481f8a::t_2711dd94e72fa1 84-85,638,664-665,668,816,838-839,960-961,1066,1081-1086,1088,1111-1127,1144,1150-1156,1196-1199,1202
+tools/cli/src/dispatch/followers.rs
+  s_1f216073481f8a::t_41853357bee238 4,115,118,156,162
+tools/cli/tests/syntax.rs
+  s_1f216073481f8a::t_41853357bee238 792,932-933,936
+tools/cli/tests/delivery_postgres.rs
+  s_1f216073481f8a::t_41853357bee238 165,333,536,591,1475-1476,1484
+tools/cli/tests/infra_reads.rs
+  s_1f216073481f8a::t_41853357bee238 58
+tools/cli/tests/fixtures/access_host.escript
+  s_1f216073481f8a::t_41853357bee238 226
+bench/vote_host/run.sh
+  s_1f216073481f8a::t_41853357bee238 20
+tools/cli/tests/delivery_postgres/served.rs
+  s_1f216073481f8a::t_41853357bee238 813,825
+packages/server/people.hrl
+  s_1f216073481f8a::t_41853357bee238 520
+tools/cli/src/runtime.rs
+  s_1f216073481f8a::t_41853357bee238 305,332,529,906,949-951,1043
+tools/cli/tests/every_command.rs
+  s_1f216073481f8a::t_41853357bee238 32,140,142,144
+tools/cli/src/teach.rs
+  s_1f216073481f8a::t_41853357bee238 95,106,214,252,255,267,323,325-327,1081,1511,1551,1560
+  s_1f216073481f8a::t_867da3f6aab762 230
+packages/server/rebalance.hrl
+  s_1f216073481f8a::t_41853357bee238 19-20
+tools/cli/src/library.rs
+  s_1f216073481f8a::t_41853357bee238 65
+tools/cli/tests/contracts.rs
+  s_1f216073481f8a::t_41853357bee238 3399
+tools/cli/src/dispatch.rs
+  s_1f216073481f8a::t_41853357bee238 131,159,164,185,256
+tools/cli/tests/delivery.rs
+  s_1f216073481f8a::t_41853357bee238 64,321-322,337,371,373,626,1053
+bench/observer/policy.json
+  s_1f216073481f8a::t_41853357bee238 34
+docs/guide/pages/first-web-service.md
+  s_1f216073481f8a::t_41853357bee238 18,78
+tools/cli/tests/storage_policy.rs
+  s_1f216073481f8a::t_41853357bee238 4,19,28,33,36-39,46,60,67-70,116,124,127,147,165-183,192-193,197-443,445-453
+  s_1f216073481f8a::t_3a7be34f65eb42 184-191,194-196,444
+tools/cli/tests/people_postgres/keys.rs
+  s_1f216073481f8a::t_41853357bee238 15,19,25-28,30,85-238,283,291,299,392-422,463,465,471,636-637
+tools/cli/tests/collaboration.rs
+  s_1f216073481f8a::t_41853357bee238 19
+docs/guide/pages/aivk-commands.md
+  s_1f216073481f8a::t_41853357bee238 29,31
+packaging/linux/service-smoke.sh
+  s_1f216073481f8a::t_41853357bee238 87-89,100,122
+tools/cli/tests/shards.rs
+  s_1f216073481f8a::t_2711dd94e72fa1 230-232
+  s_1f216073481f8a::t_41853357bee238 210,224-225,227,237
+docs/guide/pages/aiv-toml.md
+  s_1f216073481f8a::t_41853357bee238 21,31,33,51
+docs/guide/pages/deployment.md
+  s_1f216073481f8a::t_41853357bee238 15,33-36,38,41-47,49,52
+  s_1f216073481f8a::t_1836c0c20aaab1 28,37,39-40,48,50-51,57,171
+  s_1f216073481f8a::t_fd675b04d8389d 172
+packages/server/ledger.hrl
+  s_1f216073481f8a::t_41853357bee238 53,69,108,116-117
+tools/cli/tests/access_postgres/pages.rs
+  s_1f216073481f8a::t_41853357bee238 321,338
+tools/cli/tests/dispatch.rs
+  s_1f216073481f8a::t_41853357bee238 48,93,101,123,242,525-537,539,541,543
+tools/cli/tests/access_postgres/transport.rs
+  s_1f216073481f8a::t_41853357bee238 195,374
+docs/guide/pages/storage-keys-and-audit.md
+  s_1f216073481f8a::t_41853357bee238 36,42-50,52-53,56-57,59-67,69,71,73,77,119-120,124,135,139,142,151,177,205
+  s_1f216073481f8a::t_6da87a7f674c95 55,58,72,75-76,110,121-123,125,127-128,148,157-159,161-163,173
+  s_1f216073481f8a::t_fb9f9fcf67f375 107,112,114-115,126,130,138,140
+  s_1f216073481f8a::t_4851614e766cea 40,51,54,68,70,74,78,103,105,109,118,132,160,169-171,354
+  s_1f216073481f8a::t_775197aa78d8db 104,106,108,111,113
+  s_1f216073481f8a::t_bbe6232d1cccff 131,172
+tools/cli/tests/bundle.rs
+  s_1f216073481f8a::t_41853357bee238 17
+tools/cli/tests/assurance.rs
+  s_1f216073481f8a::t_41853357bee238 157
+bench/grants/many.sh
+  s_1f216073481f8a::t_41853357bee238 42-43,46
+packages/server/tests/templates.rs
+  s_1f216073481f8a::t_41853357bee238 51
+tools/cli/tests/access_postgres.rs
+  s_1f216073481f8a::t_41853357bee238 66,104,117,160-162,174
+tools/cli/tests/embedded_postgres.rs
+  s_1f216073481f8a::t_41853357bee238 302-303,317,349,512,522
+tools/cli/tests/gleam.rs
+  s_1f216073481f8a::t_41853357bee238 370,375,392
+tools/cli/tests/privacy.rs
+  s_1f216073481f8a::t_41853357bee238 20,29,55,59-63
+tools/cli/tests/access_postgres/issuer.rs
+  s_1f216073481f8a::t_41853357bee238 144
+compiler/transition/src/tests.rs
+  s_1f216073481f8a::t_41853357bee238 53,59-63,65-68
+  s_1f216073481f8a::t_a79bedbc25577c 64
+tools/cli/src/derive.rs
+  s_1f216073481f8a::t_41853357bee238 75
+docs/guide/pages/access-and-roles.md
+  s_1f216073481f8a::t_41853357bee238 327
+tools/cli/src/bundle.rs
+  s_1f216073481f8a::t_41853357bee238 17
+tools/cli/tests/infra_documents.rs
+  s_1f216073481f8a::t_41853357bee238 31
+tools/cli/tests/infra_storage.rs
+  s_1f216073481f8a::t_41853357bee238 53
+tools/cli/src/main.rs
+  s_1f216073481f8a::t_41853357bee238 65-66,328-342,718-727,734,1048-1051,1207-1211,1213-1224,1308,1322
+  s_1f216073481f8a::t_e99a77a5ca16d8 1212
+docs/guide/pages/erasing-a-person.md
+  s_1f216073481f8a::t_41853357bee238 61,64,68
+  s_1f216073481f8a::t_0c8f428395ce27 69
+packages/server/repartition.hrl
+  s_1f216073481f8a::t_41853357bee238 34,37,44,71-72,83-84,95
+runtime/beam/dispatch.escript
+  s_1f216073481f8a::t_41853357bee238 24,26,37,74
+tools/cli/src/project.rs
+  s_1f216073481f8a::t_41853357bee238 535,1622,1649
+tools/cli/tests/teaching.rs
+  s_1f216073481f8a::t_41853357bee238 276-283,286,289,337,340-341,354
+tools/cli/tests/access_postgres/repartition.rs
+  s_1f216073481f8a::t_41853357bee238 57,68,79-81,90-92,305-306
+  s_1f216073481f8a::t_2711dd94e72fa1 82-89
+tools/cli/tests/starter.rs
+  s_1f216073481f8a::t_41853357bee238 14,58-60,67
+tools/cli/tests/access_postgres/publication/race.rs
+  s_1f216073481f8a::t_41853357bee238 2,191,193
+tools/cli/src/dev.rs
+  s_1f216073481f8a::t_41853357bee238 7,383,386,433,474-476,502
+packages/postgres/remote.sh
+  s_1f216073481f8a::t_41853357bee238 67-68,141,145,171
+packages/server/seal.hrl
+  s_1f216073481f8a::t_41853357bee238 107-127,138-207,213-214,349-352,355-357,360-364,366-372
+  s_1f216073481f8a::t_e99a77a5ca16d8 128-137,208-212
+tools/cli/src/outbound.rs
+  s_1f216073481f8a::t_41853357bee238 11,86
+tools/cli/tests/javascript.rs
+  s_1f216073481f8a::t_41853357bee238 88,216
+tools/cli/tests/dispatch/followers/readback.escript
+  s_1f216073481f8a::t_41853357bee238 18
+tools/cli/tests/infra_refresh.rs
+  s_1f216073481f8a::t_41853357bee238 43
+docs/guide/live.json
+  s_1f216073481f8a::t_010536526f8347 3,7,10-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ed719a6b337687f17ef2f840fe36d3c094da2d01",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
