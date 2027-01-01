@@ -248,9 +248,9 @@ pub(crate) fn cut(ratio: f64) -> String {
 /// as little black or white in it as reaches the contrast.
 pub(crate) fn repair(text: &str, fill: &str, least: f64) -> String {
     let other = || "No text has that on this color. Change the color behind it.".to_owned();
-    let (Some(behind), Some(_)) = (luminance(fill), luminance(text)) else { return "Change the text or the color behind it.".into() };
-    let part = |at| f64::from(u8::from_str_radix(&text[at..at + 2], 16).expect("two hex digits"));
-    let ink = [part(1), part(3), part(5)];
+    let (Some(paper), Some(ink)) = (measured_rgb(fill), measured_rgb(text)) else { return "Change the text or the color behind it.".into() };
+    let behind = relative_light(paper);
+    let ink = ink.map(|v| v * 255.0);
     let toward = |end: f64, step: u16| {
         let [r, g, b] = ink.map(|own| (own + (end - own) * f64::from(step) / 255.0).round() as u8);
         format!("#{r:02x}{g:02x}{b:02x}")
@@ -263,32 +263,63 @@ pub(crate) fn repair(text: &str, fill: &str, least: f64) -> String {
         .map_or_else(other, |color| format!("Write {color}, the nearest shade of this text that has it, or change the color behind it."))
 }
 
-/// What aiv.toml accepts below the contrast that the Kit asks for. Nobody finds it out from a green check alone.
-pub(crate) fn loosened(limits: &DesignLimits) -> Vec<Shown> {
+/// Report a project's stricter minimum as well as any exceptions.
+pub(crate) fn contrast_settings(limits: &DesignLimits) -> Vec<Shown> {
     let mut lines = Vec::new();
-    if limits.contrast < CONTRAST {
+    if limits.contrast != CONTRAST {
         lines.push(shown!["Contrast · aiv.toml asks for ", Name(&limits.contrast.to_string()), ":1 in place of ", Name(&CONTRAST.to_string()), ":1"]);
     }
     lines.extend(limits.low_contrast.iter().map(|pair| shown!["Contrast · aiv.toml accepts ", Name(pair)]));
     lines
 }
 
-/// Relative luminance of an opaque sRGB color, after undoing the transfer function.
+/// A declared color must still be six hexadecimal digits.
 fn luminance(color: &str) -> Option<f64> {
+    hex_rgb(color).map(relative_light)
+}
+
+fn hex_rgb(color: &str) -> Option<[f64; 3]> {
     let hex = color.strip_prefix('#')?;
     if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
-    let channel = |at| {
-        let n = f64::from(u8::from_str_radix(&hex[at..at + 2], 16).expect("two hex digits")) / 255.0;
+    Some([0, 2, 4].map(|at| {
+        f64::from(u8::from_str_radix(&hex[at..at + 2], 16).expect("two hex digits")) / 255.0
+    }))
+}
+
+/// Chromium can report fractional channels. Keep them until choosing a replacement.
+fn measured_rgb(color: &str) -> Option<[f64; 3]> {
+    if let Some(rgb) = hex_rgb(color) { return Some(rgb); }
+    let mut parts = color.strip_prefix("color(srgb ")?.strip_suffix(')')?.split_whitespace();
+    let mut rgb = [0.0; 3];
+    for channel in &mut rgb {
+        *channel = parts.next()?.parse().ok()?;
+        if !(0.0..=1.0).contains(channel) { return None; }
+    }
+    parts.next().is_none().then_some(rgb)
+}
+
+/// Relative luminance of an opaque sRGB color, after undoing the transfer function.
+fn relative_light(rgb: [f64; 3]) -> f64 {
+    let [red, green, blue] = rgb.map(|n| {
         if n <= 0.04045 { n / 12.92 } else { ((n + 0.055) / 1.055).powf(2.4) }
-    };
-    Some(0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4))
+    });
+    0.2126 * red + 0.7152 * green + 0.0722 * blue
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fractional_colors_are_for_browser_repairs_only() {
+        let gray = "color(srgb 0.5 0.5 0.5)";
+        assert!(luminance(gray).is_none());
+        assert!(repair(gray, "#ffffff", 4.5).starts_with("Write #767676,"));
+        assert!(repair("#ffffff", gray, 4.5).starts_with("Write #"));
+        assert!(repair("#ffffff", gray, 21.0).starts_with("No text"));
+    }
 
     #[test]
     fn only_the_look_with_scroll_contains_horizontal_overflow() {

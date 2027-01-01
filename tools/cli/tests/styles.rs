@@ -520,6 +520,20 @@ ink = colors.dark(colors.pair("#000000", "#FFFFFF"), "#111111", "#111112")
 }
 
 #[test]
+fn a_stricter_minimum_is_visible_even_when_the_site_passes() {
+    let dir = site("Cover | Card", r##"dress look = case look
+  Cover -> [On(colors.pair("#ffffff", "#000000"))]
+  Card -> []
+"##);
+    let root = dir.path();
+    fs::write(root.join("aiv.toml"), "entry = \"main\"\n[design]\ncontrast = 7\n").unwrap();
+    assert!(check(root, false, true).contains("Contrast · aiv.toml asks for 7:1 in place of 4.5:1"));
+    let info: serde_json::Value = serde_json::from_str(&check(root, true, true)).unwrap();
+    assert_eq!(info["judged"]["design"]["contrast"], 7.0);
+    assert_eq!(info["judged"]["design"]["low_contrast"], serde_json::json!([]));
+}
+
+#[test]
 fn a_declared_pair_needs_the_contrast_that_the_project_asks_for() {
     let dir = site("Cover | Card", r##"dress look = case look
   Cover -> [On(ink)]
