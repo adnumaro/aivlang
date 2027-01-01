@@ -8,7 +8,7 @@ function scene(art) {
     return body.split(end)[0].trim()
   }
 
-  return `<svg id="scene" viewBox="460 140 422 263" overflow="visible" fill="none" aria-hidden="true">
+  return `<svg id="scene" viewBox="460 178 422 225" overflow="visible" fill="none" aria-hidden="true">
   <defs>
     ${part('chevron')}
     <clipPath id="sign"><use href="#aiv-sloth-chevron" transform="translate(596 99) scale(.42) translate(142 411)"/></clipPath>

@@ -98,6 +98,8 @@ It is later than 2023
 
 Two or more effects go in alphabetical order, with a comma between them. `clock.now()` keeps its parentheses although it takes no values. A name with an effect acts each time we use it, and the parentheses remind us of that.
 
+In `f _who!Print Person`, is `Person` the type of `_who` or a second effect? The Kit asks with `P003`, even when the function never reads the parameter. Write `f!Print _who Person` for the type or `f!Person,Print _who` for the two effects.
+
 Notice that `late` is pure. It receives the time instead of asking for it, so we can test it with any time we like. Keep the effects in a few functions near `main`, and let the others compute.
 
 ## Following the calls

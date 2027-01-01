@@ -4,6 +4,10 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- The Kit now asks for a decision with `P003` when an effect list after an unread parameter leaves two possible meanings. For `f _who!Print Person`, write `f!Print _who Person` for a parameter of type `Person` or `f!Person,Print _who` for two effects. In dev.6 a build could drop the name `Person`.
+
+## 0.3.1-dev.6
+
 - The service and `aivk migrate` now name an unsupported [storage format](docs/guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format). A migration refused for that reason before any write reports `P404`. An unconfirmed commit still reports `P405`.
 
 - **Changed syntax.** A declared [effect list](docs/guide/pages/effects.md) stands right after the function name, before the parameters: `greeting!Print name`, no longer `greeting name!Print`. **To upgrade**, run `aivk build` on each project. It moves every list to the name and [says what it rewrote](docs/guide/pages/repairing-a-project.md#what-the-kit-corrects-itself). Definitions without parameters such as `main!Print` and module grants stay as they are. A file that somebody signed stays as it was signed and still builds. It needs a new signature only after somebody changes it.
