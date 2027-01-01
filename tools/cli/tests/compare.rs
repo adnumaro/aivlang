@@ -1770,19 +1770,12 @@ fn a_font_that_nobody_has_is_a_finding() {
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
 fn the_design_gets_the_font_files_of_the_project() {
-    let fonts = [
-        "/System/Library/Fonts/Supplemental/Georgia.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
-    ];
-    let Some(font) = fonts.iter().find(|font| Path::new(font).is_file()) else {
-        panic!("Name a serif font of this machine here");
-    };
     let own = "@font-face { font-family: \"Boat Serif\"; src: url(\"/boat.ttf\"); font-weight: 400 700 }\nh1 { font-family: \"Boat Serif\", Helvetica }\n";
     let dir = folder(
         "view page = case page\n  Home(..) -> sample\nsample = frame([html.h1(\"Boats\"), html.p(\"Kept.\")])\n",
         own,
     );
-    fs::copy(font, dir.path().join("site/static/boat.ttf")).unwrap();
+    fs::copy(browser::serif_font(), dir.path().join("site/static/boat.ttf")).unwrap();
     let page = html(
         "h1 { font-family: \"Boat Serif\", Helvetica }",
         "<main><h1>Boats</h1><p>Kept.</p></main>",

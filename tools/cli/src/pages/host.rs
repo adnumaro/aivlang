@@ -1,7 +1,7 @@
 //! What the host of pages has to know about a checked program, as Erlang. Whether a page may
 //! be kept and whether the script has something to do there follow from the program, so no
 //! contract says it (packages/http/pages.hrl).
-use super::{OWN, Page, Part, Site, binary};
+use super::{OWN, Page, Part, Site, binary, css::media};
 use crate::{Diagnostic, backend, project::Checked};
 use aiv_core::strings::to_snake_case;
 use std::{collections::BTreeSet, fs, path::Path};
@@ -33,35 +33,6 @@ impl Page {
 pub(crate) fn sited(app: &Checked) -> bool {
     use crate::project::Entry;
     app.pages.is_some() && matches!(app.mode, Entry::Pages | Entry::Console)
-}
-
-fn media(name: &str) -> &'static str {
-    let (_, end) = name.rsplit_once('.').unwrap_or_default();
-    match end.to_ascii_lowercase().as_str() {
-        "css" => "text/css; charset=utf-8",
-        "js" | "mjs" => "text/javascript; charset=utf-8",
-        "html" | "htm" => "text/html; charset=utf-8",
-        "txt" => "text/plain; charset=utf-8",
-        "csv" => "text/csv; charset=utf-8",
-        "md" => "text/markdown; charset=utf-8",
-        "json" => "application/json",
-        "webmanifest" => "application/manifest+json",
-        "xml" => "application/xml",
-        "svg" => "image/svg+xml",
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "webp" => "image/webp",
-        "avif" => "image/avif",
-        "ico" => "image/x-icon",
-        "woff" => "font/woff",
-        "woff2" => "font/woff2",
-        "ttf" => "font/ttf",
-        "otf" => "font/otf",
-        "pdf" => "application/pdf",
-        // A browser offers to store it, and never guesses what it is.
-        _ => "application/octet-stream",
-    }
 }
 
 /// The pages that a browser may fetch before somebody opens them: those that are the same for

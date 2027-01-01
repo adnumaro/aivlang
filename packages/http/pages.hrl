@@ -277,7 +277,7 @@ page_given(Page, Address, Headers, Origin, {Kind, State}, Reader, Offer, {Show, 
                             page_whole(200, Cache, Text, State, Headers, Origin);
                         false ->
                             %% The policy is in the tag, because a 304 leaves a browser the one that it has.
-                            Tag = case Kept of true -> Known; false -> page_tag([page_policy(State), Text]) end,
+                            Tag = case Kept of true -> Known; false -> page_tag([page_policy(State, Text), Text]) end,
                             case not Kept andalso page_same(Tag, Headers) of
                                 true -> {page, 304, page_cache(Kind, Tag), none};
                                 false -> page_whole(200, page_cache(Kind, Tag), Text, State, Headers, Origin)
@@ -419,7 +419,7 @@ page_whole(Status, Cache, Written, Acts, Headers, _) ->
         false -> Written
     end,
     Fields = [{<<"Content-Type">>, <<"text/html; charset=utf-8">>},
-              {<<"Content-Security-Policy">>, page_policy(Runs)},
+              {<<"Content-Security-Policy">>, page_policy(Runs, Written)},
               %% No policy keeps a browser from looking up the name in a link before somebody presses it.
               {<<"X-DNS-Prefetch-Control">>, <<"off">>},
               {<<"Cross-Origin-Opener-Policy">>, <<"same-origin">>} | Ahead ++ Cache],
@@ -432,12 +432,16 @@ page_whole(Status, Cache, Written, Acts, Headers, _) ->
 %% that a page can hold, except an image of another site. A browser asks for one by itself, and
 %% its address can say what only this person may read. So the contract lists each of those sites.
 %% A page without the script of the Kit cannot run any.
-page_policy(Acts) ->
+page_policy(Acts, Text) ->
+    Resources = case 'aiv@pages':local_policy(Text) of
+        none -> <<"font-src 'self'; img-src 'self'", (own_img())/binary>>;
+        Local -> Local
+    end,
     Runs = case Acts of
         true -> <<"; script-src 'self'; connect-src 'self'; require-trusted-types-for 'script'; trusted-types aiv-page">>;
         false -> <<>>
     end,
-    <<"default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'", (own_img())/binary,
+    <<"default-src 'none'; style-src 'self'; ", Resources/binary,
       "; form-action 'self'; base-uri 'none'; frame-ancestors 'none'", Runs/binary>>.
 
 page_plain() ->

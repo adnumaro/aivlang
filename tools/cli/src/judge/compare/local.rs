@@ -28,7 +28,7 @@ pub(super) fn visit(tab: &Tab<'_>, address: &str) -> Result<Vec<Finding>, Failur
             let place = told.ok().and_then(|told| wanted_place(&told["place"]));
             all.push(Finding {
                 rule: "local-leaves",
-                message: shown!["Filling in this html.local_form made the page ask for ", Foreign(&cut(own)), ". So the site learns something about what somebody typed, such as that a field is right. Take the address out of the rule of the stylesheet that depends on a field, as in :valid or :checked. This check does not try every state, so look for others."].into(),
+                message: shown!["Filling in this html.local_form made the page ask for ", Foreign(&cut(own)), ". So the site learns something about what somebody typed, such as that a field is right. Check the generated stylesheets and the images on this page. A local form must not start a request."].into(),
                 place,
             });
             if tab.sent() {

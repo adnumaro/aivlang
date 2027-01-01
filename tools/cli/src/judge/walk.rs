@@ -543,6 +543,7 @@ struct Walk {
     found: Vec<Defect>,
     known: BTreeMap<(&'static str, String), usize>,
     judged: HashSet<String>,
+    sheets: super::LocalStyles,
     /// What the stylesheets of the project have a rule for.
     looks: Option<crate::pages::Looks>,
     /// The acts that some page offers, as the hidden value of a form names them.
@@ -966,6 +967,9 @@ impl<'a> Tour<'a> {
 fn read<'a>(walk: &mut Walk, site: &Site, answer: &'a Answer) -> Result<Page<'a>, Diagnostic> {
     let page = tree::read(&answer.text).ok_or_else(|| super::unread(&answer.address))?;
     if walk.judged.insert(answer.text.clone()) {
+        if page.nodes.iter().any(tree::Node::local) {
+            walk.sheets.insert((answer.kind.clone(), super::local_styles(&page, walk.looks.as_ref())));
+        }
         for finding in rules::judge(&page, Some(site), walk.looks.as_ref()) {
             let place = finding
                 .place
@@ -1185,6 +1189,7 @@ fn gone<'a>(
 
 /// The pages of a service that a check has judged as each person gets them.
 pub(super) struct Judged {
+    pub sheets: super::LocalStyles,
     pub pages: usize,
     pub found: Vec<Defect>,
     /// The kinds of pages of which nobody got one.
@@ -1220,7 +1225,7 @@ pub(super) fn judged(app: &Checked, functions: &Functions) -> Result<Judged, Dia
     });
     // Whatever one person did not get, another one did.
     let partly = partly.filter(|(_, judged, known)| judged < known).collect();
-    Ok(Judged { pages: tours.iter().map(|tour| tour.count).sum(), found: walk.found, left, partly })
+    Ok(Judged { sheets: walk.sheets, pages: tours.iter().map(|tour| tour.count).sum(), found: walk.found, left, partly })
 }
 
 /// A record that names more records than the service gives one operation.

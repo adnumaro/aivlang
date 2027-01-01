@@ -78,6 +78,8 @@ threads=1 filtered_tests styles '' \
 threads=1 filtered_tests pages a_class_needs_more_than_an_empty_rule a_class_needs_more_than_an_empty_rule
 threads=1 filtered_tests pages a_toggle_belongs_to_a_page_and_names_the_part_it_controls a_toggle_belongs_to_a_page_and_names_the_part_it_controls
 threads=1 filtered_tests pages local:: \
+    local::a_local_form_has_its_own_stylesheet_and_only_its_own_image_origins \
+    local::a_shape_in_an_import_names_its_own_line_when_a_local_form_would_lose_it \
     local::a_local_form_has_no_address_and_ties_each_mistake_to_its_field \
     local::a_local_form_that_could_send_something_is_refused \
     local::a_mistake_and_a_legend_are_heard_with_their_fields \

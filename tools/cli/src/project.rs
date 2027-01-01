@@ -516,6 +516,7 @@ fn complete(mut app: Checked, beside: &Beside, reuse_styles: bool) -> Result<Che
         crate::pages::drawings(&app, &mut files)?;
         crate::pages::classes(&app, &files)?;
         crate::pages::shapes(&app)?;
+        crate::pages::local_styles(&app, &mut files)?;
         app.statics = Some(files);
     }
     Ok(app)

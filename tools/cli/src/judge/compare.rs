@@ -2,7 +2,7 @@
 //! same things in both, and says where the pictures differ. A design runs its own script, so
 //! `compare/browser.rs` and `compare/server.rs` give it its own folder and the page's fonts.
 use super::{Defect, functions, gives_page, pages as judged, tell_named};
-use crate::{Diagnostic, dev, pages, project::Checked, runtime};
+use crate::{Diagnostic, dev, pages::{self, base64}, project::Checked, runtime};
 use aiv_transition::show::{self, Foreign, Message, Name, Shown};
 use aiv_transition::shown;
 use serde_json::{Value, json};
@@ -2350,24 +2350,6 @@ fn families(address: &str) -> Vec<(String, BTreeSet<u32>)> {
             (name.to_owned(), weights.collect())
         })
         .collect()
-}
-
-fn base64(bytes: &[u8]) -> String {
-    const SIGNS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut text = String::with_capacity(bytes.len() * 4 / 3 + 4);
-    for group in bytes.chunks(3) {
-        let all = group
-            .iter()
-            .fold(0, |all, byte| all << 8 | u32::from(*byte))
-            << (8 * (3 - group.len()));
-        for at in 0..4 {
-            text.push(match at <= group.len() {
-                true => SIGNS[(all >> (18 - 6 * at) & 63) as usize] as char,
-                false => '=',
-            });
-        }
-    }
-    text
 }
 
 impl Pair<'_> {

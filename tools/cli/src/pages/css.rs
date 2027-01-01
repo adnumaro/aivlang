@@ -1,5 +1,7 @@
 //! The files of a project that a page can name: everything in `static/`, and what its
 //! stylesheets say.
+mod local;
+
 use super::drawing::{self, Drawing};
 use crate::Diagnostic;
 use aiv_transition::{
@@ -11,6 +13,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
+    ops::Range,
     path::{Path, PathBuf},
 };
 
@@ -23,8 +26,12 @@ pub struct Files {
     dir: PathBuf,
     pub(crate) names: BTreeSet<String>,
     styles: BTreeMap<String, String>,
-    /// This stylesheet comes from the Kit. The others keep their original bytes.
+    /// The original size where reading CRLF as a single line break shortened a sheet.
+    original_bytes: BTreeMap<String, usize>,
+    /// The stylesheet for the looks of a site.
     generated: Option<&'static str>,
+    /// Only pages with a local form use these copies.
+    local: local::Sheets,
     /// The files that stand in a page itself, as the Kit writes them. What no attribute of them
     /// can say is in a stylesheet of the Kit too.
     drawings: BTreeMap<String, Drawing>,
@@ -47,7 +54,12 @@ pub(crate) struct Look {
 /// That of each stylesheet, by the name of its file, with the one of the dress and the one of the
 /// drawings, if the Kit writes them.
 #[derive(Clone, Default)]
-pub(crate) struct Looks(pub(crate) BTreeMap<String, Look>, [Option<&'static str>; 2]);
+pub(crate) struct Looks(
+    pub(crate) BTreeMap<String, Look>,
+    [Option<&'static str>; 2],
+    /// Each copy has the classes and imports of its original.
+    BTreeMap<String, String>,
+);
 
 impl Looks {
     /// Only the generated sheet says whether a look has a nonempty row.
@@ -62,12 +74,21 @@ impl Looks {
 
     /// The same set of sheets for the static writer, including indirect imports.
     pub(super) fn dress_files(&self) -> impl Iterator<Item = &str> {
-        self.0.iter().filter(|(_, sheet)| sheet.generated).map(|(name, _)| name.as_str())
+        let originals = self
+            .0
+            .iter()
+            .filter(|(_, sheet)| sheet.generated)
+            .map(|(name, _)| name.as_str());
+        let copies = self.2.iter().filter(|(_, name)| self.0[*name].generated);
+        originals.chain(copies.map(|(copy, _)| copy.as_str()))
     }
 
     /// The stylesheet that this address of a page names.
     pub(crate) fn named(&self, address: &str) -> Option<&str> {
         let name = decoded(plain(address).strip_prefix('/')?)?;
+        if let Some(original) = self.2.get(&name) {
+            return Some(original);
+        }
         self.0.get_key_value(&name).map(|(name, _)| name.as_str())
     }
 
@@ -174,6 +195,13 @@ fn plain(address: &str) -> &str {
     address.split(['?', '#']).next().unwrap_or_default()
 }
 
+fn digest(sum: &[u8]) -> String {
+    sum.iter()
+        .take(6)
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
 impl Files {
     pub fn read(root: &Path) -> Result<Self, Diagnostic> {
         let dir = root.join(DIR);
@@ -217,7 +245,11 @@ impl Files {
                         return refuse("The Kit cannot read this stylesheet as UTF-8 text.");
                     };
                     // CSS knows one line break.
+                    let size = text.len();
                     let text = text.replace("\r\n", "\n").replace(['\r', '\x0c'], "\n");
+                    if text.len() != size {
+                        self.original_bytes.insert(name.clone(), size);
+                    }
                     self.styles.insert(name.clone(), text);
                 }
                 self.names.insert(name);
@@ -237,7 +269,7 @@ impl Files {
     }
 
     /// A file that the Kit writes shares the names of the files in static/.
-    fn written(&mut self, own: &'static str, what: &str, text: String) -> Result<(), Diagnostic> {
+    fn written(&mut self, own: &str, what: &str, text: String) -> Result<(), Diagnostic> {
         let taken = |name: &&String| name.split('/').next().is_some_and(|first| first.eq_ignore_ascii_case(own));
         if let Some(name) = self.names.iter().find(taken) {
             let why = shown![quote(&format!("{DIR}/{name}")), " · The Kit writes /", Name(own), " for ", Name(what), " of this site. Give the file or folder in static/ another name."];
@@ -289,7 +321,9 @@ impl Files {
     }
 
     fn generated(&self, name: &str) -> Option<&[u8]> {
-        let own = self.generated == Some(name) || name == DRAWN && self.has_rules();
+        let own = self.generated == Some(name)
+            || name == DRAWN && self.has_rules()
+            || self.local.is_copy(name);
         own.then(|| self.styles[name].as_bytes())
     }
 
@@ -315,11 +349,7 @@ impl Files {
             Some(bytes) => Sha256::digest(bytes),
             None => Sha256::digest(fs::read(self.dir.join(name))?),
         };
-        let digest: String = sum
-            .iter()
-            .take(6)
-            .map(|byte| format!("{byte:02x}"))
-            .collect();
+        let digest = digest(&sum);
         let id = if id.is_empty() {
             String::new()
         } else {
@@ -331,7 +361,12 @@ impl Files {
     /// What each stylesheet has a rule for, with those that it imports.
     pub(crate) fn looks(&self) -> Looks {
         let read = |(name, text): (&String, &String)| (name.clone(), Sheet::read(text));
-        let sheets: BTreeMap<_, _> = self.styles.iter().map(read).collect();
+        let sheets: BTreeMap<_, _> = self
+            .styles
+            .iter()
+            .filter(|(name, _)| !self.local.is_copy(name))
+            .map(read)
+            .collect();
         let whole = |name: &String| {
             let (mut look, mut open) = (Look::default(), vec![name.clone()]);
             let mut seen = BTreeSet::new();
@@ -348,13 +383,19 @@ impl Files {
                 );
                 look.data.extend(sheet.data.iter().cloned());
                 look.generated |= self.generated == Some(name.as_str());
-                let imports = sheet.imports.iter();
-                open.extend(imports.filter_map(|address| self.find(&name, plain(address))));
+                let imports = sheet.addresses.iter().filter(|a| a.kind == Kind::Import);
+                open.extend(
+                    imports.filter_map(|a| self.find(&name, plain(a.found.as_ref().ok()?))),
+                );
             }
             (name.clone(), look)
         };
         let drawn = self.has_rules().then_some(DRAWN);
-        Looks(sheets.keys().map(whole).collect(), [self.generated, drawn])
+        Looks(
+            sheets.keys().map(whole).collect(),
+            [self.generated, drawn],
+            self.local.originals.clone(),
+        )
     }
 
     /// The first address of a stylesheet that is no file of this folder. A rule can ask for
@@ -378,35 +419,24 @@ impl Files {
             }
         }
         for (name, text) in &self.styles {
-            for (at, found) in Sheet::read(text).addresses {
-                let why = match found {
-                    Ok(address) if self.own(name, &address) => continue,
-                    Ok(address) if outside(&address) => shown![
-                        quote(&address),
-                        " is no file of static/. A stylesheet can name nothing else: a page loads no data:, and a rule could tell another site what a field holds. Put the file in static/ and write its address, as \"/image.svg\"."
-                    ],
-                    Ok(address) => shown![
-                        "No file is at ",
-                        quote(&address),
-                        ". Put one in static/, or correct the address."
-                    ],
-                    Err(why) => why,
-                };
-                let line = text[..at].matches('\n').count() + 1;
-                let place = quote(&format!("{DIR}/{name}"));
-                let message = shown![place, " · line ", line, " · ", why];
-                return Err(Diagnostic::project("H008", message));
+            // Only the Kit writes data: into a copy. Check every original, even one
+            // that a page with a local form never loads.
+            if !self.local.is_copy(name) {
+                for address in Sheet::read(text).addresses {
+                    address.target(self, name, false)?;
+                }
             }
         }
         Ok(())
     }
 
-    /// Whether an address of this stylesheet names a file of the folder.
-    fn own(&self, sheet: &str, address: &str) -> bool {
-        !outside(address)
-            && self
-                .find(sheet, plain(address))
-                .is_some_and(|own| self.names.contains(&own))
+    /// The file that this address names, if it is one of the project.
+    fn own(&self, sheet: &str, address: &str) -> Option<String> {
+        if outside(address) {
+            return None;
+        }
+        self.find(sheet, plain(address))
+            .filter(|own| self.names.contains(own) && !self.local.is_copy(own))
     }
 
     /// The file that an address of a stylesheet names. Without a slash in front it starts at
@@ -464,9 +494,69 @@ struct Sheet {
     empty: BTreeSet<String>,
     /// The names of the values that it reads or looks for, without `data-`.
     data: BTreeSet<String>,
-    imports: Vec<String>,
     /// Each address that a browser can load, or why nobody can tell what it is, with its place.
-    addresses: Vec<(usize, Result<String, Shown>)>,
+    addresses: Vec<Address>,
+}
+
+/// Only the address changes in a copy. Its quotes, the function around it and any conditions
+/// of the import stay where they were.
+struct Address {
+    range: Range<usize>,
+    found: Result<String, Shown>,
+    kind: Kind,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Import,
+    /// An import after a block or another statement. Check it, as for any other page.
+    Late,
+    Shape,
+    File,
+}
+
+impl Address {
+    fn refuse(&self, files: &Files, name: &str, why: Shown) -> Diagnostic {
+        let line = files.styles[name][..self.range.start].matches('\n').count() + 1;
+        let place = quote(&format!("{DIR}/{name}"));
+        Diagnostic::project("H008", shown![place, " · line ", line, " · ", why])
+    }
+
+    fn target<'a>(
+        &'a self,
+        files: &Files,
+        name: &str,
+        local: bool,
+    ) -> Result<(&'a str, String), Diagnostic> {
+        let why = match &self.found {
+            Ok(address)
+                if self.kind == Kind::Shape
+                    && address.contains('#')
+                    && (local || plain(address).is_empty()) =>
+            {
+                shown![
+                    quote(address),
+                    " names part of a drawing in filter, mask or clip-path. A browser may lose that part when the file is in the stylesheet. Put the shape into an inline drawing, or take the rule out."
+                ]
+            }
+            Ok(address) if outside(address) => shown![
+                quote(address),
+                " is no file of static/. A stylesheet can name nothing else: a page loads no data:, and a rule could tell another site what a field holds. Put the file in static/ and write its address, as \"/image.svg\"."
+            ],
+            Ok(address) => {
+                if let Some(file) = files.own(name, address) {
+                    return Ok((address, file));
+                }
+                shown![
+                    "No file is at ",
+                    quote(address),
+                    ". Put one in static/, or correct the address."
+                ]
+            }
+            Err(why) => why.clone(),
+        };
+        Err(self.refuse(files, name, why))
+    }
 }
 
 /// The functions in which a string is an address.
@@ -485,6 +575,7 @@ impl Sheet {
         // The word after @ in this statement, and for each open ( or [ the function that it
         // belongs to, if there is one.
         let (mut rule, mut inside) = (String::new(), Vec::<String>::new());
+        let mut kind = Kind::File;
         // A block ends the imports of this sheet, even inside that block. Keep checking
         // every address, including those in imports that the browser ignores.
         let mut imports_open = true;
@@ -505,6 +596,7 @@ impl Sheet {
                 at = end.map_or(text.len(), |end| at + 2 + end + 2);
                 continue;
             }
+            let first_word = !started && !blocks.is_empty();
             if !byte.is_ascii_whitespace() && !matches!(byte, b'}' | b';') {
                 started = true;
             }
@@ -515,22 +607,30 @@ impl Sheet {
                     let found = match &*rule {
                         // It gives a language its name, and nothing loads that.
                         "namespace" => None,
-                        "import" => {
-                            if imports_open {
-                                sheet.imports.push(own.clone());
-                            }
-                            Some(Ok(own))
-                        }
+                        "import" if matches!(kind, Kind::Import | Kind::Late) => Some(Ok(own)),
+                        "import" if matches!(around, "supports" | "selector") => None,
                         "charset" if !own.eq_ignore_ascii_case("utf-8") => Some(Err("The Kit reads a stylesheet as UTF-8, and a browser would read this one in another way. Write @charset \"utf-8\"; or take the line out.".into())),
                         _ if LOAD.contains(&around) => Some(Ok(own)),
                         _ if around.is_empty() || TEXT.split(' ').any(|own| own == around) => None,
                         _ => Some(unknown(around)),
                     };
-                    sheet.addresses.extend(found.map(|found| (at, found)));
-                    at = end;
+                    if let Some(found) = found {
+                        sheet.addresses.push(Address {
+                            range: at + 1..end,
+                            found,
+                            kind,
+                        });
+                        // Only the first address of @import names a stylesheet. A condition
+                        // such as supports(content: "wide") can have strings of its own.
+                        if matches!(kind, Kind::Import | Kind::Late) {
+                            kind = Kind::File;
+                        }
+                    }
+                    at = end + usize::from(bytes.get(end) == Some(&byte));
                 }
                 b'{' => {
                     imports_open = false;
+                    kind = Kind::File;
                     // @media and @layer name no element. @scope does.
                     if !rule.is_empty() && rule != "scope" {
                         open.clear();
@@ -541,6 +641,7 @@ impl Sheet {
                     at += 1;
                 }
                 b'}' | b';' => {
+                    kind = Kind::File;
                     if started && !matches!(&*rule, "charset" | "layer" | "import") {
                         imports_open = false;
                     }
@@ -572,6 +673,13 @@ impl Sheet {
                 b'@' => {
                     let (word, end) = name(text, at + 1);
                     rule = word.unwrap_or_default().to_ascii_lowercase();
+                    if rule == "import" {
+                        kind = if imports_open {
+                            Kind::Import
+                        } else {
+                            Kind::Late
+                        };
+                    }
                     at = end;
                 }
                 b'.' => match name(text, at + 1) {
@@ -587,6 +695,22 @@ impl Sheet {
                         continue;
                     };
                     if !text[end..].starts_with('(') {
+                        if first_word {
+                            let property = word.to_ascii_lowercase();
+                            let property = property.strip_prefix("-webkit-").unwrap_or(&property);
+                            if matches!(
+                                property,
+                                "filter"
+                                    | "backdrop-filter"
+                                    | "clip-path"
+                                    | "mask"
+                                    | "mask-image"
+                                    | "mask-border"
+                                    | "mask-border-source"
+                            ) {
+                                kind = Kind::Shape;
+                            }
+                        }
                         // In brackets it is an attribute, for attr() or for a selector.
                         let value = word.strip_prefix("data-").filter(|_| !inside.is_empty());
                         sheet.data.extend(value.map(str::to_owned));
@@ -600,10 +724,15 @@ impl Sheet {
                         let (own, end) = run(text, first, |c| c == ')');
                         if rule != "namespace" {
                             let own = own.trim_ascii_end().to_owned();
-                            if imports_open && rule == "import" {
-                                sheet.imports.push(own.clone());
+                            let stop = first + text[first..end].trim_ascii_end().len();
+                            sheet.addresses.push(Address {
+                                range: first..stop,
+                                found: Ok(own),
+                                kind,
+                            });
+                            if matches!(kind, Kind::Import | Kind::Late) {
+                                kind = Kind::File;
                             }
-                            sheet.addresses.push((at, Ok(own)));
                         }
                         at = (end + 1).min(text.len());
                         continue;
@@ -614,7 +743,11 @@ impl Sheet {
                         || matches!(&*word, "type" | "calc")
                         || word.ends_with("gradient");
                     if !word.is_ascii() || (LOAD.contains(&around) && !known) {
-                        sheet.addresses.push((at, unknown(&word)));
+                        sheet.addresses.push(Address {
+                            range: at..end,
+                            found: unknown(&word),
+                            kind,
+                        });
                     }
                     inside.push(word);
                     at = end + 1;
@@ -625,11 +758,10 @@ impl Sheet {
     }
 }
 
-/// The text of a string and its end. As in a browser, a line break ends it too.
+/// The text of a string and the position of its closing quote. A line break ends it too.
 fn string(text: &str, start: usize) -> (String, usize) {
     let quote = char::from(text.as_bytes()[start]);
-    let (own, end) = run(text, start + 1, |c| c == quote || c == '\n');
-    (own, end + usize::from(text[end..].starts_with(quote)))
+    run(text, start + 1, |c| c == quote || c == '\n')
 }
 
 /// The name that starts here, without its escapes, and its end.
@@ -676,6 +808,55 @@ fn run(text: &str, start: usize, ends: impl Fn(char) -> bool) -> (String, usize)
         at += 1 + digits + usize::from(rest[digits..].starts_with([' ', '\t', '\n']));
     }
     (own, at)
+}
+
+/// The host and the local stylesheet give a file the same media type.
+pub(super) fn media(name: &str) -> &'static str {
+    let (_, end) = name.rsplit_once('.').unwrap_or_default();
+    match end.to_ascii_lowercase().as_str() {
+        "css" => "text/css; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "html" | "htm" => "text/html; charset=utf-8",
+        "txt" => "text/plain; charset=utf-8",
+        "csv" => "text/csv; charset=utf-8",
+        "md" => "text/markdown; charset=utf-8",
+        "json" => "application/json",
+        "webmanifest" => "application/manifest+json",
+        "xml" => "application/xml",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "avif" => "image/avif",
+        "ico" => "image/x-icon",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
+        "ttf" => "font/ttf",
+        "otf" => "font/otf",
+        "pdf" => "application/pdf",
+        // A browser offers to store it, and never guesses what it is.
+        _ => "application/octet-stream",
+    }
+}
+
+/// The same encoding for files in a stylesheet and pictures in a comparison.
+pub(crate) fn base64(bytes: &[u8]) -> String {
+    const SIGNS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut text = String::with_capacity(bytes.len() * 4 / 3 + 4);
+    for group in bytes.chunks(3) {
+        let all = group
+            .iter()
+            .fold(0, |all, byte| all << 8 | u32::from(*byte))
+            << (8 * (3 - group.len()));
+        for at in 0..4 {
+            text.push(match at <= group.len() {
+                true => SIGNS[(all >> (18 - 6 * at) & 63) as usize] as char,
+                false => '=',
+            });
+        }
+    }
+    text
 }
 
 /// The path of a file as an address says it.
@@ -746,7 +927,7 @@ mod tests {
     /// The addresses of a stylesheet, with a ? for one that the Kit cannot tell.
     fn addresses(text: &str) -> Vec<String> {
         let all = Sheet::read(text).addresses.into_iter();
-        all.map(|(_, own)| own.unwrap_or("?".into())).collect()
+        all.map(|address| address.found.unwrap_or("?".into())).collect()
     }
 
     /// A browser loads X in each of these, or could.
@@ -814,7 +995,7 @@ mod tests {
             ..Files::default()
         };
         for address in ["x", "/x", "./x?b#c", "/a/x", "a/../x"] {
-            assert!(files.own("site.css", address), "{address}");
+            assert!(files.own("site.css", address).is_some(), "{address}");
         }
         for address in [
             "https://a/x",
@@ -832,7 +1013,7 @@ mod tests {
             "?x",
             "y",
         ] {
-            assert!(!files.own("site.css", address), "{address:?}");
+            assert!(files.own("site.css", address).is_none(), "{address:?}");
         }
     }
 

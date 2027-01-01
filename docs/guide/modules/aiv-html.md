@@ -590,7 +590,7 @@ If one list has several, the last one counts.
 
 Loads an image only when it comes near the part of the page that a person sees. It is a value and has no parentheses.
 
-It stands in the list of an `img`. Give such an image its `size`, so that the page does not move when it arrives.
+It stands in the list of an `img`. Give such an image its `size`, so that the page does not move when it arrives. On a page with a [local form](#local-form), the Kit loads every image with the page. A choice in the form can then reveal it without asking for it.
 
 ```values
 show.part(html.img("https://example.org/boat.png", Decoration, [html.size(640, 480), html.lazy])) == "<img src=\"https://example.org/boat.png\" alt=\"\" width=\"640\" height=\"480\" loading=\"lazy\">"
@@ -610,7 +610,7 @@ It takes text and any element that is no part of a list, a table or a figure.
 
 A form that stays in the browser, as in `html.local_form(Slip(name: _, email: _), filling)`. It has no address, so submitting it sends nothing, and no Aiv code gets its fields.
 
-The first value has a type of the program with a control for each field. The second is the name of a function, as in [`form`](#form). The browser refuses an empty or wrong field, and each such field needs its words in an [`error_for`](#error-for). A local form in a `dialog`, a field without words and a button with a value give [`Y029`](diagnostics.md#y029). [What stays in the browser](what-stays-in-the-browser.md) builds one. A rule of the stylesheet that loads a file for the state of a field can still [tell the site something](what-stays-in-the-browser.md#what-the-site-can-still-learn) about what somebody typed.
+The first value has a type of the program with a control for each field. The second is the name of a function, as in [`form`](#form). The browser refuses an empty or wrong field, and each such field needs its words in an [`error_for`](#error-for). A local form in a `dialog`, a field without words and a button with a value give [`Y029`](diagnostics.md#y029). [What stays in the browser](what-stays-in-the-browser.md) builds one. The Kit [embeds pictures and fonts](what-stays-in-the-browser.md#what-the-site-can-still-learn) in the stylesheets of that page.
 
 ### look
 

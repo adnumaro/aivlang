@@ -29,7 +29,7 @@ use aiv_transition::{Acts, Pages, form, form::argument, show::Message};
 pub(crate) use build::write;
 pub(crate) use css::{DIR, Files, Looks, Word};
 #[cfg(feature = "server")]
-pub(crate) use css::encoded;
+pub(crate) use css::{base64, encoded};
 #[cfg(feature = "server")]
 pub(crate) use reach::behind;
 pub(crate) use reach::{function, said};
@@ -41,7 +41,7 @@ use std::{
     fmt::Write,
     sync::Arc,
 };
-pub(crate) use texts::{addresses, classes, drawings, links, meant, shapes};
+pub(crate) use texts::{addresses, classes, drawings, links, local_styles, meant, shapes};
 
 const HTML: &str = crate::equations::html::MODULE;
 /// The first word of the addresses that belong to the host.
@@ -1158,6 +1158,16 @@ pub(crate) fn source(app: &Checked) -> Result<String, Diagnostic> {
         sheet = files.drawn_sheet()?;
     }
     out += "drawing(_) -> error(undeclared).\n";
+    if let Some(files) = &app.statics {
+        for (original, copy) in files.local_sheets() {
+            let from = binary(&format!("/{}", css::encoded(original)));
+            let to = binary(&files.address(copy, "")?);
+            writeln!(out, "local_sheet({from}) -> {to};").unwrap();
+        }
+    }
+    out += "local_sheet(_) -> none.\n";
+    let origins: Vec<_> = app.pages.iter().flat_map(|site| &site.img).map(|s| binary(s)).collect();
+    writeln!(out, "image_origins() -> [{}].", origins.join(",")).unwrap();
     writeln!(out, "drawn_sheet() -> {{url,{}}}.", binary(&sheet)).unwrap();
     Ok(out + &crate::acts::kept(app)? + &crate::acts::source(app.acts.as_ref()))
 }

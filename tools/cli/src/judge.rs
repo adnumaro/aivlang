@@ -267,6 +267,15 @@ fn tell_named(
     Ok(report)
 }
 
+/// Keep only the sheet names. Two variants of a page may load different sets.
+type LocalStyles = BTreeSet<(String, BTreeSet<String>)>;
+
+fn local_styles(page: &tree::Page<'_>, looks: Option<&crate::pages::Looks>) -> BTreeSet<String> {
+    page.nodes.iter().filter(|n| n.get("rel") == Some("stylesheet"))
+        .filter_map(|n| looks?.named(n.get("href")?).map(str::to_owned))
+        .collect()
+}
+
 /// The pages that were judged, with everything that is wrong on them.
 struct Looked {
     judged: pages::Judged,
@@ -277,6 +286,7 @@ struct Looked {
     toggled: Vec<(usize, String)>,
     /// The pages with a form that stays in the browser. The browser fills each of them in.
     local: Vec<(usize, String)>,
+    sheets: LocalStyles,
     found: Vec<Defect>,
     /// What a screen reader gets from each page, if somebody asked for it.
     trees: Vec<String>,
@@ -338,6 +348,7 @@ fn look(app: &Checked, functions: &Functions, page: Option<&str>, tree: bool) ->
     let mut styled = Vec::new();
     let mut toggled = Vec::new();
     let mut local = Vec::new();
+    let mut sheets = LocalStyles::new();
     let mut trees = Vec::new();
     let mut forms = false;
     let mut found = Vec::<Defect>::new();
@@ -354,6 +365,7 @@ fn look(app: &Checked, functions: &Functions, page: Option<&str>, tree: bool) ->
         }
         let fills = page.nodes.iter().any(tree::Node::local);
         if fills {
+            sheets.insert((name.clone(), local_styles(&page, looks.as_ref())));
             local.push((at, format!("{name} [local forms filled in]")));
         }
         if toggle.is_some() || fills || page.nodes.iter().any(|node| node.get("rel") == Some("stylesheet")) {
@@ -404,13 +416,14 @@ fn look(app: &Checked, functions: &Functions, page: Option<&str>, tree: bool) ->
         None => unheld(functions, &names),
         Some(_) => Vec::new(),
     };
-    Ok(Looked { judged, names, styled, toggled, local, found, trees, forms, unheld, walked: None, partly: Vec::new() })
+    Ok(Looked { judged, names, styled, toggled, local, sheets, found, trees, forms, unheld, walked: None, partly: Vec::new() })
 }
 
 /// The same with the pages of a service that need a request, as `aivk walk` gets them.
 #[cfg(feature = "server")]
 fn walk_too(app: &Checked, functions: &Functions, looked: &mut Looked) -> Result<(), Diagnostic> {
-    let walk::Judged { pages, found, left, partly } = walk::judged(app, functions)?;
+    let walk::Judged { pages, found, left, partly, sheets } = walk::judged(app, functions)?;
+    looked.sheets.extend(sheets);
     for one in found {
         let same = |old: &&mut Defect| old.rule == one.rule && old.place == one.place;
         match looked.found.iter_mut().find(same) {
@@ -525,6 +538,10 @@ fn told(report: &serde_json::Value) -> Option<Vec<Shown>> {
         line.push(shown![many(all), " as each person gets them"]);
     }
     let mut lines = vec![Shown::list(line, " · ")];
+    for sheet in report.get("local_styles").into_iter().flat_map(|v| v.as_array()).flatten() {
+        let kb = format!("{:.2}", sheet["bytes"].as_u64()? as f64 / 1000.0);
+        lines.push(shown![Name(sheet["page"].as_str()?), " · Local form stylesheets · ", Name(&kb), " KB"]);
+    }
     for left in report["not_judged"].as_array()? {
         let pages: Option<Vec<_>> = left["pages"].as_array()?.iter().map(|page| Some(Name(page.as_str()?).into())).collect();
         let why = Message::from(left["why"].as_str()?.to_owned());
@@ -578,10 +595,16 @@ impl Judgment {
         Some(saved)
     }
 
-    fn new(looked: &Looked) -> Self {
-        let report = json!({"ok":true, "pages":looked.names, "cases":looked.judged.cases(), "walked":looked.walked,
+    fn new(looked: &Looked, app: &Checked) -> Self {
+        let mut report = json!({"ok":true, "pages":looked.names, "cases":looked.judged.cases(), "walked":looked.walked,
             "findings":[], "not_judged":looked.left(),
             "partly_judged":looked.partly.iter().map(|(page, judged, known)| json!({"page":page, "judged":judged, "known":known})).collect::<Vec<_>>()});
+        if !looked.sheets.is_empty() {
+            report["local_styles"] = looked.sheets.iter().map(|(page, names)| {
+                let bytes = app.statics.as_ref().map_or(0, |files| files.local_bytes(names));
+                json!({"page":page, "bytes":bytes})
+            }).collect::<Vec<_>>().into();
+        }
         Self { report, styled: looked.styled.len(), toggled: looked.toggled.len(), local: looked.local.len(), walked: looked.walked }
     }
 }
@@ -601,7 +624,7 @@ pub(crate) fn check(root: &Path, app: &Checked, json: bool, drawing: &Drawing) -
             if app.service() {
                 walk_too(app, &functions, &mut looked)?;
             }
-            let judged = Judgment::new(&looked);
+            let judged = Judgment::new(&looked, app);
             if looked.good() {
                 cache::write(&made, &serde_json::to_string(&judged).expect("a report of the judge"));
             }

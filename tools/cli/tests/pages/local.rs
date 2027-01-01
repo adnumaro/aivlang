@@ -47,6 +47,62 @@ fn a_local_form_has_no_address_and_ties_each_mistake_to_its_field() {
     assert!(!form.contains("type=\"hidden\""), "{form}");
 }
 
+/// The author shares a stylesheet. Both it and the sheet it imports keep their bytes for
+/// ordinary pages. Only the local form gets the embedded pictures, even through a cycle.
+#[test]
+fn a_local_form_has_its_own_stylesheet_and_only_its_own_image_origins() {
+    let picture = r#"html.img("https://Pictures.example:443/boat.svg", Decoration, [html.lazy])"#;
+    let dir = site(&format!("{SLIP}, {picture}"), FILLING);
+    let root = dir.path();
+    projects::fill(root, "pages/sitemap", &["img=https://unused.example, https://pictures.example"]);
+    let sheet = "@import \"images/paint.css\";\n.lead { color: red }\n";
+    let paint = "@import \"paint.css\";\np { background: url(a%20b.svg) }\nli { list-style-image: url(a%20b.svg?again) }\n";
+    projects::write(root, "static/site.css", sheet);
+    projects::write(root, "static/images/paint.css", paint);
+    accepted(&["build"], root);
+    let read = |file: &str| fs::read_to_string(root.join("build/site").join(file)).unwrap();
+    assert_eq!(read("site.css"), sheet);
+    assert_eq!(read("images/paint.css"), paint);
+    let other = read("pricing/index.html");
+    assert!(!other.contains("Content-Security-Policy") && other.contains(r#"href="/site.css?v="#), "{other}");
+    let page = read("index.html");
+    let (head, rest) = page.split_once(r#"<link rel="stylesheet" href=""#).unwrap();
+    assert!(head.contains(r#"content="font-src data:; img-src data: https://pictures.example""#), "{head}");
+    assert!(rest.contains("boat.svg") && !rest.contains(r#"loading="lazy""#), "{rest}");
+    let linked = |text: &str| {
+        let file = text.split(['?', '"']).next().unwrap().strip_prefix('/').unwrap();
+        assert!(file.ends_with(".css"), "{file}");
+        read(file)
+    };
+    let own = linked(rest);
+    let imported = linked(own.strip_prefix("@import \"").unwrap());
+    assert_eq!(imported.matches("data:image/svg+xml").count(), 2, "{imported}");
+    assert!(!imported.contains("a%20b.svg"), "{imported}");
+    assert_eq!(linked(imported.strip_prefix("@import \"").unwrap()), imported);
+
+    fs::remove_file(root.join("static/images/a b.svg")).unwrap();
+    let said = refused(&["build"], root);
+    assert!(said.starts_with(r#"H008 · "static/images/paint.css" · line 2 · No file is at "a%20b.svg""#), "{said}");
+}
+
+/// A separate sheet that only an ordinary page loads may still name part of a drawing.
+#[test]
+fn a_shape_in_an_import_names_its_own_line_when_a_local_form_would_lose_it() {
+    let dir = site(SLIP, FILLING);
+    let root = dir.path();
+    projects::edit(root, "src/site.aivl", r#"Pricing -> frame("Prices", [])"#,
+        r#"Pricing -> Html(lang: "en", title: "Prices", head: html.stylesheet("/shape.css"), before: [], main: html.h1("Prices"), after: [])"#);
+    projects::write(root, "static/shape.css", "p { filter: url(images/a%20b.svg#sea) }");
+    accepted(&["build"], root);
+    projects::write(root, "static/site.css", "@import \"shape.css\";\n.lead { color: red }");
+    for property in ["filter", "mask", "clip-path"] {
+        projects::write(root, "static/shape.css", format!("p {{\n  {property}: url(images/a%20b.svg#sea)\n}}"));
+        let said = refused(&["build"], root);
+        assert!(said.starts_with(r#"H008 · "static/shape.css" · line 2 · "images/a%20b.svg#sea""#)
+            && said.contains("inline drawing"), "{property}: {said}");
+    }
+}
+
 /// Every case is a project of its own, so they run side by side.
 fn each<T: Sync>(cases: &[T], check: impl Fn(&T) + Sync) {
     std::thread::scope(|scope| cases.iter().for_each(|case| drop(scope.spawn(|| check(case)))));

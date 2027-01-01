@@ -1,6 +1,6 @@
 -module('aiv@pages').
 -export([address/1, written/1, dressed/1, read/1, page/1, document/2, document/4, shown/3, pairs/1, value/2, texts/2]).
--export([drawing/1, drawn_sheet/0, local/2]).
+-export([drawing/1, drawn_sheet/0, local/2, local_document/1, local_policy/1]).
 -export([asked/1, searched/1, goal/1, id/1, secret/0, blank/0, field/1, like/2, liked/2, said/2, sent/1, refused/2, say/2]).
 
 %% The addresses of the pages of a program, in both directions. The compiler adds page/1,
@@ -45,6 +45,49 @@ headed(Page, Text, Origin) ->
 shown(Html, Page, {Offers, Adds, Refused, Said}) ->
     Lost = case Page of none -> <<>>; _ -> say(unknown, Page) end,
     'aiv@html':answer(Html, Offers, Adds, Lost, Refused, Said).
+
+%% html renders every local form with method="dialog" and escapes user text.
+%% Select the variant only for the response that actually shows the form.
+local_document(Text) ->
+    [Head, Body] = binary:split(Text, <<"</head>">>),
+    Policy = local_policy(Body),
+    Meta = <<"<meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"", Policy/binary, "\">">>,
+    First = binary:replace(Head, <<"<meta charset=\"utf-8\">">>, Meta),
+    Link = <<"<link rel=\"stylesheet\" href=\"">>,
+    [Before | Links] = binary:split(First, Link, [global]),
+    Eager = binary:replace(Body, <<" loading=\"lazy\"">>, <<>>, [global]),
+    iolist_to_binary([Before, [[Link, local_link(Rest)] || Rest <- Links], "</head>", Eager]).
+
+local_link(Rest) ->
+    [Address, After] = binary:split(Rest, <<"\"">>),
+    [Path | _] = binary:split(Address, [<<"?">>, <<"#">>]),
+    case local_sheet(Path) of
+        none -> Rest;
+        Copy -> [Copy, <<"\"">>, After]
+    end.
+
+%% Only trusted contract origins can enter either the HTML or HTTP policy.
+%% An external image is fetched eagerly and cannot enable other image hosts.
+local_policy(Text) ->
+    case binary:match(Text, <<"<form method=\"dialog\"">>) of
+        nomatch -> none;
+        _ ->
+            Images = case re:run(Text, <<"<img src=\"([^\"]*)\"">>, [global, {capture, [1], binary}]) of
+                nomatch -> [];
+                {match, All} -> [image_source(Url) || [Url] <- All]
+            end,
+            Sources = [<<"'self'">> | image_origins()],
+            iolist_to_binary(["font-src data:; img-src data:", [[" ", S] || S <- Sources, lists:member(S, Images)]])
+    end.
+
+image_source(<<"/", _/binary>>) -> <<"'self'">>;
+image_source(Url) ->
+    case string:lowercase(Url) of
+        <<"https://", Rest/binary>> ->
+            [Host | _] = binary:split(Rest, [<<"/">>, <<"?">>, <<"#">>]),
+            <<"https://", (re:replace(Host, <<":443$">>, <<>>, [{return, binary}]))/binary>>;
+        _ -> none
+    end.
 
 %% The compiler also adds drawing/1, which has the drawing of a file by its address, and
 %% drawn_sheet/0 with the address of the stylesheet for all of them.
