@@ -1,0 +1,29 @@
+tools/cli/src/contract/trust.rs
+  s_1f216073481f8a::t_82e9af17978bbd 132-135,142,175
+docs/guide/pages/storage-keys-and-audit.md
+  s_1f216073481f8a::t_82e9af17978bbd 74-75
+tools/cli/src/terms.rs
+  s_1f216073481f8a::t_82e9af17978bbd 102-105,117-121,163
+tools/cli/tests/contracts.rs
+  s_1f216073481f8a::t_82e9af17978bbd 3568-3572
+tools/cli/src/root_key.rs
+  s_1f216073481f8a::t_82e9af17978bbd 40-42,50
+tools/cli/tests/storage_policy.rs
+  s_1f216073481f8a::t_82e9af17978bbd 368-416
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6661005fe89aad73308a6a7046421c45f8472ef2",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
