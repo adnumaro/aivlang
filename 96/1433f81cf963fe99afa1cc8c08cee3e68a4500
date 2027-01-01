@@ -1,0 +1,21 @@
+pages/browser-check.js
+  s_eaa2468911635a::t_c8a48637dbb065 215-221
+pages/home.css
+  s_eaa2468911635a::t_c8a48637dbb065 64-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "961433f81cf963fe99afa1cc8c08cee3e68a4500",
+  "prompts": {},
+  "sessions": {
+    "s_eaa2468911635a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d145-e0d7-7dc2-8f24-f92de1e79e9c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
