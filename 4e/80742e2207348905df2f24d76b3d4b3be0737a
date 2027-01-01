@@ -1,0 +1,43 @@
+CHANGELOG.md
+  s_d2f5017c1b417b::t_8e848a4da5e822 15
+docs/guide/modules/aiv-colors.md
+  s_d2f5017c1b417b::t_8254275c771560 20
+docs/guide/modules/aiv-style.md
+  s_d2f5017c1b417b::t_ca98eea38826a3 81,91-108,119,122,128
+docs/guide/pages/a-base-theme.md
+  s_d2f5017c1b417b::t_f4cf3261cf907e 199
+docs/guide/pages/comparing-with-a-design.md
+  s_d2f5017c1b417b::t_2f081216ad2d41 141-142
+docs/guide/pages/judging-a-page.md
+  s_d2f5017c1b417b::t_92d233eebda1a7 149-150
+docs/research/roadmap.md
+  s_d2f5017c1b417b::t_d8d7561076de39 45,56
+tools/cli/src/judge/compare.rs
+  s_d2f5017c1b417b::t_aa5c0af2362a21 434-439,442,445,539,551-565,567,572,574,632-673,675-676,722-725,775,1306-1307,1622-1626,1665,1675,1688-1720,1733,1808,1820
+tools/cli/src/judge/compare/browser.rs
+  s_d2f5017c1b417b::t_26ccce43200027 16,387,394,403,442-444,448-453
+tools/cli/src/pages/style.rs
+  s_d2f5017c1b417b::t_573bf731dee226 159-166
+tools/cli/tests/compare.rs
+  s_d2f5017c1b417b::t_094b9e3f5659ac 616-642,2046-2073
+tools/cli/tests/styles.rs
+  s_d2f5017c1b417b::t_7cc630ce43c213 201,206-210,212-213,494,508,527,572-587
+tools/round-browser.sh
+  s_d2f5017c1b417b::t_2607446947a577 40-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4e80742e2207348905df2f24d76b3d4b3be0737a",
+  "prompts": {},
+  "sessions": {
+    "s_d2f5017c1b417b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dad58c6b-d54f-4e9c-ab40-305efa49c6ea",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
