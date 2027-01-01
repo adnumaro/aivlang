@@ -6,7 +6,7 @@ async page => {
   const errors = []
   page.setDefaultTimeout(7500)
   page.on('pageerror', error => errors.push(error.message))
-  const widths = [320, 390, 400, 401, 460, 461, 565, 566, 760, 761, 768, 800, 801, 1280]
+  const widths = [320, 390, 400, 401, 460, 461, 565, 566, 760, 761, 768, 800, 801, 909, 1280]
   const resize = width => page.setViewportSize({width, height: 844})
   // The first link is the name of the language, which leads home too.
   const nav = page.locator('nav.aiv-site-nav')
@@ -118,8 +118,19 @@ async page => {
   await page.emulateMedia({reducedMotion: 'reduce'})
   verify(await page.evaluate(() => !document.getAnimations().length), 'Home animation ignores reduced motion')
 
-  // Scrub the same timeline as a visitor, without a test clock or real-time waits.
+  // The footer stays light even when the visitor prefers a dark theme.
+  const wordmark = page.locator('footer .brand img')
+  await page.emulateMedia({colorScheme: 'light', reducedMotion: 'reduce'})
   await page.goto(home)
+  verify(await wordmark.evaluate(img => img.naturalWidth > 0 && img.src.endsWith('/aiv-wordmark.svg')),
+    'Missing footer wordmark')
+  const light = await wordmark.screenshot()
+  await page.emulateMedia({colorScheme: 'dark', reducedMotion: 'reduce'})
+  await page.reload()
+  verify(light.equals(await wordmark.screenshot()), 'Footer wordmark changed on a light background in dark mode')
+  await page.emulateMedia({colorScheme: null, reducedMotion: 'reduce'})
+
+  // Scrub the same timeline as a visitor, without a test clock or real-time waits.
   const seek = page.locator('#seek')
   const toggle = page.locator('#toggle')
   const corrected = async tab => (await tab.locator('#lineA').textContent()).trim() === 'main!Print = greeting("Ada")' &&
@@ -133,8 +144,6 @@ async page => {
   verify(await nav.locator('#aiv-integrated-chevron').getAttribute('d') === chevron &&
     await page.locator('#scene #aiv-sloth-chevron').getAttribute('d') === chevron,
     'Different greater-than signs in the logo and home illustration')
-  verify(await page.locator('footer .brand img').evaluate(img => img.naturalWidth > 0 && img.src.endsWith('/aiv-wordmark.svg')),
-    'Missing footer wordmark')
   const links = async selector => page.locator(selector).evaluateAll(nodes => nodes.map(a => a.getAttribute('href')).join(' '))
   verify(await links('.topics a') === ['functions', 'effects', 'modules-and-permissions', 'pattern-matching', 'access-and-roles', 'contracts']
     .map(name => 'docs/' + name + '.html').join(' '), 'Check the six language guide links')
@@ -150,6 +159,23 @@ async page => {
     slider.value = time
     slider.dispatchEvent(new Event('input'))
   }, ms)
+  // The lower edge extends outside the SVG viewport. Check the paint on the
+  // terminal itself, since the perch has the same bounds even when clipped.
+  async function checkOutline(width) {
+    const png = await page.locator('.terminal').screenshot({scale: 'css'})
+    verify(await page.evaluate(async bytes => {
+      const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], {type: 'image/png'}))
+      const context = document.createElement('canvas').getContext('2d')
+      context.canvas.width = image.width
+      context.drawImage(image, 0, 0)
+      // Sample the flat part of the chevron above the prompt, between its corners.
+      for (let y = 5; y < 20; y++) {
+        const row = context.getImageData(image.width * .48, y, image.width * .07, 1)
+        if (row.data.every(channel => channel > 200)) return true
+      }
+      return false
+    }, [...png]), 'Missing white chevron edge over the terminal at ' + width)
+  }
   await jump(8120)
   verify((await page.locator('#lineA').textContent()).includes('greting("Ada")') &&
     (await page.locator('#logA').innerText()).includes('T001 · greting does not exist.') &&
@@ -165,6 +191,17 @@ async page => {
           return [...text.getClientRects()].every(r => r.right <= box.left || r.top >= box.bottom || r.bottom <= box.top)
         })) && [...demo.querySelectorAll('.terminal, #lineA, #lineB, #logA, #logB')].every(el => el.scrollWidth <= el.clientWidth + 1)
     }), 'Home illustration overlaps the text or clips the example at ' + width)
+    if ([390, 909, 1280].includes(width)) await checkOutline(width)
+    verify(await page.locator('.topics a').evaluateAll(links => {
+      const icons = links.map(link => link.querySelector('svg'))
+      const size = icons[0].getBoundingClientRect().width
+      return icons.length === 6 && size > 0 && icons.every((icon, i) => {
+        const box = icon.getBoundingClientRect()
+        return box.width === size && box.height === size &&
+          getComputedStyle(icon).strokeWidth === getComputedStyle(icons[0]).strokeWidth &&
+          links[i].querySelector('h3 span')?.textContent.trim() === '→'
+      })
+    }), 'Topic icons or link arrows differ between the two rows at ' + width)
     verify(await page.locator('.topics p').evaluateAll(nodes => nodes.length === 6 && nodes.every(p => {
       const expected = [...p.childNodes].map(node => node.textContent.trim()).filter(Boolean).join(' ')
       return p.innerText.replace(/\s+/g, ' ') === expected
