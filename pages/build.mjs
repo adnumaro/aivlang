@@ -165,8 +165,7 @@ for (const file of targets.keys()) {
         const evidence = file === 'version-notes.html' && url.startsWith(sourceBase)
         assert(evidence || url === repository, 'Unexpected external link in ' + file)
       }
-      // Two reports name the address from before the repository moved. It leads to the current one.
-      if (paper && ![repository, 'https://github.com/adnumaro/aivlang'].includes(url)) {
+      if (paper && url !== repository) {
         assert(index > references, 'Unexpected external link in ' + file + ': ' + url)
       }
       continue
