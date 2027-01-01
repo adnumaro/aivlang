@@ -1,6 +1,6 @@
 # A base theme
 
-The walking guide in `examples/theme` gives us a starting point for a ferry site with two pages. We will change the theme of both pages without editing their views, then add a fare table.
+The walking guide in `examples/theme` gives us a starting point for a ferry site with two pages. We will change the theme of both pages without editing their views, then add a fare table and show which sailings have seats.
 
 Start in the root of the Aiv repository with `bin/aivk` built. Save its location and move to an empty directory.
 
@@ -288,6 +288,77 @@ OK · 2 pages
 Give the table a caption that names it. The Kit accepts an empty caption, which leaves it unnamed. Each [tuple](lists-and-tuples.md#tuples) gives the name of a row and a list of text cells. A link, a button or a status in a cell needs a view of your own. With `rows = []`, the page shows “No fares available.” in place of the table.
 
 To add a column, add a heading and one string to each list of cells. The [judge](judging-a-page.md) reports [`Y006`](diagnostics.md#y006) if the rows have different numbers of columns.
+
+## Show a result in words
+
+Which sailings still have seats? On the **Times** page we will label two crossings. The site decides when a crossing is full and what each label says.
+
+```run
+aivk form modules/main --project shop imports+=base/status calls+=base/status.show
+aivk form modules/brand --project shop imports+=base/status calls+=base/status.style
+```
+
+```output
+modules/main · 5 of 5 filled.
+modules/brand · 5 of 5 filled.
+```
+
+Add two looks in `shop/src/looks.aivl`.
+
+```aiv looks
+Look = Heading | Columns | Panel | Crossings | Destination | ScrollArea | Plain | Notice
+```
+
+In `shop/src/brand.aivl`, use the paper colors for “Seats available” and the plum accent for “Sold out”. Both labels take the corner radius and a fifth of the spacing of our theme.
+
+```aiv brand
+plum = colors.pair("#682449", "#ffffff")
+site = Theme(..theme.base, accent: plum, column: 42.0, radius: 0.0)
+dress look = choose(site, look)
+choose t look = case look
+  Heading -> theme.cover(t)
+  Columns -> theme.grid(t)
+  Panel -> theme.panel(t)
+  Crossings -> theme.row(t)
+  Destination -> theme.action(t)
+  ScrollArea -> [Scroll]
+  Plain -> status.style(t, t.paper)
+  Notice -> status.style(t, t.accent)
+```
+
+Save these lines in `times.aivl` beside `fares.aivl`. Each crossing has 40 seats.
+
+```text times.aivl
+availability booked =
+  booked >= 40 -> status.show(Notice, "Sold out")
+  _ -> status.show(Plain, "Seats available")
+crossing time booked = [html.look(Panel), html.h2(time), availability(booked)] |> html.article
+hours = [html.look(Columns), crossing("9 am", 39), crossing("10 am", 40)] |> html.div
+```
+
+The function `status.show` puts a static label in [html.span](aiv-html.md#span). With `""` it leaves out the span and its padding.
+
+Replace the old `hours` equation in `shop/src/main.aivl`. Build both pages and check the table caption on one and the grid with both labels on the other.
+
+```run
+sed '/^hours =/d' shop/src/main.aivl > with-fares.aivl
+cat with-fares.aivl times.aivl > shop/src/main.aivl
+aivk build shop
+grep -o '<caption>[^<]*</caption>' shop/build/main/index.html
+grep -o '<div class="aiv-look-columns">' shop/build/main/times/index.html
+grep -oE '<span class="aiv-look-(plain|notice)">[^<]*</span>' shop/build/main/times/index.html
+```
+
+```output
+Built · shop/build/main · 2 pages · 1 other file
+...
+<caption>Prices in euros</caption>
+<div class="aiv-look-columns">
+<span class="aiv-look-plain">Seats available</span>
+<span class="aiv-look-notice">Sold out</span>
+```
+
+Try `t.paper` for both looks. The words still tell us which crossing has seats.
 
 You can run `aivk check shop --browser` to [check the pages in Chromium](judging-a-page.md#text-and-background-colors).
 

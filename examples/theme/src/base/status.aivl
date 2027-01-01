@@ -1,0 +1,5 @@
+show look words =
+  words == "" -> html.text("")
+  _ -> [html.look(look), html.text(words)] |> html.span
+
+style t Theme pair = [On(pair), Bold, Padding(t.space /. 5.0), Round(t.radius)]

@@ -285,6 +285,77 @@ night = html.expect(main.view(Home), ["text No night fares.", "no table Night fa
     assert_eq!(findings[0]["rule"], "uneven-rows", "{report}");
 }
 
+#[test]
+fn the_ferry_reports_each_result_even_when_both_looks_use_the_same_colors() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    projects::write(root, "aiv.toml", "entry='main'\n");
+    for folder in ["src/base", "contracts/modules/base"] {
+        projects::copy(&Path::new("../../examples/theme").join(folder), &root.join(folder));
+    }
+    projects::write(root, "src/sitemap.aivl", "Page = Home\n");
+    projects::write(root, "src/looks.aivl", "Look = Plain | Notice\n");
+    projects::write(root, "src/brand.aivl", r#"dress look = choose(theme.base, look)
+choose t look = case look
+  Plain -> status.style(t, t.paper)
+  Notice -> status.style(t, t.accent)
+"#);
+    projects::write(root, "src/main.aivl", r#"Availability = Open | Full
+availability seats booked =
+  booked >= seats -> Full
+  _ -> Open
+report result = case result
+  Open -> status.show(Plain, "Seats available")
+  Full -> status.show(Notice, "Sold out")
+crossing name booked = [html.h2(name), report(availability(40, booked))] |> html.article
+crossings = [html.h1("Ferry"), crossing("Morning", 39), crossing("Noon", 40), crossing("Evening", 41), status.show(Notice, "")]
+view page = case page
+  Home -> Html(lang: "en", title: "Ferry", head: html.stylesheet("/look.css"), before: [], main: crossings, after: [])
+"#);
+    projects::write(root, "src/cases.aivl", r#"one_left = html.expect(main.view(Home), ["item Morning", " text Seats available", " no text Sold out"])
+at_capacity = html.expect(main.view(Home), ["item Noon", " text Sold out", " no text Seats available"])
+over_capacity = html.expect(main.view(Home), ["item Evening", " text Sold out", " no text Seats available"])
+static_labels = html.expect(main.view(Home), ["no status"])
+"#);
+    projects::fill(root, "modules/sitemap", &["exports=none"]);
+    projects::fill(root, "modules/looks", &["exports=none"]);
+    projects::fill(root, "modules/main", &[
+        "exports=view", "imports=aiv/html,sitemap,looks,base/status", "calls=base/status.show",
+    ]);
+    projects::fill(root, "modules/cases", &["exports=none", "imports=aiv/html,main,sitemap", "calls=main.view"]);
+    projects::fill(root, "modules/brand", &[
+        "exports=dress", "imports=looks,base/theme,base/settings,base/status", "calls=base/theme.base,base/status.style",
+    ]);
+    projects::fill(root, "pages/sitemap", &["view=main.view", "Home.path=/"]);
+    projects::fill(root, "looks/looks", &["dress=brand.dress"]);
+
+    let paper = ("#ffffff", "#19352d");
+    let render = |accent: (&str, &str), padding: &str, radius: &str| {
+        let css = build_theme(root, 4);
+        let html = fs::read_to_string(root.join("build/main/index.html")).unwrap();
+        for (look, (fill, ink)) in [("plain", paper), ("notice", accent)] {
+            let rule = format!(
+                ".aiv-look-{look} {{ background-color: {fill}; color: {ink}; \
+                 font-weight: bold; padding: {padding}rem; border-radius: {radius}rem; }}"
+            );
+            assert!(css.lines().any(|line| line == rule), "{css}");
+        }
+        let (_, main) = html.split_once("<main>").unwrap();
+        let (main, _) = main.split_once("</main>").unwrap();
+        assert_eq!(main, concat!(
+            "<h1>Ferry</h1>",
+            r#"<article><h2>Morning</h2><span class="aiv-look-plain">Seats available</span></article>"#,
+            r#"<article><h2>Noon</h2><span class="aiv-look-notice">Sold out</span></article>"#,
+            r#"<article><h2>Evening</h2><span class="aiv-look-notice">Sold out</span></article>"#,
+        ));
+    };
+    render(("#174c40", "#ffffff"), "0.25", "0.75");
+    projects::edit(root, "src/brand.aivl", "dress look = choose(theme.base, look)", r#"dress look =
+  t = theme.base
+  choose(Theme(..t, accent: t.paper, space: 2.5, radius: 0.0), look)"#);
+    render(paper, "0.5", "0");
+}
+
 /// Keep the pages and stylesheets of a site with no looks contract.
 fn site(looks: &str, brand: &str) -> tempfile::TempDir {
     let dir = projects::example("styled");
