@@ -80,7 +80,7 @@ The four pages are the front page, the two towns and the page for a wrong addres
 It cannot know every town that somebody can ask for, and a page that reads something has no content before a request. It names what it did not judge:
 
 ```text shop/src/main.aivl
-view page!Clock = case page
+view!Clock page = case page
   Home -> front(clock.now())
   Town(name) -> frame(name, [])
 towns = []

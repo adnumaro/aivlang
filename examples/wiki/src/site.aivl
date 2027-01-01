@@ -1,6 +1,6 @@
 place = wiki.key("main")
 
-view page!Read<article> = case page
+view!Read<article> page = case page
   About -> "About this wiki", html.p("Whoever keeps this wiki lets other people in, and each of them can write.") |> frame Ok
   Index(after) -> place, after |> article.list index Ok
   One(name) -> case article.named(place, name)

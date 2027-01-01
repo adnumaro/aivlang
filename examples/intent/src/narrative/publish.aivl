@@ -1,1 +1,1 @@
-run request!Read<chapters>,Write<chapters> = chapters.commit(request)
+run!Read<chapters>,Write<chapters> request = chapters.commit(request)

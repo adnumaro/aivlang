@@ -152,7 +152,11 @@ pub(super) fn nullary<'a>(lines: &[&'a [Spanned]]) -> BTreeSet<&'a str> {
     lines
         .iter()
         .filter_map(|line| match line {
-            [(_, Name { name }, _), (_, Equal | Bang, _), ..] => Some(name.as_str()),
+            [(_, Name { name }, _), ..]
+                if matches!(line.get(super::parameter_start(line)), Some((_, Equal, _))) =>
+            {
+                Some(name.as_str())
+            }
             _ => None,
         })
         .collect()

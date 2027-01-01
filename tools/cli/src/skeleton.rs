@@ -258,14 +258,14 @@ impl Writer<'_> {
             parameters.push((label, ty, contract));
         }
         let mut printer = Printer::new(&self.app.modules[self.module].names);
-        let mut text = name.to_owned();
+        let mut text = format!("{name}{effects}");
         for (label, ty, contract) in &parameters {
             text += &format!(" {label}");
             if !contract && concrete(ty) && self.record(ty) {
                 text += &format!(" {}", printer.print_type(ty));
             }
         }
-        text += &format!("{effects} =");
+        text += " =";
         let body = match case {
             Some(case) => {
                 let found = parameters.iter().find(|(label, ..)| label == case);
@@ -343,9 +343,7 @@ fn write(
                 return Ok(());
             }
             known = true;
-            effects = header.find('!').map_or(String::new(), |at| {
-                header[at..].trim_end_matches(['=', ' ']).to_owned()
-            });
+            effects = equations::written_effects(&header[name.len()..]).to_owned();
         } else if let Some(inputs) = manifest.inputs.get(&format!("{module}.{name}")) {
             let names = inputs.iter().filter_map(|input| input.split(':').next());
             let names: Vec<_> = names.collect();

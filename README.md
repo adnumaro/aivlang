@@ -12,14 +12,14 @@ Aiv is a statically typed language for coding agents. It runs on the Erlang VM. 
 
 ```aiv
 main!Print = greeting("Ada")
-greeting name!Print = print(f"Hello, $name!")
+greeting!Print name = print(f"Hello, $name!")
 ```
 
-`greeting` prints `Hello, Ada!`. Since `main` calls it, both functions must declare `!Print`.
+`greeting` prints `Hello, Ada!`. Since `main` calls it, both functions have the `Print` effect. Write `!Print` immediately after the function name in its definition.
 
 [Get started](https://aiv-lang.github.io/aiv/docs/introduction.html) · [Examples](examples/) · [Kit commands](docs/guide/pages/aivk-commands.md) · [Changelog](CHANGELOG.md)
 
-**Aiv 0.3.1-dev.5 is experimental.** [Aiv 0.3.0](https://github.com/aiv-lang/aiv/releases/latest) is the latest stable release. Aiv has had no independent security audit. Use only data you can afford to lose or disclose.
+**Aiv 0.3.1-dev.6 is experimental.** [Aiv 0.3.0](https://github.com/aiv-lang/aiv/releases/latest) is the latest stable release. Aiv has had no independent security audit. Use only data you can afford to lose or disclose.
 
 ## Build and run
 

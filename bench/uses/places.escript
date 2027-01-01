@@ -38,7 +38,7 @@ effects(Folder) ->
         _ -> #{}
     end,
     {ok, Source} = file:read_file(filename:join(Folder, "source")),
-    Headers = case re:run(Source, "^([a-z][a-z0-9_]*)[^=\\n]*![A-Z]", [global, multiline, {capture, [1], binary}]) of
+    Headers = case re:run(Source, "^([a-z][a-z0-9_]*)![A-Z]", [global, multiline, {capture, [1], binary}]) of
         {match, Names} -> lists:append(Names);
         nomatch -> []
     end,

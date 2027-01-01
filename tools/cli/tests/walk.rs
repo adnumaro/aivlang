@@ -34,13 +34,13 @@ fn site(pages: &str, view: &str, paths: &[&str]) -> TempDir {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("src/sitemap.aivl"), pages).unwrap();
     let frame = "frame title parts = Html(lang: \"en\", title, head: [], before: [], main: [html.h1(title), html.p(html.a(Home, \"The start\")), ..parts], after: [])\n";
-    fs::write(root.join("src/site.aivl"), format!("view page!Abort = case page\n{view}{frame}")).unwrap();
+    fs::write(root.join("src/site.aivl"), format!("view!Abort page = case page\n{view}{frame}")).unwrap();
     projects::modules(root, "entry='site'\n[modules.sitemap]\nexports=[]\n[modules.site]\nexports=['view']\nimports=['aiv/html','sitemap']\ncalls=[]\ngrants=['Abort']\n");
     projects::fill(root, "pages/sitemap", &[&["view=site.view"], paths].concat());
     dir
 }
 
-const TASKS: &str = r#"view page!Abort,Read<task> = case page
+const TASKS: &str = r#"view!Abort,Read<task> page = case page
   Home -> Ok(frame("Welcome", html.p(html.a(Desk(Error(Nil)), "Your tasks"))))
   Desk(after) -> after |> task.list desk Ok
   One(key) -> case task.get(key)
@@ -179,7 +179,7 @@ fn a_page_that_asks_too_often_is_a_finding() {
     let root = &dir.path().join("shop");
     let view = TASKS
         .replace("_ -> html.ul(map(items, row))", "_ -> html.ul([..map(items, asked), ..map(items, row), ..map(items, again)])")
-        .replace("row found task.Found", "asked found task.Found!Read<task> = counted(task.list(Ok(found.value.title)), \"First \" <> found.value.title)\nagain found task.Found!Read<task> = counted(task.list(Ok(\"x\" <> found.value.title)), \"Then \" <> found.value.title)\ncounted page task.Listed name = case page.items\n  [] -> html.li(name)\n  [_, ..] -> html.li(\"More than \" <> name)\nrow found task.Found");
+        .replace("row found task.Found", "asked!Read<task> found task.Found = counted(task.list(Ok(found.value.title)), \"First \" <> found.value.title)\nagain found task.Found!Read<task> = counted(task.list(Ok(\"x\" <> found.value.title)), \"Then \" <> found.value.title)\ncounted page task.Listed name = case page.items\n  [] -> html.li(name)\n  [_, ..] -> html.li(\"More than \" <> name)\nrow found task.Found");
     fs::write(root.join("src/site.aivl"), view).unwrap();
     let report = walked(root, &[]);
     let found = findings(&report);
@@ -325,7 +325,7 @@ fn an_act_that_the_walk_cannot_ask_about_is_named() {
     let dir = tempfile::tempdir().unwrap();
     let root = &dir.path().join("shop");
     assert!(asked(dir.path(), &["new", "shop", "--records"]).0);
-    let site = |form: &str| format!("view page!Read<project> = case page\n  Home -> Ok(frame(\"Projects\", html.p(html.a(Site, \"About\"))))\n  Site -> Ok(frame(\"About\", []))\n  One(key) -> case project.get(key)\n    Ok(found) -> Ok(numbered(found.value.quota, offer(found.key, found.value.quota)))\n    Error(Nil) -> Error(Nil)\noffer key quota = {form}\nadding _ title = [ui.input(title, \"Title\", []), html.submit(\"Add\")]\ndone _ key _ = html.done(One(project.key(key)), \"Added.\")\nrefused _ _ _ = html.refused(\"No.\")\nenter _ = frame(\"Sign in\", [])\nnumbered quota part = frame(f\"Up to $quota:d\", [part])\n{SAY}frame title parts = Html(lang: \"en\", title, head: [], before: [], main: [html.h1(title), html.p(html.a(Home, \"The start\")), ..parts], after: [])\n");
+    let site = |form: &str| format!("view!Read<project> page = case page\n  Home -> Ok(frame(\"Projects\", html.p(html.a(Site, \"About\"))))\n  Site -> Ok(frame(\"About\", []))\n  One(key) -> case project.get(key)\n    Ok(found) -> Ok(numbered(found.value.quota, offer(found.key, found.value.quota)))\n    Error(Nil) -> Error(Nil)\noffer key quota = {form}\nadding _ title = [ui.input(title, \"Title\", []), html.submit(\"Add\")]\ndone _ key _ = html.done(One(project.key(key)), \"Added.\")\nrefused _ _ _ = html.refused(\"No.\")\nenter _ = frame(\"Sign in\", [])\nnumbered quota part = frame(f\"Up to $quota:d\", [part])\n{SAY}frame title parts = Html(lang: \"en\", title, head: [], before: [], main: [html.h1(title), html.p(html.a(Home, \"The start\")), ..parts], after: [])\n");
     let always = "html.form(AddTask(project: key, title: _), adding)";
     fs::write(root.join("src/asks.aivl"), "Act = AddTask(project project.Key, title String)\n").unwrap();
     fs::write(root.join("src/sitemap.aivl"), "Page = Home | Site | One(key project.Key)\n").unwrap();
@@ -610,7 +610,7 @@ fn records_reach_what_the_view_tells_apart() {
     let rows = shown("planned place = case place\n  \"\" -> EMPTY\n  _ -> FINE\nnoted notes =");
     finds(&changed(root, &[&edits[..], &[(site, one, &planned), (site, "noted notes =", &rows)]].concat(), &[]), "Y008", &[]);
     projects::fill(root, "modules/site", &["grants=Abort,Clock,Read<task>", "imports+=aiv/clock"]);
-    let late = [(site, "view page!Abort,Read<task>", "view page!Abort,Clock,Read<task>"), (site, "found |> one Ok", "found |> one(_, clock.now()) Ok"), (site, "one found task.Found =", "one found task.Found now ="), (site, one, "late(found.value.due, now)")];
+    let late = [(site, "view!Abort,Read<task> page", "view!Abort,Clock,Read<task> page"), (site, "found |> one Ok", "found |> one(_, clock.now()) Ok"), (site, "one found task.Found =", "one found task.Found now ="), (site, one, "late(found.value.due, now)")];
     let rows = shown("late due now =\n  due > now -> EMPTY\n  _ -> FINE\nnoted notes =");
     finds(&changed(root, &[&edits[..], &late, &[(site, "noted notes =", &rows)]].concat(), &[]), "Y008", &[]);
 }

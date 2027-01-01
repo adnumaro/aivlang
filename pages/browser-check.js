@@ -11,6 +11,7 @@ async page => {
   // The first link is the name of the language, which leads home too.
   const nav = page.locator('nav.aiv-site-nav')
   const destinations = ['index.html', 'index.html', 'docs/introduction.html', 'research.html']
+  const repository = 'https://github.com/aiv-lang/aiv'
   const [HOME, DOCS, RESEARCH] = [1, 2, 3]
   const visit = async index => {
     await nav.locator('a').nth(index).click()
@@ -19,7 +20,7 @@ async page => {
   async function checkHeader(active, pilot = false) {
     const expected = destinations.map(path => home + path)
     const actual = await nav.locator('a').evaluateAll(links => links.map(a => a.href))
-    verify(expected.every((url, i) => url === actual[i]), 'Check the cross-page links')
+    verify([...expected, repository].every((url, i) => url === actual[i]), 'Check the links of the header')
     verify(await page.locator('head link[rel="icon"]').evaluate(link => link.href) === home + 'aiv-droid.svg',
       'Wrong tab icon')
     const logo = nav.getByRole('link', {name: 'Aiv home'}).locator('svg')
@@ -134,7 +135,7 @@ async page => {
   const seek = page.locator('#seek')
   const toggle = page.locator('#toggle')
   const corrected = async tab => (await tab.locator('#lineA').textContent()).trim() === 'main!Print = greeting("Ada")' &&
-    (await tab.locator('#lineB').textContent()).trim() === 'greeting name!Print = print(f"Hello, $name!")' &&
+    (await tab.locator('#lineB').textContent()).trim() === 'greeting!Print name = print(f"Hello, $name!")' &&
     (await tab.locator('#logB').innerText()).includes('Hello, Ada!')
   verify(await toggle.getAttribute('aria-label') === 'Play' && await seek.inputValue() === '16500' &&
     await corrected(page), 'Reduced motion must start at the successful result')
@@ -149,7 +150,7 @@ async page => {
     .map(name => 'docs/' + name + '.html').join(' '), 'Check the six language guide links')
   verify(await links('#research .reports a') === 'design-research/index.html security-research/index.html ui-research/index.html',
     'Check the three featured reports')
-  for (const selector of ['#research a[href="research.html"]', 'footer a[href="docs/trust-and-known-limits.html"]', 'footer a[href="#top"]']) {
+  for (const selector of ['#research a[href="research.html"]', 'footer a[href="docs/trust-and-known-limits.html"]', 'footer a[href="#top"]', 'footer a[href="' + repository + '"]']) {
     verify(await page.locator(selector).isVisible(), 'Missing home link ' + selector)
   }
 
@@ -180,6 +181,18 @@ async page => {
   verify((await page.locator('#lineA').textContent()).includes('greting("Ada")') &&
     (await page.locator('#logA').innerText()).includes('T001 · greting does not exist.') &&
     (await page.locator('#logB').innerText()).includes('greting → greeting'), 'Missing typo, diagnostic or Kit suggestion')
+  // A laptop shows the way to the documentation and the answer of the Kit without scrolling.
+  await page.setViewportSize({width: 1280, height: 720})
+  await page.evaluate(() => { document.activeElement?.blur(); scrollTo(0, 0) })
+  for (const selector of ['.actions a[href="docs/introduction.html"]', '#logB']) {
+    const box = await page.locator(selector).boundingBox()
+    verify(box && box.y >= 0 && box.y + box.height <= 720, 'Outside the first screen at 1280x720: ' + selector)
+  }
+  // Space scrolls, as on every page. The buttons of the example have their own keys.
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => scrollY > 0).catch(() => verify(false, 'Space does not scroll the page'))
+  verify(await toggle.getAttribute('aria-label') === 'Play', 'Space started the example')
+  await page.evaluate(() => scrollTo(0, 0))
   for (const width of widths) {
     await resize(width)
     verify(await page.locator('.hero .demo').evaluate(demo => {
@@ -213,6 +226,11 @@ async page => {
   await jump(11300)
   verify((await page.locator('#logB').innerText()).includes('Fix applied.'), 'Missing repair confirmation')
   const inserted = page.locator('#lineA #resize-e')
+  verify(await inserted.evaluate(e => {
+    const letter = document.createRange()
+    letter.selectNodeContents(e)
+    return Math.abs(e.getBoundingClientRect().width - letter.getBoundingClientRect().width) < .5
+  }), 'The inserted letter leaves a gap in greeting')
   const normalInk = await page.locator('#lineB .fn').first().evaluate(name => getComputedStyle(name).color)
   await jump(12410)
   verify(await inserted.evaluate(e => getComputedStyle(e).color) !== normalInk, 'Missing repair highlight')

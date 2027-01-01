@@ -57,7 +57,7 @@ fn witness(old: &Path, new: &Path, op: &str, review: Option<&Path>, code: Option
 fn the_same_operation_observes_a_changed_helper_in_both_directions() {
     let make = |body: &str| {
         project(&format!(
-            "allow owner member = choose(owner, member)\nchoose a Bool b Bool = {body}"
+            "allow owner member = choose(owner, member)\nchoose a Bool b Bool = {body}\nnote name text!Trace = trace(name <> text)"
         ))
     };
     let old = make("a");
@@ -170,6 +170,7 @@ fn refuse_private_effectful_unresolved_or_out_of_scope_operations() {
     for (rule, op) in [
         ("allow x Bool = x\nhidden x Bool = x", "main.hidden"),
         ("allow x Bool = x", "main.missing"),
+        ("allow!Trace x Bool = trace(x)", "main.allow"),
         ("allow x Bool!Trace = trace(x)", "main.allow"),
         ("allow x = x == 0", "main.allow"),
         ("allow x Bool = 1", "main.allow"),

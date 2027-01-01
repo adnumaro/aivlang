@@ -30,12 +30,12 @@ repeat unit count =
   count%2 == 1 -> unit <> repeat(unit,count-1)
   _ -> repeat(unit <> unit,count/2)
 
-span label base below at above!Print =
+span!Print label base below at above =
   _ = show(label,base <> below)
   _ = show(label,base <> at)
   show(label,base <> above)
 
-show label value!Print =
+show!Print label value =
   bytes = text.bytes(value)
   scalars = text.length(value)
   print(label <> " " <> decimal(bytes) <> " " <> decimal(scalars))

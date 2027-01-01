@@ -522,7 +522,7 @@ fn a_dress_has_a_finite_domain_and_returns_only_styles_without_effects() {
         let text = check(dir.path(), false, false);
         assert!(text.starts_with("H015 · ") && text.contains(issue), "{text}");
     }
-    let dir = site("Card", "dress look!Print = case look\n  Card ->\n    _ = print(\"called\")\n    [Bold]\n");
+    let dir = site("Card", "dress!Print look = case look\n  Card ->\n    _ = print(\"called\")\n    [Bold]\n");
     projects::fill(dir.path(), "modules/brand", &["imports+=aiv/console", "grants=Print"]);
     let text = check(dir.path(), false, false);
     assert!(text.starts_with("H015 · ") && text.contains("no effects"), "{text}");

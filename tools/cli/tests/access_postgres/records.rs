@@ -66,7 +66,7 @@ const TASKS: &str = "/projects/a/tasks";
 fn a_form_creates_a_record_inside_another() {
     let f = Fixture::new();
     let (project, _) = records_with(&f, |root| {
-        let site = r#"view page!Read<project> = case page
+        let site = r#"view!Read<project> page = case page
   Home -> Ok(frame([]))
   One(key) -> case project.get(key)
     Ok(found) -> Ok(frame(html.form(Create(project: found.key, title: _), adding)))

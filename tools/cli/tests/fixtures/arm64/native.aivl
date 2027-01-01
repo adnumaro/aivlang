@@ -55,16 +55,16 @@ vectors!Machine =
   d = machine.dot_f32(q,q,321)
   a == 8256.0 && b == 707264.0 && c == 51360.0 && d == 10973920.0 && fixed(q)
 
-fixed q!Machine =
+fixed!Machine q =
   x = machine.dot_f32(q,q,64)
   y = machine.dot_f32(q,q,256)
   x == 85344.0 && y == 5559680.0 && machine.dot_bf16(0,0,0) == 0.0 && machine.dot_f32(0,0,0-1) == 0.0
 
-fill p q i!Machine =
+fill!Machine p q i =
   i == 321 -> 0
   _ -> lane(p,q,i)
 
-lane p q i!Machine =
+lane!Machine p q i =
   _ = machine.store(p+i*2,16256)
   _ = machine.put_f32(q+i*4,machine.float(i))
   fill(p,q,i+1)
@@ -80,18 +80,18 @@ weighted!Machine =
   _ = fill_rows(rows,0)
   machine.weighted_sum64(dst,weights,rows,272,2) == dst && check_rows(dst,0) && rounded(dst,weights,rows)
 
-fill_rows rows i!Machine =
+fill_rows!Machine rows i =
   _ = machine.put_f32(rows+i*4,machine.float(i))
   _ = machine.put_f32(rows+272+i*4,machine.float(i+2))
   i == 63 -> 0
   _ -> fill_rows(rows,i+1)
 
-check_rows dst i!Machine =
+check_rows!Machine dst i =
   i == 64 -> machine.load(dst-8) == 231 && machine.load(dst+256) == 199
   machine.f32(dst+i*4) != machine.float(i) *. 1.5 -. 1.0 -> False
   _ -> check_rows(dst,i+1)
 
-rounded dst weights rows!Machine =
+rounded!Machine dst weights rows =
   next = machine.from_bits(1065353217)
   _ = machine.put_f32(weights,0.0 -. 1.0)
   _ = machine.put_f32(weights+4,next)
@@ -100,6 +100,6 @@ rounded dst weights rows!Machine =
   _ = machine.weighted_sum64(dst,weights,rows,272,2)
   machine.f32(dst) == 0.0 && empty_rows(dst)
 
-empty_rows dst!Machine =
+empty_rows!Machine dst =
   _ = machine.weighted_sum64(dst,0,0,512,0)
   machine.f32(dst+252) == 0.0 && machine.load(dst-8) == 231 && machine.load(dst+256) == 199

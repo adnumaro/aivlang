@@ -71,15 +71,15 @@ fn the_answers_are_those_of_the_other_targets() {
 /// The order of the list, and nothing after the element that decides.
 #[test]
 fn the_named_function_acts_in_order_and_stops_with_the_answer() {
-    let say = "say x!Print = print(x)\nis x wanted!Print = print(x) == wanted\nblank x!Print = print(x) == \"\"\nis_ok found = found != Error(Nil)\n";
-    let main = "main!Print =\n  _ = map([\"a\", \"b\"], say)\n  _ = any([\"c\", \"d\", \"e\"], is(\"d\"))\n  _ = all([\"f\", \"g\"], blank)\n  _ = is_ok(find([\"h\", \"i\", \"j\"], is(\"i\")))\n  _ = fold([\"k\", \"l\"], \"\", last)\n  print(\"end\")\nlast _ x!Print = print(x)\n";
+    let say = "say!Print x = print(x)\nis!Print x wanted = print(x) == wanted\nblank!Print x = print(x) == \"\"\nis_ok found = found != Error(Nil)\n";
+    let main = "main!Print =\n  _ = map([\"a\", \"b\"], say)\n  _ = any([\"c\", \"d\", \"e\"], is(\"d\"))\n  _ = all([\"f\", \"g\"], blank)\n  _ = is_ok(find([\"h\", \"i\", \"j\"], is(\"i\")))\n  _ = fold([\"k\", \"l\"], \"\", last)\n  print(\"end\")\nlast!Print _ x = print(x)\n";
     prints(&format!("{main}{say}"), "a\nb\nc\nd\nf\nh\ni\nk\nl\nend\n");
 }
 
 /// As the arguments of a call, they are there before the first element, also without one.
 #[test]
 fn the_further_values_are_computed_once() {
-    let source = "main!Print =\n  _ = map([\"a\", \"b\"], both(print(\"once\"), #))\n  _ = map([], both(print(\"also\"), #))\n  print(\"end\")\nboth x y at!Print = print(f\"$x $y $at:d\")\n";
+    let source = "main!Print =\n  _ = map([\"a\", \"b\"], both(print(\"once\"), #))\n  _ = map([], both(print(\"also\"), #))\n  print(\"end\")\nboth!Print x y at = print(f\"$x $y $at:d\")\n";
     prints(source, "once\na once 0\nb once 1\nalso\nend\n");
 }
 
@@ -142,7 +142,7 @@ fn a_program_of_the_virtual_machine_can_use_any_named_function() {
 
 #[test]
 fn effects_and_permissions_are_those_of_a_call() {
-    let main = "main!Print = print(\"a\")\npage names = map(names, show)\nshow name!Print = greet(name)\ngreet name!Print = print(\"Hi \" <> name)\n";
+    let main = "main!Print = print(\"a\")\npage names = map(names, show)\nshow!Print name = greet(name)\ngreet!Print name = print(\"Hi \" <> name)\n";
     let dir = project(APP, &[("main", main)]);
     let error = kit(dir.path(), &["check"], "");
     let text = String::from_utf8(error.stderr).unwrap();
@@ -154,7 +154,7 @@ fn effects_and_permissions_are_those_of_a_call() {
     );
     let inspected = project(
         APP,
-        &[("main", &main.replace("page names =", "page names!Print ="))],
+        &[("main", &main.replace("page names =", "page!Print names ="))],
     );
     let out = kit(inspected.path(), &["inspect"], "");
     let text = String::from_utf8(out.stdout).unwrap();
@@ -183,6 +183,49 @@ fn effects_and_permissions_are_those_of_a_call() {
     );
     let dir = project(&two.replace("CALLS", "\"names.short\""), &files);
     assert!(kit(dir.path(), &["check"], "").status.success());
+}
+
+#[test]
+fn a_build_keeps_the_parameters_of_a_callback_when_it_adds_scoped_effects() {
+    let manifest = r#"entry = "main"
+[modules.main]
+exports = ["main", "page"]
+imports = ["aiv/console", "aiv/store/pages"]
+grants = ["Print", "Write<pages>"]
+"#;
+    let source = r#"Book(id String, title String)
+main!Print,Write<pages> = page([Book(id: "7", title: "Lima")])
+page!Print,Write<pages> books = map(books, save("To "))
+save book Book prefix =
+  key = pages.key(book.id)
+  _ = pages.put(key, book.title)
+  print(prefix <> book.title)
+"#;
+    let header = "save book Book prefix";
+    let expected = source.replace(header, "save!Print,Write<pages> book Book prefix");
+    for written in [
+        header,
+        "save book Book prefix!Print,Write<pages>",
+        "save book Book!Write<pages>,Print prefix",
+        "save !Write<pages> book Book prefix!Print",
+    ] {
+        let dir = project(manifest, &[("main", &source.replace(header, written))]);
+        for pass in 1..=2 {
+            let out = kit(dir.path(), &["build"], "");
+            assert!(out.status.success(), "{out:?}");
+            assert_eq!(
+                String::from_utf8_lossy(&out.stdout).contains("Corrected"),
+                pass == 1
+            );
+            assert_eq!(
+                std::fs::read_to_string(dir.path().join("src/main.aivl")).unwrap(),
+                expected
+            );
+        }
+        let out = kit(dir.path(), &["run"], "");
+        assert!(out.status.success(), "{out:?}");
+        assert_eq!(out.stdout, b"To Lima\n");
+    }
 }
 
 /// A list of results is as easy to lose as one of them.
@@ -227,7 +270,7 @@ fn a_single_use_value_never_goes_along() {
 #[test]
 fn a_spread_stands_anywhere_in_a_list() {
     prints(
-        "main!Print = [print(\"a\"), ..two(\"b\"), print(\"c\"), ..two(\"d\"), ..none] |> fold(\"\", add) print\ntwo x!Print = [print(x), x]\nnone = []\nadd a b = a <> b\n",
+        "main!Print = [print(\"a\"), ..two(\"b\"), print(\"c\"), ..two(\"d\"), ..none] |> fold(\"\", add) print\ntwo!Print x = [print(x), x]\nnone = []\nadd a b = a <> b\n",
         "a\nb\nc\nd\nabbcdd\n",
     );
     // Inside another list, and as the last value of a call.
@@ -450,7 +493,7 @@ fn recursion_runs_an_implicit_call_once_per_element() {
   _ = mark([])
   _ = print("start")
   ["a", "b"] |> mark map(print)
-mark xs!Print = case xs
+mark!Print xs = case xs
   [] -> []
   [x, ..rest] -> [add(x, suffix), ..mark(rest)]
 suffix!Print = print("!")

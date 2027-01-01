@@ -108,7 +108,7 @@ check n high low enabled hidden =
     );
     run(
         r#"main!Print = emit("!")
-emit suffix!Print = "ab" |> double wrap("[","]") append(suffix) print
+emit!Print suffix = "ab" |> double wrap("[","]") append(suffix) print
 double text = text <> text
 wrap text left right = left <> text <> right
 append text suffix = text <> suffix"#,
@@ -224,13 +224,13 @@ fn scoped_edits_keep_the_whole_equation_and_neighboring_sources() {
 fn arguments_and_stages_run_once_in_order() {
     run(
         r#"main!Print = probe("first","a"),probe("second","b") |> join mark(">") print
-probe label value!Print =
+probe!Print label value =
   _ = print(label)
   value
-join a b!Print =
+join!Print a b =
   _ = print("join")
   a <> b
-mark text prefix!Print =
+mark!Print text prefix =
   _ = print("mark")
   decorate(prefix <> text)
 decorate text = text |> bang wrap
@@ -265,7 +265,7 @@ fn stages_require_import_grant_and_declared_effects() {
     let d = reject(&source.replace("!Print", ""), PRINT, "E201");
     assert_eq!(d["column"], 26);
     let d = reject(
-        "main = 1 |> inc emit\ninc n = n+1\nemit _n!Print = print(\"value\")",
+        "main = 1 |> inc emit\ninc n = n+1\nemit!Print _n = print(\"value\")",
         PRINT,
         "E201",
     );

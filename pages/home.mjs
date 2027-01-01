@@ -8,7 +8,7 @@ function scene(art) {
     return body.split(end)[0].trim()
   }
 
-  return `<svg id="scene" viewBox="460 140 422 263" overflow="visible" fill="none" aria-hidden="true">
+  return `<svg id="scene" viewBox="460 178 422 225" overflow="visible" fill="none" aria-hidden="true">
   <defs>
     ${part('chevron')}
     <clipPath id="sign"><use href="#aiv-sloth-chevron" transform="translate(596 99) scale(.42) translate(142 411)"/></clipPath>
@@ -49,7 +49,7 @@ const terminal = `<section class="terminal" aria-label="Animated example of an A
   </div>
   <div class="editor" aria-hidden="true">
     <div class="codeline" id="lineA">main<span class="effect">!Print</span> = greeting(<span class="lit">"Ada"</span>)</div>
-    <div class="codeline" id="lineB">greeting name<span class="effect">!Print</span> = print(<span class="lit">f"Hello, $name!"</span>)</div>
+    <div class="codeline" id="lineB">greeting<span class="effect">!Print</span> name = print(<span class="lit">f"Hello, $name!"</span>)</div>
   </div>
   <div class="log" aria-hidden="true">
     <div id="logA" class="status"><span>Agent</span><strong>aivk run hello</strong></div>

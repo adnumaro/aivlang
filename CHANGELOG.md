@@ -10,8 +10,16 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - `aivk grants` now also corrects the records of a kind that you had [left](docs/guide/pages/several-kinds.md#when-a-type-changes) and that comes back. Before, a stricter `public.when` did not count for the records that were there, so everybody could still see what lies in one that it hides.
 - `aivk migrate --about` works out who may see the records with the forms of its project, and now it notes that. Before, if you activated other forms afterwards, the records kept what those of the migration said, and everybody could see what lies in a record that the active forms hide.
 - `aivk audit --deep` names each row of `records` that an earlier version left with the wrong visibility or name. To correct all of them, activate another `public.when` for their kind and then yours again. Start no service with the forms in between.
+
+## 0.3.1-dev.6
+
 - The service and `aivk migrate` now name an unsupported [storage format](docs/guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format). A migration refused for that reason before any write reports `P404`. An unconfirmed commit still reports `P405`.
 
+- **Changed syntax.** A declared [effect list](docs/guide/pages/effects.md) stands right after the function name, before the parameters: `greeting!Print name`, no longer `greeting name!Print`. **To upgrade**, run `aivk build` on each project. It moves every list to the name and [says what it rewrote](docs/guide/pages/repairing-a-project.md#what-the-kit-corrects-itself). Definitions without parameters such as `main!Print` and module grants stay as they are. A file that somebody signed stays as it was signed and still builds. It needs a new signature only after somebody changes it.
+- The Kit accepts an effect list between two parameters, after the last one or behind a space, and several lists in one header. `aivk check` and `aivk run` go on with the corrected header, and `aivk build` writes it.
+- A call that repeats the effect, as in `greeting!Print("Ada")`, is accepted too, and `aivk build` leaves `greeting("Ada")`. With several effects in the call, `P003` names the change and the author makes it.
+- `P003` asks when `who!Print Person` could name a second effect or the type of `who`, and refuses an effect inside a type.
+- The report of a build names each reason when one module had several kinds of header to correct. It gave only the first one before.
 - The [base theme](docs/guide/pages/a-base-theme.md) gives a site a starting palette, spacing, panels, a wrapping row, a grid and a style for actions. Copy two folders from [Walks from the mill](examples/theme). The site keeps its own `Look` and `dress`. Existing projects need no change.
 - The [navigation bar](docs/guide/pages/a-base-theme.md#a-row-of-links) marks the current link in words and with `aria-current`. The application supplies the labels and destinations.
 - The [table](docs/guide/pages/a-base-theme.md#compare-fares-in-a-table) takes a caption, column headings, named rows and a message to show when there are no rows. Use the new `Scroll` style on its surrounding block so a wide table can scroll inside a narrow page. If you match every `Style` value, add a case for `Scroll`.

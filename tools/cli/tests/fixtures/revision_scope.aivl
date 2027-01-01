@@ -1,10 +1,10 @@
 main!Print = emit(0)
 
-emit row!Print =
+emit!Print row =
   row == 256 -> Nil
   _ -> observe(row)
 
-observe row!Print =
+observe!Print row =
   votes = count(row % 16)
   result = row < 128, votes |> expected print
   emit(row + 1)

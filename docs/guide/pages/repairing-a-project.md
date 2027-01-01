@@ -37,9 +37,9 @@ Corrected src/main.aivl · 3 lines
   1 line in src/main.aivl · print is called like every function.
     -   print f"$seats seats left"
     +   print(f"$seats:d seats left")
+  1 line in src/main.aivl · An equation starts with its name.
   1 line in src/main.aivl · Use indented case arms or leading bindings. Braces in equations are for #{...} only.
   1 line in src/main.aivl · The type of all is inferred without this annotation.
-  1 line in src/main.aivl · An equation starts with its name.
     - fn free(all: Int, taken: Int) -> Int { all - taken }
     + free all taken = all - taken
 The files on disk have the new lines. A copy from before this build is out of date.
@@ -57,8 +57,10 @@ A few more examples:
 | You write | `aivk build` leaves |
 |---|---|
 | `ready()` for a value | `ready` |
-| `say town = print(town)` for a function that is not exported | `say town!Print = print(town)` |
-| `label town!Clock = "To " <> town` for a function that is not exported | `label town = "To " <> town` |
+| `say town = print(town)` for a function that is not exported | `say!Print town = print(town)` |
+| `label!Clock town = "To " <> town` for a function that is not exported | `label town = "To " <> town` |
+| `say town!Print = print(town)`, `say !Print town = print(town)` | `say!Print town = print(town)` |
+| `say!Print("Lima")` in a call | `say("Lima")` |
 | `print(label("Lima"))` | a [chain](chains.md) |
 | `"To " + town` with two strings | `"To " <> town` |
 | `print "Lima"` | `print("Lima")` |

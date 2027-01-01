@@ -8,13 +8,19 @@ use super::{
     names::{self, Module},
     words::{Change, reading, respelled},
 };
-use crate::repair::Evidence;
+use crate::{
+    repair::{Evidence, Why},
+    syntax,
+};
 use aiv_transition::show::Message;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 const DECLARED: &str = "A type is declared by its name alone.";
 const TYPED: &str = "A type follows its name after a space.";
 const HEADER: &str = "Parameters follow the name, separated by spaces.";
+const EFFECTS: &str = "Effects stand right after the name, as in say!Print text.";
+const ROW: &str = "List each effect once, in alphabetical order, with commas.";
+const CALL: &str = "Only the header of a function names its effects.";
 
 // Words that introduce a type elsewhere. No equation can have a type as its first
 // parameter, so they stay free as names.
@@ -553,6 +559,52 @@ impl<'a> Reader<'a> {
         Ok(())
     }
 
+    /// The effects of a header, and its other tokens. An effect means the same between two
+    /// parameters or after the last one, so each list moves to the name.
+    fn effect_list(
+        &mut self,
+        function: &Spanned,
+    ) -> Result<(String, Vec<&'a Spanned>), Diagnostic> {
+        let header = self.tokens;
+        let (mut row, mut others) = (Vec::new(), Vec::new());
+        let mut i = 0;
+        while let Some(token) = header.get(i) {
+            let len = super::effect_len(header[i..].iter().copied());
+            if len == 0 {
+                others.push(*token);
+                i += 1;
+                continue;
+            }
+            let list = &header[i..i + len];
+            let Some(own) = effects(self.source, list) else {
+                return Err(self.error("P003", token.0, "Expected an effect name after !."));
+            };
+            // `who!Print Person` lacks a comma, or Person is the type of who.
+            let bare = matches!(others.last(), Some((_, Token::Name { .. }, _)));
+            let next = list.windows(2).find(|pair| {
+                let after = matches!(pair[0].1, Token::UpName { .. } | Token::Greater);
+                after && matches!(pair[1].1, Token::UpName { .. })
+            });
+            if let Some(pair) = next.filter(|_| bare) {
+                let (name, ty) = (word(others[others.len() - 1]), word(pair[1]));
+                let message = format!(
+                    "{ty} can be an effect or the type of {name}. Separate effects with commas, as in {}{own}, or write the type after its parameter, as in {name} {ty}.",
+                    word(function)
+                );
+                return Err(self.error("P003", pair[1].0, message));
+            }
+            let written = &self.source[token.0 as usize..list[len - 1].2 as usize];
+            if i > 0 || token.0 != function.2 {
+                self.slip.get_or_insert((token.0, EFFECTS));
+            } else if written != own {
+                self.slip.get_or_insert((token.0, ROW));
+            }
+            row.extend_from_slice(list);
+            i += len;
+        }
+        Ok((effects(self.source, &row).unwrap_or_default(), others))
+    }
+
     /// The names and types of an equation header.
     fn header(&mut self) -> Result<Vec<Field<'a>>, Diagnostic> {
         use Token::*;
@@ -690,6 +742,8 @@ pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lo
     };
     let mut out = Vec::with_capacity(tokens.len());
     let mut changes = Vec::new();
+    // Why each place changes.
+    let mut whys = BTreeMap::new();
     // The constructors whose declaration has another spelling, and how it changes.
     let mut old = Vec::new();
     let mut first = None;
@@ -701,6 +755,7 @@ pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lo
         }
         let code = |t: &&Spanned| !matches!(t.1, NewLine | CommentNormal | CommentDoc { .. });
         let written: Vec<_> = line.iter().filter(code).collect();
+        let parameters;
         let mut reader = Reader {
             module,
             source,
@@ -721,6 +776,7 @@ pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lo
                     });
                     (word(c.name).to_owned(), fields.collect(), change.clone())
                 }));
+                whys.insert(start as usize, slip.1);
                 changes.push(change);
             }
             out.extend_from_slice(&tokens[copied..i]);
@@ -737,24 +793,44 @@ pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lo
             ),
             _ => true,
         });
-        let stop = written.iter().position(|t| matches!(t.1, Equal | Bang));
+        let stop = written.iter().position(|t| t.1 == Equal);
         // `fn f(x: Int) -> Int { ... }` lacks the = of its body.
-        let brace = written.iter().position(|t| t.1 == LeftBrace);
+        let brace = written
+            .iter()
+            .enumerate()
+            .position(|(i, t)| t.1 == LeftBrace && i > 0 && written[i - 1].1 != Bang);
         let braced = brace.filter(|brace| stop.is_none_or(|stop| *brace < stop));
         let stop = braced.or(stop);
         if let (Some(from), Some(stop)) = (from, stop)
+            && from < stop
             && let Name { name } = &written[from].1
         {
             if from > 0 {
                 reader.slip("An equation starts with its name.");
             }
             reader.tokens = &written[from + 1..stop];
+            let list;
+            (list, parameters) = reader.effect_list(written[from])?;
+            reader.tokens = &parameters;
             let fields = reader.header()?;
+            let inside = |sign: &&&Spanned| {
+                let mut types = fields.iter().map(|field| field.ty);
+                sign.1 == Bang
+                    && types.any(
+                        |ty| matches!(ty, [first, .., last] if (first.0..last.0).contains(&sign.0)),
+                    )
+            };
+            if let Some(sign) = written[..stop].iter().find(inside) {
+                let message = format!(
+                    "An effect cannot stand inside a type. Write it after the name, as in {name}{list}."
+                );
+                return Err(reader.error("P003", sign.0, message));
+            }
             if braced.is_some() {
                 reader.slip("An equation has = before its body.");
             }
             if let Some(slip) = reader.slip {
-                let mut text = name.to_string();
+                let mut text = format!("{name}{list}");
                 for Field { label, ty } in &fields {
                     text += &format!(" {}", label.map_or("", word));
                     if !ty.is_empty() {
@@ -765,20 +841,45 @@ pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lo
                     text += " =";
                 }
                 first.get_or_insert(slip);
+                whys.insert(start as usize, slip.1);
                 changes.push((start as usize..written[stop - 1].2 as usize, text));
             }
-            let equal = written.iter().position(|t| t.1 == Equal);
-            let equal = equal.filter(|_| braced.is_none()).unwrap_or(stop);
-            if stop < equal
-                && let Some(text) = effects(source, &written[stop..equal])
-            {
-                let range = written[stop].0 as usize..written[equal - 1].2 as usize;
-                let plain: std::string::String = source[range.clone()].split_whitespace().collect();
-                if plain != text {
-                    let why = "List each effect once, in alphabetical order, with commas.";
-                    first.get_or_insert((written[stop].0, why));
-                    changes.push((range, text));
+            // `say!Print("Ada")` repeats what the header of say declares.
+            let body = line.partition_point(|t| t.0 < written[stop].0);
+            for place in body..line.len() {
+                let [
+                    (_, Name { name }, end),
+                    (sign, Bang, _),
+                    (_, UpName { name: own }, last),
+                    rest @ ..,
+                ] = &line[place..]
+                else {
+                    continue;
+                };
+                if !syntax::effect(own) {
+                    continue;
                 }
+                let (last, rest) = match rest {
+                    [
+                        (_, Less, _),
+                        (_, Name { .. }, _),
+                        (_, Greater, last),
+                        rest @ ..,
+                    ] => (last, rest),
+                    _ => (last, rest),
+                };
+                // After a comma, the name of an effect can also be a value of the program.
+                if matches!(rest, [(_, Comma, _), (_, UpName { name }, _), ..] if syntax::effect(name))
+                {
+                    return Err(reader.error(
+                        "P003",
+                        *sign,
+                        format!("{CALL} Write {name} without them."),
+                    ));
+                }
+                first.get_or_insert((*sign, CALL));
+                whys.insert(*end as usize, CALL);
+                changes.push((*end as usize..*last as usize, "".into()));
             }
             for ty in fields.iter().filter_map(|field| field.ty.first()) {
                 let next = line.iter().position(|t| std::ptr::eq(t, *ty));
@@ -794,6 +895,12 @@ pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lo
     }
     if let Some((at, why)) = first {
         let refused = respelled("P007", module, source, at as usize, why, changes);
+        // One refusal holds them all, and the build names each reason.
+        let mut edits = super::known_edits(&refused);
+        for edit in &mut edits {
+            edit.why = whys.get(&edit.start).map(|why| Why::fixed(why));
+        }
+        let refused = refused.with_edits(edits);
         // The body can give another result than its header says.
         return Err(match results(module, source).is_empty() {
             true => refused.known(),
@@ -922,9 +1029,7 @@ pub(crate) fn results(
         let (_, Name { name }, _) = name else {
             return None;
         };
-        let equal = line
-            .iter()
-            .position(|t| matches!(t.1, Equal | Bang | LeftBrace))?;
+        let equal = line.iter().position(|t| matches!(t.1, Equal | LeftBrace))?;
         let arrow = line[..equal].iter().rposition(|t| t.1 == RArrow)?;
         // fn(Int) -> Bool is the type of a parameter.
         let depth = line[..arrow].iter().fold(0i32, |depth, t| match t.1 {
@@ -932,7 +1037,10 @@ pub(crate) fn results(
             RightParen => depth - 1,
             _ => depth,
         });
-        let (first, last) = (line.get(arrow + 1)?, &line[equal - 1]);
+        // An effect can stand after the type.
+        let end = line[arrow..equal].iter().position(|t| t.1 == Bang);
+        let end = end.map_or(equal, |end| arrow + end);
+        let (first, last) = (line.get(arrow + 1)?, &line[end - 1]);
         let ty = source.get(first.0 as usize..last.2 as usize)?;
         (depth == 0).then(|| (name.to_string(), ty.to_owned()))
     });

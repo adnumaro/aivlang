@@ -186,8 +186,8 @@ fn a_type_follows_the_name_of_its_parameter() {
         ("f() = 1", "f = 1"),
         ("pub f p Point = p.x", "f p Point = p.x"),
         (
-            "f(x: Int)!Print = print(\"a\")",
-            "f x Int!Print = print(\"a\")",
+            "f!Print(x: Int) = print(\"a\")",
+            "f!Print x Int = print(\"a\")",
         ),
     ] {
         let dir = project(POINT, &format!("{MAIN}{written}\n"));
@@ -250,7 +250,7 @@ fn an_annotation_that_changes_no_signature_goes() {
     }
     for (written, line) in [
         ("f x Int = x + 1", "f x = x + 1"),
-        ("f s String!Print = print(s)", "f s!Print = print(s)"),
+        ("f!Print s String = print(s)", "f!Print s = print(s)"),
         (
             "f p Point = p == Point(x: 1, y: 2)",
             "f p = p == Point(x: 1, y: 2)",

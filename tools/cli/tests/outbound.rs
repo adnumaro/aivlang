@@ -69,7 +69,7 @@ fn only_a_granted_operation_reaches_a_declared_call() {
     // The operation must declare the effect, and so must its callers.
     let hidden = swap(
         ORDERS,
-        "place key sku units!Http<shop>",
+        "place!Http<shop> key sku units",
         "place key sku units",
     );
     refused(MANIFEST, &hidden, MAIN, "E201");
@@ -132,27 +132,27 @@ fn no_row_can_absorb_an_unknown_outcome() {
         format!("guard a {kind} = case True\n  _ if a == Unsent(Denied) -> \"a\"\n  _ -> \"failed\""),
         format!("unlike a {kind} = case True\n  _ if a != Unsent(Denied) -> \"paid\"\n  _ -> \"failed\""),
         // A helper that accepts any value.
-        "sink a = \"failed\"\n\ngone key!Http<shop> = key |> Key shop.find sink".into(),
+        "sink a = \"failed\"\n\ngone!Http<shop> key = key |> Key shop.find sink".into(),
         // Dropped without any use.
         format!("lost a {kind} = \"failed\""),
         format!("blank _a {kind} = \"failed\""),
-        "gone key!Http<shop> =\n  a = shop.find(Key(key))\n  \"failed\"".into(),
-        "gone key!Http<shop> =\n  _ = shop.find(Key(key))\n  \"failed\"".into(),
+        "gone!Http<shop> key =\n  a = shop.find(Key(key))\n  \"failed\"".into(),
+        "gone!Http<shop> key =\n  _ = shop.find(Key(key))\n  \"failed\"".into(),
         // Used on one path and ignored on another.
-        "rush key units!Http<shop> =\n  r = shop.place(Key(key),\"s\",units)\n  units > 5 -> \"failed\"\n  _ -> describe(r)".into(),
+        "rush!Http<shop> key units =\n  r = shop.place(Key(key),\"s\",units)\n  units > 5 -> \"failed\"\n  _ -> describe(r)".into(),
         format!("half a {kind} n = case n\n  0 -> describe(a)\n  _ -> \"failed\""),
         format!("short a {kind} n = n > 5 && describe(a) == \"unknown\""),
         // A second call hides the first name.
-        "twice key!Http<shop> =\n  r = shop.find(Key(key))\n  r = shop.find(Key(key))\n  describe(r)".into(),
+        "twice!Http<shop> key =\n  r = shop.find(Key(key))\n  r = shop.find(Key(key))\n  describe(r)".into(),
     ] {
         absorbed(&format!("{ORDERS}\n{extra}\n"));
     }
     // The allowed uses, on every path.
     for extra in [
-        "fetch key!Http<shop> = shop.find(Key(key))".to_owned(),
-        "late key units!Http<shop> =\n  r = shop.place(Key(key),\"s\",units)\n  units > 5 -> describe(r)\n  _ -> describe(r)".into(),
-        "renamed key!Http<shop> =\n  a = shop.find(Key(key))\n  b = a\n  describe(b)".into(),
-        "first key units!Http<shop> =\n  units > 5 -> \"too many\"\n  _ -> key |> Key shop.place(\"s\",units) describe".into(),
+        "fetch!Http<shop> key = shop.find(Key(key))".to_owned(),
+        "late!Http<shop> key units =\n  r = shop.place(Key(key),\"s\",units)\n  units > 5 -> describe(r)\n  _ -> describe(r)".into(),
+        "renamed!Http<shop> key =\n  a = shop.find(Key(key))\n  b = a\n  describe(b)".into(),
+        "first!Http<shop> key units =\n  units > 5 -> \"too many\"\n  _ -> key |> Key shop.place(\"s\",units) describe".into(),
         format!("named a = case a\n  Unknown(..) -> \"unknown\"\n  other -> describe(other)"),
     ] {
         let dir = project(MANIFEST, &format!("{ORDERS}\n{extra}\n"), MAIN);
@@ -192,11 +192,11 @@ fn source_and_grants_cannot_introduce_a_destination() {
     refused(&import, ORDERS, MAIN, "N102");
     let effect = swap(
         ORDERS,
-        "lookup key!Http<shop>",
-        "lookup key!Http<refunds>,Http<shop>",
+        "lookup!Http<shop> key",
+        "lookup!Http<refunds>,Http<shop> key",
     );
     refused(MANIFEST, &effect, MAIN, "N102");
-    let bare = swap(ORDERS, "lookup key!Http<shop>", "lookup key!Http");
+    let bare = swap(ORDERS, "lookup!Http<shop> key", "lookup!Http key");
     refused(MANIFEST, &bare, MAIN, "P002");
     let general = swap(MANIFEST, r#"["Http<shop>"]"#, r#"["Http"]"#);
     refused(&general, ORDERS, MAIN, "A008");

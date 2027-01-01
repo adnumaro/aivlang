@@ -633,7 +633,7 @@ fn a_function_that_waits_for_the_clock_is_accepted_without_its_effect_in_the_hea
         projects::modules(&dir.path(), &policy);
         kit(dir.path(), &["run"])
     };
-    for main in [wait, &wait.replace("wait limit =", "wait limit!Clock =")] {
+    for main in [wait, &wait.replace("wait limit =", "wait!Clock limit =")] {
         let out = answer(main);
         assert!(out.status.success(), "{out:?}");
         assert_eq!(out.stdout, b"done\n");
@@ -840,7 +840,7 @@ fn a_row_can_bind_before_its_value() {
             printed,
         );
     }
-    let effects = "main!Print = f(5)\nf n!Print =\n  n > 1 ->\n    _ = print(\"one\")\n    t = \"two\" |> print\n    print(t <> \"!\")\n  _ -> print(\"three\")\n";
+    let effects = "main!Print = f(5)\nf!Print n =\n  n > 1 ->\n    _ = print(\"one\")\n    t = \"two\" |> print\n    print(t <> \"!\")\n  _ -> print(\"three\")\n";
     runs(effects, "one\ntwo\ntwo!\n");
     // The binding ends with its row, and a pattern below it cannot repeat it.
     let (code, ..) = refused(

@@ -689,17 +689,19 @@ fn a_build_leaves_a_signed_file_as_it_is() {
         assert_eq!(desk.read("src/main.aivl"), source);
     }
 
-    // The same for a header that does not name an effect.
-    let helper = "main!Print = say(\"x\")\nsay text = print(text)\n";
-    desk.write("src/main.aivl", helper);
-    desk.sign();
-    for _ in 0..2 {
-        let (ok, said) = desk.kit(&["build"]);
-        assert!(
-            ok && said.contains("Kept src/main.aivl as signed"),
-            "{said}"
-        );
-        assert_eq!(desk.read("src/main.aivl"), helper);
+    // The same for a header that does not name an effect, or names it behind its parameter.
+    for header in ["say text", "say text!Print"] {
+        let helper = format!("main!Print = say(\"x\")\n{header} = print(text)\n");
+        desk.write("src/main.aivl", &helper);
+        desk.sign();
+        for _ in 0..2 {
+            let (ok, said) = desk.kit(&["build"]);
+            assert!(
+                ok && said.contains("Kept src/main.aivl as signed"),
+                "{said}"
+            );
+            assert_eq!(desk.read("src/main.aivl"), helper);
+        }
     }
 
     // A build that only lacks the signature writes the header, so it asks before that.
@@ -715,7 +717,7 @@ fn a_build_leaves_a_signed_file_as_it_is() {
         said.contains("E208 · main.loud has the effect Print (main.loud → print), and at the last check it did not. So main.say has it too,"),
         "{said}"
     );
-    assert!(desk.read("src/main.aivl").contains("loud text!Print ="));
+    assert!(desk.read("src/main.aivl").contains("loud!Print text ="));
     desk.sign();
     let (ok, said) = desk.kit(&["build"]);
     assert!(ok && !said.contains("E208"), "{said}");

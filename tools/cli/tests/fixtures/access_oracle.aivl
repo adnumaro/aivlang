@@ -1,10 +1,10 @@
 main!Print = emit(0)
 
-emit n!Print =
+emit!Print n =
   n == 4000 -> Nil
   _ -> row(n)
 
-row n!Print =
+row!Print n =
   owner = n / 800
   votes = n / 25 % 32
   publisher = n / 5 % 5

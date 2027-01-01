@@ -134,15 +134,53 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
         "Item(id String, size Int)\nshown = ids([Item(id: \"a\", size: 1)])\nids xs List(Item) = case xs\n  [] -> \"\"\n  [x, ..rest] -> x.id <> ids(rest)\n",
         "a",
     ),
+    // An effect between two parameters, after the last one or behind a space.
+    (
+        "shown !Print = both(\"a\", \"b\")\nboth x!Print y = print(x <> y)\n",
+        "shown!Print = both(\"a\", \"b\")\nboth!Print x y = print(x <> y)\n",
+        "ab",
+    ),
+    (
+        "Item(id String, size Int)\nshown!Print = say(Item(id: \"a\", size: 1))\nsay item Item!Print = print(\"Item \" <> item.id)\n",
+        "Item(id String, size Int)\nshown!Print = say(Item(id: \"a\", size: 1))\nsay!Print item Item = print(\"Item \" <> item.id)\n",
+        "Item a",
+    ),
+    (
+        "shown!Print = tell(1, 2, False)\ntell a b shut !{Print} =\n  a != b && !shut -> print(\"open\")\n  _ -> print(\"shut\")\n",
+        "shown!Print = tell(1, 2, False)\ntell!Print a b shut =\n  a != b && !shut -> print(\"open\")\n  _ -> print(\"shut\")\n",
+        "open",
+    ),
+    (
+        "shown!Print = tell(1, 2)\ntell a b!Print= a != b |> word print\nword x = case !x\n  True -> \"same\"\n  False -> \"other\"\n",
+        "shown!Print = tell(1, 2)\ntell!Print a b= a != b |> word print\nword x = case !x\n  True -> \"same\"\n  False -> \"other\"\n",
+        "other",
+    ),
+    // The signature that `describe` prints, and a header of another language.
+    (
+        "shown!Print = say(\"a\")\nsay(name String)->String!Print = print(name)\n",
+        "shown!Print = say(\"a\")\nsay!Print name = print(name)\n",
+        "a",
+    ),
+    (
+        "shown!Print = say(\"a\")\nfn say(name: String) -> String !{Print} { print(name) }\n",
+        "shown!Print = say(\"a\")\nsay!Print name = print(name)\n",
+        "a",
+    ),
+    // A call that repeats the effect of the header.
+    (
+        "shown!Print =\n  one!Print = \"a\"\n  _ = say!Print(one)\n  _ = map([\"b\"], say!Print)\n  \"c\" |> twice say!Print\ntwice x = x <> x\nsay!Print name = print(name)\n",
+        "shown!Print =\n  one = \"a\"\n  _ = say(one)\n  _ = map([\"b\"], say)\n  \"c\" |> twice say\ntwice x = x <> x\nsay!Print name = print(name)\n",
+        "a\nb\ncc",
+    ),
     // Effects that a private function names and does not have.
     (
-        "shown = label(\"Lima\")\nlabel town !Clock = \"To \" <> town\n",
+        "shown = label(\"Lima\")\nlabel!Clock town = \"To \" <> town\n",
         "shown = label(\"Lima\")\nlabel town = \"To \" <> town\n",
         "To Lima",
     ),
     (
-        "shown!Print = say(\"x\")\nsay text!Clock,Print = print(text)\n",
-        "shown!Print = say(\"x\")\nsay text!Print = print(text)\n",
+        "shown!Print = say(\"x\")\nsay!Clock,Print text = print(text)\n",
+        "shown!Print = say(\"x\")\nsay!Print text = print(text)\n",
         "x",
     ),
     (
@@ -156,13 +194,13 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
         "hi",
     ),
     (
-        "shown = sign(label(\"a\"))\nsign text String!Clock = text <> \"!\"\nlabel text!Trace = text\n",
+        "shown = sign(label(\"a\"))\nsign!Clock text String = text <> \"!\"\nlabel!Trace text = text\n",
         "shown = \"a\" |> label sign\nsign text = text <> \"!\"\nlabel text = text\n",
         "a!",
     ),
     (
-        "shown!Print = ping(1)\nping n!Clock,Print =\n  n == 0 -> print(\"even\")\n  _ -> pong(n - 1)\npong n!Print,Trace =\n  n == 0 -> print(\"odd\")\n  _ -> ping(n - 1)\n",
-        "shown!Print = ping(1)\nping n!Print =\n  n == 0 -> print(\"even\")\n  _ -> pong(n - 1)\npong n!Print =\n  n == 0 -> print(\"odd\")\n  _ -> ping(n - 1)\n",
+        "shown!Print = ping(1)\nping!Clock,Print n =\n  n == 0 -> print(\"even\")\n  _ -> pong(n - 1)\npong!Print,Trace n =\n  n == 0 -> print(\"odd\")\n  _ -> ping(n - 1)\n",
+        "shown!Print = ping(1)\nping!Print n =\n  n == 0 -> print(\"even\")\n  _ -> pong(n - 1)\npong!Print n =\n  n == 0 -> print(\"odd\")\n  _ -> ping(n - 1)\n",
         "odd",
     ),
     // Rows.
@@ -700,8 +738,8 @@ fn the_number_of_places_is_no_limit() {
     let rows =
         |row: &str| -> String { (0..300).map(|i| row.replace('#', &i.to_string())).collect() };
     let head = "O(id Int, by String)\nmain!Print = print(\"a\")\n";
-    let wrong = "a# n =\n  let m = n + #\n  m * 2\nb# o = o.id\nc# s!Print = print s <> 'x'\nd# n = d(d(n))\ne# n =\n  n + 1\n";
-    let right = "a# n =\n  m = n + #\n  m * 2\nb# o O = o.id\nc# s!Print = print(s <> \"x\")\nd# n = n |> d d\ne# n = n + 1\n";
+    let wrong = "a# n =\n  let m = n + #\n  m * 2\nb# o = o.id\nc#!Print s = print s <> 'x'\nd# n = d(d(n))\ne# n =\n  n + 1\n";
+    let right = "a# n =\n  m = n + #\n  m * 2\nb# o O = o.id\nc#!Print s = print(s <> \"x\")\nd# n = n |> d d\ne# n = n + 1\n";
     let program = |row: &str| format!("{head}{}d n = n + 1\n", rows(row));
     let dir = alone(&program(wrong));
     assert_eq!(
@@ -1006,6 +1044,28 @@ fn what_the_author_has_to_settle_stays_a_refusal() {
             "main!Print = print(\"a\")\nf r = case r\n  Ok(r) -> case r\n    \"x\" -> r <> \"y\"\n    _ -> r\n  Error(Nil) -> \"\"\n",
             "P012 · r already has a value here. Choose another name for the new one.\n",
         ),
+        // Person is an effect, and a record can have that name too.
+        (
+            "main!Print = print(\"a\")\nf who!Print Person = print(who)\n",
+            "P003 · Person can be an effect or the type of who. Separate effects with commas, as in f!Person,Print, or write the type after its parameter, as in who Person.\n",
+        ),
+        (
+            "main!Print = print(\"a\")\nf xs List!Print(String) = print(\"b\")\n",
+            "P003 · An effect cannot stand inside a type. Write it after the name, as in f!Print.\n",
+        ),
+        (
+            "main!Print = print(\"a\")\nf x!y = print(x)\n",
+            "P003 · Expected an effect name after !.\n",
+        ),
+        (
+            "main!Print = print(\"a\")\nf x!Prnt = print(x)\n",
+            "P002 · Unknown effect Prnt.",
+        ),
+        // After the comma stands another effect or another value.
+        (
+            "main!Print = f!Clock,Print(\"a\")\nf!Print x = print(x)\n",
+            "P003 · Only the header of a function names its effects. Write f without them.\n",
+        ),
         // These words have the name of an equation or of a parameter.
         (
             "main!Print = print(\"a\")\nreturn n = n + 1\nf n = return 2\n",
@@ -1187,9 +1247,9 @@ fn a_repair_in_a_corrected_row_takes_the_correction_along() {
 /// any effect of its header.
 #[test]
 fn only_a_finished_private_header_loses_an_effect() {
-    let signs = "board town!Clock = label(town)\nlabel town!Trace = \"To \" <> town\n";
+    let signs = "board!Clock town = label(town)\nlabel!Trace town = \"To \" <> town\n";
     let main =
-        "main!Clock,Print = \"Lima\" |> both print\nboth town!Clock,Print = signs.board(town)\n";
+        "main!Clock,Print = \"Lima\" |> both print\nboth!Clock,Print town = signs.board(town)\n";
     let dir = project(&[("main", "\"main\"", main), ("signs", "\"board\"", signs)]);
     assert_eq!(prints(&dir, &["run"]), "To Lima\n");
     assert_eq!(text(&dir, "src/main.aivl"), main);
@@ -1199,14 +1259,14 @@ fn only_a_finished_private_header_loses_an_effect() {
         let line = format!("Corrected {file} · 1 line · header of {name}\n");
         assert!(built.contains(&line), "{built}");
     }
-    let left = main.replace("both town!Clock,Print", "both town!Clock");
+    let left = main.replace("both!Clock,Print town", "both!Clock town");
     assert_eq!(text(&dir, "src/main.aivl"), left);
-    let left = signs.replace("label town!Trace", "label town");
+    let left = signs.replace("label!Trace town", "label town");
     assert_eq!(text(&dir, "src/signs.aivl"), left);
     assert!(!prints(&dir, &["build"]).contains("Corrected"));
 
     // A store has its own name in an effect.
-    let source = "main!Read<pages> = \"7\" |> pages.key seek show\nseek key!Read<pages>,Write<pages> = pages.get(key)\nshow found!Read<pages> = case found\n  Ok(text) -> text\n  Error(Nil) -> \"nothing\"\n";
+    let source = "main!Read<pages> = \"7\" |> pages.key seek show\nseek!Read<pages>,Write<pages> key = pages.get(key)\nshow!Read<pages> found = case found\n  Ok(text) -> text\n  Error(Nil) -> \"nothing\"\n";
     let dir = alone(source);
     grant(&dir, "\"aiv/store/pages\"", "\"Read<pages>\"");
     let built = prints(&dir, &["build"]);
@@ -1215,16 +1275,119 @@ fn only_a_finished_private_header_loses_an_effect() {
         "{built}"
     );
     let left = source
-        .replace("seek key!Read<pages>,Write<pages>", "seek key!Read<pages>")
-        .replace("show found!Read<pages>", "show found");
+        .replace("seek!Read<pages>,Write<pages> key", "seek!Read<pages> key")
+        .replace("show!Read<pages> found", "show found");
     assert_eq!(text(&dir, "src/main.aivl"), left);
 
-    let source = "main!Print = \"Lima\" |> label print\nlabel town!Trace = ?\n";
+    let source = "main!Print = \"Lima\" |> label print\nlabel!Trace town = ?\n";
     let dir = alone(source);
     for command in ["check", "build"] {
         assert!(refusal(&dir, command).starts_with("P011 · One hole is left."));
     }
     assert_eq!(text(&dir, "src/main.aivl"), source);
+}
+
+/// The build writes one place for the effects, and every tool that reads a header finds the
+/// parameters behind them, whatever place the author chose.
+#[test]
+fn every_tool_reads_the_same_header_wherever_its_effects_stand() {
+    const TYPES: &str = "Item(id String, size Int)\nStage = Open | Shut\n";
+    const RIGHT: &str = "main!Print,Trace = say(Item(id: \"a\", size: 1))\nsay!Print,Trace item = item, \"To \", Open |> label print\nlabel!Trace item Item start stage = case stage\n  Open -> trace(start <> item.id)\n  Shut -> start\n";
+    let with = |say: &str, label: &str| {
+        let main = RIGHT.replace("say!Print,Trace item", say);
+        let main = main.replace("label!Trace item Item start stage", label);
+        let dir = project(&[("main", "\"main\", \"say\"", &main), ("domain", "", TYPES)]);
+        let manifest = "entry = \"main\"\n[modules.main]\nexports = [\"main\", \"say\"]\nimports = [\"aiv/console\", \"aiv/observe\", \"domain\"]\ncalls = [\"any\"]\ngrants = [\"Print\", \"Trace\"]\n[modules.domain]\nexports = []\n";
+        write(&dir, "aiv.toml", manifest);
+        dir
+    };
+    let right = with("say!Print,Trace item", "label!Trace item Item start stage");
+    let label = "main.label(item Item,start String,stage Stage)->String!Trace\n";
+    let shown = [
+        (vec!["describe", "--signature", "main.label"], label),
+        (
+            vec!["describe", "--signature", "main.say"],
+            "main.say(item Item)->String!Print,Trace\n",
+        ),
+        (
+            vec!["discover", "main.say", "--name", "label"],
+            "label(Item,String,Stage)->String!Trace\n",
+        ),
+        (
+            vec!["teach", "main.say"],
+            "say item Item->String!Print,Trace\n",
+        ),
+        (
+            vec!["context", "main"],
+            "main.label  fn(Item, String, Stage) -> String ! {Trace}\n",
+        ),
+        (vec!["describe", "main.label"], "Calls trace\n"),
+        (
+            vec!["skeleton", "main.label", "--case", "stage"],
+            "label!Trace item Item start stage = case stage\n  Open -> ?\n  Shut -> ?\n",
+        ),
+        (vec!["focus", "main.say"], "say!Print,Trace item"),
+        (vec!["inspect"], "label ! {Trace}\n"),
+    ];
+    for (say, label) in [
+        ("say item!Print,Trace", "label item Item start stage!Trace"),
+        (
+            "say item !Trace,Print,Print",
+            "label item Item!Trace start stage",
+        ),
+        (
+            "say !Trace, Print item",
+            "label item!Trace Item start stage",
+        ),
+        ("say!Trace item!Print", "label !Trace item Item start stage"),
+    ] {
+        let dir = with(say, label);
+        let source = text(&dir, "src/main.aivl");
+        for (args, wanted) in &shown {
+            let read = prints(&right, args);
+            assert!(read.contains(wanted), "{args:?} {read}");
+            assert_eq!(prints(&dir, args), read, "{say}");
+        }
+        assert_eq!(noticed(&dir, &["run"]), noticed(&right, &["run"]));
+        // The record of this check has the same functions as the one of the next.
+        prints(&dir, &["check"]);
+        assert_eq!(text(&dir, "src/main.aivl"), source, "only build writes");
+        let built = prints(&dir, &["build"]);
+        assert!(
+            built.starts_with("Corrected src/main.aivl · 2 lines\n  2 lines in src/main.aivl · Effects stand right after the name, as in say!Print text.\n"),
+            "{built}"
+        );
+        assert_eq!(text(&dir, "src/main.aivl"), RIGHT);
+        prints(&dir, &["check"]);
+        assert!(!prints(&dir, &["build"]).contains("Corrected"));
+    }
+
+    // A header that names a new effect answers the question of the Kit before it is asked.
+    let [before, after] = chain();
+    for (one, other) in [(" t!Trace = ", "!Trace t = "), (" t = ", " t = ")] {
+        let answer = |header: &str| {
+            let main = after.replace(" t = ", header);
+            asks(&edited(&[before.clone(), main]))
+        };
+        assert_eq!(answer(one), answer(other));
+        assert_eq!(answer(one).is_empty(), one.contains('!'));
+    }
+}
+
+/// Each reason has its own line, also if one module has several.
+#[test]
+fn the_build_says_why_it_rewrote_each_header_and_each_call() {
+    let source = "Item(id String, size: Int)\nmain!Print = say!Print(\"a\")\nsay name!Print = Item(id: name, size: 1) |> line print\nline(item: Item) = item.id\n";
+    let dir = alone(source);
+    let built = prints(&dir, &["build"]);
+    for line in [
+        "  1 line in src/main.aivl · A type follows its name after a space.\n    - Item(id String, size: Int)\n",
+        "  1 line in src/main.aivl · Only the header of a function names its effects.\n    - main!Print = say!Print(\"a\")\n    + main!Print = say(\"a\")\n",
+        "  1 line in src/main.aivl · Effects stand right after the name, as in say!Print text.\n    - say name!Print = ",
+        "  1 line in src/main.aivl · Parameters follow the name, separated by spaces.\n    - line(item: Item) = item.id\n    + line item Item = item.id\n",
+    ] {
+        assert!(built.contains(line), "{line}\n{built}");
+    }
 }
 
 /// Other imports and grants for the module main.
@@ -1301,7 +1464,7 @@ fn the_kit_asks_once_about_an_effect_that_an_edit_gave_to_a_function() {
         built.starts_with("Corrected src/main.aivl · 4 lines · headers of a, b, c, d\n"),
         "{built}"
     );
-    let exact = versions[1].replace(" t = ", " t!Trace = ");
+    let exact = versions[1].replace(" t = ", "!Trace t = ");
     assert_eq!(text(&dir, "src/main.aivl"), exact);
     assert!(!prints(&dir, &["build"]).contains("Corrected"));
     assert_eq!(prints(&dir, &["run"]), "x\n");
@@ -1444,7 +1607,7 @@ fn a_question_stands_at_the_function_nearest_to_the_operation() {
     // The author named the effect in d, so the question is about c.
     let err = says(
         "b t = c(t)\nc t = d(t)\nd t = t\n",
-        "b t = c(t)\nc t = d(t)\nd t!Trace = trace(t)\n",
+        "b t = c(t)\nc t = d(t)\nd!Trace t = trace(t)\n",
     );
     assert!(
         err.starts_with("E208 · main.c has the effect Trace (main.c → main.d → trace), and at the last check it did not. So main.b has it too, and the exported main.main performs it."),
@@ -1520,7 +1683,7 @@ fn a_name_without_parameters_that_gets_an_effect_gets_parentheses_too() {
     );
     assert_eq!(prints(&dir, &["run"]), "x\n");
     // No call fits in a template or in a guard, so the author names the result.
-    let guard = "main!Print,Trace = pick(\"x\")\npick s!Print,Trace = case s\n  y if y == mark -> print(\"same\")\n  _ -> print(\"other\")\n";
+    let guard = "main!Print,Trace = pick(\"x\")\npick!Print,Trace s = case s\n  y if y == mark -> print(\"same\")\n  _ -> print(\"other\")\n";
     let template = "main!Print,Trace = print(f\"at $mark\")\n";
     for mark in [mark, "mark!Trace = trace(\"x\")\n"] {
         let refused = refusal(&traced(&format!("{template}{mark}")), "check");

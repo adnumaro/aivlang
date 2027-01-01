@@ -14,7 +14,7 @@ use std::{
 use tempfile::TempDir;
 
 const TYPES: &str = "Page = Home | Post(slug String) | Tasks(page Int) | Now | Same | Long | Slow | Broken(secret String)\n";
-const VIEW: &str = r#"view page!Abort,Clock = case page
+const VIEW: &str = r#"view!Abort,Clock page = case page
   Home -> Ok(frame("Home", html.p(html.a(Post("first"), "First"))))
   Post("none") -> Error(Nil)
   Post(slug) -> Ok(frame(slug, []))

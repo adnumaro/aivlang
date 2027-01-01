@@ -54,15 +54,15 @@ const ANSWERED: &[u8] = b"answered\n";
 /// ARM64 program frees nothing. So 900,000 numbers of seven digits fit in its
 /// arena and 300,000 of nineteen do not. That ends as an unfinished case. Negative numbers keep their sign in
 /// every step, so the smallest 64-bit Int never has to become positive.
-const WRITER: &str = r#"line s!Print = print(s)
+const WRITER: &str = r#"line!Print s = print(s)
 
-bool v!Print =
+bool!Print v =
   v -> line(".true")
   _ -> line(".false")
 
-int v!Print = line("." <> number(v))
+int!Print v = line("." <> number(v))
 
-string s!Print =
+string!Print s =
   _ = s |> text.bytes number line
   line(s)
 
@@ -394,7 +394,7 @@ impl<'a> Harness<'a> {
     fn steps(&mut self, home: &str, name: &str, parameters: &str, given: &str, steps: &[String]) {
         // One step alone belongs on the line of its equals sign.
         if let [only] = steps {
-            self.define(home, name, &format!(" {parameters}!Print = {only}"));
+            self.define(home, name, &format!("!Print {parameters} = {only}"));
             return;
         }
         let (now, later) = steps.split_at(steps.len().min(7));
@@ -407,7 +407,7 @@ impl<'a> Harness<'a> {
             now.push(format!("{next}({given})"));
         }
         let body = now.join("\n  ");
-        self.define(home, name, &format!(" {parameters}!Print =\n  {body}"));
+        self.define(home, name, &format!("!Print {parameters} =\n  {body}"));
         if !later.is_empty() {
             self.steps(home, &next, parameters, given, later);
         }
@@ -425,7 +425,7 @@ impl<'a> Harness<'a> {
         let whole = self.parameter(&v, ty)?;
         if module != PRELUDE_MODULE_NAME {
             let Some((_, fields)) = self.fields(ty)? else {
-                let mut rows = format!(" {whole}!Print = case {v}");
+                let mut rows = format!("!Print {whole} = case {v}");
                 for tag in self.tags(ty)? {
                     let line = self.line(home, &tag);
                     let tag = self.qualified(module, &tag);
@@ -460,7 +460,7 @@ impl<'a> Harness<'a> {
                 self.steps(home, &each, &one, &x, &steps);
                 let error = self.line(home, "Error");
                 let rows = format!(
-                    " {whole}!Print = case {v}\n  Ok({x}) -> {each}({x})\n  Error(_) -> {error}"
+                    "!Print {whole} = case {v}\n  Ok({x}) -> {each}({x})\n  Error(_) -> {error}"
                 );
                 self.define(home, function, &rows);
             }
@@ -476,7 +476,7 @@ impl<'a> Harness<'a> {
                 self.steps(home, &each, &parameters, &format!("{x}, {rest}"), &steps);
                 let close = self.line(home, "]");
                 let rows = format!(
-                    " {whole}!Print = case {v}\n  [] -> {close}\n  [{x}, ..{rest}] -> {each}({x}, {rest})"
+                    "!Print {whole} = case {v}\n  [] -> {close}\n  [{x}, ..{rest}] -> {each}({x}, {rest})"
                 );
                 self.define(home, &all, &rows);
                 let steps = [self.line(home, "["), format!("{all}({v})")];

@@ -4,7 +4,7 @@ main!Machine,Print =
   table == 0 || data == 0 -> 71
   _ -> launch(table,bpe.init(data,7031645))
 
-launch table tok!Machine,Print =
+launch!Machine,Print table tok =
   model = transformer.init(table)
   buf = machine.alloc(32816)
   _ = machine.store(buf,0)
@@ -14,24 +14,24 @@ launch table tok!Machine,Print =
   tok == 0 -> 72
   _ -> loop(model,tok,buf,machine.mark())
 
-loop model tok buf mark!Machine,Print =
+loop!Machine,Print model tok buf mark =
   _ = machine.reset(mark)
   length = line(buf,machine.load(buf))
   length == 0 -> 0
   length < 0 -> 73
   _ -> request(model,tok,buf,mark,length)
 
-line buf n!Machine =
+line!Machine buf n =
   n >= 32768 -> 0-1
   _ -> next_byte(buf,n,machine.sys(63,0,buf+40+n,1,0,0,0))
 
-next_byte buf n got!Machine =
+next_byte!Machine buf n got =
   got == 0-4 -> line(buf,n)
   got <= 0 -> got
   machine.byte(buf+40+n) == 10 -> n+1
   _ -> line(buf,n+1)
 
-request model tok buf mark length!Machine,Print =
+request!Machine,Print model tok buf mark length =
   _ = machine.store(buf,0)
   _ = machine.store(buf+32,length-1)
   _ = machine.put(buf+39+length,0)
@@ -39,7 +39,7 @@ request model tok buf mark length!Machine,Print =
   _ = answer(model,tok,buf,job)
   loop(model,tok,buf,mark)
 
-pending buf!Machine =
+pending!Machine buf =
   _ = machine.store(buf+8,4294967296)
   rc = machine.sys(73,buf+8,1,buf+16,0,8,0)
   rc <= 0 || machine.byte(buf+14)%2 == 0 -> False
@@ -51,7 +51,7 @@ millis!Machine =
   machine.sys(113,1,spec,0,0,0,0) != 0 -> 0
   _ -> machine.load(spec)*1000 + machine.load(spec+8)/1000000
 
-answer model tok buf job!Machine,Print =
+answer!Machine,Print model tok buf job =
   id = job@id(0)
   prompt = json.trim(job@prompt(""))
   limit = job@limit(64)
@@ -60,7 +60,7 @@ answer model tok buf job!Machine,Print =
   !settings(model,job) -> failure(id,"sampling")
   _ -> begin(model,tok,buf,id,prompt,job@context(""),limit)
 
-settings model job!Machine =
+settings!Machine model job =
   k = option(job,"k",1)
   temp = option(job,"temp",1000)
   p = option(job,"p",1000)
@@ -71,11 +71,11 @@ option job key fallback =
   json.has(job,key) -> job,key |> json.get json.integer(0)
   _ -> fallback
 
-failure id Int reason String!Machine,Print =
+failure!Machine,Print id Int reason String =
   _ = #{id:id,done:True,text:"",error:reason} |> machine.dump print
   0
 
-begin model Int tok buf Int id prompt context limit!Machine,Print =
+begin!Machine,Print model Int tok buf Int id prompt context limit =
   start = millis()
   ids = machine.alloc(2048*8)
   size = template(tok,ids,prompt,context)
@@ -83,24 +83,24 @@ begin model Int tok buf Int id prompt context limit!Machine,Print =
   size <= 0 || size+limit > 2048 -> failure(id,"context")
   _ -> prefill(job,ids,0)
 
-template tok p prompt context!Machine =
+template!Machine tok p prompt context =
   system = json.trim("Responde en español en una frase breve. " <> context)
   n = role(tok,p,8948,system,256)
   n <= 0 -> 0-1
   _ -> user(tok,p,n,prompt)
 
-user tok p n text!Machine =
+user!Machine tok p n text =
   m = role(tok,p+n*8,872,text,2045-n)
   m <= 0 -> 0-1
   _ -> assistant(p+(n+m)*8,n+m)
 
-assistant p offset!Machine =
+assistant!Machine p offset =
   _ = machine.store(p,151644)
   _ = machine.store(p+8,77091)
   _ = machine.store(p+16,198)
   offset+3
 
-role tok p name text capacity!Machine =
+role!Machine tok p name text capacity =
   _ = machine.store(p,151644)
   _ = machine.store(p+8,name)
   _ = machine.store(p+16,198)
@@ -108,29 +108,29 @@ role tok p name text capacity!Machine =
   count <= 0 -> 0-1
   _ -> close_role(p+24+count*8,count+5)
 
-close_role p count!Machine =
+close_role!Machine p count =
   _ = machine.store(p,151645)
   _ = machine.store(p+8,198)
   count
 
-prefill job ids pos!Machine,Print =
+prefill!Machine,Print job ids pos =
   pending(job@buf(0)) -> 0
   _ -> advance(job,ids,pos,machine.load(ids+pos*8))
 
-advance job ids pos token!Machine,Print =
+advance!Machine,Print job ids pos token =
   last = pos+1 == job@size(0)
   id = transformer.step(job@model(0),token,pos,last)
   id < 0 -> failure(job@id(0),"prefill")
   last -> decode(job,id,pos+1,0,"","")
   _ -> prefill(job,ids,pos+1)
 
-decode job id pos count raw visible!Machine,Print =
+decode!Machine,Print job id pos count raw visible =
   pending(job@buf(0)) -> 0
   id >= 151643 && id <= 151665 -> send(job,visible,count,True)
   id < 0 || id >= 151643 -> failure(job@id(0),"token")
   _ -> append(job,id,pos,count+1,raw <> bpe.piece(job@tok(0),id),visible)
 
-append job id pos count raw visible!Machine,Print =
+append!Machine,Print job id pos count raw visible =
   ready = bpe.complete(raw)
   text = case ready
     True -> raw
@@ -142,7 +142,7 @@ append job id pos count raw visible!Machine,Print =
   done -> count
   _ -> decode(job,transformer.step(job@model(0),id,pos,True),pos+1,count,raw,text)
 
-send job text String count Int done Bool!Machine,Print =
+send!Machine,Print job text String count Int done Bool =
   delta = millis() - job@start(0)
   _ = #{id:job@id,text:text,done:done,tokens:count,promptTokens:job@size,elapsedMs:delta} |> machine.dump print
   count

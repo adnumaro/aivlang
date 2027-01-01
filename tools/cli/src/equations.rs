@@ -107,6 +107,38 @@ struct Equation<'a> {
     end: u32,
 }
 
+/// Count the tokens of the effect list that starts here. A comma can only bring
+/// another effect. Without one, the name of an effect goes on with the list, and
+/// every other name belongs to a parameter.
+/// parse_effect checks each effect before it can enter the contract.
+fn effect_len<'a>(tokens: impl IntoIterator<Item = &'a Spanned>) -> usize {
+    use Token::*;
+    let (mut len, mut open, mut resource) = (0, true, false);
+    for (i, token) in tokens.into_iter().enumerate() {
+        match &token.1 {
+            Bang if i == 0 => (),
+            _ if i == 0 => return 0,
+            Less => resource = true,
+            Greater => resource = false,
+            Name { .. } if resource => (),
+            UpName { name } if open || syntax::effect(name) => open = false,
+            Comma => {
+                open = true;
+                continue;
+            }
+            LeftBrace | RightBrace => (),
+            _ => break,
+        }
+        len = i + 1;
+    }
+    len
+}
+
+/// The first parameter, or the end of the header if there are none.
+fn parameter_start(line: &[Spanned]) -> usize {
+    1 + effect_len(line.iter().skip(1))
+}
+
 // Find the next parameter without interpreting the type itself. Commas
 // belong only to nested type arguments. The core validates the annotation.
 fn parameter_end(module: &str, header: &[Spanned], start: usize) -> Result<usize, Diagnostic> {
@@ -445,8 +477,8 @@ fn lower<'a>(
             "Write an expression after '=' or indent it on the next line.",
         ));
     };
-    let bang = line[..split].iter().position(|t| t.1 == Bang);
-    let header = &line[..bang.unwrap_or(split)];
+    let header = &line[..split];
+    let first = parameter_start(header);
     if policy.exports.contains(name.as_str()) {
         out.push((start, Pub, start));
     }
@@ -456,7 +488,7 @@ fn lower<'a>(
         (name_end, LeftParen, name_end),
     ]);
     let mut arity = 0;
-    let mut i = 1;
+    let mut i = first;
     while i < header.len() {
         let at = header[i].0;
         if !matches!(header[i].1, Name { .. } | DiscardName { .. }) || at == header[i - 1].2 {
@@ -475,14 +507,14 @@ fn lower<'a>(
         arity += 1;
     }
     let mut row = BTreeSet::new();
-    if let Some(bang) = bang {
-        i = bang + 1;
+    if first > 1 {
+        i = 2;
         loop {
             let at = line[i].0;
-            if i >= split {
+            if i >= first {
                 return Err(error(module, at, "Expected an effect name."));
             }
-            let effect = syntax::parse_effect(module, &line[..split], &mut i)?;
+            let effect = syntax::parse_effect(module, &header[..first], &mut i)?;
             if row.last().is_some_and(|prev| prev > &effect) {
                 return Err(canonical::error(
                     module,
@@ -493,7 +525,7 @@ fn lower<'a>(
             if let Some(duplicate) = row.replace(effect) {
                 return Err(error(module, at, format!("Duplicate effect {duplicate}.")));
             }
-            if i == split {
+            if i == first {
                 break;
             }
             if line[i].1 != Comma {
@@ -510,7 +542,7 @@ fn lower<'a>(
         ));
     }
     out.extend([(equal, RightParen, equal), (equal, LeftBrace, after)]);
-    let guarded = patterns::guards(name, header, body, scope);
+    let guarded = patterns::guards(name, &header[first..], body, scope);
     let body = guarded.as_deref().unwrap_or(body);
     equation_body(module, source, body, out)?;
     out.push((end, RightBrace, end));
@@ -741,6 +773,16 @@ fn read(module: &str, lexer: Lexer<'_>) -> Result<Vec<Spanned>, Diagnostic> {
             })
         })
         .collect()
+}
+
+/// After the name of a checked equation, the effect list is one contiguous word.
+pub(crate) fn written_effects(after_name: &str) -> &str {
+    if after_name.starts_with('!') {
+        let stop = after_name.find(|c: char| c == '=' || c.is_whitespace());
+        &after_name[..stop.unwrap_or(after_name.len())]
+    } else {
+        ""
+    }
 }
 
 /// Replace the body of one equation with a hole and return its header, up to `=`.

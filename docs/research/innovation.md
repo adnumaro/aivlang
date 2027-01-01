@@ -116,11 +116,11 @@ Pass this program to `bin/aivk single` on standard input. The baseline emits 56 
 
 ```aiv
 main!Print = rows(0)
-rows i!Print =
+rows!Print i =
   i == 64 -> Nil
   _ -> step(i)
 
-step i!Print =
+step!Print i =
   votes = i % 4
   repeat = i / 4 % 2 == 1
   fresh = i / 8 % 2 == 1
@@ -145,7 +145,7 @@ outcome grant history fresh votes min =
   fresh && votes >= min -> "W"
   _ -> "D"
 
-emit g h f v r!Print =
+emit!Print g h f v r =
   row = bit(g) <> bit(h) <> bit(f) <> count(v) <> bit(r)
   want = outcome(g,h,f,v,3)
   extra = case r

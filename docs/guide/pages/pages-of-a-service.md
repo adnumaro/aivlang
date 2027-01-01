@@ -22,7 +22,7 @@ Page = Home | Tasks(after Result(String, Nil)) | One(key task.Key)
 ```
 
 ```text shop/src/site.aivl
-view page!Person,Read<task> = case page
+view!Person,Read<task> page = case page
   Home ->
     line = html.p(welcome())
     "Desk", line |> frame Ok

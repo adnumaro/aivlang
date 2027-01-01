@@ -115,12 +115,12 @@ fn a_decision_with_2000_rows_runs() {
 fn later_guards_and_nonmatching_results_never_run() {
     run(
         r#"main!Print = pick(7)
-pick n!Print =
+pick!Print n =
   probe("first", n > 10) -> print("miss")
   probe("second", n >= 5) -> print("hit")
   probe("third", n > 4) -> print("late")
   _ -> print("default")
-probe text result!Print =
+probe!Print text result =
   _ = print(text)
   result"#,
         "first\nsecond\nhit\n",
@@ -131,10 +131,10 @@ probe text result!Print =
 fn bindings_evaluate_once_and_scope_over_guards_results_and_fallback() {
     run(
         r#"main!Print = print(cost(3) <> cost(-2))
-amount req!Print =
+amount!Print req =
   _ = print("once")
   req
-cost req!Print =
+cost!Print req =
   n = amount(req)
   label = case n
     3 -> "three"

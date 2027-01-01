@@ -87,7 +87,7 @@ Size = Small | ExtraLarge
 Name = Name(String)
 ";
 #[cfg(feature = "server")]
-const SITE: &str = "view which!Read<note> = case which
+const SITE: &str = "view!Read<note> which = case which
   Home -> Ok(shown(note.get(note.key(\"9\"))))
   Notices -> Ok(notices([html.details(html.summary(\"Updates\"), html.div(html.page_message))], []))
   Repeated -> Ok(notices([html.page_message], [html.page_message]))
