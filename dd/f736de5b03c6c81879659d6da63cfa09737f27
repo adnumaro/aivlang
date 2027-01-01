@@ -1,0 +1,35 @@
+pages/browser-check.js
+  s_1f216073481f8a::t_39ce4ad0e5132d 121,123-131,133-134,138-156,159-162,165-171,174-217,219,221,292-294,361-363
+pages/build.mjs
+  s_1f216073481f8a::t_39ce4ad0e5132d 9,42,44,89-113,115-117,121,164-165
+pages/README.md
+  s_1f216073481f8a::t_39ce4ad0e5132d 3,24,26,36,38,69,101
+pages/aiv-hero.svg
+  s_1f216073481f8a::t_39ce4ad0e5132d 96,98,104,173-183,186-187,197,204,228
+pages/site.css
+  s_1f216073481f8a::t_39ce4ad0e5132d 33,36,38,98,120
+pages/home.js
+  s_1f216073481f8a::t_39ce4ad0e5132d 1-267
+pages/render.mjs
+  s_1f216073481f8a::t_39ce4ad0e5132d 1,4,186,207-210,223-224
+pages/home.mjs
+  s_1f216073481f8a::t_39ce4ad0e5132d 1-143
+pages/home.css
+  s_1f216073481f8a::t_39ce4ad0e5132d 1-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ddf736de5b03c6c81879659d6da63cfa09737f27",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
