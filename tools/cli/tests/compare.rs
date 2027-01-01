@@ -648,6 +648,30 @@ fn a_picture_gives_the_contrast_that_the_styles_leave_open() {
     assert!(pairs.iter().any(|pair| pair["color"] == "#ffffff" && pair["ratio"].as_f64().unwrap() > 12.0), "{pairs:?}");
 }
 
+/// A taller window would give both texts a different color.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn picture_contrast_keeps_the_viewport_even_below_the_fold() {
+    let site = folder(
+        "view page = case page\n  Home(..) -> frame([html.h1(\"Boats\"), html.p(\"Wake\"), html.p(\"Deck\")])\n",
+        "p { color: white; background: white; box-shadow: 0 0 1px black; line-height: 2 }
+         p + p { margin-top: 1100px }
+         @media (min-height: 900px) { p { color: black } }",
+    );
+    let out = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(site.path().join("site")).output().unwrap();
+    let result: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
+    let report = &result["judged"];
+    let findings = report["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 2, "{report:#}");
+    for word in ["Wake", "Deck"] {
+        assert!(findings.iter().any(|issue| issue["code"] == "Y025" &&
+            issue["message"].as_str().unwrap().contains(word)), "{report:#}");
+    }
+    assert_eq!(report["browser"]["skipped"], 0);
+    assert_eq!(report["browser"]["checked"], 3);
+    assert!(!out.status.success());
+}
+
 /// The color of a text stands right behind its letters for the measurement, and not in its box. A
 /// part below zero would hide it there, and the one of an outer text would stand behind an inner one.
 #[test]
