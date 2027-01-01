@@ -94,6 +94,8 @@ The first three arguments of `navigation.bar` name the [navigation](aiv-html.md#
 
 Use each destination once. The bar compares addresses and marks every match. If the list omits the open page, no link is current.
 
+Give the marker a word that readers can see. The links share one look. An empty marker leaves only `aria-current` to distinguish the open page.
+
 ## Choose a style for each look
 
 In `shop/src/brand.aivl`, the function `dress` takes one look and gives a list of styles. Each row uses the same settings, `theme.base`.
@@ -125,7 +127,7 @@ Contrast · Destination · #ffffff on #174c40 · 9.79:1
 
 Both pages use `Columns` to lay out the fares and sailing times. Each pair fits side by side when there is room for two columns of 20 rem and the gap between them. On a screen narrower than one column, the column takes the available width.
 
-The ratios describe the [pairs of colors](aiv-colors.md) in the rows that have them.
+The ratios describe the [pairs of colors](aiv-colors.md) in the rows that have them. The Kit rejects equal colors. Two nearly identical colors can pass, so check the ratios when you change the brand.
 
 See how [html.current](aiv-html.md#current) and the visible words move together. Each link keeps its address, including the link to the page that is open.
 

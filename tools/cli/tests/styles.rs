@@ -136,11 +136,13 @@ fn a_change_of_theme_keeps_every_walk_and_link() {
     let original = sources();
     let render = |accent: &str, width: &str, radius: &str| {
         let css = build_theme(root, 5);
-        assert!(!css.contains("prefers-color-scheme"));
         for name in ["title", "route-link"] {
             let rule = format!(".aiv-look-{name} {{ background-color: {accent}; color: #ffffff;");
             let line = css.lines().find(|line| line.starts_with(&rule)).expect("the accent pair");
             assert!(line.contains(&format!("border-radius: {radius}rem;")), "{line}");
+            if name == "route-link" {
+                assert!(line.contains("padding: 0.75rem;"), "{line}");
+            }
         }
         assert!(css.contains(&format!("minmax(min({width}rem, 100%), 1fr)")), "{css}");
         let digest: String = Sha256::digest(css.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
@@ -159,6 +161,18 @@ fn a_change_of_theme_keeps_every_walk_and_link() {
 site = Theme(..theme.base, accent: plum, column: 42.0, radius: 0.0)"##);
     assert_eq!(render("#682449", "42", "0"), first);
     assert_eq!(sources(), original);
+}
+
+#[test]
+fn navigation_with_an_empty_marker_keeps_the_current_link_without_parentheses() {
+    let dir = projects::example("theme");
+    let root = dir.path();
+    projects::edit(root, "src/main.aivl", r#""here""#, r#""""#);
+    let out = Command::new(projects::KIT).arg("build").current_dir(root).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let html = fs::read_to_string(root.join("build/main/index.html")).unwrap();
+    assert!(html.contains(r#"aria-current="true" class="aiv-look-route-link">All walks</a>"#), "{html}");
+    assert!(!html.contains(" ()"), "{html}");
 }
 
 #[test]

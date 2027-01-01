@@ -7,7 +7,7 @@ bar name current marker row action entries =
 
 link one Entry current marker action =
   here = one.to == current
-  words = case here
+  words = case here && marker != ""
     True -> one.label <> " (" <> marker <> ")"
     False -> one.label
   one.to, [html.current(here), html.look(action), html.text(words)] |> html.a
