@@ -1,0 +1,25 @@
+pages/home.css
+  s_eaa2468911635a::t_2570eb21a3ead0 3,79,81-82,84,87-90,92,129-130,141,144
+pages/browser-check.js
+  s_eaa2468911635a::t_2570eb21a3ead0 9,121-123,125-133,162-178,194-204
+pages/home.mjs
+  s_eaa2468911635a::t_2570eb21a3ead0 11,15-16,19-22,79-109,111,113-114,117,149-151
+pages/build.mjs
+  s_eaa2468911635a::t_2570eb21a3ead0 118-120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2f93507c884d20dbdd9c8dedddd1796c2884b9da",
+  "prompts": {},
+  "sessions": {
+    "s_eaa2468911635a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d145-e0d7-7dc2-8f24-f92de1e79e9c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
