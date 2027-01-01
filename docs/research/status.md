@@ -8,7 +8,7 @@
 
 The [walking guide](../../examples/theme) now has four navigation links on each named page. Chromium reached the seven links on the home page and the four on each walk. The application supplies unique destinations. A missing address offers one link home.
 
-A [fare table](../guide/pages/a-base-theme.md#compare-fares-in-a-table) keeps row and column headers across two brands. An empty list produces a message. The judge reports `Y006` for a short row.
+A [fare table](../guide/pages/a-base-theme.md#compare-fares-in-a-table) keeps row and column headers across two brands. An empty list produces a message. The judge reports `Y006` for a short row. The [Chromium test](../../tools/cli/tests/compare.rs) moves a six-column table to its last column in a 320 pixel viewport and checks that the page stays in place.
 
 The [availability check](../guide/pages/a-base-theme.md#show-a-result-in-words) exercises 39, 40 and 41 bookings for 40 seats. Each crossing reports one result even when both looks use identical colors.
 

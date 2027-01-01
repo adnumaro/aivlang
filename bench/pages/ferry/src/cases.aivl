@@ -2,5 +2,5 @@ fares_links = html.expect(main.view(Home), ["navigation Ferry", " link Fares (th
 times_links = html.expect(main.view(Times), ["navigation Ferry", " link Fares", "  no current", "  to /", " link Times (this page)", "  current", "  to /times/", "heading 1 Sailings from Mill Quay to Gull Island"])
 tickets = html.expect(main.view(Home), ["table Prices in euros", " columnheader Ticket", " columnheader Price", " item Single", "  rowheader Single", "  cell 4", " item Return", "  rowheader Return", "  cell 7", "no text No fares available"])
 no_fares = html.expect(main.prices([]), ["heading 1 Ferry fares from Mill Quay to Gull Island", "no table", "text No fares available"])
-last_seat = html.expect(main.view(Times), ["item 9 am", " heading 2 9 am", " status", "  text Seats available", " no text Sold out", "item 10 am", " heading 2 10 am", " status", "  text Sold out", " no text Seats available"])
-over_capacity = html.expect(main.sailings(41, 0), ["item 9 am", " status", "  text Sold out", " no text Seats available", "item 10 am", " status", "  text Seats available", " no text Sold out"])
+last_seat = html.expect(main.view(Times), ["no status", "item 9 am", " heading 2 9 am", " text Seats available", " no text Sold out", "item 10 am", " heading 2 10 am", " text Sold out", " no text Seats available"])
+over_capacity = html.expect(main.sailings(41, 0), ["no status", "item 9 am", " heading 2 9 am", " text Sold out", " no text Seats available", "item 10 am", " heading 2 10 am", " text Seats available", " no text Sold out"])

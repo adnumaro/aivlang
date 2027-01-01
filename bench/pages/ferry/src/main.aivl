@@ -12,7 +12,7 @@ frame page label body =
 links = [navigation.item(Home, "Fares"), navigation.item(Times, "Times")]
 
 prices rows =
-  fares = table.view(Heading, Panel, "Prices in euros", ["Ticket", "Price"], rows, "No fares available.")
+  fares = table.view(ScrollArea, Heading, Panel, "Prices in euros", ["Ticket", "Price"], rows, "No fares available.")
   frame(Home, "Ferry fares", fares)
 
 sailings first second =

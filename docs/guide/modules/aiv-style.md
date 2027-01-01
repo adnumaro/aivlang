@@ -129,6 +129,9 @@ One choice for a part of a page. All lengths are in rem.
 | `Padding(1.0)` | Space inside the part on all sides |
 | `Round(0.25)` | The radius of the corners |
 | `Row(0.5)` | A row with a gap between items |
+| `Scroll` | Allow a block to scroll sideways when its contents are wider than the space available |
 | `Grid(least: 12.0, gap: 1.0)` | A grid with a minimum column width and a gap between cells |
 
 In the dress of a site each choice can appear once in a row. A row can have `Row` or `Grid`. Padding and gaps range from 0 to 8 rem, the radius from 0 to 4 rem and the column width from 8 to 90 rem.
+
+Put `Scroll` on a block around the wide part, as in the [fare table](a-base-theme.md#compare-fares-in-a-table). The block can shrink to the width of its parent, including its own padding. The table keeps its columns.

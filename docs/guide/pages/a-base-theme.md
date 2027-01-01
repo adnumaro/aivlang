@@ -94,6 +94,8 @@ The first three arguments of `navigation.bar` name the [navigation](aiv-html.md#
 
 Use each destination once. The bar compares addresses and marks every match. If the list omits the open page, no link is current.
 
+Give the marker a word that readers can see. The links share one look. An empty marker leaves only `aria-current` to distinguish the open page.
+
 ## Choose a style for each look
 
 In `shop/src/brand.aivl`, the function `dress` takes one look and gives a list of styles. Each row uses the same settings, `theme.base`.
@@ -125,7 +127,7 @@ Contrast · Destination · #ffffff on #174c40 · 9.79:1
 
 Both pages use `Columns` to lay out the fares and sailing times. Each pair fits side by side when there is room for two columns of 20 rem and the gap between them. On a screen narrower than one column, the column takes the available width.
 
-The ratios describe the [pairs of colors](aiv-colors.md) in the rows that have them.
+The ratios describe the [pairs of colors](aiv-colors.md) in the rows that have them. The Kit rejects equal colors. Two nearly identical colors can pass, so check the ratios when you change the brand.
 
 See how [html.current](aiv-html.md#current) and the visible words move together. Each link keeps its address, including the link to the page that is open.
 
@@ -225,17 +227,37 @@ We can put the same prices in a [table](aiv-html.md#table). Use `+=` to let `mai
 
 ```run
 aivk form modules/main --project shop imports+=base/table calls+=base/table.view
+aivk form modules/brand --project shop imports+=aiv/style
 ```
 
 ```output
 modules/main · 5 of 5 filled.
+modules/brand · 5 of 5 filled.
+```
+
+Four columns can already exceed a 320 pixel screen. The limit depends on the words and padding. Give the block around the table its own look in `shop/src/looks.aivl`. In `shop/src/brand.aivl`, use [Scroll](aiv-style.md#style-type) to let readers move the table sideways without moving the whole page.
+
+```aiv looks
+Look = Heading | Columns | Panel | Crossings | Destination | ScrollArea
+```
+
+```aiv brand
+plum = colors.pair("#682449", "#ffffff")
+site = Theme(..theme.base, accent: plum, column: 42.0, radius: 0.0)
+dress look = case look
+  Heading -> theme.cover(site)
+  Columns -> theme.grid(site)
+  Panel -> theme.panel(site)
+  Crossings -> theme.row(site)
+  Destination -> theme.action(site)
+  ScrollArea -> [Scroll]
 ```
 
 Save these two lines in `fares.aivl` beside the `shop` folder. We use `Heading` for the column and row headers and `Panel` for the prices. Both keep the styles we chose in `dress`.
 
 ```text fares.aivl
 rows = [#("Single", ["4"]), #("Return", ["7"])]
-fares = table.view(Heading, Panel, "Prices in euros", ["Ticket", "Price"], rows, "No fares available.")
+fares = table.view(ScrollArea, Heading, Panel, "Prices in euros", ["Ticket", "Price"], rows, "No fares available.")
 ```
 
 Replace the last two equations of `shop/src/main.aivl` with these lines. The **Times** page keeps its grid of sailing times.
@@ -263,13 +285,13 @@ aivk judge shop --tree
 OK · 2 pages
 ```
 
-The caption names the table. Each [tuple](lists-and-tuples.md#tuples) gives the name of a row and a list of cells. With `rows = []`, the page shows “No fares available.” in place of the table.
+Give the table a caption that names it. The Kit accepts an empty caption, which leaves it unnamed. Each [tuple](lists-and-tuples.md#tuples) gives the name of a row and a list of text cells. A link, a button or a status in a cell needs a view of your own. With `rows = []`, the page shows “No fares available.” in place of the table.
 
 To add a column, add a heading and one string to each list of cells. The [judge](judging-a-page.md) reports [`Y006`](diagnostics.md#y006) if the rows have different numbers of columns.
 
 ## Show a result in words
 
-Which sailings still have seats? On the **Times** page we will show the result for two crossings. The site decides when a crossing is full and what each result says.
+Which sailings still have seats? On the **Times** page we will label two crossings. The site decides when a crossing is full and what each label says.
 
 ```run
 aivk form modules/main --project shop imports+=base/status calls+=base/status.show
@@ -284,10 +306,10 @@ modules/brand · 5 of 5 filled.
 Add two looks in `shop/src/looks.aivl`.
 
 ```aiv looks
-Look = Heading | Columns | Panel | Crossings | Destination | Plain | Notice
+Look = Heading | Columns | Panel | Crossings | Destination | ScrollArea | Plain | Notice
 ```
 
-In `shop/src/brand.aivl`, use the paper colors for the first result and the plum accent for the second. Both take the corner radius and a fifth of the spacing of our theme.
+In `shop/src/brand.aivl`, use the paper colors for “Seats available” and the plum accent for “Sold out”. Both labels take the corner radius and a fifth of the spacing of our theme.
 
 ```aiv brand
 plum = colors.pair("#682449", "#ffffff")
@@ -299,11 +321,12 @@ choose t look = case look
   Panel -> theme.panel(t)
   Crossings -> theme.row(t)
   Destination -> theme.action(t)
+  ScrollArea -> [Scroll]
   Plain -> status.style(t, t.paper)
   Notice -> status.style(t, t.accent)
 ```
 
-Save these lines in `times.aivl` beside `fares.aivl`. Each crossing has 40 seats. The function `status.show` puts the words in [html.output](aiv-html.md#output), which goes outside a paragraph, heading or link.
+Save these lines in `times.aivl` beside `fares.aivl`. Each crossing has 40 seats.
 
 ```text times.aivl
 availability booked =
@@ -313,7 +336,9 @@ crossing time booked = [html.look(Panel), html.h2(time), availability(booked)] |
 hours = [html.look(Columns), crossing("9 am", 39), crossing("10 am", 40)] |> html.div
 ```
 
-Replace the old `hours` equation in `shop/src/main.aivl`. Build both pages and check the table caption on one and the grid with both results on the other.
+The function `status.show` puts a static label in [html.span](aiv-html.md#span). With `""` it leaves out the span and its padding.
+
+Replace the old `hours` equation in `shop/src/main.aivl`. Build both pages and check the table caption on one and the grid with both labels on the other.
 
 ```run
 sed '/^hours =/d' shop/src/main.aivl > with-fares.aivl
@@ -321,7 +346,7 @@ cat with-fares.aivl times.aivl > shop/src/main.aivl
 aivk build shop
 grep -o '<caption>[^<]*</caption>' shop/build/main/index.html
 grep -o '<div class="aiv-look-columns">' shop/build/main/times/index.html
-grep -o '<output[^>]*>[^<]*</output>' shop/build/main/times/index.html
+grep -oE '<span class="aiv-look-(plain|notice)">[^<]*</span>' shop/build/main/times/index.html
 ```
 
 ```output
@@ -329,8 +354,8 @@ Built · shop/build/main · 2 pages · 1 other file
 ...
 <caption>Prices in euros</caption>
 <div class="aiv-look-columns">
-<output class="aiv-look-plain">Seats available</output>
-<output class="aiv-look-notice">Sold out</output>
+<span class="aiv-look-plain">Seats available</span>
+<span class="aiv-look-notice">Sold out</span>
 ```
 
 Try `t.paper` for both looks. The words still tell us which crossing has seats.
@@ -339,4 +364,4 @@ The repository has a complete example in `bench/pages/ferry`. Its two brands use
 
 You can run `aivk check shop --browser` to [check the pages in Chromium](judging-a-page.md#text-and-background-colors).
 
-In the next guide we [use typed styles with a stylesheet of our own](typed-styles.md).
+For sites that already have a stylesheet, see [typed styles](typed-styles.md).

@@ -5,6 +5,7 @@ dress look = choose(site, look)
 choose t look = case look
   Heading -> theme.cover(t)
   Canvas -> theme.frame(t)
+  ScrollArea -> [Scroll]
   Columns -> theme.grid(t)
   Panel -> theme.panel(t)
   Crossings -> theme.row(t)

@@ -5,8 +5,9 @@ The site owns its routes, ticket prices, seat limit, words and looks. Both
 brands use the same five library modules from [Walks from the mill](../../../examples/theme).
 Both pages name the crossing from Mill Quay to Gull Island. The site
 uses `theme.frame` around the fare table and the sailing cards so that
-the white panels stand out against a pale green background. The Kit
-generates the stylesheet.
+the white panels stand out against a pale green background. Both brands
+use `Scroll` on the container around the table. The Kit generates the
+stylesheet.
 
 ## Compare the two builds
 
@@ -24,6 +25,9 @@ digest. The two builds must have different stylesheet URLs and identical
 HTML after replacing that single verified link on each page. The view,
 cases, routes, looks, contracts and library must stay the same. Each
 build must also preserve the supplied `src/brand.aivl` byte for byte.
+The test checks the table headers and prices and the static text in a
+`span` for each sailing. It checks that the stylesheet gives the table
+container `overflow-x: auto` and the navigation links `0.75rem` of padding.
 
 Two cases supply extra data to the same page functions. An empty price
 list must replace the table with “No fares available.” A sailing with 41
@@ -60,7 +64,9 @@ bin/aivk dev "$site"
 1. On `/`, confirm **Fares (this page)** is the only link with
    `aria-current="true"`. Check the heading **Ferry fares from Mill Quay
    to Gull Island**. In **Prices in euros**, the Ticket and Price columns
-   must pair Single with 4 and Return with 7.
+   must pair Single with 4 and Return with 7. Check that the parent of
+   the table has `overflow-x: auto`. If the table is wider than its
+   container, scroll to the prices without moving the page.
 2. Use Tab to focus **Times** and press Enter. Check the address ends in
    `/times/`. Only **Times (this page)** should be current. Check the
    heading **Sailings from Mill Quay to Gull Island**. Read one result
@@ -80,37 +86,36 @@ bin/aivk dev "$site"
 
 4. At 768 px inspect the computed styles of the heading, links and
    **Sold out**. Their background should change from `#174c40` to
-   `#682449`, with white text in both. The heading and sailing cards
+   `#682449`, with white text in both. The links should keep 12 px of
+   padding on every side. The heading and sailing cards
    should change from a 12 px radius to square corners. The cards and
    **Seats available** should keep their white background and `#19352d`
    text. On both pages check that the area around the table or cards has
    a `#edf2ec` background with 20 px of padding. The same background
    should be visible in the 20 px gap between the two cards.
-5. Switch the emulated color preference to dark. Neither brand
-   requests a second pair, so the declared colors should stay the same.
+5. Switch the emulated color preference to dark. Record any differences
+   in color, layout and keyboard navigation.
 
 Save the two browser reports with the observations and captures of both
 pages.
 
 ## Results
 
-The project checked both brands with the `0.3.1-dev.5` Kit.
-Changing only `src/brand.aivl` changed the stylesheet digest. Each page
-kept the same HTML across brands apart from that digest.
+With the Kit built from the scrollable table change, each brand passed
+the browser check for two pages and six cases. Chromium measured 62 text
+elements in each run and skipped none.
 
-For each brand, `aivk check --browser` visited both pages and all six
-cases with no findings. At 1280 × 800 it measured 62 text elements,
-skipped none and reached both links in every view. White text on the
-accent measured 9.79:1 in green and 10.84:1 in plum.
+The keyboard trip from **Fares** to **Times** and back worked for all
+16 combinations of brand, width and color preference above. Neither
+page scrolled sideways. Both links kept 12 px of padding. At 768 CSS
+pixels, both green cards began at 190 px from the top of the page.
+The plum cards began at 190 and 336 px, rounded to the nearest pixel.
 
-In Chromium 160.0.8195.19, all 16 combinations of brand, width and light
-or dark preference completed the keyboard trip from **Fares** to **Times**
-and back. The current link followed the page. Neither page scrolled
-horizontally. At 768 CSS pixels, the cards sat side by side in green,
-both at 190 px from the top. In plum they stacked at 190 and 336 px.
-The card radius changed from 12 to 0 px. Switching the color preference
-left the card positions, radii and **Fares** link background unchanged.
+## Limits
 
-These measurements cover one browser. They cannot rule out clipping or
-overlap elsewhere. This example follows the project's own guide and
-provides no independent assessment of the design.
+Checks in one browser cannot rule out clipping or overlap elsewhere.
+A two-column table may fit without scrolling. The six-column test in
+[compare.rs](../../../tools/cli/tests/compare.rs) checks that the last
+column can scroll into view at 320 CSS pixels.
+This example follows the project's own guide and provides no independent
+assessment of the design.
