@@ -35,13 +35,13 @@ fn ordered_partitioned_results_and_retries_execute_on_beam() {
 fn effectful_steps_are_rejected_even_when_the_entry_allows_printing() {
     let printing_key = SOURCE.replace(
         "key event = case event",
-        "record!Print = print(\"leak\")\n\nkey event!Print =\n  _ = record()\n  route(event)\n\nroute event = case event",
+        "record!Print = print(\"leak\")\n\nkey!Print event =\n  _ = record()\n  route(event)\n\nroute event = case event",
     );
     check(&printing_key, MANIFEST, "E207");
     check(
         &SOURCE.replace(
             "render stock revision status =",
-            "render stock revision status!Print =\n  _ = print(\"leak\")\n ",
+            "render!Print stock revision status =\n  _ = print(\"leak\")\n ",
         ),
         MANIFEST,
         "E207",

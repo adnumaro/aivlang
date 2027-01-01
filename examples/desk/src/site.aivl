@@ -1,4 +1,4 @@
-view page!Read<task> = case page
+view!Read<task> page = case page
   Home -> "A desk with tasks", tasks |> frame Ok
   Desk(after) -> after |> task.list desk Ok
   One(key) -> case task.get(key)

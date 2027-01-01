@@ -720,7 +720,7 @@ pub fn acting(kit: &str, root: &Path) {
     let texts = [
         ("asks", "Act = Rename(key task.Key, title String) | Finish(key task.Key, status Status) | Note(key task.Key, notes Result(String, Nil)) | Find(name String)\n"),
         ("sitemap", "Page = Home | Tasks(after Result(String, Nil)) | One(key task.Key) | Other(key task.Key)\n"),
-        ("site", r#"view page!Read<task> = case page
+        ("site", r#"view!Read<task> page = case page
   Home -> Ok(frame("Desk", html.form(Find(_), finding)))
   Tasks(after) -> after |> task.list tasks Ok
   One(key) -> case task.get(key)
@@ -831,7 +831,7 @@ pub fn sending(page: &str, act: &str, typed: &[(&str, &str)]) -> String {
 pub fn public(kit: &str, root: &Path) {
     desk(kit, root);
     let site = "src/site.aivl";
-    edit(root, site, "view page!Read<task>", "view page!Person,Read<task>");
+    edit(root, site, "view!Read<task> page", "view!Person,Read<task> page");
     edit(root, site, "frame(\"Desk\", [])", "frame(\"Desk\", [who()])");
     let who = "who!Person = case person.signed_in()\n  True -> html.p(\"Signed in\")\n  False -> html.p(\"A visitor\")\n";
     edit(root, site, "lost = frame(\"Nothing here\", [])", &format!("{who}lost!Person = frame(\"Nothing here\", [who()])"));
@@ -861,7 +861,7 @@ pub fn published(kit: &str, root: &Path) {
 /// Give the service of the example `tasks` a page with its list and one for each task.
 #[track_caller]
 pub fn desk(kit: &str, root: &Path) {
-    let view = r#"view page!Read<task> = case page
+    let view = r#"view!Read<task> page = case page
   Home -> Ok(frame("Desk", []))
   Tasks(after) -> after |> task.list tasks Ok
   One(key) -> case task.get(key)

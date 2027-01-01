@@ -3,22 +3,22 @@ main!Machine,Print =
   base == 0 -> 71
   _ -> check(base,base+spec.size,machine.mark(),0)
 
-check p end mark count!Machine,Print =
+check!Machine,Print p end mark count =
   p == end && count == spec.count -> 0
   p+8 > end || count >= spec.count -> 72
   _ -> next(p,end,mark,count,p+size(p))
 
-size p!Machine = (machine.load(p)+16)/8*8
+size!Machine p = (machine.load(p)+16)/8*8
 
-next p end mark count expected!Machine,Print =
+next!Machine,Print p end mark count expected =
   expected+8 > end || expected+size(expected) > end -> 73
   _ -> compare(p,end,mark,count,expected,nfc.normalize(machine.str(p)))
 
-compare p end mark count expected actual!Machine,Print =
+compare!Machine,Print p end mark count expected actual =
   actual == 0 || machine.str(expected) != machine.str(actual) -> mismatch(count)
   machine.reset(mark) == mark -> check(expected+size(expected),end,mark,count+1)
   _ -> 74
 
-mismatch n!Machine,Print =
+mismatch!Machine,Print n =
   _ = #{assertion: n+1} |> machine.dump print
   75

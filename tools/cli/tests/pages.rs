@@ -547,20 +547,20 @@ fn a_field_that_an_address_cannot_carry_is_refused() {
 fn the_effects_belong_to_a_page() {
     let dir = site("", "");
     let root = dir.path();
-    let view = r#"view page!Clock,Trace = case page
+    let view = r#"view!Clock,Trace page = case page
   Post(slug) -> frame(slug, [])
   _ -> frame(heading(page), body(page))
 heading other = case other
   Home -> "Home"
   same -> title(same)
-title page!Clock = case page
+title!Clock page = case page
   Pricing -> now()
   NewPost | Tasks(..) -> "Same"
   _ -> "Other"
 now!Clock =
   time = clock.now()
   f"At $time:d"
-body page!Trace = case page
+body!Trace page = case page
   Member(..) -> [html.text(trace("read"))]
   _ -> []
 written = [Post("first")]
@@ -595,7 +595,7 @@ fn a_view_only_looks() {
     let root = dir.path();
     let view = |more: &str, lost: &str| {
         format!(
-            r#"view page!Clock,Print,Read,Write = case page
+            r#"view!Clock,Print,Read,Write page = case page
   Post(slug) -> frame(noted(slug))
   _ -> frame("Page")
 noted slug = {more}
@@ -629,7 +629,7 @@ frame title = Html(lang: "en", title: title, head: [], before: [], main: [html.h
         "H011 · site.lost has the effect Write (site.lost → site.keep → aiv/store.put), and a browser"
     ));
     // Nobody asks for a page through this function.
-    let idle = view("slug", quiet).replace("view page!Clock,Print,Read,Write", "view page");
+    let idle = view("slug", quiet).replace("view!Clock,Print,Read,Write page", "view page");
     fs::write(root.join("src/site.aivl"), idle).unwrap();
     accepted(&["check"], root);
 }
@@ -927,7 +927,7 @@ fn a_page_names_its_address_and_a_lost_person_gets_a_page() {
 fn a_link_to_a_page_that_does_not_exist_is_refused() {
     let dir = site("", "");
     let root = dir.path();
-    let view = "view page!Clock = case page
+    let view = "view!Clock page = case page
   Home -> stamp() |> frame(html.a(gone, [])) Ok
   Post(\"first\") -> \"First\" |> frame(html.br) Ok
   Post(_) -> Error(Nil)

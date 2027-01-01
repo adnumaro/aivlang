@@ -9,20 +9,20 @@ main!Machine,Print =
   !sampling(ctx) -> print("sampling-failed")
   _ -> print("transformer-ok")
 
-zero n!Machine =
+zero!Machine n =
   p = machine.alloc(n)
   _ = fill(p,n,0)
   p
 
-fill p n word!Machine =
+fill!Machine p n word =
   n == 0 -> 0
   _ -> fill_word(p,n,word)
 
-fill_word p n word!Machine =
+fill_word!Machine p n word =
   _ = machine.store(p,word)
   fill(p+8,n-8,word)
 
-bounds ctx!Machine = transformer.step(ctx,151936,0,True) < 0 && transformer.step(ctx,0,2048,True) < 0 && transformer.step(ctx,0-1,0,True) < 0
+bounds!Machine ctx = transformer.step(ctx,151936,0,True) < 0 && transformer.step(ctx,0,2048,True) < 0 && transformer.step(ctx,0-1,0,True) < 0
 
 near x y = x <. y +. 0.00001 && x >. y -. 0.00001
 
@@ -31,7 +31,7 @@ math!Machine =
   b = near(transformer.silu(2.0),1.76159416) && near(transformer.silu(0.0 -. 2.0),0.0 -. 0.23840584)
   a && b && transformer.decay(0.0 -. 90.0) == 0.0
 
-rope ctx!Machine =
+rope!Machine ctx =
   q = zero(256)
   _ = machine.put_f32(q,1.0)
   _ = transformer.rotate(q,transformer.rotary(ctx)+256,32)
@@ -41,7 +41,7 @@ rope ctx!Machine =
   end = near(machine.f32(q),0.0 -. 0.99683339) && near(machine.f32(q+128),0.07951849)
   first && end && near(machine.dot_f32(q,q,64),1.0) && near(machine.f32(last+252),0.00078690237)
 
-heads ctx!Machine =
+heads!Machine ctx =
   q = zero(896*4)
   k = transformer.cache(ctx,0)
   _ = fill(k,3*512,0)
@@ -51,7 +51,7 @@ heads ctx!Machine =
   _ = machine.put_f32(k+1024,100.0)
   check_heads(q,k)
 
-check_heads q k!Machine =
+check_heads!Machine q k =
   _ = machine.put_f32(k+1048576,1.0)
   _ = machine.put_f32(k+1048576+512,3.0)
   _ = machine.put_f32(k+1048576+512+256,9.0)
@@ -62,7 +62,7 @@ check_heads q k!Machine =
   c = dst+7*256 |> machine.f32 near(4.5)
   a && b && c && near(machine.f32(dst+13*256),4.5)
 
-projections ctx!Machine =
+projections!Machine ctx =
   x = transformer.residual(ctx)
   weights = machine.alloc(1792)
   _ = fill(weights,1792,4575727041462157184)
@@ -90,7 +90,7 @@ rank!Machine =
   _ = machine.store(w+1792*2,16256)
   transformer.argmax(w,x,151933,0,0.0,machine.alloc(151936*4)) == 151934
 
-sampling ctx!Machine =
+sampling!Machine ctx =
   logits = zero(151936*4)
   top = machine.alloc(64*16)
   _ = machine.put_f32(logits+8,8.0)

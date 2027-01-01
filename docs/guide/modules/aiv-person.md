@@ -13,7 +13,7 @@ Page = Home
 ```
 
 ```text shop/src/site.aivl
-view page!Person = case page
+view!Person page = case page
   Home -> frame("Desk", hello(person.signed_in()))
 hello there =
   there -> "Welcome back"

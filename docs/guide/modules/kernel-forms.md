@@ -23,7 +23,7 @@ See the guide on [functions](functions.md).
 
 ### Value
 
-A definition without parameters. Its name alone is the value.
+A definition without parameters or effects. Its name alone is the value.
 
 ```aiv
 main!Print = print(greeting)
@@ -57,11 +57,11 @@ See the guide on [declaring types](declaring-types.md).
 
 ### Effects
 
-The effects of a function go after a `!`, in alphabetical order, with commas between them. They stand after the parameters.
+Write `!` immediately after the function name and list the effects in alphabetical order, separated by commas. The parameters come after the list.
 
 ```aiv
 main!Print = announce("Lima")
-announce town!Print = print("To " <> town)
+announce!Print town = print("To " <> town)
 ```
 
 ```output

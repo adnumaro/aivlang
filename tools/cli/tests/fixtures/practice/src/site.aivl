@@ -1,4 +1,4 @@
-view page!Read<bill> = case page
+view!Read<bill> page = case page
   Home(after) -> "main" |> practice.key bill.list(after) home Ok
   One(key) -> case bill.get(key)
     Ok(found) -> found |> one Ok

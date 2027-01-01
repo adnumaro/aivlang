@@ -12,7 +12,7 @@ Printing is different, because it changes something outside the function. In Aiv
 main!Print =
   _ = announce("Board now")
   announce("Doors closing")
-announce text!Print = print(text)
+announce!Print text = print(text)
 ```
 
 ```output
@@ -20,9 +20,23 @@ Board now
 Doors closing
 ```
 
-`announce` prints, so it names `Print`. `main` calls `announce`, so it names `Print` as well. The line with `_ =` calls the function and ignores the string that it gives back.
+In the definition, `!Print` goes right after `announce`, before its parameter `text`. The call uses just the name and the argument, as in `announce("Board now")`. The line with `_ =` ignores the string that the call gives back.
 
-Look at `main` again. Its first line tells us everything that this program can do to the outside world. We do not have to read the rest to be sure that it stores nothing.
+Since `main` calls `announce`, it names `Print` too. The first line of `main` tells us everything that this program can do to the outside world. We do not have to read the rest to be sure that it stores nothing.
+
+Both `Ticket` and `Seat` have an `id`, so we give the parameter a [type](functions.md#types). The effect goes next to `announce` and the type next to `ticket`.
+
+```aiv
+Ticket(id String, gate String)
+Seat(id String, row Int)
+main!Print = announce(next)
+next = Ticket(id: "A7", gate: "B2")
+announce!Print ticket Ticket = print(ticket.id)
+```
+
+```output
+A7
+```
 
 ## Two permissions
 
@@ -84,7 +98,7 @@ aivk form modules/main exports=main imports=aiv/console,aiv/store grants=Print,R
 main!Print,Read =
   _ = remember("Map")
   "title" |> store.get show print
-remember text!Write = store.put("title", text)
+remember!Write text = store.put("title", text)
 show result = case result
   Ok(text) -> text
   Error(Nil) -> "nothing"
@@ -100,7 +114,7 @@ The message shows the way from `main` to the write. If `main` is meant to write,
 main!Print,Read,Write =
   _ = remember("Map")
   "title" |> store.get show print
-remember text!Write = store.put("title", text)
+remember!Write text = store.put("title", text)
 show result = case result
   Ok(text) -> text
   Error(Nil) -> "nothing"
@@ -169,8 +183,8 @@ Built · …
 main!Print,Write =
   _ = store.put("title", "Map")
   "Map" |> board print
-board title!Write = "[" <> label(title) <> "]"
-label title!Write =
+board!Write title = "[" <> label(title) <> "]"
+label!Write title =
   _ = store.put("label", title)
   "To " <> title
 ```
@@ -195,7 +209,7 @@ A first line can also name too much. Here `label` names `Read`, but it reads not
 
 ```aiv
 main!Print = "Lima" |> label print
-label town!Read = "To " <> town
+label!Read town = "To " <> town
 ```
 
 ```output

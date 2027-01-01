@@ -519,7 +519,7 @@ fn the_tree_says_what_a_person_gets() {
     assert_eq!(report(dir.path(), &["--tree"])["trees"]["main.page"], tree);
 }
 
-const SITE: &str = r#"view which!Clock = case which
+const SITE: &str = r#"view!Clock which = case which
   Home -> frame("Home", [now()])
   Prices -> frame("Prices", html.p("90 euros"))
   Tasks(sort, page) -> frame(f"Tasks, page $page:d", html.h3([sorted(sort)]))
@@ -614,7 +614,7 @@ fn a_page_with_an_effect_is_judged_by_its_sample() {
     let way = "the data comes from an effect: Clock. Put what builds the page into a function without effects that takes the data, and call it with sample values in an equation without parameters, as sample = tasks([Task(\"Paint\")])";
     let source = |more: &str| {
         format!(
-            "view which!Clock = case which\n  Home -> now()\nnow!Clock = clock.now() |> page\npage time Int = Html(lang: \"en\", title: \"Now\", head: [], before: [], main: html.h1(f\"$time:d\"), after: [])\ntowns = []\nlost = \"\"\n{more}"
+            "view!Clock which = case which\n  Home -> now()\nnow!Clock = clock.now() |> page\npage time Int = Html(lang: \"en\", title: \"Now\", head: [], before: [], main: html.h1(f\"$time:d\"), after: [])\ntowns = []\nlost = \"\"\n{more}"
         )
     };
     let form = ["view=site.view", "Home.path=/"];
@@ -855,7 +855,7 @@ fn clocked(front: &str) -> TempDir {
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("src/sitemap.aivl"), "Page = Home | Now\n").unwrap();
-    let view = format!("view page!Clock = case page\n  Home -> frame([{front}])\n  Now -> clock.now() |> told\ntold time = frame(html.h1(f\"$time:d\"))\nframe main = Html(lang: \"en\", title: \"T\", {OUTSIDE}, main)\n");
+    let view = format!("view!Clock page = case page\n  Home -> frame([{front}])\n  Now -> clock.now() |> told\ntold time = frame(html.h1(f\"$time:d\"))\nframe main = Html(lang: \"en\", title: \"T\", {OUTSIDE}, main)\n");
     fs::write(root.join("src/main.aivl"), view).unwrap();
     projects::modules(root, "entry='main'\n[modules.sitemap]\nexports=[]\n[modules.main]\nexports=['view']\nimports=['aiv/html','aiv/clock','sitemap']\ncalls=[]\ngrants=['Clock']\n");
     projects::fill(root, "pages/sitemap", &["view=main.view", "Home.path=/", "Now.path=/now/"]);

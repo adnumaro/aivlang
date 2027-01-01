@@ -471,7 +471,7 @@ fn print_and_trace_return_their_value_everywhere() {
   m = trace(n) + 2
   e = ends(m) <> last()
   a <> b <> c <> d |> loud print loud print
-ends n!Print = n |> f"$0:d" print
+ends!Print n = n |> f"$0:d" print
 last!Print =
   s = "end" |> loud print
 twice n = n * 2
@@ -643,7 +643,7 @@ fn single_input_and_new_projects_read_the_one_syntax() {
 fn arguments_with_effects_run_as_written() {
     let program = |value: &str| {
         project(&format!(
-            "Pair(a Int, b Int)\nmain!Print = show(Pair(a: 1, b: 2))\nshow p Pair!Print = done({value})\ndone _p Pair!Print = print(\"done\")\nsay s n!Print =\n  _ = print(s)\n  n\ntwice n = n * 2\n"
+            "Pair(a Int, b Int)\nmain!Print = show(Pair(a: 1, b: 2))\nshow!Print p Pair = done({value})\ndone!Print _p Pair = print(\"done\")\nsay!Print s n =\n  _ = print(s)\n  n\ntwice n = n * 2\n"
         ))
     };
     let ordered = program(r#"Pair(a: say("a",1), b: say("b",2))"#);

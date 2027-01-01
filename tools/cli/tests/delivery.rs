@@ -831,7 +831,7 @@ fn a_faulty_module_is_refused_before_it_loads() {
 #[test]
 fn a_pure_function_may_live_beside_an_effect() {
     let dir = with_util(
-        "same n Int = n\n\nloud name!Print = print(f\"Hello $name\")\n",
+        "same n Int = n\n\nloud!Print name = print(f\"Hello $name\")\n",
         "util.same(p.amount)",
         "",
     );
@@ -850,7 +850,7 @@ fn a_pure_function_may_live_beside_an_effect() {
 #[test]
 fn an_operation_that_acts_is_refused_with_the_way_to_the_effect() {
     let dir = with_util(
-        "same n Int!Print = told(n)\n\ntold n Int!Print =\n  _ = print(\"Asked\")\n  n\n\nloud name!Print = print(f\"Hello $name\")\n",
+        "same!Print n Int = told(n)\n\ntold!Print n Int =\n  _ = print(\"Asked\")\n  n\n\nloud!Print name = print(f\"Hello $name\")\n",
         "util.same(p.amount)",
         "!Print",
     );
@@ -880,7 +880,7 @@ fn with_util(util: &str, amount: &str, effect: &str) -> TempDir {
                 "adapter",
                 &ADAPTER.replace(
                     call,
-                    &format!("charge key p Payment{effect} = ChargeInput(key: Ticket(key),amount: {amount},"),
+                    &format!("charge{effect} key p Payment = ChargeInput(key: Ticket(key),amount: {amount},"),
                 ),
             ),
             ("util", util),

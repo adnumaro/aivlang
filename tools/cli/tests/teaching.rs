@@ -66,6 +66,7 @@ fn index_only_lists_selectors_without_loading_a_project() {
     let rules = success(dir.path(), &["teach", "--syntax"]);
     let chain = "One call is f(x). If the first argument of a call is a call too, write a chain: ";
     assert!(rules.starts_with(chain), "{rules}");
+    assert!(rules.contains("show!Print text = print(text)"), "{rules}");
     for required in [
         "function",
         "related",
@@ -108,8 +109,10 @@ fn index_only_lists_selectors_without_loading_a_project() {
     assert!(success(dir.path(), &["teach", "--error", "P006"]).contains("align"));
     let style = success(dir.path(), &["teach", "--error", "P007"]);
     assert!(style.contains("f(x)") && !style.contains("dition"));
+    let equation = success(dir.path(), &["teach", "--error", "P003"]);
+    assert!(equation.contains("show!Print text = print(text)"));
     let effect = success(dir.path(), &["teach", "--error", "E201"]);
-    assert!(effect.contains("name it in its header, as in main!Print = print(text)"));
+    assert!(effect.contains("attach it to its name, as in show!Print text = print(text)"));
     // Each path starts somewhere else, so each help says which call it means and why.
     assert!(effect.contains("remove the last call of the path in the message. The path starts at the exported function, and its last call is where the effect comes from."));
     assert!(effect.contains("the words \"public contract\" or \"conditional store\", that is the call to the function before them"));

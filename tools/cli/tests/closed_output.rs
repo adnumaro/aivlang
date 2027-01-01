@@ -106,7 +106,7 @@ fn a_build_whose_reader_has_gone_finishes_every_file() {
         said.starts_with("E208 · main.mark has the effect Trace"),
         "{said}"
     );
-    assert!(read(&dir, "src/main.aivl").contains("mark t!Trace = trace(t)\n"));
+    assert!(read(&dir, "src/main.aivl").contains("mark!Trace t = trace(t)\n"));
     assert_eq!(read(&dir, "src/note.aivl"), "text t = t <> \"!\"\n");
     assert_ne!(fs::read(&program).unwrap(), old);
     let mut left: Vec<_> = fs::read_dir(dir.path().join("build"))
@@ -229,7 +229,7 @@ const QUIET: (Option<i32>, String) = (Some(141), String::new());
 fn a_console_program_ends_quietly_when_nobody_reads_it() {
     let three = "main!Print =\n  _ = print(\"a\")\n  _ = print(\"b\")\n  print(\"c\")\n";
     // This one never ends by itself.
-    let endless = "main!Print = tick(1)\ntick n!Print =\n  _ = print(\"a\")\n  tick(n + 1)\n";
+    let endless = "main!Print = tick(1)\ntick!Print n =\n  _ = print(\"a\")\n  tick(n + 1)\n";
     for (main, reads) in [(three, 0), (endless, 0), (endless, 2)] {
         let (dir, mut run) = program(PRINTS, main);
         assert_eq!(unread(&mut run, b"", reads), QUIET, "{main}{reads}");

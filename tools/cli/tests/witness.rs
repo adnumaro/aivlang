@@ -170,7 +170,7 @@ fn refuse_private_effectful_unresolved_or_out_of_scope_operations() {
     for (rule, op) in [
         ("allow x Bool = x\nhidden x Bool = x", "main.hidden"),
         ("allow x Bool = x", "main.missing"),
-        ("allow x Bool!Trace = trace(x)", "main.allow"),
+        ("allow!Trace x Bool = trace(x)", "main.allow"),
         ("allow x = x == 0", "main.allow"),
         ("allow x Bool = 1", "main.allow"),
         ("allow x = x", "main.allow"),

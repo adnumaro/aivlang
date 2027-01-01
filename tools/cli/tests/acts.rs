@@ -111,7 +111,7 @@ fn service(body: &str, more: &str) -> TempDir {
     dir
 }
 
-const SERVICE: &str = r#"view page!Read<task> = case page
+const SERVICE: &str = r#"view!Read<task> page = case page
   Home -> Ok(frame([html.h1("Tasks"), BODY]))
   One(key) -> case task.get(key)
     Ok(found) -> found |> one Ok
@@ -642,7 +642,7 @@ fn an_act_changes_a_record_inside_another() {
     assert!(asked(&["new", "shop", "--records"], dir.path()).0);
     let site = SERVICE.replace("BODY", "html.p(\"-\")");
     let (_, rest) = site.split_once("lost = ").unwrap();
-    let own = r#"view page!Read<project> = case page
+    let own = r#"view!Read<project> page = case page
   Home -> Ok(frame(html.h1("Projects")))
   One(key) -> case project.get(key)
     Ok(found) -> Ok(frame([html.h1("Project"), html.form(Create(project: found.key, title: _), adding), html.form(Close(key: found.key, closes_at: 3), closing)]))

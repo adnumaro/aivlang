@@ -90,7 +90,7 @@ decide v e = privacy.reply(v,e)";
     let out = kit(&dir, "check").arg("--json").output().unwrap();
     assert!(out.status.success(), "{out:?}");
     reject(
-        "main viewer email!Print =
+        "main!Print viewer email =
   _ = print(\"constant\")
   privacy.reply(viewer,email)",
         &["aiv/console"],
@@ -145,13 +145,11 @@ fn protected_projects_reject_effects_even_when_granted() {
         ),
         ("Abort", &[], "case True\n    True -> panic\n    False -> 0"),
     ] {
-        let source = format!("{HEADER}!{effect} =\n  _ = {expr}\n  {REPLY}");
+        let source = format!("main!{effect} viewer email =\n  _ = {expr}\n  {REPLY}");
         reject(&source, imports, &[effect], &["P410", "A009", "E203"]);
     }
     reject(
-        &format!(
-            "{HEADER}!Trace = privacy.reply(viewer,pass(email))\npass value!Trace = trace(value)"
-        ),
+        "main!Trace viewer email = privacy.reply(viewer,pass(email))\npass!Trace value = trace(value)",
         &["aiv/observe"],
         &["Trace"],
         &["P410", "A009", "E203"],

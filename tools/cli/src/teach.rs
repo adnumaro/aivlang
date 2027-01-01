@@ -190,7 +190,7 @@ aivk teach MODULE.FUNCTION prepares one function, aivk teach --error CODE explai
 Lessons by topic. Ask for all before the dot at once, as aivk teach --syntax --library:
 "#;
 
-pub(crate) const SYNTAX: &str = "One call is f(x). If the first argument of a call is a call too, write a chain: x,y |> first second(2) print, never print(second(first(x,y),2)). A constructor with one field is a stage like any other, as in id |> find Ok. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). A module without equations shares them. Beside equations, only that module builds one or looks inside, and others hold it and pass it on. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. The record NAMEInput in contracts/ is the operator's.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Any f string takes $name for a String, $name:d for an Int and $$ for a dollar, as in print(f\"total $n:d\").\n";
+pub(crate) const SYNTAX: &str = "One call is f(x). If the first argument of a call is a call too, write a chain: x,y |> first second(2) print, never print(second(first(x,y),2)). A constructor with one field is a stage like any other, as in id |> find Ok. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). A module without equations shares them. Beside equations, only that module builds one or looks inside, and others hold it and pass it on. Build two or more fields by name, as in Order(id, amount: total). Write show!Print text = print(text). With no parameters use the name alone, adding () for effects. print returns the String it prints. trace(value) returns it and logs only its location. s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. The record NAMEInput in contracts/ is the operator's.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Any f string takes $name for a String, $name:d for an Int and $$ for a dollar, as in print(f\"total $n:d\").\n";
 
 topics! {
     layout => "Start snake_case equations in column 1. Keep a lone expression or case header on the = line. Indent bindings, as in total = n + 1, and their result, Boolean rows and case arms two spaces. No comments, explicit imports or block braces.",
@@ -377,9 +377,9 @@ public.when=status.Published hides a record from everybody without a role until 
 about.whom says whom a record is about. When somebody is erased, what is about them goes: owner, above for the owner of the record around it, itself for a client without an account, a field such as client with the key of such a record, or nobody, and then it stays. address.about=owner says it for one field, whose type is Result(T, Nil). A wrong nobody never shows, so ask if the task does not say it. aivk form access/order about.whom lists the answers.
 An operation takes what it names: a context with some of role, actor, author, key, now and created, the input, the old record, a record whose key stands in a field with the name of the parameter, and products Dict(product.Key, Product) with every key before it. It gives the record or a Result of it with Nil or a String. actor and author are references that differ in each record, so compare them only inside one. If something that it was given changes before the record is stored, it runs again. It gets at most 100 records, so the rule limits a list of keys.
 A view reads product.get(key), product.many(keys), product.list(shop, after) with what this person has a role on, product.public(shop, after) with what everybody may see, and order.mine(after). Without within.field, list and public take after alone. An act names its kind: Buy.does=order.create Settle.does=order.settle."#,
-    print => r#"show name!Print = print(f"Hello $name!")
-count n!Print = print(f"$n:d items")"#,
-    trace => "run x!Trace = trace(x)",
+    print => r#"show!Print name = print(f"Hello $name!")
+count!Print n = print(f"$n:d items")"#,
+    trace => "run!Trace x = trace(x)",
     failure => r#"fail = Error("missing")"#,
     constructor => "aivk discover MODULE.FUNCTION --name domain.Error\nError(domain.Error(field: \"Username\", reason: \"reserved\"))",
     payload => "Issue = Missing | Invalid(String)\nparse s =\n  s == \"\" -> Error(Missing)\n  s == \"?\" -> Error(Invalid(s))\n  _ -> Ok(s)",
@@ -388,7 +388,7 @@ count n!Print = print(f"$n:d items")"#,
     parameter => "identity x String = x",
     bind => "main!Print =\n  s = \"Aiv\" |> print\n  print(s)\ntwice x =\n  y = x + 1\n  y * 2",
     variant => "Signal = Idle | Sample(Int) | Span(low Int, high Int)\nOrder(id String, total Int)",
-    effect => "log s!Print = print(s)",
+    effect => "log!Print s = print(s)",
     string => r#"greet name = f"Hello, $name!""#,
     presence => r#"json.has(r,"id") is True even for null."#,
     object => r#"result n Int s String = #{ok:True,count:n,label:s}"#,
@@ -1573,7 +1573,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Indent pattern -> result rows two spaces under case and align them. Keep each pattern on one line. Move complex arms to helpers."
         }
         "P007" => {
-            "Start equations in column 1. Keep a lone expression or case header inline. Indent bindings such as y = x + 1, Boolean rows ending in _ -> result and case arms two spaces. Use direct f(x) calls, x,y |> f g(2) or [a, b] |> html.p for a whole row, constructor fields by name, declarations without parameters by name unless they have effects, True/False. List effects once, in alphabetical order, as in main!Print,Read."
+            "Start equations in column 1. Keep a lone expression or case header inline. Indent bindings such as y = x + 1, Boolean rows ending in _ -> result and case arms two spaces. Use direct f(x) calls, x,y |> f g(2) or [a, b] |> html.p for a whole row, constructor fields by name, declarations without parameters by name unless they have effects, True/False. Attach effects to the name before parameters, once in alphabetical order, as in show!Clock,Print text."
         }
         "P008" => {
             "Write a type or constructor without its module when one authorised module declares it. When two declare it, write module.Name at each use. A type of a store always has its module, as in task.Key. A module cannot declare a name that a module in its imports declares. aivk repair rewrites every use in a module at once. Functions always keep their module."
@@ -1612,16 +1612,16 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Object fields accept String, Int, Bool or Value. Type unresolved parameters, as in n Int. Wrap a List(Value) with json.array(xs)."
         }
         "P003" => {
-            "Close each ( [ and { in the order in which they open. The Kit writes a closer if only one place is right, and otherwise shows the rows. Write name x y = expression on one line. Indent continuation lines for case arms, leading bindings and decisions. One guard per line, then _ -> value. Never nest rows inside a case arm. A pattern for a list has one ..rest, at its end."
+            "Close each ( [ and { in the order in which they open. The Kit writes a closer if only one place is right, and otherwise shows the rows. Write name x y = expression on one line. Attach effects to the name, as in show!Print text = print(text). Indent continuation lines for case arms, leading bindings and decisions. One guard per line, then _ -> value. Never nest rows inside a case arm. A pattern for a list has one ..rest, at its end."
         }
         "P002" | "E202" => {
-            "Match the approved public contract. Queries cannot write. In equations, omit ! for pure functions and attach required effects to the header, as in main!Print = print(\"ok\")."
+            "Match the approved public contract. Queries cannot write. In equations, omit ! for pure functions and attach effects to the name, as in show!Print text = print(text)."
         }
         "T001" | "T002" => {
             "Compare argument order and result types with the checked interface. Verify every case branch returns the same type. Preview fixes with aivk repair PROJECT. If the message says that a module is not imported, that module lacks the function too. Correct the name, or write and export the function before you import the module."
         }
         "E201" => {
-            "An exported function has an effect that its header does not name. If that is intended, name it in its header, as in main!Print = print(text). If not, remove the last call of the path in the message. The path starts at the exported function, and its last call is where the effect comes from. If the path ends with the words \"public contract\" or \"conditional store\", that is the call to the function before them. aivk fill changes only the body, so with it, use an operation without that effect."
+            "An exported function uses an undeclared effect. If intended, attach it to its name, as in show!Print text = print(text). If not, remove the last call of the path in the message. The path starts at the exported function, and its last call is where the effect comes from. If the path ends with the words \"public contract\" or \"conditional store\", that is the call to the function before them. aivk fill changes only the body, so with it, use an operation without that effect."
         }
         "E208" => {
             "An edit gave a private function an effect that its header does not name. The message shows the calls that lead to the effect, and the other functions that now have it. Is the effect intended in all of them? If it is, do nothing: aivk build writes it in the headers. You can also write it there yourself. If not, remove the first of these calls, in which the private function gets the effect. The program is accepted. The Kit asks once, and never about a new function or in aivk single."

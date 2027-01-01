@@ -1323,7 +1323,7 @@ pub(super) fn rewrite(source: &str, at: usize) -> Option<(Range<usize>, Text, bo
     if !stack.is_empty() {
         return None;
     }
-    let header = line[1..equal].iter().take_while(|t| t.1 != Bang);
+    let header = line[super::parameter_start(line)..equal].iter();
     let parameters = header.filter_map(|t| match &t.1 {
         Name { name } => Some(name.as_str()),
         _ => None,

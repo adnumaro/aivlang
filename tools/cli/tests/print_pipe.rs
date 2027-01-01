@@ -53,7 +53,7 @@ main!Print =
   ticket == "Ada" -> ticket |> Held display
   _ -> print("wrong")
 decorate s = "[" <> s <> "]"
-display seat!Print = case seat
+display!Print seat = case seat
   Free -> print("free")
   Held(name) -> case name
     "Ada" -> name |> decorate print
@@ -94,10 +94,10 @@ left!Print =
 right!Print =
   _ = print("second")
   "B2"
-board town gate!Print =
+board!Print town gate =
   _ = print("third")
   town <> " at " <> gate
-add s suffix!Print =
+add!Print s suffix =
   _ = print("fourth")
   s <> suffix"#,
         "first\nsecond\nthird\nfourth\nLima at B2!\n",
@@ -182,7 +182,7 @@ fn bind_then_print_returns_the_text_and_evaluates_the_producer_once() {
   _ -> print("lost")
 announce!Print =
   s = "Aiv" |> make print
-make value!Print =
+make!Print value =
   _ = print("producing")
   value"#,
         "producing\nAiv\ndone\n",
@@ -275,7 +275,7 @@ fn linear_calls_are_canonical_only_where_a_pipe_preserves_evaluation() {
         r#"main!Print =
   pair = join(mark("A"),mark("B"))
   print(pair <> mark("!"))
-mark s!Print =
+mark!Print s =
   _ = print(s)
   s
 join a b = a <> b"#,

@@ -92,7 +92,7 @@ fn division_and_remainder_evaluate_nested_effects_once_in_order() {
   b = #(1, mark("tuple", 2)).0 % mark("zero", 0)
   c = mark("literal", 5) * 2 / 0
   print(f"$a:d $b:d $c:d")
-mark name n!Print =
+mark!Print name n =
   _ = print(name)
   n
 "#;
@@ -127,7 +127,7 @@ f receive div maybe query self end = receive <> div <> maybe <> query <> self <>
 #[test]
 fn a_program_that_fails_says_what_failed_and_ends_with_1() {
     let head = "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"sea/tide\"]\ncalls = [\"any\"]\ngrants = [\"Print\"]\n[modules.\"sea/tide\"]\nexports = [\"rise\", \"high\", \"stop\"]\ngrants = [\"Abort\"]\n";
-    let tide = "rise x =\n  y = x *. 10.0\n  y >. 1.0 -> \"high\"\n  _ -> \"low\"\nhigh = rise(1.0e308)\nstop n Int!Abort = case n\n  0 -> \"calm\"\n  1 -> panic\n  _ -> panic as \"No tide in 京都\"\n";
+    let tide = "rise x =\n  y = x *. 10.0\n  y >. 1.0 -> \"high\"\n  _ -> \"low\"\nhigh = rise(1.0e308)\nstop!Abort n Int = case n\n  0 -> \"calm\"\n  1 -> panic\n  _ -> panic as \"No tide in 京都\"\n";
     for (last, said) in [
         ("tide.rise(1.0e308)", "sea/tide.rise failed because a Float got too large."),
         ("tide.high", "sea/tide.high failed because a Float got too large."),

@@ -118,8 +118,8 @@ fn pure_function_cannot_hide_print_in_a_recursive_helper() {
     let dir = project(
         CONSOLE,
         r#"main = first(1)
-first n!Print = second(n)
-second n!Print = case n
+first!Print n = second(n)
+second!Print n = case n
   0 -> print("done")
   _ -> first(n - 1)"#,
     );
