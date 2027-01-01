@@ -4,6 +4,8 @@
 
 **Changed syntax** · Write [effects](../guide/pages/effects.md) immediately after the function name, as in `greeting!Print name = print(f"Hello, $name!")`. Keep calls such as `greeting("Ada")` as they are. The Kit accepts the list in any other place of the header, and `aivk build` moves it to the name.
 
+**Unreleased work** · Every text of a site needs a [contrast of 4.5:1](../guide/pages/aiv-toml.md#the-contrast-of-a-text) with the color behind it. `aivk check` and `aivk build` refuse less in a declared pair, and `aivk check` also in what Chromium draws. The message names the nearest shade that passes. The table `[design]` in `aiv.toml` can ask for another number or name a pair of a supplied design.
+
 **New in this build** · A site can copy a [theme written in Aiv](../guide/pages/a-base-theme.md) and change its colors and layout without editing the view. The navigation bar marks the open page with a word the application supplies. A table can display named rows or an empty message. `Scroll` lets a wide table move sideways inside its block. A status label gives the result in words. The [ferry](../../bench/pages/ferry) changes brand without changing either view.
 
 **In dev.5** · Each new PostgreSQL transaction namespace declares [Kit storage format 1](../guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format). This number describes the Kit's tables. The application defines the shape of its records separately. Run `aivk audit PROJECT --postgres NAME --format-only --json` with the service login to read the declaration without using the root key or opening any records.
