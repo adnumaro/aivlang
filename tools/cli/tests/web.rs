@@ -347,12 +347,15 @@ fn guarded_queries_cannot_add_side_effects_even_via_a_helper() {
         .replace("\"aiv/tx\"", "\"aiv/tx\", \"aiv/console\"")
         .replace("[modules.domain]", "grants=['Print']\n[modules.domain]");
     let task = TASK
-        .replace("request Estimate =", "request Estimate!Print =")
+        .replace(
+            "estimate task Summary request Estimate =",
+            "estimate!Print task Summary request Estimate =",
+        )
         .replace(
             "hours = request.hours_per_day",
             "hours = log(request.hours_per_day)",
         )
-        + "\nlog hours!Print =\n  _ = print(\"unexpected\")\n  hours\n";
+        + "\nlog!Print hours =\n  _ = print(\"unexpected\")\n  hours\n";
     error(&config, DOMAIN, &task, "P420");
 }
 

@@ -553,6 +553,46 @@ impl<'a> Reader<'a> {
         Ok(())
     }
 
+    /// Read the list before reading any parameter types. A misplaced list
+    /// is an error even when the Kit could infer it for a private function.
+    fn effect_list(&mut self, function: &Spanned) -> Result<String, Diagnostic> {
+        let header = self.tokens;
+        let mut signs = header
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| t.1 == Token::Bang);
+        let Some((at, sign)) = signs.next() else {
+            return Ok(String::new());
+        };
+        if let Some((_, extra)) = signs.next() {
+            let why = "List all effects together after the function name, as in show!Clock,Print text = ...";
+            return Err(self.error("P003", extra.0, why));
+        }
+        let count = super::effect_len(header[at..].iter().copied());
+        let (row, rest) = header[at..].split_at(count);
+        let Some(list) = effects(self.source, row) else {
+            return Err(self.error("P003", sign.0, "Expected an effect name after !."));
+        };
+        if at != 0 || sign.0 != function.2 || sign.2 != row[1].0 {
+            let mut example = format!("{}{list}", word(function));
+            for args in [&header[..at], rest] {
+                if !args.is_empty() {
+                    example.push(' ');
+                    example.push_str(&self.text(args));
+                }
+            }
+            let why = format!(
+                "Attach effects to the function name, before its parameters. Write {example} = ..."
+            );
+            return Err(self.error("P003", sign.0, why));
+        }
+        if self.source[sign.0 as usize..row[count - 1].2 as usize] != list {
+            self.slip("List each effect once, in alphabetical order, with commas.");
+        }
+        self.i = count;
+        Ok(list)
+    }
+
     /// The names and types of an equation header.
     fn header(&mut self) -> Result<Vec<Field<'a>>, Diagnostic> {
         use Token::*;
@@ -737,24 +777,29 @@ pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lo
             ),
             _ => true,
         });
-        let stop = written.iter().position(|t| matches!(t.1, Equal | Bang));
+        let stop = written.iter().position(|t| t.1 == Equal);
         // `fn f(x: Int) -> Int { ... }` lacks the = of its body.
-        let brace = written.iter().position(|t| t.1 == LeftBrace);
+        let brace = written
+            .iter()
+            .enumerate()
+            .position(|(i, t)| t.1 == LeftBrace && i > 0 && written[i - 1].1 != Bang);
         let braced = brace.filter(|brace| stop.is_none_or(|stop| *brace < stop));
         let stop = braced.or(stop);
         if let (Some(from), Some(stop)) = (from, stop)
+            && from < stop
             && let Name { name } = &written[from].1
         {
             if from > 0 {
                 reader.slip("An equation starts with its name.");
             }
             reader.tokens = &written[from + 1..stop];
+            let list = reader.effect_list(written[from])?;
             let fields = reader.header()?;
             if braced.is_some() {
                 reader.slip("An equation has = before its body.");
             }
             if let Some(slip) = reader.slip {
-                let mut text = name.to_string();
+                let mut text = format!("{name}{list}");
                 for Field { label, ty } in &fields {
                     text += &format!(" {}", label.map_or("", word));
                     if !ty.is_empty() {
@@ -766,19 +811,6 @@ pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lo
                 }
                 first.get_or_insert(slip);
                 changes.push((start as usize..written[stop - 1].2 as usize, text));
-            }
-            let equal = written.iter().position(|t| t.1 == Equal);
-            let equal = equal.filter(|_| braced.is_none()).unwrap_or(stop);
-            if stop < equal
-                && let Some(text) = effects(source, &written[stop..equal])
-            {
-                let range = written[stop].0 as usize..written[equal - 1].2 as usize;
-                let plain: std::string::String = source[range.clone()].split_whitespace().collect();
-                if plain != text {
-                    let why = "List each effect once, in alphabetical order, with commas.";
-                    first.get_or_insert((written[stop].0, why));
-                    changes.push((range, text));
-                }
             }
             for ty in fields.iter().filter_map(|field| field.ty.first()) {
                 let next = line.iter().position(|t| std::ptr::eq(t, *ty));
@@ -922,9 +954,7 @@ pub(crate) fn results(
         let (_, Name { name }, _) = name else {
             return None;
         };
-        let equal = line
-            .iter()
-            .position(|t| matches!(t.1, Equal | Bang | LeftBrace))?;
+        let equal = line.iter().position(|t| matches!(t.1, Equal | LeftBrace))?;
         let arrow = line[..equal].iter().rposition(|t| t.1 == RArrow)?;
         // fn(Int) -> Bool is the type of a parameter.
         let depth = line[..arrow].iter().fold(0i32, |depth, t| match t.1 {

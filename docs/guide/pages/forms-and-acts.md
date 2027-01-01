@@ -33,7 +33,7 @@ Page = Home | One(key task.Key)
 This is the module with the pages. The first page has a form for a new task. The page of one task reads it, and has a form and a button:
 
 ```text shop/src/site.aivl
-view page!Read<task> = case page
+view!Read<task> page = case page
   Home -> "Tasks", add |> frame Ok
   One(key) -> case task.get(key)
     Ok(found) -> found |> one Ok

@@ -10,8 +10,8 @@ full!Read = over(limit)
 stored!Read = case store.get("visits")
   Ok(text) -> number(text)
   Error(_) -> 0
-keep n!Write = store.put("visits", f"$n:d")
-over most!Read = stored() >= most
+keep!Write n = store.put("visits", f"$n:d")
+over!Read most = stored() >= most
 number text = case text
   "1" -> 1
   "2" -> 2

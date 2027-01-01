@@ -148,9 +148,8 @@ impl Reader<'_> {
                 return vec![row.start + 2..row.end];
             }
             // Only the caller knows what a parameter stands for.
-            let mut header = own
-                .skip(1)
-                .take_while(|i| !matches!(self.tokens[*i].1, Equal | Bang));
+            let first = super::super::parameter_start(&self.tokens[own.clone()]);
+            let mut header = own.skip(first).take_while(|i| self.tokens[*i].1 != Equal);
             if header.any(is) {
                 return Vec::new();
             }
@@ -832,14 +831,14 @@ pub(in crate::equations) fn header(
         tokens,
     };
     let own = reader.equation(place).filter(|_| named)?;
-    let end = own.clone().find(|i| matches!(tokens[*i].1, Equal | Bang));
+    let end = own.clone().find(|i| tokens[*i].1 == Equal);
     let end = end.filter(|end| matches!(tokens[own.start].1, Name { .. }) && place < *end);
     let Some(end) = end else {
         return Some(Err("A type that holds a part takes the type of the part as a variable, as in Card(part) = Card(title String, body List(part)). Read its fields with case.".into()));
     };
     let mut depth = 0usize;
     let mut parameters = Vec::new();
-    for i in own.start + 1..end {
+    for i in own.start + super::super::parameter_start(&tokens[own.clone()])..end {
         match &tokens[i].1 {
             LeftParen => depth += 1,
             RightParen => depth = depth.saturating_sub(1),

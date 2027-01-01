@@ -284,23 +284,20 @@ pub(crate) fn headers(
     let private = functions.filter(|fun| !fun.publicity.is_importable());
     let edit = |fun: &TypedFunction| {
         let (span, name) = fun.name.as_ref()?;
-        let start = span.start as usize;
-        let (header, _) = source.get(start..)?.split_once('=')?;
-        let header = header.trim_end();
+        // The name ends where its effect list begins. Leave the parameters
+        // and their type annotations untouched, even when removing the list.
+        let start = span.end as usize;
+        let written = super::written_effects(source.get(start..)?);
         let own = effects.get(&format!("{module}.{name}"))?;
         let own: Vec<_> = own.iter().map(String::as_str).collect();
         let own = match own.is_empty() {
             true => String::new(),
             false => format!("!{}", own.join(",")),
         };
-        let row = header.find('!').unwrap_or(header.len());
-        let written: String = header[row..].split_whitespace().collect();
-        // The space before the sign goes too.
-        let row = header[..row].trim_end().len();
         let edit = Edit {
             module: module.into(),
-            start: start + row,
-            from: header[row..].into(),
+            start,
+            from: written.into(),
             to: own,
             why: None,
         };

@@ -6,7 +6,7 @@ main!Print =
   _ = nothing
   _ = nothing
   print(f"kept $label")
-show n!Print = print(f"$n:d")
+show!Print n = print(f"$n:d")
 
 table = count(1000, [])
 both = #(table, half)

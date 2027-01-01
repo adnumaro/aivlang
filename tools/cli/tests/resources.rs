@@ -224,10 +224,10 @@ fn the_publisher_cannot_issue_or_retarget_a_request_even_through_an_alias() {
     // An equation states no result type. The comparison with a real commit gives publish one.
     let source = |publish: &str| {
         format!(
-            "main = Nil\n{publish}\nagree req!Read<chapters>,Write<chapters> = publish(req) == chapters.commit(req)"
+            "main = Nil\n{publish}\nagree!Read<chapters>,Write<chapters> req = publish(req) == chapters.commit(req)"
         )
     };
-    let valid = source("publish req!Read<chapters>,Write<chapters> = chapters.commit(req)");
+    let valid = source("publish!Read<chapters>,Write<chapters> req = chapters.commit(req)");
     report(&project(COMMIT_ONLY, &valid), &["check"], None);
     for (body, code) in [
         (
@@ -249,7 +249,7 @@ fn the_publisher_cannot_issue_or_retarget_a_request_even_through_an_alias() {
             "T001",
         ),
     ] {
-        let publish = format!("publish req Request!Read<chapters>,Write<chapters> ={body}");
+        let publish = format!("publish!Read<chapters>,Write<chapters> req Request ={body}");
         let dir = project(COMMIT_ONLY, &source(&publish));
         let error = report(&dir, &["check"], Some(code));
         if code == "A010" {
@@ -330,7 +330,7 @@ fn conditional_store_effects_and_context_follow_exact_permissions() {
     );
     let restricted = project(
         COMMIT_ONLY,
-        "main req chapters.Request!Read<chapters> = chapters.commit(req)",
+        "main!Read<chapters> req chapters.Request = chapters.commit(req)",
     );
     let error = report(&restricted, &["check"], Some("E201"));
     assert!(
@@ -342,7 +342,7 @@ fn conditional_store_effects_and_context_follow_exact_permissions() {
     // A private function gets the write.
     let inherits = project(
         COMMIT_ONLY,
-        "main = Nil\npeek req!Read<chapters> = chapters.commit(req)",
+        "main = Nil\npeek!Read<chapters> req = chapters.commit(req)",
     );
     let effects = &report(&inherits, &["inspect"], None)["effects"];
     assert_eq!(effects["main.peek"], budget);
@@ -355,7 +355,7 @@ fn requests_and_receipts_are_distinct_between_conditional_stores() {
             r#"imports = ["aiv/once/chapters", "aiv/once/members"]
 calls = ["aiv/once/members.commit", "aiv/once/members.confirm"]"#,
             &format!(
-                "main = Nil\nmix req chapters.Request other members.Request receipt chapters.Receipt!Read<members>,Write<members> = {body}"
+                "main = Nil\nmix!Read<members>,Write<members> req chapters.Request other members.Request receipt chapters.Receipt = {body}"
             ),
         );
         let error = report(&dir, &["check"], Some("T001"));

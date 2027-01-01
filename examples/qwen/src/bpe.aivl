@@ -1,8 +1,8 @@
-init ptr n!Machine =
+init!Machine ptr n =
   ptr <= 0 || n != 7031645 -> 0
   _ -> build(ptr)
 
-build ptr!Machine =
+build!Machine ptr =
   mark = machine.mark()
   ctx = machine.alloc(32)
   _ = machine.store(ctx,machine.alloc(151643*8))
@@ -14,15 +14,15 @@ build ptr!Machine =
   !merges(ctx,start,ptr+7031645,0) -> invalid(mark)
   _ -> ctx
 
-invalid mark!Machine =
+invalid!Machine mark =
   _ = machine.reset(mark)
   0
 
-clear ptr count!Machine =
+clear!Machine ptr count =
   count == 0 -> ptr
   _ -> zero(ptr,count-1)
 
-zero ptr i!Machine =
+zero!Machine ptr i =
   _ = machine.store(ptr+8*i,0)
   clear(ptr,i)
 
@@ -41,7 +41,7 @@ byte_id b =
   b <= 160 -> b+94
   _ -> 255
 
-read_word p stop delim dest n!Machine =
+read_word!Machine p stop delim dest n =
   p >= stop -> 0
   machine.byte(p) == delim -> finish_word(p,dest,n)
   p+1 >= stop || n >= 128 -> 0
@@ -50,46 +50,46 @@ read_word p stop delim dest n!Machine =
   machine.byte(p) < 194 || machine.byte(p) > 197 || machine.byte(p+1) / 64 != 2 -> 0
   _ -> push(p+2,stop,delim,dest,n,machine.byte(p)*64+machine.byte(p+1) - 12416)
 
-escaped p stop delim dest n b!Machine =
+escaped!Machine p stop delim dest n b =
   b == 34 || b == 92 -> push(p+2,stop,delim,dest,n,b)
   _ -> 0
 
-push next stop delim dest n scalar!Machine =
+push!Machine next stop delim dest n scalar =
   value = raw(scalar)
   value < 0 -> 0
   machine.put(dest+8+n,value) != value -> 0
   _ -> read_word(next,stop,delim,dest,n+1)
 
-finish_word p dest n!Machine =
+finish_word!Machine p dest n =
   _ = machine.store(dest,n)
   _ = machine.put(dest+8+n,0)
   n == 0 -> 0
   _ -> p+1
 
-hash p n h!Machine =
+hash!Machine p n h =
   n == 0 -> h
   _ -> hash(p+1,n-1,(h*257+machine.byte(p)+1)%524287)
 
-word_slot ctx key!Machine = find_word(ctx,key,hash(key+8,machine.load(key),0))
+word_slot!Machine ctx key = find_word(ctx,key,hash(key+8,machine.load(key),0))
 
-find_word ctx key i!Machine =
+find_word!Machine ctx key i =
   slot = machine.load(ctx+8)+8*i
   code = machine.load(slot)
   code == 0 || machine.str(key) == piece(ctx,code-1) -> slot
   _ -> find_word(ctx,key,(i+1)%524287)
 
-piece ctx id!Machine =
+piece!Machine ctx id =
   ctx <= 0 || id < 0 || id >= 151643 -> ""
   _ -> machine.load(ctx)+id*8 |> machine.load machine.str
 
-vocab ctx p stop id!Machine =
+vocab!Machine ctx p stop id =
   scratch = machine.load(ctx+24)
   q = read_word(p+7,stop,34,scratch,0)
   p+7 >= stop || machine.byte(p+6) != 34 || q == 0 || q+9 >= stop -> False
   machine.byte(q) != 58 || !put_word(ctx,scratch,id) -> False
   _ -> read_id(ctx,q+2,stop,id,0)
 
-read_id ctx p stop id n!Machine =
+read_id!Machine ctx p stop id n =
   p >= stop || n > id -> False
   machine.byte(p) >= 48 && machine.byte(p) <= 57 -> read_id(ctx,p+1,stop,id,n*10+machine.byte(p) - 48)
   n != id -> False
@@ -97,7 +97,7 @@ read_id ctx p stop id n!Machine =
   machine.byte(p) != 44 -> False
   _ -> vocab(ctx,p+2,stop,id+1)
 
-put_word ctx scratch id!Machine =
+put_word!Machine ctx scratch id =
   n = machine.load(scratch)
   target = word_slot(ctx,scratch)
   s = machine.copy(machine.alloc(n+9),scratch,n+9)
@@ -106,23 +106,23 @@ put_word ctx scratch id!Machine =
   machine.load(target) != 0 -> False
   _ -> machine.store(target,id+1) > 0
 
-pair_slot ctx left right!Machine =
+pair_slot!Machine ctx left right =
   table = machine.load(ctx+16)
   find_pair(table,left*151643+right+1,(left*1000003+right)%524287)
 
-find_pair table key i!Machine =
+find_pair!Machine table key i =
   slot = table+16*i
   seen = machine.load(slot)
   seen == 0 || seen == key -> slot
   _ -> find_pair(table,key,(i+1)%524287)
 
-merges ctx p stop rank!Machine =
+merges!Machine ctx p stop rank =
   scratch = machine.load(ctx+24)
   q = read_word(p+7,stop,32,scratch,0)
   q == 0 || machine.byte(p+6) != 34 -> False
   _ -> second(ctx,scratch,q,stop,rank)
 
-second ctx scratch q stop rank!Machine =
+second!Machine ctx scratch q stop rank =
   end = read_word(q,stop,34,scratch+160,0)
   end == 0 || end+1 >= stop -> False
   !put_pair(ctx,scratch,scratch+160,rank) -> False
@@ -130,7 +130,7 @@ second ctx scratch q stop rank!Machine =
   machine.byte(end) != 44 -> False
   _ -> merges(ctx,end+2,stop,rank+1)
 
-put_pair ctx a b rank!Machine =
+put_pair!Machine ctx a b rank =
   left = machine.load(word_slot(ctx,a)) - 1
   right = machine.load(word_slot(ctx,b)) - 1
   n = machine.load(a)
@@ -141,12 +141,12 @@ put_pair ctx a b rank!Machine =
   left < 0 || right < 0 || merged < 256 -> False
   _ -> ctx,left,right |> pair_slot save_pair(left,right,rank,merged)
 
-save_pair slot left right rank merged!Machine =
+save_pair!Machine slot left right rank merged =
   machine.load(slot) != 0 -> False
   machine.store(slot,left*151643+right+1) <= 0 -> False
   _ -> machine.store(slot+8,(rank+1)*151643+merged) > 0
 
-complete text!Machine = nfc.complete(text)
+complete!Machine text = nfc.complete(text)
 
 ascii_latin c = c >= 65 && c <= 90 || c >= 97 && c <= 122
 
@@ -176,11 +176,11 @@ letter c =
 
 punct c = c >= 0 && !space(c) && !letter(c) && !digit(c)
 
-contract p stop!Machine =
+contract!Machine p stop =
   p+1 >= stop || machine.byte(p) != 39 -> 0
   _ -> suffix(p,stop,machine.byte(p+1)%32)
 
-suffix p stop c!Machine =
+suffix!Machine p stop c =
   !ascii_latin(machine.byte(p+1)) -> 0
   c == 19 || c == 20 || c == 13 || c == 4 -> p+2
   p+2 >= stop || !ascii_latin(machine.byte(p+2)) -> 0
@@ -188,7 +188,7 @@ suffix p stop c!Machine =
   c == 12 && machine.byte(p+2)%32 == 12 -> p+3
   _ -> 0
 
-span p stop!Machine =
+span!Machine p stop =
   c = nfc.scalar(p,stop)
   next = p+nfc.width(c)
   after = nfc.scalar(next,stop)
@@ -200,21 +200,21 @@ span p stop!Machine =
   punct(c) || c == 32 && punct(after) -> marks(next,stop)
   _ -> blanks(p,stop,p,p,0)
 
-letters p stop!Machine =
+letters!Machine p stop =
   c = nfc.scalar(p,stop)
   letter(c) -> letters(p+nfc.width(c),stop)
   _ -> p
 
-marks p stop!Machine =
+marks!Machine p stop =
   c = nfc.scalar(p,stop)
   punct(c) -> marks(p+nfc.width(c),stop)
   _ -> breaks(p,stop)
 
-breaks p stop!Machine =
+breaks!Machine p stop =
   line(nfc.scalar(p,stop)) -> breaks(p+1,stop)
   _ -> p
 
-blanks p stop start last newline!Machine =
+blanks!Machine p stop start last newline =
   c = nfc.scalar(p,stop)
   line(c) -> blanks(p+1,stop,start,p,p+1)
   space(c) -> blanks(p+nfc.width(c),stop,start,p,newline)
@@ -222,67 +222,67 @@ blanks p stop start last newline!Machine =
   p < stop && last > start -> last
   _ -> p
 
-encode ctx text dest limit!Machine =
+encode!Machine ctx text dest limit =
   mark = machine.mark()
   normalized = nfc.normalize(text)
   count = tokenize(ctx,normalized,dest,limit)
   _ = machine.reset(mark)
   count
 
-tokenize ctx normalized dest limit!Machine =
+tokenize!Machine ctx normalized dest limit =
   ctx <= 0 || normalized == 0 || limit < 0 -> 0-1
   machine.load(normalized) > 0 && dest <= 0 -> 0-1
   _ -> scan_input(ctx,normalized+8,machine.load(normalized),dest,limit)
 
-scan_input ctx src n dest limit!Machine =
+scan_input!Machine ctx src n dest limit =
   cells = machine.alloc(n*24)
   chunks(ctx,src,src+n,cells,dest,0,limit)
 
-chunks ctx p stop cells dest count limit!Machine =
+chunks!Machine ctx p stop cells dest count limit =
   count < 0 -> 0-1
   p >= stop -> count
   count >= limit -> 0-1
   _ -> chunk(ctx,p,span(p,stop),stop,cells,dest,count,limit)
 
-chunk ctx p next stop cells dest count limit!Machine =
+chunk!Machine ctx p next stop cells dest count limit =
   next <= p || next > stop -> 0-1
   _ -> convert(ctx,p,next,stop,cells,dest,count,limit)
 
-convert ctx p next stop cells dest count limit!Machine =
+convert!Machine ctx p next stop cells dest count limit =
   head = initial(ctx,p,cells,next-p,0)
   _ = merge(ctx,head)
   offset = emit(head,dest,count,limit)
   chunks(ctx,next,stop,cells,dest,offset,limit)
 
-initial ctx p cells n tail!Machine =
+initial!Machine ctx p cells n tail =
   n == 0 -> tail
   _ -> prepend(ctx,p,cells,n-1,tail)
 
-prepend ctx p cells index tail!Machine =
+prepend!Machine ctx p cells index tail =
   cell = cells+index*24
   _ = machine.store(cell,byte_id(machine.byte(p+index)))
   _ = machine.store(cell+8,tail)
   _ = update(ctx,cell,tail)
   initial(ctx,p,cells,index,cell)
 
-update ctx cell tail!Machine =
+update!Machine ctx cell tail =
   cell == 0 -> 0
   tail == 0 -> machine.store(cell+16,0)
   _ -> machine.store(cell+16,machine.load(pair_slot(ctx,machine.load(cell),machine.load(tail))+8))
 
-merge ctx first!Machine = scan(ctx,first,first,0,0,0,0)
+merge!Machine ctx first = scan(ctx,first,first,0,0,0,0)
 
-scan ctx first cell previous best before priority!Machine =
+scan!Machine ctx first cell previous best before priority =
   cell == 0 && best == 0 -> first
   cell == 0 -> fuse(ctx,first,best,before,priority%151643)
   _ -> consider(ctx,first,cell,previous,best,before,priority,machine.load(cell+16))
 
-consider ctx first cell previous best before priority candidate!Machine =
+consider!Machine ctx first cell previous best before priority candidate =
   next = machine.load(cell+8)
   candidate > 0 && (best == 0 || candidate < priority) -> scan(ctx,first,next,cell,cell,previous,candidate)
   _ -> scan(ctx,first,next,cell,best,before,priority)
 
-fuse ctx first cell previous id!Machine =
+fuse!Machine ctx first cell previous id =
   tail = machine.load(machine.load(cell+8)+8)
   _ = machine.store(cell,id)
   _ = machine.store(cell+8,tail)
@@ -290,11 +290,11 @@ fuse ctx first cell previous id!Machine =
   _ = update(ctx,previous,cell)
   merge(ctx,first)
 
-emit cell dest count limit!Machine =
+emit!Machine cell dest count limit =
   cell == 0 -> count
   count >= limit -> 0-1
   _ -> write_id(cell,dest,count,limit)
 
-write_id cell dest count limit!Machine =
+write_id!Machine cell dest count limit =
   _ = machine.store(dest+count*8,machine.load(cell))
   emit(machine.load(cell+8),dest,count+1,limit)

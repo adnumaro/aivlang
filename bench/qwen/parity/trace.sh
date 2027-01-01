@@ -8,9 +8,9 @@ stage=${1:?pass an absolute trace project directory}
 mkdir -p "$stage/src"
 cp -R examples/qwen/{aiv.toml,contracts} "$stage/"
 cp examples/qwen/src/{bpe,nfc,nfc_data,weights}.aivl "$stage/src/"
-sed '/^advance job ids pos token!Machine,Print =$/a\
+sed '/^advance!Machine,Print job ids pos token =$/a\
   _ = #{input: token} |> machine.dump print
-/^decode job id pos count raw visible!Machine,Print =$/a\
+/^decode!Machine,Print job id pos count raw visible =$/a\
   _ = #{output: id} |> machine.dump print
 ' examples/qwen/src/infer.aivl > "$stage/src/infer.aivl"
 sed -e 's/^  best = argmax(/  winner = argmax(/' \
@@ -20,11 +20,11 @@ sed -e 's/^  best = argmax(/  winner = argmax(/' \
 ' examples/qwen/src/transformer.aivl > "$stage/src/transformer.aivl"
 cat >> "$stage/src/transformer.aivl" <<'AIV'
 
-write_scores p left result!Machine =
+write_scores!Machine p left result =
   left == 0 -> result
   _ -> next_write(p,left,result,machine.sys(64,2,p,left,0,0,0))
 
-next_write p left result wrote!Machine =
+next_write!Machine p left result wrote =
   wrote == 0-4 -> write_scores(p,left,result)
   wrote <= 0 -> 0-1
   _ -> write_scores(p+wrote,left-wrote,result)

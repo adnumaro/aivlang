@@ -21,10 +21,10 @@ signal!Print =
   _ = print("ready")
   drain(32768)
 
-drain n!Print =
+drain!Print n =
   n == 0 -> 0
   _ -> line(n)
 
-line n!Print =
+line!Print n =
   _ = print("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
   drain(n-1)

@@ -1204,7 +1204,7 @@ fn a_part_has_the_name_of_its_class_or_of_its_function() {
 /// build names the place.
 #[test]
 fn a_part_with_an_effect_keeps_its_turn() {
-    let more = "said word!Print =\n  done = print(word)\n  html.p(word)\n";
+    let more = "said!Print word =\n  done = print(word)\n  html.p(word)\n";
     let row = |parts: &str| format!("card!Print = html.div([{parts}])\n{more}");
     let run = |parts: &str| {
         let source = page("card()", &row(parts)).replace("page =", "page!Print =").replace("card()", "card");

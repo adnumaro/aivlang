@@ -23,7 +23,7 @@ key _x = "a"
 gate _state event = flow.Change(event,0)
 add state event _version = Ok(state + event)
 show stock revision status = #(stock,revision,status)
-verify rows!Print = case rows
+verify!Print rows = case rows
   [#(1,1,0),#(1,1,0)] -> ~p"expected"
   _ -> ~p"unexpected""#;
 
@@ -219,7 +219,7 @@ fn a_named_transformation_still_binds_the_result_of_the_whole_chain() {
   s = "Aiv" |> decorate print
   next(s)
 decorate x = x <> "!"
-next value!Print = case value
+next!Print value = case value
   "Aiv!" -> print("finished")
   _ -> print("lost")"#;
     console(chain).run("Aiv!\nfinished");
@@ -230,12 +230,12 @@ next value!Print = case value
 fn only_resolved_nullaries_in_value_position_are_called() {
     for source in [
         "main!Print =\n  ready = \"local\"\n  print(ready)",
-        "main!Print = show(\"local\")\nshow ready!Print = print(ready)",
+        "main!Print = show(\"local\")\nshow!Print ready = print(ready)",
     ] {
         console(&format!("{source}\nready = \"global\"")).run("local");
     }
     // In a pattern the same name could pass for a comparison.
-    let seat = "Seat = Held(String) | Free\nmain!Print = \"local\" |> Held show\nshow seat!Print = case seat\n  Held(ready) -> print(ready)\n  Free -> print(\"free\")";
+    let seat = "Seat = Held(String) | Free\nmain!Print = \"local\" |> Held show\nshow!Print seat = case seat\n  Held(ready) -> print(ready)\n  Free -> print(\"free\")";
     console(&format!("{seat}\nready = \"global\"")).reject("P012", 4);
     console(
         "main!Print = print(ready() <> \"!\")\nready!Print =\n  _ = print(\"first\")\n  \"second\"",
@@ -326,7 +326,7 @@ fn callbacks_cannot_import_authority_from_the_caller() {
     let policy = CONSOLE.replace("'aiv/console'", "'aiv/console','aiv/flow'");
     let impure = FLOW.replace(
         "key _x = \"a\"",
-        "key _x!Print =\n  _ = ~p\"side effect\"\n  \"a\"",
+        "key!Print _x =\n  _ = ~p\"side effect\"\n  \"a\"",
     );
     // The three codes have names, and no constructor needs its module.
     let named = |source: &str| {
@@ -351,10 +351,10 @@ fn callbacks_cannot_import_authority_from_the_caller() {
     .reject("E203", 2);
     let proxy = flow.replace(
         "key _x = \"a\"",
-        "key _x!Print = ready()\nready!Print =\n  _ = print(\"effect\")\n  \"a\"",
+        "key!Print _x = ready()\nready!Print =\n  _ = print(\"effect\")\n  \"a\"",
     );
     App::new(&proxy, &policy).reject("E207", 2);
-    App::new(&proxy.replace("key _x!Print", "key _x"), &policy).reject("E207", 2);
+    App::new(&proxy.replace("key!Print _x", "key _x"), &policy).reject("E207", 2);
     let missing = CONSOLE.replace("grants=['Print']", "grants=[]");
     App::new("main!Print = print(ready)\nready = \"ok\"", &missing).reject("E301", 1);
     console("main = print(ready)\nready = \"ok\"").reject("E201", 1);

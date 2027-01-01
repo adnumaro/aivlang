@@ -119,7 +119,7 @@ aivk form modules/price exports=total imports=aiv/console
 ```
 
 ```aiv price
-total seats!Print =
+total!Print seats =
   _ = print("Calculating")
   seats * 8
 ```

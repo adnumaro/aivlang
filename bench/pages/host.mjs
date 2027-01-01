@@ -30,7 +30,7 @@ write('static/a.txt', 'x'.repeat(6000));
 write('src/sitemap.aivl', 'Page = Rows | Now | Who | All | Each | One(key task.Key) | Desk(key task.Key)\n');
 write('src/asks.aivl', 'Act = Rename(key task.Key, title String) | Add(title String, status Status, effort Int, notes String)\n');
 write('src/task.aivl', readFileSync(join(shop, 'src/task.aivl'), 'utf8').replace(' && next == Task(..old, status: Done)', ''));
-write('src/site.aivl', `view page!Clock,Person,Read<task> = case page
+write('src/site.aivl', `view!Clock,Person,Read<task> page = case page
   Rows -> "Rows", list(50) |> frame Ok
   Now -> "Now", now() |> frame Ok
   Who -> hello(person.signed_in()), [] |> frame Ok
@@ -71,7 +71,7 @@ mine!Read<task> =
   page = Nil |> Error task.list
   page.items
 title found task.Found = html.li(found.value.title)
-again found task.Found!Read<task> = case task.get(found.key)
+again!Read<task> found task.Found = case task.get(found.key)
   Ok(own) -> title(own)
   Error(Nil) -> html.li("none")
 enter _ = frame("Sign in", [])

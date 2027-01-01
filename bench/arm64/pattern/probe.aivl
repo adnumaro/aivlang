@@ -1,4 +1,4 @@
-emit result!Print =
+emit!Print result =
   result -> print("hit")
   _ -> print("miss")
 

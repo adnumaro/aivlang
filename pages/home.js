@@ -118,7 +118,7 @@
   const command = 'Greet Ada by name.'
   const lineA = byId('lineA'), lineB = byId('lineB')
   const first = [['main', 'fn'], ['!Print', 'effect'], [' = '], ['greting', 'typo'], ['('], ['"Ada"', 'lit'], [')']]
-  const second = [['greeting', 'fn'], [' name'], ['!Print', 'effect'], [' = '], ['print', 'fn'], ['('], ['f"Hello, $name!"', 'lit'], [')']]
+  const second = [['greeting', 'fn'], ['!Print', 'effect'], [' name'], [' = '], ['print', 'fn'], ['('], ['f"Hello, $name!"', 'lit'], [')']]
   const typeA = [[0, 0], [1300, 0], [1650, .36], [1850, .48], [2150, .74], [2440, 1]]
   const typeB = [[0, 0], [2530, 0], [2920, .24], [3410, .52], [3750, .68], [4280, 1]]
   const errorAt = 4940, suggestionAt = 6880, insertAt = 10350, fixedAt = 10670

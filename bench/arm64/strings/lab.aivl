@@ -1,13 +1,13 @@
 main!Machine,Print = emit(cases.rows)
 
-emit rows!Machine,Print = case rows
+emit!Machine,Print rows = case rows
   [] -> 0
   [text, ..rest] -> text |> nfc.normalize line(rest)
 
-line address rest!Machine,Print =
+line!Machine,Print address rest =
   address == 0 -> 71
   _ -> write(address,rest)
 
-write address rest!Machine,Print =
+write!Machine,Print address rest =
   _ = address |> machine.str print
   emit(rest)

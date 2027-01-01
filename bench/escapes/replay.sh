@@ -1002,7 +1002,7 @@ fixed_text() {
 row_named() {
   pair || return
   cat > "$work/src/stock.aivl" <<'AIV'
-move from to!Http<shop> =
+move!Http<shop> from to =
   result = shop.move(Place(from), Place(to), 3)
   describe(result)
 

@@ -113,7 +113,7 @@ exports=['announce']"
             &[
                 ("app", "main!Clock,Print,Trace = 0\nsilent = 0"),
                 // Public effect budgets propagate even if today's implementation is pure.
-                ("output", "announce message String!Print = Nil"),
+                ("output", "announce!Print message String = Nil"),
             ],
         );
         let root = dir.path();

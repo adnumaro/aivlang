@@ -38,7 +38,7 @@ const MAIN: &str = r#"main!Print =
   policy = Policy(minimum: 2, label: "two")
   3, policy |> allowed announce
 allowed count policy Policy = rules.quorum(count, policy.minimum)
-announce permit!Print = case permit
+announce!Print permit = case permit
   True -> print("allowed")
   False -> print("denied")
 "#;

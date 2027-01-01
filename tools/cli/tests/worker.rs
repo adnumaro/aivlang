@@ -87,10 +87,10 @@ fn lines(cmd: &mut Command, input: &[u8]) -> Vec<Value> {
 #[test]
 fn rejects_impure_workers_even_with_granted_effects() {
     reject(
-        project("main v Value!Clock = json.num(clock.now())"),
+        project("main!Clock v Value = json.num(clock.now())"),
         "A009",
     );
-    reject(transaction("main v Value s Value!Clock = Commit"), "A009");
+    reject(transaction("main!Clock v Value s Value = Commit"), "A009");
     reject(
         project("hidden!Clock = clock.now()\nmain v Value = json.num(hidden())"),
         "E201",

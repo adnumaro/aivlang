@@ -534,8 +534,9 @@ pub(super) fn bindings(line: &[Spanned]) -> (&str, BTreeSet<&str>, u32) {
     };
     let equal = line.iter().position(|t| t.1 == Equal).unwrap_or(line.len());
     let mut bound = BTreeSet::new();
-    for row in std::iter::once(&line[1..equal]).chain(line[equal..].split(|t| t.1 == NewLine)) {
-        let header = std::ptr::eq(row, &line[1..equal]);
+    let parameters = &line[super::parameter_start(line)..equal];
+    for row in std::iter::once(parameters).chain(line[equal..].split(|t| t.1 == NewLine)) {
+        let header = std::ptr::eq(row, parameters);
         let arrow = row.iter().position(|t| t.1 == RArrow).unwrap_or(0);
         for (i, (_, token, _)) in row.iter().enumerate() {
             let Name { name } = token else { continue };

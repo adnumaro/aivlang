@@ -1,6 +1,6 @@
 place = blog.key("main")
 
-view page!Read<blog>,Read<comment>,Read<post> = case page
+view!Read<blog>,Read<comment>,Read<post> page = case page
   Home(after) -> blog.get(place), post.public(place, after) |> home Ok
   One(slug, after) -> case post.named(place, slug)
     Ok(found) -> found, comment.public(found.key, after) |> one Ok
@@ -36,7 +36,7 @@ turned found post.Found = case found.value.status
   Published -> html.button(Hide(key: found.key, status: Draft), "Take it back")
 said page comment.Listed = page.items |> map(spoken) listed
 spoken found comment.Found = Remark(found.key), found.value.text |> html.a html.li
-remark found comment.Found!Read<post> =
+remark!Read<post> found comment.Found =
   form = html.form(Correct(key: found.key, text: found.value.text), correcting)
   found.value.text, [under(post.get(found.value.post)), form] |> frame
 under above = case above

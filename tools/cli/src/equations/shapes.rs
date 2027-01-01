@@ -46,15 +46,11 @@ fn sign(tokens: &[Spanned], wanted: &Token) -> Vec<usize> {
 
 /// The parameters of a header, without their types.
 fn header(tokens: &[Spanned]) -> Option<Vec<&str>> {
-    let end = tokens
-        .iter()
-        .position(|t| t.1 == Token::Bang)
-        .unwrap_or(tokens.len());
     let mut found = vec![name(tokens.first()?)?];
-    let mut i = 1;
-    while i < end {
+    let mut i = super::parameter_start(tokens);
+    while i < tokens.len() {
         found.push(name(&tokens[i]).unwrap_or("_"));
-        i = super::parameter_end("", &tokens[..end], i).ok()?;
+        i = super::parameter_end("", tokens, i).ok()?;
     }
     Some(found)
 }
