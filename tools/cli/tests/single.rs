@@ -108,18 +108,19 @@ fn single_never_adopts_project_authority_or_sibling_code() {
         ("main = other()\nother!Print = print(\"no\")", "E201"),
         ("main = panic", "E301"),
         ("main = 1 } fn helper() { 2", "P007"),
-        (
-            "import aiv/console\npub command main() ! {Print} { console.println(\"no\") }",
-            "P007",
-        ),
         ("helper = 42", "A006"),
         ("main x = x", "A009"),
         ("", "P003"),
     ] {
         reject(&dir, source.as_bytes(), code);
     }
-    // The Kit drops an effect that a private function names and does not have.
-    for source in ["main = 42", "main = Nil\nunused!Write = Nil"] {
+    // The Kit drops an effect that a private function names and does not have. It reads the
+    // header of another language, whose effect stands behind the parentheses.
+    for source in [
+        "main = 42",
+        "main = Nil\nunused!Write = Nil",
+        "import aiv/console\npub command main() ! {Print} { console.println(\"yes\") }",
+    ] {
         let out = single(&dir, &["--check"], source.as_bytes());
         assert!(out.status.success(), "{out:?}");
     }

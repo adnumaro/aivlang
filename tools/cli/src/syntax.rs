@@ -2,6 +2,11 @@
 use crate::{Diagnostic, KNOWN, resources};
 use aiv_core::parse::{Token, lexer::Spanned};
 
+/// Whether the language has an effect with this name.
+pub(crate) fn effect(name: &str) -> bool {
+    KNOWN.contains(&name) || name == "Http"
+}
+
 // Whitespace and comments have already been filtered out. Use the same
 // canonical spelling for a scope in a contract and in the project policy.
 pub(crate) fn parse_effect(
@@ -18,7 +23,7 @@ pub(crate) fn parse_effect(
     let Some((pos, Token::UpName { name }, _)) = tokens.get(*i) else {
         return Err(err(offset(*i), "Expected an effect or '}'.".into()));
     };
-    if !KNOWN.contains(&name.as_str()) && name != "Http" {
+    if !effect(name) {
         return Err(err(
             *pos,
             format!("Unknown effect {name}. Valid effects: {}", KNOWN.join(", ")),

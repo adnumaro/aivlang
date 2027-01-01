@@ -186,26 +186,6 @@ fn effects_and_permissions_are_those_of_a_call() {
 }
 
 #[test]
-fn a_callback_names_its_effects_immediately_after_its_name() {
-    let main = "main!Print = map([\"Ada\"], say)";
-    for header in ["say text!Print", "say !Print text", "say! Print text"] {
-        let source = format!("{main}\n{header} = print(text)\n");
-        refused(&source, "P003", "say!Print text");
-    }
-    refused(
-        "Book(title String)\nmain!Print = map([Book(\"Ada\")], say)\nsay book Book!Print = print(book.title)\n",
-        "P003",
-        "say!Print book Book",
-    );
-    refused(
-        "main texts!Print = map(texts, print)",
-        "P003",
-        "main!Print texts",
-    );
-    refused("main !Print = map([\"Ada\"], print)", "P003", "main!Print");
-}
-
-#[test]
 fn a_build_keeps_the_parameters_of_a_callback_when_it_adds_scoped_effects() {
     let manifest = r#"entry = "main"
 [modules.main]
@@ -221,26 +201,31 @@ save book Book prefix =
   _ = pages.put(key, book.title)
   print(prefix <> book.title)
 "#;
-    let dir = project(manifest, &[("main", source)]);
-    let expected = source.replace(
-        "save book Book prefix",
-        "save!Print,Write<pages> book Book prefix",
-    );
-    for pass in 1..=2 {
-        let out = kit(dir.path(), &["build"], "");
+    let header = "save book Book prefix";
+    let expected = source.replace(header, "save!Print,Write<pages> book Book prefix");
+    for written in [
+        header,
+        "save book Book prefix!Print,Write<pages>",
+        "save book Book!Write<pages>,Print prefix",
+        "save !Write<pages> book Book prefix!Print",
+    ] {
+        let dir = project(manifest, &[("main", &source.replace(header, written))]);
+        for pass in 1..=2 {
+            let out = kit(dir.path(), &["build"], "");
+            assert!(out.status.success(), "{out:?}");
+            assert_eq!(
+                String::from_utf8_lossy(&out.stdout).contains("Corrected"),
+                pass == 1
+            );
+            assert_eq!(
+                std::fs::read_to_string(dir.path().join("src/main.aivl")).unwrap(),
+                expected
+            );
+        }
+        let out = kit(dir.path(), &["run"], "");
         assert!(out.status.success(), "{out:?}");
-        assert_eq!(
-            String::from_utf8_lossy(&out.stdout).contains("Corrected"),
-            pass == 1
-        );
-        assert_eq!(
-            std::fs::read_to_string(dir.path().join("src/main.aivl")).unwrap(),
-            expected
-        );
+        assert_eq!(out.stdout, b"To Lima\n");
     }
-    let out = kit(dir.path(), &["run"], "");
-    assert!(out.status.success(), "{out:?}");
-    assert_eq!(out.stdout, b"To Lima\n");
 }
 
 /// A list of results is as easy to lose as one of them.

@@ -134,6 +134,44 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
         "Item(id String, size Int)\nshown = ids([Item(id: \"a\", size: 1)])\nids xs List(Item) = case xs\n  [] -> \"\"\n  [x, ..rest] -> x.id <> ids(rest)\n",
         "a",
     ),
+    // An effect between two parameters, after the last one or behind a space.
+    (
+        "shown !Print = both(\"a\", \"b\")\nboth x!Print y = print(x <> y)\n",
+        "shown!Print = both(\"a\", \"b\")\nboth!Print x y = print(x <> y)\n",
+        "ab",
+    ),
+    (
+        "Item(id String, size Int)\nshown!Print = say(Item(id: \"a\", size: 1))\nsay item Item!Print = print(\"Item \" <> item.id)\n",
+        "Item(id String, size Int)\nshown!Print = say(Item(id: \"a\", size: 1))\nsay!Print item Item = print(\"Item \" <> item.id)\n",
+        "Item a",
+    ),
+    (
+        "shown!Print = tell(1, 2, False)\ntell a b shut !{Print} =\n  a != b && !shut -> print(\"open\")\n  _ -> print(\"shut\")\n",
+        "shown!Print = tell(1, 2, False)\ntell!Print a b shut =\n  a != b && !shut -> print(\"open\")\n  _ -> print(\"shut\")\n",
+        "open",
+    ),
+    (
+        "shown!Print = tell(1, 2)\ntell a b!Print= a != b |> word print\nword x = case !x\n  True -> \"same\"\n  False -> \"other\"\n",
+        "shown!Print = tell(1, 2)\ntell!Print a b= a != b |> word print\nword x = case !x\n  True -> \"same\"\n  False -> \"other\"\n",
+        "other",
+    ),
+    // The signature that `describe` prints, and a header of another language.
+    (
+        "shown!Print = say(\"a\")\nsay(name String)->String!Print = print(name)\n",
+        "shown!Print = say(\"a\")\nsay!Print name = print(name)\n",
+        "a",
+    ),
+    (
+        "shown!Print = say(\"a\")\nfn say(name: String) -> String !{Print} { print(name) }\n",
+        "shown!Print = say(\"a\")\nsay!Print name = print(name)\n",
+        "a",
+    ),
+    // A call that repeats the effect of the header.
+    (
+        "shown!Print =\n  one!Print = \"a\"\n  _ = say!Print(one)\n  _ = map([\"b\"], say!Print)\n  \"c\" |> twice say!Print\ntwice x = x <> x\nsay!Print name = print(name)\n",
+        "shown!Print =\n  one = \"a\"\n  _ = say(one)\n  _ = map([\"b\"], say)\n  \"c\" |> twice say\ntwice x = x <> x\nsay!Print name = print(name)\n",
+        "a\nb\ncc",
+    ),
     // Effects that a private function names and does not have.
     (
         "shown = label(\"Lima\")\nlabel!Clock town = \"To \" <> town\n",
@@ -1006,6 +1044,28 @@ fn what_the_author_has_to_settle_stays_a_refusal() {
             "main!Print = print(\"a\")\nf r = case r\n  Ok(r) -> case r\n    \"x\" -> r <> \"y\"\n    _ -> r\n  Error(Nil) -> \"\"\n",
             "P012 · r already has a value here. Choose another name for the new one.\n",
         ),
+        // Person is an effect, and a record can have that name too.
+        (
+            "main!Print = print(\"a\")\nf who!Print Person = print(who)\n",
+            "P003 · Person can be an effect or the type of who. Separate effects with commas, as in f!Person,Print, or write the type after its parameter, as in who Person.\n",
+        ),
+        (
+            "main!Print = print(\"a\")\nf xs List!Print(String) = print(\"b\")\n",
+            "P003 · An effect cannot stand inside a type. Write it after the name, as in f!Print.\n",
+        ),
+        (
+            "main!Print = print(\"a\")\nf x!y = print(x)\n",
+            "P003 · Expected an effect name after !.\n",
+        ),
+        (
+            "main!Print = print(\"a\")\nf x!Prnt = print(x)\n",
+            "P002 · Unknown effect Prnt.",
+        ),
+        // After the comma stands another effect or another value.
+        (
+            "main!Print = f!Clock,Print(\"a\")\nf!Print x = print(x)\n",
+            "P003 · Only the header of a function names its effects. Write f without them.\n",
+        ),
         // These words have the name of an equation or of a parameter.
         (
             "main!Print = print(\"a\")\nreturn n = n + 1\nf n = return 2\n",
@@ -1225,6 +1285,109 @@ fn only_a_finished_private_header_loses_an_effect() {
         assert!(refusal(&dir, command).starts_with("P011 · One hole is left."));
     }
     assert_eq!(text(&dir, "src/main.aivl"), source);
+}
+
+/// The build writes one place for the effects, and every tool that reads a header finds the
+/// parameters behind them, whatever place the author chose.
+#[test]
+fn every_tool_reads_the_same_header_wherever_its_effects_stand() {
+    const TYPES: &str = "Item(id String, size Int)\nStage = Open | Shut\n";
+    const RIGHT: &str = "main!Print,Trace = say(Item(id: \"a\", size: 1))\nsay!Print,Trace item = item, \"To \", Open |> label print\nlabel!Trace item Item start stage = case stage\n  Open -> trace(start <> item.id)\n  Shut -> start\n";
+    let with = |say: &str, label: &str| {
+        let main = RIGHT.replace("say!Print,Trace item", say);
+        let main = main.replace("label!Trace item Item start stage", label);
+        let dir = project(&[("main", "\"main\", \"say\"", &main), ("domain", "", TYPES)]);
+        let manifest = "entry = \"main\"\n[modules.main]\nexports = [\"main\", \"say\"]\nimports = [\"aiv/console\", \"aiv/observe\", \"domain\"]\ncalls = [\"any\"]\ngrants = [\"Print\", \"Trace\"]\n[modules.domain]\nexports = []\n";
+        write(&dir, "aiv.toml", manifest);
+        dir
+    };
+    let right = with("say!Print,Trace item", "label!Trace item Item start stage");
+    let label = "main.label(item Item,start String,stage Stage)->String!Trace\n";
+    let shown = [
+        (vec!["describe", "--signature", "main.label"], label),
+        (
+            vec!["describe", "--signature", "main.say"],
+            "main.say(item Item)->String!Print,Trace\n",
+        ),
+        (
+            vec!["discover", "main.say", "--name", "label"],
+            "label(Item,String,Stage)->String!Trace\n",
+        ),
+        (
+            vec!["teach", "main.say"],
+            "say item Item->String!Print,Trace\n",
+        ),
+        (
+            vec!["context", "main"],
+            "main.label  fn(Item, String, Stage) -> String ! {Trace}\n",
+        ),
+        (vec!["describe", "main.label"], "Calls trace\n"),
+        (
+            vec!["skeleton", "main.label", "--case", "stage"],
+            "label!Trace item Item start stage = case stage\n  Open -> ?\n  Shut -> ?\n",
+        ),
+        (vec!["focus", "main.say"], "say!Print,Trace item"),
+        (vec!["inspect"], "label ! {Trace}\n"),
+    ];
+    for (say, label) in [
+        ("say item!Print,Trace", "label item Item start stage!Trace"),
+        (
+            "say item !Trace,Print,Print",
+            "label item Item!Trace start stage",
+        ),
+        (
+            "say !Trace, Print item",
+            "label item!Trace Item start stage",
+        ),
+        ("say!Trace item!Print", "label !Trace item Item start stage"),
+    ] {
+        let dir = with(say, label);
+        let source = text(&dir, "src/main.aivl");
+        for (args, wanted) in &shown {
+            let read = prints(&right, args);
+            assert!(read.contains(wanted), "{args:?} {read}");
+            assert_eq!(prints(&dir, args), read, "{say}");
+        }
+        assert_eq!(noticed(&dir, &["run"]), noticed(&right, &["run"]));
+        // The record of this check has the same functions as the one of the next.
+        prints(&dir, &["check"]);
+        assert_eq!(text(&dir, "src/main.aivl"), source, "only build writes");
+        let built = prints(&dir, &["build"]);
+        assert!(
+            built.starts_with("Corrected src/main.aivl · 2 lines\n  2 lines in src/main.aivl · Effects stand right after the name, as in say!Print text.\n"),
+            "{built}"
+        );
+        assert_eq!(text(&dir, "src/main.aivl"), RIGHT);
+        prints(&dir, &["check"]);
+        assert!(!prints(&dir, &["build"]).contains("Corrected"));
+    }
+
+    // A header that names a new effect answers the question of the Kit before it is asked.
+    let [before, after] = chain();
+    for (one, other) in [(" t!Trace = ", "!Trace t = "), (" t = ", " t = ")] {
+        let answer = |header: &str| {
+            let main = after.replace(" t = ", header);
+            asks(&edited(&[before.clone(), main]))
+        };
+        assert_eq!(answer(one), answer(other));
+        assert_eq!(answer(one).is_empty(), one.contains('!'));
+    }
+}
+
+/// Each reason has its own line, also if one module has several.
+#[test]
+fn the_build_says_why_it_rewrote_each_header_and_each_call() {
+    let source = "Item(id String, size: Int)\nmain!Print = say!Print(\"a\")\nsay name!Print = Item(id: name, size: 1) |> line print\nline(item: Item) = item.id\n";
+    let dir = alone(source);
+    let built = prints(&dir, &["build"]);
+    for line in [
+        "  1 line in src/main.aivl · A type follows its name after a space.\n    - Item(id String, size: Int)\n",
+        "  1 line in src/main.aivl · Only the header of a function names its effects.\n    - main!Print = say!Print(\"a\")\n    + main!Print = say(\"a\")\n",
+        "  1 line in src/main.aivl · Effects stand right after the name, as in say!Print text.\n    - say name!Print = ",
+        "  1 line in src/main.aivl · Parameters follow the name, separated by spaces.\n    - line(item: Item) = item.id\n    + line item Item = item.id\n",
+    ] {
+        assert!(built.contains(line), "{line}\n{built}");
+    }
 }
 
 /// Other imports and grants for the module main.
