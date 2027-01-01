@@ -207,7 +207,7 @@ access/task · about.whom=owner, because nobody but the owner reads such a recor
 <p><code>task.Key</code> is the type of the key of a task. It comes from the module <code>aiv/store/task</code>, which belongs to the record <code>Task</code> of this service.</p>
 <h2 id="a-form-and-a-button">A form and a button<a aria-label="Link to section" class="anchor" href="#a-form-and-a-button">§</a></h2>
 <p>This is the module with the pages. The first page has a form for a new task. The page of one task reads it, and has a form and a button:</p>
-<div class="example"><div class="file">shop/src/site.aivl</div><pre tabindex="0"><code>view page!Read&lt;task&gt; = case page
+<div class="example"><div class="file">shop/src/site.aivl</div><pre tabindex="0"><code>view!Read&lt;task&gt; page = case page
   Home -&gt; &quot;Tasks&quot;, add |&gt; frame Ok
   One(key) -&gt; case task.get(key)
     Ok(found) -&gt; found |&gt; one Ok

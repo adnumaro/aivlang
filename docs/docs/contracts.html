@@ -266,7 +266,7 @@ OK · 1 module · 1 function · types, architecture, and effects · 1 outbound s
 <h2 id="using-it-in-the-program">Using it in the program<a aria-label="Link to section" class="anchor" href="#using-it-in-the-program">§</a></h2>
 <p><code>--use</code> prints a function that makes the call, with a row for everything that can happen:</p>
 <div class="example"><pre tabindex="0"><code>aivk form outbound/gateway.charge shop --use</code></pre><div class="result "><span>Output</span><pre tabindex="0"><code>The module that calls it needs the grant: aivk form modules/MODULE 'grants+=Http&lt;gateway&gt;'. That brings gateway and outbound, without an import. A function that also prints declares !Http&lt;gateway&gt;,Print. aivk check says if another module shares one of these names.
-charge order amount!Http&lt;gateway&gt; =
+charge!Http&lt;gateway&gt; order amount =
   result = order |&gt; Order gateway.charge(amount)
   charge_told(result)
 

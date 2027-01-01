@@ -201,7 +201,7 @@
 aivk form modules/main exports=view,lost,sorry imports=aiv/clock,aiv/html,sitemap grants=Clock</code></pre></div>
 <div class="example"><pre tabindex="0"><code>.menu { list-style: none }</code></pre><div class="result "><span>Output</span><pre tabindex="0"><code>Page = Home | Town(name String) | Trips(part Int)</code></pre></div></div>
 <div class="example"><div class="file">src/sitemap.aivl</div><pre tabindex="0"><code><span class="value">Page</span> <span class="keyword">=</span> <span class="value">Home</span> | <span class="value">Town</span>(name <span class="value">String</span>) | <span class="value">Trips</span>(part <span class="value">Int</span>)</code></pre></div>
-<div class="example"><div class="file">src/main.aivl</div><pre tabindex="0"><code><span class="call">view</span> page<span class="keyword">!</span><span class="value">Clock</span> <span class="keyword">=</span> <span class="keyword">case</span> page
+<div class="example"><div class="file">src/main.aivl</div><pre tabindex="0"><code><span class="call">view</span><span class="keyword">!</span><span class="value">Clock</span> page <span class="keyword">=</span> <span class="keyword">case</span> page
   <span class="value">Home</span> <span class="keyword">-&gt;</span> clock.<span class="call">now</span>() <span class="keyword">|&gt;</span> front <span class="value">Ok</span>
   <span class="value">Town</span>(<span class="string">&quot;Lima&quot;</span>) <span class="keyword">-&gt;</span> <span class="string">&quot;Lima&quot;</span>, <span class="call">more</span>(<span class="value">1</span>, <span class="string">&quot;All trips&quot;</span>) <span class="keyword">|&gt;</span> frame <span class="value">Ok</span>
   <span class="value">Town</span>(_) <span class="keyword">-&gt;</span> <span class="value">Error</span>(<span class="value">Nil</span>)
@@ -254,7 +254,7 @@ no-cache</code></pre></div></div>
 <h2 id="a-view-only-looks">A view only looks<a aria-label="Link to section" class="anchor" href="#a-view-only-looks">§</a></h2>
 <p>A browser asks for a page whenever it likes: twice, or before the person has pressed the link. So a view may look at something, and it may not change anything. Aiv refuses a view that does:</p>
 <div class="example"><pre tabindex="0"><code>cp shop/src/main.aivl main.txt
-sed 's/-&gt; &quot;Lima&quot;/-&gt; noted(&quot;Lima&quot;)/; s/^view page!Clock/view page!Clock,Write/' main.txt &gt; shop/src/main.aivl
+sed 's/-&gt; &quot;Lima&quot;/-&gt; noted(&quot;Lima&quot;)/; s/^view!Clock page/view!Clock,Write page/' main.txt &gt; shop/src/main.aivl
 printf 'noted name =\n  _ = store.put(&quot;last&quot;, name)\n  name\n' &gt;&gt; shop/src/main.aivl
 aivk form modules/main --project shop imports+=aiv/store grants+=Write
 aivk check shop</code></pre><div class="result "><span>Output</span><pre tabindex="0"><code>modules/main · 5 of 5 filled.
@@ -267,7 +267,7 @@ aivk form modules/main --project shop imports-=aiv/store grants-=Write</code></p
 <p>The effects that a view may have are <code>Clock</code>, <a href="aiv-observe.html"><code>Trace</code></a> and <code>Abort</code>. In a service it can also <a href="pages-of-a-service.html">read the record</a>. The message names the page and the way from the view to the call.</p>
 <h2 id="when-a-view-fails">When a view fails<a aria-label="Link to section" class="anchor" href="#when-a-view-fails">§</a></h2>
 <p>A view can stop, and it can take too long. After one second the host ends it, as it ends a question of <a href="first-web-service.html">a service</a>. It also ends a view that needs too much memory. The person then sees the page that the contract names in <code>failed</code>, with the status 500 or 503:</p>
-<div class="example"><pre tabindex="0"><code>sed 's/  Trips(part) -&gt; f&quot;Trips, part $part:d&quot;/  Trips(part) -&gt; heading(part)/; s/^view page!Clock/view page!Abort,Clock/' main.txt &gt; shop/src/main.aivl
+<div class="example"><pre tabindex="0"><code>sed 's/  Trips(part) -&gt; f&quot;Trips, part $part:d&quot;/  Trips(part) -&gt; heading(part)/; s/^view!Clock page/view!Abort,Clock page/' main.txt &gt; shop/src/main.aivl
 printf 'heading part =\n  part &lt; 1000 -&gt; f&quot;Trips, part $part:d&quot;\n  _ -&gt; panic as &quot;no such part&quot;\n' &gt;&gt; shop/src/main.aivl
 aivk form modules/main --project shop grants+=Abort</code></pre><div class="result "><span>Output</span><pre tabindex="0"><code>modules/main · 5 of 5 filled.</code></pre></div></div>
 

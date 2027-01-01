@@ -250,7 +250,7 @@ aivk form modules/price exports=total,discount</code></pre></div>
 <p><code>main</code> has the grant <code>Print</code>. That does not let <code>price</code> print:</p>
 <div class="example"><pre tabindex="0"><code>aivk form modules/main exports=main imports=aiv/console,price calls=price.total grants=Print
 aivk form modules/price exports=total imports=aiv/console</code></pre></div>
-<div class="example"><div class="file">src/price.aivl</div><pre tabindex="0"><code><span class="call">total</span> seats<span class="keyword">!</span><span class="value">Print</span> <span class="keyword">=</span>
+<div class="example"><div class="file">src/price.aivl</div><pre tabindex="0"><code><span class="call">total</span><span class="keyword">!</span><span class="value">Print</span> seats <span class="keyword">=</span>
   _ <span class="keyword">=</span> <span class="call">print</span>(<span class="string">&quot;Calculating&quot;</span>)
   seats * <span class="value">8</span></code></pre></div>
 <div class="example"><pre tabindex="0"><code><span class="call">main</span><span class="keyword">!</span><span class="value">Print</span> <span class="keyword">=</span> <span class="value">3</span> <span class="keyword">|&gt;</span> price.total label print

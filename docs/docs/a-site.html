@@ -331,7 +331,7 @@ H010 · main.towns holds the page &quot;/towns/Atlantis/&quot;, and main.view gi
 <p><code>aivk build</code> writes the pages without fields and those in the value that <code>write</code> names. It also follows every link in them. A link to a town that is not in <code>towns</code> is refused, because in the finished site it would lead nowhere. A link that stands in the program with all its values, such as <code>html.a(Town(&quot;Atlantis&quot;), ...)</code>, is refused on every page if <code>view</code> gives an <code>Error</code> for it, also on a page that is no file. If the name of the town comes from data, <code>aivk build</code> finds the wrong link only on the pages that it writes. <code>aivk check</code> follows no link.</p>
 <h2 id="what-each-page-needs">What each page needs<a aria-label="Link to section" class="anchor" href="#what-each-page-needs">§</a></h2>
 <p>A page can also read something, such as the time. <code>aivk inspect</code> lists the effects of each page and not only those of <code>view</code>:</p>
-<div class="example"><div class="file">shop/src/main.aivl</div><pre tabindex="0"><code>view page!Clock = case page
+<div class="example"><div class="file">shop/src/main.aivl</div><pre tabindex="0"><code>view!Clock page = case page
   Home -&gt; frame(&quot;Trips&quot;, now())
   Town(name) -&gt; frame(name, &quot;&quot;)
 towns = [Town(&quot;Lima&quot;)]

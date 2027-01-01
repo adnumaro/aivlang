@@ -237,7 +237,7 @@ Y003 · Two links say &quot;More&quot; and lead to &quot;/towns/Lima/&quot; and 
 <p>The four pages are the front page, the two towns and the page for a wrong address, <code>404.html</code>. <code>aivk judge</code> computes these pages:</p>
 <ul><li>each page without a field in its path, and with its state at the start</li><li>the values that <code>write</code> names in the contract</li><li>the page that <code>missing</code> names there</li></ul>
 <p>It cannot know every town that somebody can ask for, and a page that reads something has no content before a request. It names what it did not judge:</p>
-<div class="example"><div class="file">shop/src/main.aivl</div><pre tabindex="0"><code>view page!Clock = case page
+<div class="example"><div class="file">shop/src/main.aivl</div><pre tabindex="0"><code>view!Clock page = case page
   Home -&gt; front(clock.now())
   Town(name) -&gt; frame(name, [])
 towns = []

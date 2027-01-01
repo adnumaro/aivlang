@@ -250,9 +250,9 @@ just build</code></pre></div>
   |        ^</span></code></pre></div></div>
 
 <p>This program never runs. Printing is an <em>effect</em>: something that a function does besides returning a value. A function names its effects after a <code>!</code>, and <code>main</code> names none, although the function that it calls prints. The message begins with a code, and <code>bin/aivk teach --error E201</code> explains it.</p>
-<p>If the program is meant to print, <code>main</code> has to say so. Here <code>greeting</code> says it too:</p>
+<p>If the program is meant to print, <code>main</code> has to say so. Here <code>greeting</code> says it too. We write <code>!Print</code> right after <code>greeting</code> in the definition and leave the call as it was.</p>
 <div class="example"><pre tabindex="0"><code><span class="call">main</span><span class="keyword">!</span><span class="value">Print</span> <span class="keyword">=</span> <span class="call">greeting</span>(<span class="string">&quot;Ada&quot;</span>)
-<span class="call">greeting</span> name<span class="keyword">!</span><span class="value">Print</span> <span class="keyword">=</span> <span class="call">print</span>(<span class="string">f&quot;Hello, $name!&quot;</span>)</code></pre><div class="result "><span>Output</span><pre tabindex="0"><code>Hello, Ada!</code></pre></div></div>
+<span class="call">greeting</span><span class="keyword">!</span><span class="value">Print</span> name <span class="keyword">=</span> <span class="call">print</span>(<span class="string">f&quot;Hello, $name!&quot;</span>)</code></pre><div class="result "><span>Output</span><pre tabindex="0"><code>Hello, Ada!</code></pre></div></div>
 
 <p>The same rule covers reading and writing data. It follows the calls through as many functions as there are, and the message shows the way.</p>
 <p>We have used strings so far. The next guide introduces the other <a href="basic-types.html">basic types</a>.</p>

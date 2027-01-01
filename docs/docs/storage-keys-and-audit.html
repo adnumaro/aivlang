@@ -252,6 +252,7 @@ aivk serve shop --postgres shop --port 8080</code></pre></div>
 <p>The server Kit shows the number it needs in the field <code>required_storage_format</code> of <code>aivk inspect shop --json</code>. A successful deployment and a full <code>audit --json</code> return <code>storage_format</code>. A service checks the format at startup on each primary.</p>
 <p>Each request checks that the service and the namespace agree. The value they compare includes the format. Build all services that share a namespace with the same Kit.</p>
 <p>Only format 1 opens. Deployment leaves a namespace with a different number or no number untouched. A backup keeps its original format.</p>
+<p>At startup the service reports <code>Aiv ledger closed. Unsupported storage format (77).</code> for a namespace that declares 77. A table without a format column gives <code>(unnumbered)</code>. If <code>aivk migrate</code> refuses the format before changing any rows, it reports <code>P404</code> and says that nothing changed. If the Kit cannot confirm a commit, check the installed keys and audit the namespace before trying again.</p>
 <p>Keep the old database and the Kit that wrote it. Use a fresh namespace for new data. Neither <code>aivk migrate</code> nor adding a number by hand converts an older format.</p>
 <p>Deployment also refuses to reuse a name in a plaintext history, which this Kit cannot import.</p>
 <p>Use the service login to read the declaration on one database without the root key.</p>

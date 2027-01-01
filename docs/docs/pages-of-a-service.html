@@ -202,7 +202,7 @@ aivk form web/tasks --project shop list=true</code></pre><div class="result "><s
 
 <p>A page shows the tasks of a person, and another one shows a single task. The key of the task is in its address, and <code>task.Key</code> is the type of that key:</p>
 <div class="example"><div class="file">shop/src/sitemap.aivl</div><pre tabindex="0"><code>Page = Home | Tasks(after Result(String, Nil)) | One(key task.Key)</code></pre></div>
-<div class="example"><div class="file">shop/src/site.aivl</div><pre tabindex="0"><code>view page!Person,Read&lt;task&gt; = case page
+<div class="example"><div class="file">shop/src/site.aivl</div><pre tabindex="0"><code>view!Person,Read&lt;task&gt; page = case page
   Home -&gt;
     line = html.p(welcome())
     &quot;Desk&quot;, line |&gt; frame Ok

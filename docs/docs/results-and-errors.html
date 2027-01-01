@@ -268,7 +268,7 @@
 <p>With the permission, the program prints where it stopped and ends with the status 1:</p>
 <div class="example"><pre tabindex="0"><code>aivk form modules/main exports=main imports=aiv/console grants=Print,Abort</code></pre></div>
 <div class="example"><div class="file">src/main.aivl</div><pre tabindex="0"><code><span class="call">main</span><span class="keyword">!</span><span class="value">Abort</span>,<span class="value">Print</span> <span class="keyword">=</span> <span class="value">0</span> <span class="keyword">|&gt;</span> half print
-<span class="call">half</span> n<span class="keyword">!</span><span class="value">Abort</span> <span class="keyword">=</span>
+<span class="call">half</span><span class="keyword">!</span><span class="value">Abort</span> n <span class="keyword">=</span>
   n <span class="keyword">&gt;</span> <span class="value">0</span> <span class="keyword">-&gt;</span> <span class="string">&quot;half&quot;</span>
   _ <span class="keyword">-&gt;</span> panic <span class="keyword">as</span> <span class="string">&quot;Nothing to divide&quot;</span></code></pre></div>
 <div class="example"><pre tabindex="0"><code>aivk build shop

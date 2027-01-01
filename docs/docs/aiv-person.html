@@ -198,7 +198,7 @@
 <p>The answer belongs to one request, so only the pages of a <a href="pages-of-a-service.html">service</a> can ask. The module needs the grant <code>Person</code>:</p>
 <div class="example"><pre tabindex="0"><code>aivk new shop --web &gt; new.txt</code></pre></div>
 <div class="example"><div class="file">shop/src/sitemap.aivl</div><pre tabindex="0"><code>Page = Home</code></pre></div>
-<div class="example"><div class="file">shop/src/site.aivl</div><pre tabindex="0"><code>view page!Person = case page
+<div class="example"><div class="file">shop/src/site.aivl</div><pre tabindex="0"><code>view!Person page = case page
   Home -&gt; frame(&quot;Desk&quot;, hello(person.signed_in()))
 hello there =
   there -&gt; &quot;Welcome back&quot;

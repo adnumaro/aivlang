@@ -204,7 +204,7 @@
 
 <p>See the guide on <a href="functions.html">functions</a>.</p>
 <h3 id="value">Value<a aria-label="Link to section" class="anchor" href="#value">§</a></h3>
-<p>A definition without parameters. Its name alone is the value.</p>
+<p>A definition without parameters or effects. Its name alone is the value.</p>
 <div class="example"><pre tabindex="0"><code><span class="call">main</span><span class="keyword">!</span><span class="value">Print</span> <span class="keyword">=</span> <span class="call">print</span>(greeting)
 <span class="call">greeting</span> <span class="keyword">=</span> <span class="string">&quot;Hello&quot;</span></code></pre><div class="result "><span>Output</span><pre tabindex="0"><code>Hello</code></pre></div></div>
 
@@ -221,9 +221,9 @@
 
 <p>See the guide on <a href="declaring-types.html">declaring types</a>.</p>
 <h3 id="effects">Effects<a aria-label="Link to section" class="anchor" href="#effects">§</a></h3>
-<p>The effects of a function go after a <code>!</code>, in alphabetical order, with commas between them. They stand after the parameters.</p>
+<p>Write <code>!</code> immediately after the function name and list the effects in alphabetical order, separated by commas. The parameters come after the list.</p>
 <div class="example"><pre tabindex="0"><code><span class="call">main</span><span class="keyword">!</span><span class="value">Print</span> <span class="keyword">=</span> <span class="call">announce</span>(<span class="string">&quot;Lima&quot;</span>)
-<span class="call">announce</span> town<span class="keyword">!</span><span class="value">Print</span> <span class="keyword">=</span> <span class="call">print</span>(<span class="string">&quot;To &quot;</span> <span class="keyword">&lt;&gt;</span> town)</code></pre><div class="result "><span>Output</span><pre tabindex="0"><code>To Lima</code></pre></div></div>
+<span class="call">announce</span><span class="keyword">!</span><span class="value">Print</span> town <span class="keyword">=</span> <span class="call">print</span>(<span class="string">&quot;To &quot;</span> <span class="keyword">&lt;&gt;</span> town)</code></pre><div class="result "><span>Output</span><pre tabindex="0"><code>To Lima</code></pre></div></div>
 
 <p>See the guide on <a href="effects.html">effects</a>.</p>
 <h3 id="annotation">Annotation<a aria-label="Link to section" class="anchor" href="#annotation">§</a></h3>

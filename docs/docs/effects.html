@@ -201,11 +201,18 @@
 <div class="example"><pre tabindex="0"><code><span class="call">main</span><span class="keyword">!</span><span class="value">Print</span> <span class="keyword">=</span>
   _ <span class="keyword">=</span> <span class="call">announce</span>(<span class="string">&quot;Board now&quot;</span>)
   <span class="call">announce</span>(<span class="string">&quot;Doors closing&quot;</span>)
-<span class="call">announce</span> text<span class="keyword">!</span><span class="value">Print</span> <span class="keyword">=</span> <span class="call">print</span>(text)</code></pre><div class="result "><span>Output</span><pre tabindex="0"><code>Board now
+<span class="call">announce</span><span class="keyword">!</span><span class="value">Print</span> text <span class="keyword">=</span> <span class="call">print</span>(text)</code></pre><div class="result "><span>Output</span><pre tabindex="0"><code>Board now
 Doors closing</code></pre></div></div>
 
-<p><code>announce</code> prints, so it names <code>Print</code>. <code>main</code> calls <code>announce</code>, so it names <code>Print</code> as well. The line with <code>_ =</code> calls the function and ignores the string that it gives back.</p>
-<p>Look at <code>main</code> again. Its first line tells us everything that this program can do to the outside world. We do not have to read the rest to be sure that it stores nothing.</p>
+<p>In the definition, <code>!Print</code> goes right after <code>announce</code>, before its parameter <code>text</code>. The call uses just the name and the argument, as in <code>announce(&quot;Board now&quot;)</code>. The line with <code>_ =</code> ignores the string that the call gives back.</p>
+<p>Since <code>main</code> calls <code>announce</code>, it names <code>Print</code> too. The first line of <code>main</code> tells us everything that this program can do to the outside world. We do not have to read the rest to be sure that it stores nothing.</p>
+<p>Both <code>Ticket</code> and <code>Seat</code> have an <code>id</code>, so we give the parameter a <a href="functions.html#types">type</a>. The effect goes next to <code>announce</code> and the type next to <code>ticket</code>.</p>
+<div class="example"><pre tabindex="0"><code><span class="value">Ticket</span>(id <span class="value">String</span>, gate <span class="value">String</span>)
+<span class="value">Seat</span>(id <span class="value">String</span>, row <span class="value">Int</span>)
+<span class="call">main</span><span class="keyword">!</span><span class="value">Print</span> <span class="keyword">=</span> <span class="call">announce</span>(next)
+<span class="call">next</span> <span class="keyword">=</span> <span class="value">Ticket</span>(id: <span class="string">&quot;A7&quot;</span>, gate: <span class="string">&quot;B2&quot;</span>)
+<span class="call">announce</span><span class="keyword">!</span><span class="value">Print</span> ticket <span class="value">Ticket</span> <span class="keyword">=</span> <span class="call">print</span>(ticket.id)</code></pre><div class="result "><span>Output</span><pre tabindex="0"><code>A7</code></pre></div></div>
+
 <h2 id="two-permissions">Two permissions<a aria-label="Link to section" class="anchor" href="#two-permissions">§</a></h2>
 <p>Naming the effect is not enough. The module also needs a grant in its <a href="modules-and-permissions.html">form</a>. Here is a project that may import the clock but has no grant for it:</p>
 <div class="example"><pre tabindex="0"><code>aivk form modules/main exports=main imports=aiv/console,aiv/clock grants=Print</code></pre></div>
@@ -235,7 +242,7 @@ Doors closing</code></pre></div></div>
 <div class="example"><pre tabindex="0"><code><span class="call">main</span><span class="keyword">!</span><span class="value">Print</span>,<span class="value">Read</span> <span class="keyword">=</span>
   _ <span class="keyword">=</span> <span class="call">remember</span>(<span class="string">&quot;Map&quot;</span>)
   <span class="string">&quot;title&quot;</span> <span class="keyword">|&gt;</span> store.get show print
-<span class="call">remember</span> text<span class="keyword">!</span><span class="value">Write</span> <span class="keyword">=</span> store.<span class="call">put</span>(<span class="string">&quot;title&quot;</span>, text)
+<span class="call">remember</span><span class="keyword">!</span><span class="value">Write</span> text <span class="keyword">=</span> store.<span class="call">put</span>(<span class="string">&quot;title&quot;</span>, text)
 <span class="call">show</span> result <span class="keyword">=</span> <span class="keyword">case</span> result
   <span class="value">Ok</span>(text) <span class="keyword">-&gt;</span> text
   <span class="value">Error</span>(<span class="value">Nil</span>) <span class="keyword">-&gt;</span> <span class="string">&quot;nothing&quot;</span></code></pre><div class="result refused"><span>Refused</span><pre tabindex="0"><code>E201 · Write exceeds the contract of main.main (main.main → main.remember → aiv/store.put).</code></pre></div></div>
@@ -244,7 +251,7 @@ Doors closing</code></pre></div></div>
 <div class="example"><pre tabindex="0"><code><span class="call">main</span><span class="keyword">!</span><span class="value">Print</span>,<span class="value">Read</span>,<span class="value">Write</span> <span class="keyword">=</span>
   _ <span class="keyword">=</span> <span class="call">remember</span>(<span class="string">&quot;Map&quot;</span>)
   <span class="string">&quot;title&quot;</span> <span class="keyword">|&gt;</span> store.get show print
-<span class="call">remember</span> text<span class="keyword">!</span><span class="value">Write</span> <span class="keyword">=</span> store.<span class="call">put</span>(<span class="string">&quot;title&quot;</span>, text)
+<span class="call">remember</span><span class="keyword">!</span><span class="value">Write</span> text <span class="keyword">=</span> store.<span class="call">put</span>(<span class="string">&quot;title&quot;</span>, text)
 <span class="call">show</span> result <span class="keyword">=</span> <span class="keyword">case</span> result
   <span class="value">Ok</span>(text) <span class="keyword">-&gt;</span> text
   <span class="value">Error</span>(<span class="value">Nil</span>) <span class="keyword">-&gt;</span> <span class="string">&quot;nothing&quot;</span></code></pre><div class="result "><span>Output</span><pre tabindex="0"><code>Map</code></pre></div></div>
@@ -279,8 +286,8 @@ Built · …
 main!Print,Write =
   _ = store.put(&quot;title&quot;, &quot;Map&quot;)
   &quot;Map&quot; |&gt; board print
-board title!Write = &quot;[&quot; &lt;&gt; label(title) &lt;&gt; &quot;]&quot;
-label title!Write =
+board!Write title = &quot;[&quot; &lt;&gt; label(title) &lt;&gt; &quot;]&quot;
+label!Write title =
   _ = store.put(&quot;label&quot;, title)
   &quot;To &quot; &lt;&gt; title</code></pre></div></div>
 
@@ -292,7 +299,7 @@ label title!Write =
 <h2 id="naming-more-than-a-function-does">Naming more than a function does<a aria-label="Link to section" class="anchor" href="#naming-more-than-a-function-does">§</a></h2>
 <p>A first line can also name too much. Here <code>label</code> names <code>Read</code>, but it reads nothing:</p>
 <div class="example"><pre tabindex="0"><code><span class="call">main</span><span class="keyword">!</span><span class="value">Print</span> <span class="keyword">=</span> <span class="string">&quot;Lima&quot;</span> <span class="keyword">|&gt;</span> label print
-<span class="call">label</span> town<span class="keyword">!</span><span class="value">Read</span> <span class="keyword">=</span> <span class="string">&quot;To &quot;</span> <span class="keyword">&lt;&gt;</span> town</code></pre><div class="result "><span>Output</span><pre tabindex="0"><code>To Lima</code></pre></div><div class="result "><span>The file after aivk build</span><pre tabindex="0"><code>main!Print = &quot;Lima&quot; |&gt; label print
+<span class="call">label</span><span class="keyword">!</span><span class="value">Read</span> town <span class="keyword">=</span> <span class="string">&quot;To &quot;</span> <span class="keyword">&lt;&gt;</span> town</code></pre><div class="result "><span>Output</span><pre tabindex="0"><code>To Lima</code></pre></div><div class="result "><span>The file after aivk build</span><pre tabindex="0"><code>main!Print = &quot;Lima&quot; |&gt; label print
 label town = &quot;To &quot; &lt;&gt; town</code></pre></div></div>
 
 

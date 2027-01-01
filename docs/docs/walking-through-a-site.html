@@ -202,7 +202,7 @@ aivk form web/tasks --project shop list=true</code></pre><div class="result "><s
 
 <div class="example"><div class="file">shop/src/sitemap.aivl</div><pre tabindex="0"><code>Page = Home | Tasks(after Result(String, Nil)) | One(key task.Key)</code></pre></div>
 <div class="example"><div class="file">shop/src/asks.aivl</div><pre tabindex="0"><code>Act = Finish(key task.Key, status Status)</code></pre></div>
-<div class="example"><div class="file">shop/src/site.aivl</div><pre tabindex="0"><code>view page!Read&lt;task&gt; = case page
+<div class="example"><div class="file">shop/src/site.aivl</div><pre tabindex="0"><code>view!Read&lt;task&gt; page = case page
   Home -&gt; &quot;Desk&quot;, desk |&gt; frame Ok
   Tasks(after) -&gt; after |&gt; task.list tasks Ok
   One(key) -&gt; case task.get(key)

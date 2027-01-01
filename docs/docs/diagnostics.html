@@ -202,9 +202,9 @@
 <h3 id="p001">P001<a aria-label="Link to section" class="anchor" href="#p001">§</a></h3>
 <p>Check delimiters and commas. Use #(a,b) for tuples and f(x) for calls.</p>
 <h3 id="p002">P002<a aria-label="Link to section" class="anchor" href="#p002">§</a></h3>
-<p>Match the approved public contract. Queries cannot write. In equations, omit ! for pure functions and attach required effects to the header, as in main!Print = print(&quot;ok&quot;).</p>
+<p>Match the approved public contract. Queries cannot write. In equations, omit ! for pure functions and attach effects to the name, as in show!Print text = print(text).</p>
 <h3 id="p003">P003<a aria-label="Link to section" class="anchor" href="#p003">§</a></h3>
-<p>Close each ( [ and { in the order in which they open. The Kit writes a closer if only one place is right, and otherwise shows the rows. Write name x y = expression on one line. Indent continuation lines for case arms, leading bindings and decisions. One guard per line, then _ -&gt; value. Never nest rows inside a case arm. A pattern for a list has one ..rest, at its end.</p>
+<p>Close each ( [ and { in the order in which they open. The Kit writes a closer if only one place is right, and otherwise shows the rows. Write name x y = expression on one line. Attach effects to the name, as in show!Print text = print(text). Indent continuation lines for case arms, leading bindings and decisions. One guard per line, then _ -&gt; value. Never nest rows inside a case arm. A pattern for a list has one ..rest, at its end.</p>
 <h3 id="p004">P004<a aria-label="Link to section" class="anchor" href="#p004">§</a></h3>
 <p>Write r@id or r@qty(0) without spaces. Use one literal fallback on the last field. Separate unique object keys with commas, as in #{id:r@id,ok:True}. In f&quot;$name&quot;, use a String variable with :d for an Int, as in $n:d, or $$ for a dollar. A pipe template takes $0 and $0:d.</p>
 <h3 id="p005">P005<a aria-label="Link to section" class="anchor" href="#p005">§</a></h3>
@@ -212,7 +212,7 @@
 <h3 id="p006">P006<a aria-label="Link to section" class="anchor" href="#p006">§</a></h3>
 <p>Indent pattern -&gt; result rows two spaces under case and align them. Keep each pattern on one line. Move complex arms to helpers.</p>
 <h3 id="p007">P007<a aria-label="Link to section" class="anchor" href="#p007">§</a></h3>
-<p>Start equations in column 1. Keep a lone expression or case header inline. Indent bindings such as y = x + 1, Boolean rows ending in _ -&gt; result and case arms two spaces. Use direct f(x) calls, x,y |&gt; f g(2) or [a, b] |&gt; html.p for a whole row, constructor fields by name, declarations without parameters by name unless they have effects, True/False. List effects once, in alphabetical order, as in main!Print,Read.</p>
+<p>Start equations in column 1. Keep a lone expression or case header inline. Indent bindings such as y = x + 1, Boolean rows ending in _ -&gt; result and case arms two spaces. Use direct f(x) calls, x,y |&gt; f g(2) or [a, b] |&gt; html.p for a whole row, constructor fields by name, declarations without parameters by name unless they have effects, True/False. Attach effects to the name before parameters, once in alphabetical order, as in show!Clock,Print text.</p>
 <h3 id="p008">P008<a aria-label="Link to section" class="anchor" href="#p008">§</a></h3>
 <p>Write a type or constructor without its module when one authorised module declares it. When two declare it, write module.Name at each use. A type of a store always has its module, as in task.Key. A module cannot declare a name that a module in its imports declares. aivk repair rewrites every use in a module at once. Functions always keep their module.</p>
 <h3 id="p009">P009<a aria-label="Link to section" class="anchor" href="#p009">§</a></h3>
@@ -246,9 +246,9 @@
 <h2 id="effects">Effects<a aria-label="Link to section" class="anchor" href="#effects">§</a></h2>
 <p>What a function does, compared with what its header and its module allow.</p>
 <h3 id="e201">E201<a aria-label="Link to section" class="anchor" href="#e201">§</a></h3>
-<p>An exported function has an effect that its header does not name. If that is intended, name it in its header, as in main!Print = print(text). If not, remove the last call of the path in the message. The path starts at the exported function, and its last call is where the effect comes from. If the path ends with the words &quot;public contract&quot; or &quot;conditional store&quot;, that is the call to the function before them. aivk fill changes only the body, so with it, use an operation without that effect.</p>
+<p>An exported function uses an undeclared effect. If intended, attach it to its name, as in show!Print text = print(text). If not, remove the last call of the path in the message. The path starts at the exported function, and its last call is where the effect comes from. If the path ends with the words &quot;public contract&quot; or &quot;conditional store&quot;, that is the call to the function before them. aivk fill changes only the body, so with it, use an operation without that effect.</p>
 <h3 id="e202">E202<a aria-label="Link to section" class="anchor" href="#e202">§</a></h3>
-<p>Match the approved public contract. Queries cannot write. In equations, omit ! for pure functions and attach required effects to the header, as in main!Print = print(&quot;ok&quot;).</p>
+<p>Match the approved public contract. Queries cannot write. In equations, omit ! for pure functions and attach effects to the name, as in show!Print text = print(text).</p>
 <h3 id="e203">E203<a aria-label="Link to section" class="anchor" href="#e203">§</a></h3>
 <p>A function is no value. Call it directly. For each element of a list, name it in map, filter, all, any, find or fold, as in map(xs, f) or map(xs, f(y)). See aivk teach --lists. Only flow.run and protocol.inspect take one too, and it has to be pure.</p>
 <h3 id="e204">E204<a aria-label="Link to section" class="anchor" href="#e204">§</a></h3>
@@ -682,7 +682,7 @@
 <h3 id="p406">P406<a aria-label="Link to section" class="anchor" href="#p406">§</a></h3>
 <p>Verify which key binding is active. Preserve both keys and the backup until a deep audit passes. Never retry a migration blindly.</p>
 <h3 id="p407">P407<a aria-label="Link to section" class="anchor" href="#p407">§</a></h3>
-<p>Check deployment permissions and the approved login. Keep incompatible storage intact and choose a new namespace. The Kit does not convert it.</p>
+<p>Check deployment permissions and the approved login. If another deployment created the namespace first, retry deployment to read its installed contract and keys. For incompatible storage, keep it intact and choose a new namespace. The Kit does not convert it.</p>
 <h3 id="p410">P410<a aria-label="Link to section" class="anchor" href="#p410">§</a></h3>
 <p>Accept Principal and Email and return only Reply. Remove all effects. See aivk teach --privacy.</p>
 <h3 id="p411">P411<a aria-label="Link to section" class="anchor" href="#p411">§</a></h3>

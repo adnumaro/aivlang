@@ -213,7 +213,7 @@ board town gate = town &lt;&gt; &quot; at &quot; &lt;&gt; gate</code></pre></div
 <span class="call">board</span> town gate <span class="keyword">=</span> town <span class="keyword">&lt;&gt;</span> <span class="string">&quot; at &quot;</span> <span class="keyword">&lt;&gt;</span> gate</code></pre><div class="result refused"><span>Refused</span><pre tabindex="0"><code>T001 · Expected String and found Bool.</code></pre></div></div>
 
 <h2 id="values">Values<a aria-label="Link to section" class="anchor" href="#values">§</a></h2>
-<p>A definition without parameters is a value. We use it by its name alone:</p>
+<p>A definition without parameters or <a href="effects.html">effects</a> is a value. We use it by its name alone:</p>
 <div class="example"><pre tabindex="0"><code><span class="call">main</span><span class="keyword">!</span><span class="value">Print</span> <span class="keyword">=</span> <span class="call">print</span>(ready)
 <span class="call">ready</span> <span class="keyword">=</span> <span class="string">&quot;All &quot;</span> <span class="keyword">&lt;&gt;</span> group
 <span class="call">group</span> <span class="keyword">=</span> <span class="string">&quot;aboard&quot;</span></code></pre><div class="result "><span>Output</span><pre tabindex="0"><code>All aboard</code></pre></div></div>
