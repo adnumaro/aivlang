@@ -1,0 +1,37 @@
+tools/cli/tests/people_postgres/persons.rs
+  s_eaa2468911635a::t_777d2a6e2c642d 49-68
+packages/server/postgres.hrl
+  s_eaa2468911635a::t_777d2a6e2c642d 394-396,400-429,449,677,707
+docs/guide/pages/storage-keys-and-audit.md
+  s_eaa2468911635a::t_777d2a6e2c642d 148-149
+tools/cli/tests/lessons.rs
+  s_eaa2468911635a::t_777d2a6e2c642d 35-36
+tools/cli/src/teach.rs
+  s_eaa2468911635a::t_777d2a6e2c642d 1566
+CHANGELOG.md
+  s_eaa2468911635a::t_777d2a6e2c642d 7-8
+packages/postgres/src/policy.rs
+  s_eaa2468911635a::t_777d2a6e2c642d 465-475,477
+packages/server/ledger.hrl
+  s_eaa2468911635a::t_777d2a6e2c642d 50-52
+tools/cli/src/database/live.rs
+  s_eaa2468911635a::t_777d2a6e2c642d 83-86,89,114,1967-1970
+tools/cli/tests/native_host.rs
+  s_eaa2468911635a::t_777d2a6e2c642d 809-815,823,826-827,838-863,1073-1074
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "59af155dbfd3b6dda881878e64958c0593e5afbc",
+  "prompts": {},
+  "sessions": {
+    "s_eaa2468911635a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d145-e0d7-7dc2-8f24-f92de1e79e9c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
