@@ -6,7 +6,6 @@
   <meta name="description" content="Explore Aiv, an experimental language for coding agents. Read the documentation, the latest changes and the research behind them.">
   <title>Aiv · A language for coding agents</title>
   <link rel="icon" type="image/svg+xml" sizes="any" href="aiv-droid.svg">
-  <link rel="stylesheet" href="site.css">
   <style>
 :root {
   --aiv-site-height: 77px;
@@ -63,6 +62,8 @@
   .aiv-site-header { display: none }
 }
 </style>
+  <link rel="stylesheet" href="home.css">
+  <script defer src="home.js"></script>
   <script defer src="archive.js"></script>
 </head>
 <body id="top" data-page="home">
@@ -188,123 +189,265 @@
 </header>
 <main id="main">
 <section class="hero wrap" aria-labelledby="headline">
-  <div>
-    <p class="label">0.3.1-dev.3</p>
+  <div class="copy">
+    <a class="release-id" href="docs/changelog.html">0.3.1-dev.5</a>
     <h1 id="headline">A language for<br><em>coding agents.</em></h1>
-    <p class="description">Aiv is an experimental programming language. It tests whether an agent can turn a requirement into a verified change with less work.</p>
-    <div class="buttons">
-      <a class="primary" href="docs/introduction.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg> Read the documentation</a>
-      <a class="secondary" href="docs/introduction.html#installation">Install Aiv <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+    <p>Aiv is an experimental language for coding agents. Its compiler checks what each function can do before it runs.</p>
+    <div class="actions">
+      <a href="docs/introduction.html">Read the docs <span aria-hidden="true">→</span></a>
+      <a href="docs/introduction.html#installation">Build from source ↗</a>
     </div>
   </div>
-  <img class="figure" src="aiv-hero.svg" width="900" height="596" alt="">
+  <div class="demo">
+    <svg id="scene" viewBox="460 140 422 263" fill="none" aria-hidden="true">
+  <defs>
+    <path id="aiv-sloth-chevron" d="M0 0 H105 L412 166 105 332 H0 V272 L199 166 0 60 Z"/>
+    <clipPath id="sign"><use href="#aiv-sloth-chevron" transform="translate(596 99) scale(.42) translate(142 411)"/></clipPath>
+    <path id="route" pathLength="1000" d="M510.86 240.54 H502 C456 240.54 460 313 533 321 C589 327 626 310 680 323 C726 334 741 362 802 348 C837 340 854 356 854 389 V397"/>
+  </defs>
+  <g transform="translate(596 99) scale(.42)"><g id="aiv-sloth-perch" fill="#1A1A1A">
+    <use xlink:href="#aiv-sloth-chevron" transform="translate(142 411)"/>
+  </g>
+  <g id="aiv-sloth-sloth" transform="translate(-24 -9)">
+    <path id="aiv-sloth-coat" fill="#BC5859" d="
+      M186.3 398.7 C239 390 251 275 401 294.9
+      C501 310 563 395 563 478
+      C563 537 541 570 509 570
+      C489 570 438 545 414 534
+      C401 528 397 521 401 508
+      C415 471 476 459 529 504
+      C510 473 461 451 427 470
+      C441 450 453 428 453 406
+      C440 448 394 472 393 508
+      C352 531 281 475 222 463
+      C195 457 164 454 164 425.5
+      C164 412 173.7 402.3 186.3 398.7 Z"/>
+    <g id="head">
+      <path fill="#BC5859" d="
+        M186.3 398.7
+        C175.8 358.5 179.1 321.6 207.8 284.3
+        C230 255.5 263 240.6 294 240.6
+        C335 240.6 375.7 262 401 294.9
+        C444 353 409 435 324 451 C254 464 199 442 186.3 398.7 Z"/>
+      <g id="aiv-sloth-claws" fill="#FAF0E4">
+        <path d="M188.2 320.3
+          C181.1 300.8 199.3 281.1 215.7 283.4
+          C229.7 285.4 241.5 298.3 241.5 310.5
+          C241.5 316.2 238.3 317.8 234 314.4
+          C218.3 301.6 197.5 304.6 188.2 320.3 Z"/>
+        <path d="M208.4 283.4
+          C215.3 258.8 232.6 246.8 252.5 254.1
+          C265.1 258.7 274.8 277 270.6 290.7
+          C269 295.6 265.4 295.3 262.5 291.3
+          C250.1 274.2 222.1 267.4 208.4 283.4 Z"/>
+        <path d="M247.7 253
+          C259.6 235.7 279.8 230.2 292.8 240.7
+          C305.1 250.6 308.2 266.5 302.6 276.2
+          C300.4 280 296.8 280 295 275.7
+          C287.6 258.3 266.7 246.5 247.7 253 Z"/>
+      </g>
+      <g id="aiv-sloth-face">
+        <path id="aiv-sloth-face-patch" fill="#FAF0E4" d="
+          M210.3 405.1
+          C195.6 370.3 217 337.1 246.3 325.6
+          C270.8 316 279.6 330.3 298.8 312.2
+          C327.5 285.2 373.6 293.9 396.9 332
+          C404.9 345.1 405.3 363.2 400 376.4
+          C389.4 402.3 359.2 425.4 326 431.1
+          C278 439 229 438 210.3 405.1 Z"/>
+        <g id="aiv-sloth-mask" fill="#1A1A1A">
+          <path d="M207.6 396.6
+            C218.1 374.1 241.1 353.8 257.9 353.8
+            C270.3 353.8 277.6 362.4 275.3 376.5
+            C272.6 393.5 254.5 395.2 244.1 409.7
+            Q239 416 238 427 Q220 422 210.3 405.1
+            Q208.6 400.9 207.6 396.6 Z"/>
+          <path d="M396.9 332
+            C374.6 320.6 326.7 314.6 322.2 338.1
+            C319.3 353.6 333.9 364.2 353.1 362.9
+            C373.2 361.5 388.5 366.6 400 376.4
+            C405.3 363.2 404.9 345.1 396.9 332 Z"/>
+          <path id="aiv-sloth-nose" d="M287.4 376.8
+            C285.2 365.3 306.2 354.6 317.6 359.2
+            C328.9 363.8 323.3 379.2 310.1 383.4
+            C301.1 386.3 288.8 384.2 287.4 376.8 Z"/>
+        </g>
+        <g id="aiv-sloth-eyes" transform="translate(250 378) rotate(-18.6)">
+          <defs><clipPath id="sloth-lid"><path id="sloth-aperture" d="M-14 -5 H122 V15 H-14Z"/></clipPath></defs>
+          <g id="sloth-gaze" clip-path="url(#sloth-lid)">
+            <g fill="#FAF0E4">
+              <path d="M-11.9 -0.5 Q-12 -1.6 -10.9 -1.8 Q0 -3.8 10.9 -1.8 Q12 -1.6 11.9 -0.5 C10.4 12.5 -10.4 12.5 -11.9 -0.5 Z"/>
+              <path transform="translate(106.6 0)" d="M-11.9 -0.5 Q-12 -1.6 -10.9 -1.8 Q0 -3.8 10.9 -1.8 Q12 -1.6 11.9 -0.5 C10.4 12.5 -10.4 12.5 -11.9 -0.5 Z"/>
+            </g>
+            <g fill="#1A1A1A">
+              <g id="pupils">
+                <circle cx="1.3" cy="0.2" r="6.6"/>
+                <circle cx="107.9" cy="0.2" r="6.6"/>
+              </g>
+            </g>
+          </g>
+          <path id="sloth-closed" opacity="0" fill="none" stroke="#FAF0E4" stroke-linecap="round" stroke-width="3.3"
+            d="M-10.5 .5 Q0 11 10.5 .5 M96.1 .5 Q106.6 11 117.1 .5"/>
+        </g>
+      </g>
+    </g>
+    <path id="forearm" fill="#BC5859" d="
+      M186.3 398.7 Q195 403 210.3 405.1
+      C246.2 408.7 289.3 419.5 326 431.1
+      C372 445 407 414 423 395
+      L394 472 L285 472 L220 446 L181 435 Z"/>
+  </g></g>
+  <g stroke-linecap="round" stroke-width="3.6">
+    <use href="#route" stroke="#1a1a1a"/>
+    <use href="#route" clip-path="url(#sign)" stroke="#fff9ee"/>
+    <path stroke="#1a1a1a" id="socket" d="M504 240.54 H514" stroke-width="9.5"/>
+    <use id="signal" href="#route" stroke="#df5b58" stroke-dasharray="56 1040" stroke-width="5.6" opacity="0"/>
+  </g>
+  <g fill="#191919">
+    <rect x="850" y="382" width="8" height="13" rx="3"/>
+    <path d="M846 403 V396 Q846 390 852 390 H856 Q862 390 862 396 V403Z"/>
+  </g>
+  <g transform="translate(560 99) scale(.42)"><g transform="translate(-14 0)" stroke="#1A1A1A" stroke-linecap="round" fill="none" stroke-width="12">
+    <path id="left-key" d="M-78 358 V416 Q-78 438 -57 438 H-53 Q-45 438 -43 447"/>
+    <path id="right-key" d="M-24 365 V418 Q-24 439 -4 439 H1 Q7 439 9 446"/>
+  </g>
+  <g id="notebook" transform="translate(-14 0)" fill="#1A1A1A">
+    <path d="M-107 462 H110 Q111 478 93 478 H-87 Q-104 478 -107 462Z"/>
+    <path d="M-67 454H-54 M-43 454H-31 M-20 454H-7 M4 454H17" stroke="#1A1A1A" stroke-width="7" stroke-linecap="round"/>
+    <path d="M21 464 L49 384 Q51 378 58 378 H126 Q134 378 131 387 L105 464Z"/>
+    <path d="M79 409 L90 419 L72 429" stroke="#FAF0E4" stroke-width="6" fill="none"/>
+  </g>
+  <g id="agent">
+    <g transform="translate(-48 347) rotate(8)" stroke-linecap="round">
+      <path d="M-12 -43V-78" stroke="#1A1A1A" stroke-width="6"/>
+      <circle id="lamp" cx="-12" cy="-79" r="14" fill="#BC5859"/>
+      <g stroke="#BC5859" stroke-width="6">
+        <path id="call" d="M15 -93 Q22 -80 16 -67" opacity="0"/>
+        <path id="echo" d="M31 -104 Q45 -81 33 -59" opacity="0"/>
+      </g>
+      <path id="housing" d="M-70 -12Q-70 -48 -30 -48H19Q70 -48 70 0V46H-33Q-70 46 -70 8Z" fill="#1A1A1A"/>
+      <path d="M-48 -9Q-48 -30 -25 -30H18Q52 -30 52 1V26H-28Q-48 26 -48 6Z" fill="#FAF0E4"/>
+      <path id="sensors" d="M-3 -7V5 M28 -7V5" stroke="#1A1A1A" stroke-width="10"/>
+    </g>
+  </g></g>
+</svg>
+    <section class="terminal" aria-label="Animated example of an Aiv Kit repair" aria-describedby="description">
+  <p id="description" class="sr">An agent tries to greet Ada by name. The compiler reports that greting does not exist. The Kit proposes greeting. The agent accepts, the Kit applies the edit, and the program prints Hello, Ada!</p>
+  <div class="promptRow">
+    <b aria-hidden="true">&gt;</b><span id="prompt" aria-hidden="true">Greet Ada by name.</span>
+    <button hidden type="button" id="restart" title="Replay" aria-label="Replay">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2.5 7M3 4v7h7"/></svg>
+    </button>
+    <button hidden type="button" id="toggle" aria-label="Pause" title="Pause">
+      <svg id="pause" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+      <svg id="play" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3l14 9-14 9z"/></svg>
+    </button>
+  </div>
+  <div class="editor" aria-hidden="true">
+    <div class="codeline" id="lineA">main<span class="effect">!Print</span> = greeting(<span class="lit">"Ada"</span>)</div>
+    <div class="codeline" id="lineB">greeting name<span class="effect">!Print</span> = print(<span class="lit">f"Hello, $name!"</span>)</div>
+  </div>
+  <div class="log" aria-hidden="true">
+    <div id="logA" class="status"><span>Agent</span><strong>aivk run hello</strong></div>
+    <div id="logB" class="status"><span>Output</span><strong class="good">✓ Hello, Ada!</strong></div>
+  </div>
+  <div class="progress" hidden>
+    <div class="track"><div id="progress"></div></div>
+    <input id="seek" aria-label="Animation time" type="range" min="0" max="16500" step="10" value="0">
+  </div>
 </section>
-
-<section class="latest" aria-labelledby="example-title">
-  <div class="wrap sample">
-    <div>
-      <h2 id="example-title">A function says what it does</h2>
-      <p>Printing is an effect, and a function names its effects after a <code>!</code>. In the first program <code>main</code> and <code>greeting</code> both say <code>Print</code>, and it runs.</p>
-      <p>The second program is the same without those two words. Aiv refuses it before it runs, and the message shows the way from <code>main</code> to the call that prints.</p>
-      <p>The same check follows every call. An agent cannot hide a write to the database inside a helper, and nobody has to read all the code to find it.</p>
-      <a href="docs/effects.html">How effects work <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-    </div>
-    <div class="pair"><div class="example"><pre tabindex="0"><code><span class="call">main</span><span class="keyword">!</span><span class="value">Print</span> <span class="keyword">=</span> <span class="call">greeting</span>(<span class="string">&quot;Ada&quot;</span>)
-<span class="call">greeting</span> name<span class="keyword">!</span><span class="value">Print</span> <span class="keyword">=</span> <span class="call">print</span>(<span class="string">f&quot;Hello, $name!&quot;</span>)</code></pre><div class="result "><span>Output</span><pre tabindex="0"><code>Hello, Ada!</code></pre></div></div><div class="example"><pre tabindex="0"><code><span class="call">main</span> <span class="keyword">=</span> <span class="call">greeting</span>(<span class="string">&quot;Ada&quot;</span>)
-<span class="call">greeting</span> name <span class="keyword">=</span> <span class="call">print</span>(<span class="string">f&quot;Hello, $name!&quot;</span>)</code></pre><div class="result refused"><span>Refused</span><pre tabindex="0"><code>E201 · Print exceeds the contract of main.main (main.main → main.greeting → print).
-  &lt;stdin&gt;:1:8
-<span class="quote">  | main = greeting(&quot;Ada&quot;)
-  |        ^</span></code></pre></div></div></div>
   </div>
 </section>
-
-<section class="wrap start" aria-labelledby="start-title">
-  <div class="intro">
-    <h2 id="start-title">Documentation</h2>
-    <a href="docs/introduction.html">Start with the introduction <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-  </div>
-  <div class="release">
-    <div>
-      <h3><a href="docs/basic-types.html">The language</a></h3>
-      <p>Types, functions, chains, decisions and effects, one idea at a time, with programs that you can run.</p>
-    </div>
-    <div>
-      <h3><a href="docs/introduction-to-the-kit.html">The Kit</a></h3>
-      <p>The command that checks, runs and repairs a program. It also teaches the language to the agent that writes it.</p>
-    </div>
-    <div>
-      <h3><a href="docs/first-web-service.html">Services on PostgreSQL</a></h3>
-      <p>From a rule in Aiv to a web service that encrypts its records and knows who may read each field.</p>
-    </div>
-    <div>
-      <h3><a href="docs/kernel.html">Modules</a></h3>
-      <p>Everything that a program can call, with its types and its effects.</p>
-    </div>
-    <div>
-      <h3><a href="docs/trust-and-known-limits.html">Known limits</a></h3>
-      <p>What Aiv does not check for you. Nobody has audited its security.</p>
-    </div>
-    <div>
-      <h3><a href="docs/what-counts-as-an-assumption.html">Assumptions</a></h3>
-      <p>What we think and have not shown yet, kept apart from the guides.</p>
-    </div>
-  </div>
-</section>
-
-<section class="latest" aria-labelledby="latest-title">
-  <div class="wrap">
-    <div class="intro">
-      <h2 id="latest-title">What’s new in Aiv</h2>
-      <div class="links">
-        <a href="docs/changelog.html">Changelog <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-        <a href="version-notes.html">Version notes <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-      </div>
-    </div>
-    <div class="release">
-      <div class="release-id">
-        <h3>0.3.1-dev.3</h3>
-        <span>Development build</span>
-        <time datetime="2026-12-30">30 Dec 2026</time>
-      </div>
-      <div>
-        <h3>Styles, messages and browser checks</h3>
-        <p>Write colors and layout in Aiv and let the Kit generate the stylesheet. Place a form alert or confirmation where it belongs. Sample text contrast, horizontal scrolling and keyboard focus in Chromium. A site can still use its own CSS.</p>
-      </div>
-      <div>
-        <h3>Limits</h3>
-        <p>Aiv has had no security audit, and nobody outside the project has reviewed this version. Use it only with data that you can afford to lose.</p>
-        <p>A program cannot yet find records by a field or page through a large list, remove a record, or add a field that the records of before need. The version after this one may not open what this one stores.</p>
-        <p><a href="docs/trust-and-known-limits.html">All known limits <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></p>
-      </div>
-    </div>
-  </div>
-</section>
-<section class="wrap home-research" id="research" aria-labelledby="featured-title">
-  <div class="intro">
-    <h2 id="featured-title">Research</h2>
-    <a href="research.html">About the research <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-  </div>
-  <article id="featured-study" class="feature">
-  <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="var(--aiv-ink)" stroke-width="2" aria-hidden="true">
-    <path d="M11 49H24Q34 49 34 39V26Q34 16 44 16H100 M24 49H60Q70 49 70 60V72Q70 82 80 82H100 M60 49H100 M24 49Q34 49 34 59V72Q34 82 44 82H51"/>
-    <g fill="var(--aiv-paper)"><circle cx="11" cy="49" r="5"/><circle cx="51" cy="16" r="5"/><circle cx="100" cy="16" r="5"/><circle cx="51" cy="49" r="5"/><circle cx="51" cy="82" r="5"/><circle cx="100" cy="82" r="5"/></g>
-    <circle cx="100" cy="49" r="6" fill="var(--aiv-accent)" stroke="none"/>
+<section class="checks" aria-labelledby="what">
+  <h2 id="what">What Aiv checks</h2>
+  <div class="topics wrap">
+    <a href="docs/functions.html">
+  <svg aria-hidden="true" viewBox="0 0 160 83" stroke="currentColor" fill="none" stroke-width="4.3" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="41" y="6" width="79" height="73" rx="16"/>
+    <text x="80" y="53" font-size="39">f</text>
   </svg>
-  <div>
-    <div class="meta"><strong>Study</strong><time datetime="2026-12-20">20 Dec 2026</time><span>0.3.0-dev.2</span><span>Edition 4</span></div>
-    <h3><a href="./branching-stories/index.html">Branching Stories · Authoring pilot <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></h3>
-    <p>36 isolated builds across six stacks used the same English brief for sheets, branching flows and private media. 14 builds stopped on their own and handed off their work, and 22 reached the input limit. Authoring costs were recorded.</p>
-    <p class="interim"><strong>Interim update · <time datetime="2026-12-21">21 Dec 2026</time></strong> Functional review is paused. Product quality remains open.</p>
+  <h3>Types</h3>
+  <p>Arguments must<br> match parameter types.</p>
+</a>
+    <a href="docs/effects.html">
+  <svg aria-hidden="true" viewBox="0 0 160 83" stroke="currentColor" fill="none" stroke-width="4.3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M39 42 C72 42 68 11 112 11 M39 42 C72 42 68 71 112 71"/>
+    <g fill="currentColor" stroke="none"><circle cx="113" cy="11" r="10.7"/><circle cx="113" cy="71" r="10.7"/></g>
+  </svg>
+  <h3>Effects</h3>
+  <p>Functions declare<br> effects like printing.</p>
+</a>
+    <a href="docs/modules-and-permissions.html">
+  <svg aria-hidden="true" viewBox="0 0 160 83" stroke="currentColor" fill="none" stroke-width="4.3" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="11" y="21" width="60" height="58" rx="13"/>
+    <rect x="93" y="21" width="60" height="58" rx="13"/>
+    <text x="41" y="59" font-size="25">M</text><text x="123" y="59" font-size="25">M</text>
+  </svg>
+  <h3>Module boundaries</h3>
+  <p>Modules need permission<br> to call each other.</p>
+</a>
   </div>
-</article>
+</section>
+<section class="beyond" aria-labelledby="more">
+  <h2 id="more">Beyond the basics</h2>
+  <div class="topics wrap">
+    <a href="docs/pattern-matching.html">
+  <svg aria-hidden="true" viewBox="0 0 160 161" stroke="currentColor" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke-width="5">
+      <path d="M38 52 H77 M38 96 H77 M38 140 H77"/>
+      <rect x="77" y="36" width="48" height="33" rx="9"/>
+      <rect x="77" y="80" width="48" height="33" rx="9"/>
+      <rect x="77" y="124" width="48" height="33" rx="9"/>
+      <path stroke="#e85453" stroke-linecap="square" d="M92 54 l5 5 13 -13 M92 98 l5 5 13 -13 M92 142 l5 5 13 -13"/>
+    </g>
+    <path stroke="#e85453" stroke-width="4.5" d="M22 26 l12 11 M11 45 l14 5 M41 14 l6 13"/>
+  </svg>
+  <h3>Patterns <span aria-hidden="true">→</span></h3>
+  <p>Each match must<br> cover every case.</p>
+</a>
+    <a href="docs/access-and-roles.html">
+  <svg aria-hidden="true" viewBox="0 0 160 161" stroke="currentColor" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M54 93 V83 A25.5 25.5 0 0 1 105 83 V93"/>
+    <rect x="35" y="92" width="90" height="65" rx="12"/>
+    <path stroke="none" fill="currentColor" d="M76 127 A10 10 0 1 1 84 127 L85 140 H75Z"/>
+    <path stroke="#e85453" stroke-width="4.5" d="M61 29 l7 12 M82 21 v16 M104 29 l-7 12"/>
+  </svg>
+  <h3>Security <span aria-hidden="true">→</span></h3>
+  <p>Roles control who<br> can read each field.</p>
+</a>
+    <a href="docs/contracts.html">
+  <svg aria-hidden="true" viewBox="0 0 160 161" stroke="currentColor" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M29 59 Q29 50 38 50 H103 L130 77 V148 Q130 157 121 157 H38 Q29 157 29 148Z"/>
+    <path d="M103 50 V77 H130 Z" fill="#ef625c" stroke-width="4.5"/>
+    <path d="M47 70 H86 M47 86 H99 M47 101 H82 M47 136 Q59 106 60 127 Q57 141 71 128 Q71 136 84 133" stroke-width="4"/>
+    <circle cx="106" cy="131" r="14" stroke="none" fill="#e85453"/>
+    <path stroke="#e85453" stroke-width="4.5" d="M113 17 l-4 14 M133 26 l-10 11 M145 44 l-12 5"/>
+  </svg>
+  <h3>Contracts <span aria-hidden="true">→</span></h3>
+  <p>External calls require<br> a signed contract.</p>
+</a>
+  </div>
+</section>
+<section id="research" aria-labelledby="research-title">
+  <div class="wrap">
+    <div class="research-copy">
+      <h2 id="research-title">Research</h2>
+      <p>We publish the methods, results and limits of each study.</p>
+      <a class="all" href="research.html">All research <span aria-hidden="true">→</span></a>
+    </div>
+    <ul class="reports">
+      <li><a href="design-research/index.html"><time datetime="2026-12-28">28 Dec 2026</time><h3>From a design to an application</h3><span aria-hidden="true">→</span></a></li>
+      <li><a href="security-research/index.html"><time datetime="2026-12-27">27 Dec 2026</time><h3>Protecting stored personal data</h3><span aria-hidden="true">→</span></a></li>
+      <li><a href="ui-research/index.html"><time datetime="2026-12-26">26 Dec 2026</time><h3>Pages as values</h3><span aria-hidden="true">→</span></a></li>
+    </ul>
+  </div>
 </section>
 </main>
 <footer><div class="wrap">
   <a href="index.html" class="brand" aria-label="Aiv home"><img src="aiv-wordmark.svg" width="80" height="46" alt="Aiv"></a>
   <a href="version-notes.html">Version notes</a>
   <a href="docs/trust-and-known-limits.html">Known limits</a>
-  <a href="https://github.com/adnumaro/aivlang">Licence: Apache 2.0</a>
-  <a href="SHA256SUMS" download>SHA-256 checksums</a>
+  <a href="https://github.com/aiv-lang/aiv">GitHub ↗</a>
   <a href="#top">Back to top ↑</a>
 </div></footer>
 </body></html>

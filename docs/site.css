@@ -30,31 +30,12 @@ button { border: 0; background: none; color: var(--aiv-link); padding: 0 }
 .skip:focus { z-index: 12; width: auto; height: auto; top: 10px; left: 10px; clip-path: none; padding: 10px; background: white }
 .wrap { width: min(90%, 1180px); margin-inline: auto }
 footer .wrap { display: flex; align-items: center; gap: clamp(24px, 3vw, 46px); min-height: 76px }
-footer a,.actions a,.intro a,.buttons a { display: inline-flex; align-items: center; gap: .42em; min-height: 36px; font-size: 15px; font-weight: 560 }
+footer a,.actions a,.intro a { display: inline-flex; align-items: center; gap: .42em; min-height: 36px; font-size: 15px; font-weight: 560 }
 .brand { margin-right: 1.6vw }
 footer a:last-child { margin-left: auto }
-.hero {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  padding-block: clamp(52px, 5vw, 78px) clamp(58px, 5.7vw, 88px);
-}
-.label,.meta,.topic { font: 13px/1.3 var(--mono); letter-spacing: .01em; color: var(--aiv-link) }
-.label { display: flex; align-items: center; gap: 10px; margin-bottom: 19px }
-.label::before { content: ''; width: 8px; height: 8px; background: var(--aiv-accent); border-radius: 50% }
-.label span { color: var(--aiv-muted) }
+.meta,.topic { font: 13px/1.3 var(--mono); letter-spacing: .01em; color: var(--aiv-link) }
 h1 { font-size: clamp(56px, 6.25vw, 86px); line-height: .99; letter-spacing: -.057em }
-h1 em { color: var(--aiv-accent); letter-spacing: -.055em }
-.description { max-width: 47ch; font-size: clamp(17px, 1.38vw, 19px); line-height: 1.56; letter-spacing: -.012em; color: var(--aiv-text); margin: 23px 0 29px }
-.buttons { display: flex; gap: 14px; align-items: center; flex-wrap: wrap }
-.buttons a { min-height: 49px; justify-content: center; gap: 11px; border-radius: 7px; padding: 11px 20px; font-weight: 600 }
-.buttons a:hover { text-decoration: none }
-.primary { background: var(--aiv-ink); color: white; border: 1px solid transparent }
-.primary:hover { background: var(--aiv-link) }
-.secondary { border: 1px solid #ab9089; color: var(--aiv-ink) }
-.secondary:hover { background: var(--aiv-soft) }
-.figure { width: 100%; max-width: 640px; height: auto; justify-self: center; pointer-events: none }
-.latest, .archive { border-block: 1px solid var(--aiv-line); background: var(--panel); padding-block: 45px 56px }
+.archive { border-block: 1px solid var(--aiv-line); background: var(--panel); padding-block: 45px 56px }
 .intro { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 25px }
 .intro a { font-size: 14px }
 .intro .links { display: flex; flex-wrap: wrap; gap: 0 26px }
@@ -113,22 +94,16 @@ footer { border-top: 1px solid var(--aiv-line) }
 footer .wrap { min-height: 92px }
 footer a { font-size: 14px }
 @media (max-width: 940px) {
-  .hero { grid-template-columns: 55% 1fr }
-  .figure { width: 108%; justify-self: start }
-  .buttons a { font-size: 14px; padding-inline: 14px }
   form { grid-template-columns: 1fr repeat(3, 150px) }
-  .latest, .archive { padding-top: 36px }
+  .archive { padding-top: 36px }
   .feature > svg { width: 82px }
   footer .wrap { flex-wrap: wrap; padding-block: 15px; gap: 10px 20px }
 }
 @media (max-width: 760px) {
   .wrap { width: calc(100% - 40px) }
   .brand { margin-right: auto }
-  .hero { grid-template-columns: 1fr; position: relative; padding-block: 46px }
-  .figure { position: absolute; right: -2%; top: 28px; width: 36%; max-width: 240px }
   h1 { font-size: clamp(48px, 8.5vw, 60px) }
   h2 { font-size: 38px }
-  .description { margin-block: 17px 22px; max-width: 50ch }
   .feature { padding: 21px }
   .feature > svg { display: none }
   .feature h3 { font-size: 26px }
@@ -141,15 +116,8 @@ footer a { font-size: 14px }
   #method h2 { margin-bottom: 22px }
 }
 @media (max-width: 565px) {
-  .figure { position: static; width: min(92%, 345px); max-width: none; margin-top: 24px }
-  .hero { padding-block: 32px 28px }
-  .label { font-size: 12px; margin-bottom: 14px }
   h1 { font-size: clamp(43px, 12.5vw, 61px) }
-  .description { font-size: 16px }
-  .buttons { flex-wrap: nowrap; gap: 9px }
-  .buttons a { gap: 7px; padding: 10px 11px; flex-grow: 1; font-size: 14px }
-  .buttons svg { display: none }
-  .latest, .archive { padding-block: 28px 30px }
+  .archive { padding-block: 28px 30px }
   .intro { flex-direction: column; align-items: start; gap: 3px; margin-bottom: 16px }
   .meta { gap: 7px 10px; font-size: 11px }
   .meta strong { flex-basis: 100% }
@@ -175,13 +143,10 @@ footer a { font-size: 14px }
 }
 @media (max-width: 386px) {
   .wrap { width: calc(100% - 30px) }
-  .buttons { flex-wrap: wrap }
-  .buttons a { min-height: 44px; padding-inline: 9px; font-size: 13px }
   .meta span:last-child { border: 0; padding: 0 }
 }
 @media (max-width: 340px) {
   form { display: flex; flex-direction: column }
-  .buttons a { min-width: 100% }
 }
 .latest { padding-bottom: 46px }
 .sample { display: grid; grid-template-columns: 1fr 1.12fr; gap: 24px clamp(28px, 5vw, 76px); align-items: center }
@@ -191,37 +156,6 @@ footer a { font-size: 14px }
 .sample p { color: var(--aiv-text); margin-bottom: 14px; max-width: 52ch }
 .sample p code { font: .87em/1.5 var(--mono); background: #f0e0da; padding: .12em .32em; border-radius: 4px }
 .sample a { display: inline-flex; align-items: center; gap: .42em; min-height: 36px; font-size: 15px; font-weight: 600 }
-/* The program comes from the introduction, with the markup of docs/guide/guide.css. */
-.example { background: var(--aiv-ink); color: var(--aiv-paper); border-radius: 10px; overflow: hidden }
-.example pre { margin: 0; padding: 18px 22px; white-space: pre-wrap }
-.example code { font: 15px/1.62 var(--mono) }
-.example :focus-visible { outline: 3px solid var(--aiv-accent); outline-offset: -4px }
-.example .string { color: #dded9e } .example .value { color: #d0baff } .example .keyword { color: #ffa98a } .example .call { color: #89e6d5 }
-.result { background: var(--aiv-result); padding: 12px 22px 14px }
-.result pre { padding: 0; overflow-x: auto }
-/* A message quotes a line of the program and puts a ^ below it. The quote never wraps, so that the ^
-   stays under its place, and scrolls if it is too long. pages/browser-check.js looks at each one. */
-.result code { display: block }
-.quote { white-space: pre }
-.result > span { display: block; font: 600 11px/1.6 var(--mono); letter-spacing: .085em; text-transform: uppercase; color: #ffb79c }
-.start { padding-block: 46px }
-.start .release { grid-template-columns: repeat(3, 1fr); row-gap: 28px }
-.home-research { padding-block: 46px 26px }
-.release {
-  display: grid;
-  grid-template-columns: minmax(185px, .62fr) 1fr 1fr;
-  align-items: start;
-  gap: 12px clamp(28px, 4vw, 72px);
-  border-top: 1px solid #ddc6bf;
-  padding-top: 28px;
-}
-.release-id { display: grid; justify-items: start; gap: 5px }
-.release h3 { font-size: 19px; line-height: 1.35; font-weight: 600; letter-spacing: -.025em }
-.release-id h3 { font: 600 18px/1.35 var(--mono); color: var(--aiv-link) }
-.release-id span, .release-id time { color: var(--aiv-muted); font-size: 15px }
-.release p { color: var(--aiv-text); margin-top: 8px }
-.release p a { text-decoration: underline }
-.release-id a { display: inline-flex; gap: 7px; align-items: center; font-size: 15px; font-weight: 600; min-height: 36px }
 .archive h1 { font-size: clamp(40px, 5vw, 66px); line-height: 1.12; letter-spacing: -.046em }
 .results-bar, .pagination, .pagination label, .pagination button {
   display: flex;
@@ -237,25 +171,10 @@ footer a { font-size: 14px }
 .pagination button:disabled { color: var(--aiv-muted); cursor: default; text-decoration: none }
 .archive .wrap > .pagination { justify-content: center; border-top: 1px solid #ddc6bf; padding-top: 22px }
 @media (max-width: 760px) {
-  .sample { grid-template-columns: 1fr }
-  .example pre { padding: 16px 12px }
-  .result { padding-inline: 12px }
-  .result pre { padding: 0 }
-  .result code { font-size: 12px }
-  .start { padding-block: 32px }
-  .start .release { grid-template-columns: 1fr 1fr }
-  .release { grid-template-columns: 1fr 1fr; gap: 18px 26px; padding-top: 20px }
-  .release-id { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline }
-  .release-id a { flex-basis: 100% }
-  .home-research { padding-block: 32px 16px }
   .results-bar { align-items: flex-start; flex-direction: column }
   .pagination { align-self: stretch; justify-content: space-between }
 }
 @media (max-width: 565px) {
-  .release, .start .release { grid-template-columns: 1fr }
-  .release-id h3 { flex-basis: 100% }
-  .release p { margin-top: 4px }
-  .release h3 { font-size: 17px }
   .pagination { font-size: 13px; gap: 8px }
   .pagination label { gap: 5px }
   .pagination button { gap: 4px }

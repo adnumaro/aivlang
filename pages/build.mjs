@@ -6,9 +6,10 @@ import { tmpdir } from 'node:os'
 import { dirname, join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { strict as assert } from 'node:assert'
+import { play } from '../docs/guide/run.mjs'
 import { homeRelease, render, sourceBase } from './render.mjs'
 import { decorate } from './interiors.mjs'
-import { refusePrivate, refusePrivateOutput } from '../docs/research/portal/terms.mjs'
+import { refusePrivate, refusePrivateOutput } from './terms.mjs'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const args = new Set(process.argv.slice(2))
@@ -38,9 +39,9 @@ const order = Object.keys(versions)
 const changelog = read(join(root, '..', 'CHANGELOG.md'))
 assert.deepEqual(order, Array.from(changelog.matchAll(/^## (\d[\w.-]*)$/gm), m => m[1]),
   'List every release in versions.json in changelog order.')
-assert.equal(order[0], homeRelease.version, 'Update the home page highlights and build status for ' + order[0])
+assert.equal(order[0], homeRelease.version, 'Review the home page for ' + order[0])
 const notes = changelog.split(/^## /m).find(section => section.startsWith(order[0] + '\n'))
-assert.equal(digest(notes.trim()), homeRelease.notesDigest, 'Review the revised changelog against the home page highlights')
+assert.equal(digest(notes.trim()), homeRelease.notesDigest, 'Review the revised changelog against the home page')
 for (const [i, version] of order.entries()) {
   const date = versions[version]
   assert(/^\d{4}-\d\d-\d\d$/.test(date) && new Date(date).toISOString().slice(0, 10) === date, 'Invalid date for ' + version)
@@ -85,21 +86,39 @@ const chapters = Object.values(JSON.parse(read(join(guide, 'menu.json')))).flat(
 for (const name of chapters) site.set('docs/' + name, decorate('docs', read(join(stage, name))))
 site.set('docs/guide.css', read(join(stage, 'guide.css')) + '\n' + read(join(root, 'guide-theme.css')))
 site.set('docs/guide.js', read(join(stage, 'guide.js')))
-// The home page shows two programs of the introduction as the Kit ran them: the one that names its effect, and before it in the introduction the same one without, which the Kit refused.
-const introduction = site.get('docs/introduction.html')
-const refusal = introduction.match(/<div class="example">(?:(?!<div class="example">)[\s\S])*?<div class="result refused">[\s\S]*?<\/div><\/div>/)?.[0]
-assert(refusal?.includes('E201'), 'The home page explains the refused program of the introduction. Review both.')
-const named = introduction.slice(introduction.indexOf(refusal) + refusal.length).match(/<div class="example">(?:(?!<div class="example">)[\s\S])*?<div class="result ">[\s\S]*?<\/div><\/div>/)?.[0]
-assert(named?.includes('Print') && named.includes('Hello, Ada!') && !named.includes('E201'), 'The home page shows the program of the introduction that names its effect. Review both.')
-const example = '<div class="pair">' + named + refusal + '</div>'
+
+// Replay the home animation in a disposable project. The guide runner supplies
+// BASE and ID from the actual proposal, so only the Kit edits the program.
+const steps = [
+  { path: 'hello/aiv.toml', code: 'entry = "main"' },
+  { at: 'form', command: 'aivk form modules/main exports=main imports=aiv/console grants=Print --project hello', exit: 0 },
+  { path: 'hello/src/main.aivl', code: 'main!Print = greting("Ada")\ngreeting name!Print = print(f"Hello, $name!")' },
+  { at: 'check', command: 'aivk check hello', exit: 1 },
+  { at: 'proposal', command: 'aivk repair hello', exit: 1 },
+  { at: 'apply', command: 'aivk repair hello --base BASE --apply ID', exit: 0 },
+  { at: 'run', command: 'aivk run hello', exit: 0 }
+]
+const answers = {}
+const problem = await play({ steps }, ({ at, out }) => { answers[at] = out })
+assert.equal(problem, null, problem)
+assert(answers.check.startsWith('T001 · greting does not exist.'), 'Review the diagnostic in the home animation.')
+const [diagnostic] = JSON.parse(answers.proposal).diagnostics
+const [repair] = diagnostic.actions
+assert.equal(diagnostic.code, 'T001')
+assert.equal(repair.action, 'repair')
+assert.deepEqual(repair.edits, [{ file: 'src/main.aivl', from: 'greting', start: 13, to: 'greeting' }])
+assert.deepEqual(repair.remaining, [])
+assert.equal(JSON.parse(answers.apply).applied, repair.id)
+assert.equal(answers.run, 'Hello, Ada!')
+
 site.set('.nojekyll', '')
-site.set('site.css', read(join(root, 'site.css')))
-site.set('archive.js', read(join(root, 'archive.js')))
-for (const name of ['aiv-droid.svg', 'aiv-sloth.svg', 'aiv-hero.svg']) site.set(name, read(join(root, name)))
+for (const name of ['site.css', 'archive.js', 'home.css', 'home.js', 'aiv-droid.svg', 'aiv-sloth.svg', 'aiv-hero.svg']) {
+  site.set(name, read(join(root, name)))
+}
 // Keep the public footer URL while sharing the header's drawing.
 site.set('aiv-wordmark.svg', read(join(root, 'aiv-integrated.svg')))
 for (const [name, page] of [['index.html', 'home'], ['research.html', 'research'], ['version-notes.html', 'notes']]) {
-  site.set(name, render(page, { versions, topics, entries, pilot: !preview, example }))
+  site.set(name, render(page, { versions, topics, entries, pilot: !preview, art: site.get('aiv-hero.svg') }))
 }
 site.set('SHA256SUMS', [...site.keys()].sort().map(file => digest(site.get(file)) + '  ' + file + '\n').join(''))
 
@@ -142,7 +161,8 @@ for (const file of targets.keys()) {
       assert(type === 'href' && new URL(url).hostname, 'Unexpected external asset in ' + file)
       if (['index.html', 'research.html', 'version-notes.html'].includes(file) || file.startsWith(pilot + '/')) {
         const evidence = file === 'version-notes.html' && url.startsWith(sourceBase)
-        assert(evidence || url === 'https://github.com/adnumaro/aivlang', 'Unexpected external link in ' + file)
+        const repository = file === 'index.html' && url === 'https://github.com/aiv-lang/aiv'
+        assert(evidence || repository || url === 'https://github.com/adnumaro/aivlang', 'Unexpected external link in ' + file)
       }
       if (paper && url !== 'https://github.com/adnumaro/aivlang') {
         assert(index > references, 'Unexpected external link in ' + file + ': ' + url)

@@ -117,35 +117,108 @@ async page => {
   }), 'Check the agent connection, typing, alert and sloth response')
   await page.emulateMedia({reducedMotion: 'reduce'})
   verify(await page.evaluate(() => !document.getAnimations().length), 'Home animation ignores reduced motion')
-  await page.emulateMedia({reducedMotion: null})
 
+  // Scrub the same timeline as a visitor, without a test clock or real-time waits.
   await page.goto(home)
+  const seek = page.locator('#seek')
+  const toggle = page.locator('#toggle')
+  const corrected = async tab => (await tab.locator('#lineA').textContent()).trim() === 'main!Print = greeting("Ada")' &&
+    (await tab.locator('#lineB').textContent()).trim() === 'greeting name!Print = print(f"Hello, $name!")' &&
+    (await tab.locator('#logB').innerText()).includes('Hello, Ada!')
+  verify(await toggle.getAttribute('aria-label') === 'Play' && await seek.inputValue() === '16500' &&
+    await corrected(page), 'Reduced motion must start at the successful result')
+  await page.emulateMedia({reducedMotion: 'no-preference'})
+  await page.reload()
   await checkHeader(HOME)
-  verify(await nav.locator('#aiv-integrated-chevron').getAttribute('d') === chevron,
+  verify(await nav.locator('#aiv-integrated-chevron').getAttribute('d') === chevron &&
+    await page.locator('#scene #aiv-sloth-chevron').getAttribute('d') === chevron,
     'Different greater-than signs in the logo and home illustration')
-  const illustration = page.locator('.hero img.figure')
-  verify(await illustration.evaluate(img => img.naturalWidth > 0 && img.src.endsWith('/aiv-hero.svg')),
-    'Missing home illustration')
   verify(await page.locator('footer .brand img').evaluate(img => img.naturalWidth > 0 && img.src.endsWith('/aiv-wordmark.svg')),
     'Missing footer wordmark')
+  const links = async selector => page.locator(selector).evaluateAll(nodes => nodes.map(a => a.getAttribute('href')).join(' '))
+  verify(await links('.topics a') === ['functions', 'effects', 'modules-and-permissions', 'pattern-matching', 'access-and-roles', 'contracts']
+    .map(name => 'docs/' + name + '.html').join(' '), 'Check the six language guide links')
+  verify(await links('#research .reports a') === 'design-research/index.html security-research/index.html ui-research/index.html',
+    'Check the three featured reports')
+  for (const selector of ['#research a[href="research.html"]', 'footer a[href="docs/trust-and-known-limits.html"]', 'footer a[href="#top"]']) {
+    verify(await page.locator(selector).isVisible(), 'Missing home link ' + selector)
+  }
+
+  await toggle.click()
+  verify(await toggle.getAttribute('aria-label') === 'Play', 'Pause did not stop the example')
+  const jump = ms => seek.evaluate((slider, time) => {
+    slider.value = time
+    slider.dispatchEvent(new Event('input'))
+  }, ms)
+  await jump(8120)
+  verify((await page.locator('#lineA').textContent()).includes('greting("Ada")') &&
+    (await page.locator('#logA').innerText()).includes('T001 · greting does not exist.') &&
+    (await page.locator('#logB').innerText()).includes('greting → greeting'), 'Missing typo, diagnostic or Kit suggestion')
   for (const width of widths) {
     await resize(width)
-    verify(await illustration.evaluate(img => {
-      const art = img.getBoundingClientRect()
-      return art.width > 0 && art.left >= 0 && art.right <= innerWidth &&
-        [...document.querySelectorAll('.hero h1, .hero p, .hero .buttons a')].every(node => {
+    verify(await page.locator('.hero .demo').evaluate(demo => {
+      const boxes = ['#scene', '.terminal'].map(selector => demo.querySelector(selector).getBoundingClientRect())
+      return boxes.every(box => box.width > 0 && box.height > 0 && box.left >= -0.5 && box.right <= innerWidth + 0.5 &&
+        [...document.querySelectorAll('.hero h1, .hero .copy p, .hero .actions a')].every(node => {
           const text = document.createRange()
           text.selectNodeContents(node)
-          return [...text.getClientRects()].every(r => r.right <= art.left || r.top >= art.bottom || r.bottom <= art.top)
-        })
-    }), 'Home illustration overlaps the text at ' + width)
+          return [...text.getClientRects()].every(r => r.right <= box.left || r.top >= box.bottom || r.bottom <= box.top)
+        })) && [...demo.querySelectorAll('.terminal, #lineA, #lineB, #logA, #logB')].every(el => el.scrollWidth <= el.clientWidth + 1)
+    }), 'Home illustration overlaps the text or clips the example at ' + width)
+    verify(await page.locator('.topics p').evaluateAll(nodes => nodes.length === 6 && nodes.every(p => {
+      const expected = [...p.childNodes].map(node => node.textContent.trim()).filter(Boolean).join(' ')
+      return p.innerText.replace(/\s+/g, ' ') === expected
+    })), 'A line break joined words in a topic at ' + width)
     verify(await marks(), 'A quoted line wraps at ' + width)
   }
+  await jump(10100)
+  verify((await page.locator('#logA').innerText()).includes('Apply the fix.'), 'The agent must accept the suggested edit')
+  await jump(11300)
+  verify((await page.locator('#logB').innerText()).includes('Fix applied.'), 'Missing repair confirmation')
+  await jump(14000)
+  verify(await corrected(page), 'The corrected example must greet Ada')
+
+  // Count complete blinks separately from the nod. Normalize motion to the size of the nose.
+  verify(await seek.evaluate(slider => {
+    const nose = document.getElementById('aiv-sloth-nose')
+    const lids = document.getElementById('sloth-closed')
+    function scrub(ms) {
+      slider.value = ms
+      slider.dispatchEvent(new Event('input'))
+    }
+    const sample = ms => {
+      scrub(ms)
+      return nose.getBoundingClientRect()
+    }
+    const blinks = []
+    let closed = false
+    for (let ms = 0; ms < 16500; ms += 40) {
+      scrub(ms)
+      const now = Number(lids.getAttribute('opacity')) > .97
+      if (now && !closed) blinks.push(ms)
+      if (now && ms >= 12700 && ms <= 14200) return false
+      closed = now
+    }
+    const nod = sample(13320)
+    return blinks.length === 4 && nod.top > Math.max(sample(12900).top, sample(13900).top) + nod.width / 4 &&
+      blinks.every((ms, i) => {
+        const gap = (blinks[i + 1] ?? 16500 + blinks[0]) - ms
+        const atBlink = sample(ms)
+        return gap > 3000 && gap < 4700 && [sample(ms - 160), sample(ms + 200)]
+          .every(r => Math.abs(r.top - atBlink.top) < atBlink.width / 10)
+      })
+  }), 'Expected four independent blinks and an open-eyed nod on success')
+  await page.locator('#restart').click()
+  verify(await toggle.getAttribute('aria-label') === 'Pause' && Number(await seek.inputValue()) < 3000,
+    'Replay did not start the example again')
+  await page.emulateMedia({reducedMotion: 'reduce'})
+  await page.locator('#toggle[aria-label="Play"]').waitFor()
+  verify(await corrected(page), 'Changing to reduced motion did not reveal the result')
+  await page.emulateMedia({reducedMotion: null})
   await resize(390)
-  const latest = await page.locator('.latest .release-id h3').textContent()
+  const latest = (await page.locator('.hero a.release-id').textContent()).trim()
   verify(!await page.locator('.study, .version').count(), 'Version notes leaked onto home')
-  verify((await page.locator('.example .result.refused').textContent()).includes('E201'), 'Missing refused program on home')
-  await page.locator('.latest a[href="docs/changelog.html"]').click()
+  await page.locator('.hero a.release-id[href="docs/changelog.html"]').click()
   await landed('main h1')
   verify((await page.locator('main h2').first().textContent()).startsWith(latest), 'Home and changelog disagree about the latest version')
   verify(!await page.locator('main a[href*="/docs/research/README.md"], main a[href*="/docs/research/tour.md"]').count(),
@@ -216,7 +289,9 @@ async page => {
   for (const id of ['design-research', 'security-research', 'ui-research', 'branching-stories']) verify(await page.locator('#' + id).isVisible(), 'The research page lacks ' + id)
   verify(!await page.locator('.study, .version').count(), 'The research page lists something else')
   await visit(HOME)
-  await page.locator('.latest a[href="version-notes.html"]').click()
+  await page.locator('footer a[href="#top"]').click()
+  await landed('#headline')
+  await page.locator('footer a[href="version-notes.html"]').click()
   await page.waitForURL(home + 'version-notes.html')
   await checkHeader()
   const count = await page.locator('#count').textContent()
@@ -283,6 +358,9 @@ async page => {
   const context = await page.context().browser().newContext({javaScriptEnabled:false})
   try {
     const plain = await context.newPage()
+    await plain.goto(home)
+    verify(await corrected(plain) && !await plain.locator('#toggle:visible, #restart:visible, #seek:visible').count(),
+      'Expected a static example without inert controls when JavaScript is off', plain)
     await plain.goto(home + 'version-notes.html')
     verify(await plain.locator('#count').textContent() === count && await plain.locator('form').isHidden() &&
       await plain.locator('.study:visible').count() === records, 'Missing notes on the script-free page')
