@@ -769,6 +769,57 @@ fn a_command_that_somebody_kills_goes_on() {
     assert!(!all.site.opened(&["parts"]).contains("erased"));
 }
 
+/// Stop the history walk after the keys are gone, before its first short write.
+/// Both changes of the contract must finish while that snapshot is still open.
+#[test]
+fn an_operator_can_close_and_activate_the_service_during_the_erasure_walk() {
+    let mut all = practice_with(&[], |root| projects::fill(root, "people/service", &["erase_days=0"]));
+    let site = &mut all.site;
+    site.close(&format!("client={}", all.a));
+    assert!(site.read("owner", "/practices/main").is_some());
+
+    // Start both Kits up front. The database client has a five second receive
+    // timeout, so only the lock and the actual changes belong inside the pause.
+    let pause = |mut command: Command, way: super::keys::Between| {
+        let child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        way.stopped.recv_timeout(WAIT).expect("command did not reach its transaction");
+        move || {
+            way.go.send(true).unwrap();
+            child.wait_with_output().unwrap()
+        }
+    };
+    let lock = "SELECT pg_advisory_xact_lock(1095325200, hashtext($1))";
+    let mut grants = |args: &[&str]| {
+        let way = between(&site.app, lock);
+        site.app.through = Some(way.port);
+        let mut command = site.app.kit("grants");
+        command.args(args);
+        site.app.through = None;
+        pause(command, way)
+    };
+    let close = grants(&["--expect", "1", "--disable"]);
+    let activate = grants(&["--expect", "2"]);
+    let way = between(&site.app, "pg_catalog.octet_length(l.frame)");
+    site.app.through = Some(way.port);
+    let command = site.erasing(&["--due"], &["--list", site.list().to_str().unwrap()]);
+    site.app.through = None;
+    let resume = pause(command, way);
+
+    let closed = close();
+    let reply = site.ask("owner", "GET", "/practices/main", &GONE);
+    let opened = activate();
+    let out = resume();
+    assert!(closed.status.success(), "{closed:?}");
+    assert_eq!(reply, (403, json!({"error":"denied"})));
+    assert!(opened.status.success(), "{opened:?}");
+    assert_eq!(serde_json::from_slice::<Value>(&opened.stdout).unwrap()["epoch"], 3);
+    assert!(out.status.success(), "{out:?}");
+    let done: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(done["erased"], 1, "{done}");
+    assert!(done["versions"].as_i64().unwrap() > 0, "{done}");
+    assert!(site.read("owner", "/practices/main").is_some());
+}
+
 /// A backup holds every table for as long as it takes, and no request waits for that. So the erasure does not
 /// happen while it runs. If somebody has an older view of the database after the erasure, PostgreSQL keeps
 /// the old row of `keys` for them, and the command says that this step is left.

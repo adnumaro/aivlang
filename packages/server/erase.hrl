@@ -421,9 +421,9 @@ erase_rows(Conn, Schema, Holders) ->
 erase_rest(Ns, Schema) ->
     Pool = pg_connect("AIV_ADMIN_DATABASE_URL"),
     {ok, Walked} = pg_transaction(Pool, fun(Conn) ->
-        %% One snapshot has the keys and the versions that they open.
+        %% erase_keys just audited this namespace. Keep the snapshot of keys and
+        %% versions off contract so the operator can close the service between batches.
         pg_query(Conn, <<"SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY">>, []),
-        pg_audit(Conn, Ns),
         {_, Seal} = pg_storage(Conn, Ns),
         All = erase_all(Conn, Schema, Seal),
         case [Holder || Holder := 1 <- All] of [] -> none; Left -> {Left, erase_versions(Conn, Pool, Schema, Seal, All)} end

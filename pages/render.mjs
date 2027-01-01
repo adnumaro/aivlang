@@ -4,7 +4,7 @@ import { siteHeader, siteIcon, siteStyles } from './shell.mjs'
 export const homeRelease = {
   version: '0.3.1-dev.5',
   status: 'Development build',
-  notesDigest: '7a8a2e5fd9601209b5c89557504169d9d263603a6f2ca181c9f68019701cfe1e'
+  notesDigest: '8ddba8f64c0c47ffc0f0af7e42636ea9c5d77dc36ee5bb745cbd0a4112b9ca98'
 }
 
 export const sourceBase = 'https://github.com/aiv-lang/aiv/blob/'

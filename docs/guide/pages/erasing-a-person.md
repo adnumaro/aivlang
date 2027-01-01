@@ -78,7 +78,7 @@ One command at a time has the list. If another one has it at that moment, or if 
 
 The service goes on meanwhile. Every request waits while PostgreSQL writes `keys` anew, and the command prints for how long that was. On the same computer it was 45 milliseconds with 20,000 people and 170 with 100,000. With a million versions the whole command took about 20 seconds, and 51 for somebody who was in 100,000 of them. No request failed in these runs, and the longest one took 0.17 seconds.
 
-Schedule `aivk grants --expect` at a different time from a long erasure. The third step holds a shared lock on the `contract` table. An activation needs an exclusive lock there. While it waits, new requests can queue behind it and time out.
+During the third step you can close the service with `aivk grants --expect N --disable` or activate its forms. Each short batch that writes versions checks the contract again.
 
 A backup that runs at the same moment is in the way of the second step, and any transaction that began before the erasure is in the way of the last one. PostgreSQL keeps the old row for it. Then the command says what is left, and the next run goes on.
 
