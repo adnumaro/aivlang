@@ -18,7 +18,7 @@ main = 1
 ```
 
 ```output
-A000 · aiv.toml · It has no start. It holds entry, [encryption] and [postgres], and a contract is a form in contracts/.
+A000 · aiv.toml · It has no start. It holds entry, [design], [encryption] and [postgres], and a contract is a form in contracts/.
 ```
 
 ## Settings
@@ -26,10 +26,11 @@ A000 · aiv.toml · It has no start. It holds entry, [encryption] and [postgres]
 | Name | Says |
 |---|---|
 | `entry` | the module in which the program starts. It has to export `main`, except in a project whose program is [the pages of a site](a-site.md). A service with [roles](access-and-roles.md) has no `entry`: a form such as `access/task` says that it starts with `main` in `src/task.aivl`, which is the rule of a task |
+| `design` | the [contrast](#the-contrast-of-a-text) that a text of a site needs |
 | `encryption` | the cipher, a name for the key, and the variable that holds it. The key itself never goes into the file |
 | `postgres` | the role of the database that the service uses |
 
-Only a service on PostgreSQL needs the last two. `postgres` can also name [several servers](deployment.md), with `shards` and `rebalance`, and say in `backup_days` for how many days [your backups](erasing-a-person.md#backups) live.
+Only a service on PostgreSQL needs `encryption` and `postgres`. `postgres` can also name [several servers](deployment.md), with `shards` and `rebalance`, and say in `backup_days` for how many days [your backups](erasing-a-person.md#backups) live.
 
 A transaction needs `encryption` and `postgres`, and Aiv refuses a project that leaves them out:
 
@@ -51,6 +52,65 @@ main key next Order prior =
 ```output
 P401 · Transactions and protected replies require [encryption] cipher, key_id, key_env and [postgres] role in aiv.toml. Plaintext is unavailable.
 ```
+
+### The contrast of a text
+
+Every text of a site needs a contrast of 4.5:1 with the color behind it. `aivk check` refuses less, in a [pair of colors](aiv-style.md#measure-every-pair) with `H015` and [in Chromium](judging-a-page.md#text-and-background-colors) with `Y025`. The table `design` changes that for a project:
+
+| Name | Says |
+|---|---|
+| `contrast` | the least contrast, a number from 1 to 21. Without it, 4.5 |
+| `low_contrast` | the pairs that pass with less, each as the Kit prints it, first the text and then the color behind it |
+
+This site has the gray of a brand, which the owner of the design wants to keep:
+
+```toml
+entry = "main"
+
+[design]
+low_contrast = ["#777777 on #ffffff"]
+```
+
+```forms
+aivk form modules/sitemap exports=none
+aivk form modules/looks exports=none
+aivk form modules/main exports=view imports=aiv/html,sitemap,looks
+aivk form modules/brand exports=dress imports=looks,aiv/colors,aiv/style
+aivk form pages/sitemap view=main.view Home.path=/
+aivk form looks/looks dress=brand.dress
+```
+
+```aiv sitemap
+Page = Home
+```
+
+```aiv looks
+Look = Card
+```
+
+```aiv brand
+dress look = case look
+  Card -> [On(colors.pair("#ffffff", "#777777"))]
+```
+
+```aiv main
+view page = case page
+  Home -> Html(lang: "en", title: "Ferry", head: html.stylesheet("/look.css"), before: [], main: title, after: [])
+title = [html.look(Card), html.text("Ferry")] |> html.h1
+```
+
+```run
+aivk check shop --no-browser | grep '^Contrast'
+```
+
+```output
+Contrast · Card · #777777 on #ffffff · 4.48:1
+Contrast · aiv.toml accepts #777777 on #ffffff
+```
+
+A check that passes still says what `aiv.toml` accepts. Prefer a pair to a lower number, which also lets through every other text of the site. No setting accepts a text with the color behind it.
+
+An agent that writes the program can also write this file. In a project with [an outside service](contracts.md) the approval of its contract covers `aiv.toml`. Elsewhere somebody has to read these lines.
 
 ## Forms in contracts
 

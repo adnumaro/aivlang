@@ -173,7 +173,7 @@ H009 · The class "plain-action" does nothing, because this page does not load s
 ...
 ```
 
-The Kit checks class names in the stylesheets the page loads. With Chromium, `aivk check` also [samples contrast](judging-a-page.md#text-and-background-colors) for text over solid backgrounds. Giving the gold badge the same color for its words and its background makes `Full` disappear and gives `Y025`. The Kit leaves the choice of style to you.
+The Kit checks class names in the stylesheets the page loads. With Chromium, `aivk check` also [samples contrast](judging-a-page.md#text-and-background-colors) for text over solid backgrounds. Giving the gold badge the same color for its words and its background makes `Full` disappear and gives `Y025`, as does any text with a contrast below 4.5:1. Every other choice of style is yours.
 
 Restore the view with `look.head` and just the mint action, then rebuild the site.
 

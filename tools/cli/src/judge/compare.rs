@@ -2,7 +2,7 @@
 //! same things in both, and says where the pictures differ. A design runs its own script, so
 //! `compare/browser.rs` and `compare/server.rs` give it its own folder and the page's fonts.
 use super::{Defect, functions, gives_page, pages as judged, tell_named};
-use crate::{Diagnostic, dev, pages, project::Checked, runtime};
+use crate::{Diagnostic, dev, pages::{self, style}, project::Checked, runtime};
 use aiv_transition::show::{self, Foreign, Message, Name, Shown};
 use aiv_transition::shown;
 use serde_json::{Value, json};
@@ -505,7 +505,7 @@ pub(super) fn contrast(
                 let pressed = if toggle { Some(ticked(&tab, &address)?) } else { None };
                 tab.size(1280, 800, 1)?;
                 tab.open(&address)?;
-                let colors = ask(&tab, json!({"do":"contrast", "toggle":toggle}))?;
+                let colors = ask(&tab, json!({"do":"contrast", "toggle":toggle, "least":app.design.contrast}))?;
                 let actual = layout::overflow(&tab)?;
                 let stress = reflow::simulated(&tab, &actual)?;
                 let focus = keyboard::sample(&tab)?;
@@ -585,19 +585,27 @@ pub(super) fn contrast(
                 pair.count += 1;
                 pair.locations.entry(location).or_default().insert(name.clone());
                 // Rounding a low ratio, or two colors with the same luminance, proves nothing.
-                if color != background {
+                if app.design.allow(color, background, pair.ratio) {
                     continue;
                 }
                 let text = cut(item["text"].as_str().unwrap_or_default());
-                let index = *known.entry((place.clone(), text.clone(), color.to_owned())).or_insert_with(|| {
+                let index = *known.entry((place.clone(), text.clone(), color.to_owned(), background.to_owned())).or_insert_with(|| {
                     looked.found.push(Defect {
                         code: "Y025",
-                        rule: "same-color",
+                        rule: if color == background { "same-color" } else { "low-contrast" },
                         place,
-                        message: shown![
-                            "The text ", Foreign(&text), " and its background are both ", Name(color),
-                            " in Chromium (contrast 1:1). Change the text or background color."
-                        ].into(),
+                        message: if color == background {
+                            shown![
+                                "The text ", Foreign(&text), " and its background are both ", Name(color),
+                                " in Chromium (contrast 1:1). Change the text or background color."
+                            ]
+                        } else {
+                            shown![
+                                "The text ", Foreign(&text), " is ", Name(color), " on ", Name(background),
+                                " in Chromium. That is a contrast of ", Name(&style::cut(pair.ratio)), ":1, and a text needs ",
+                                Name(&app.design.contrast.to_string()), ":1. ", Name(&style::repair(color, background, app.design.contrast))
+                            ]
+                        }.into(),
                         pages: BTreeSet::new(),
                     });
                     looked.found.len() - 1

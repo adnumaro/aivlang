@@ -256,7 +256,7 @@ fn tell_named(
         } else if !quiet {
             show::refusal(code, message, None);
             // Generated content can widen a page without a source position to point to.
-            if matches!(*rule, "same-color" | "page-overflow" | "focus-outside")
+            if matches!(*rule, "same-color" | "low-contrast" | "page-overflow" | "focus-outside")
                 && !defect.pages.is_empty()
             {
                 show::warn(shown!["  Page", page(None)]);
@@ -642,6 +642,11 @@ pub(crate) fn check(root: &Path, app: &Checked, json: bool, drawing: &Drawing) -
     if let Some((measurements, details)) = measurement {
         lines.extend(measurements);
         answer["browser"] = details;
+    }
+    let loosened = crate::pages::style::loosened(&app.design);
+    if !loosened.is_empty() {
+        answer["design"] = json!({"contrast":app.design.contrast, "low_contrast":app.design.low_contrast});
+        lines.splice(0..0, loosened);
     }
     Ok(Verdict { good: answer["ok"] == true, lines, report: answer })
 }

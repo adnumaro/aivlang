@@ -252,18 +252,18 @@ fn a_check_refuses_a_box_that_does_nothing_or_hides_itself() {
         assert_eq!(first(&format!("main:has(#short:checked) {{ {hidden} }}"))["rule"], "toggle-hides", "{hidden}");
     }
     // A label that everybody sees is enough, as for a box that the stylesheet draws itself.
-    assert_eq!(first("#short { opacity: 0 } main:has(#short:checked) #list { color: red }"), Value::Null);
+    assert_eq!(first("#short { opacity: 0 } main:has(#short:checked) #list { color: blue }"), Value::Null);
     // What the check does not try can still show a difference: paper, a width between, the mouse.
-    let rule = "main:has(#short:checked) #list { color: red }";
+    let rule = "main:has(#short:checked) #list { color: blue }";
     for css in [
         format!("@media print {{ {rule} }}"),
         format!("@media (min-width: 600px) and (max-width: 900px) {{ {rule} }}"),
-        "main:has(#short:checked) #list:hover { color: red }".to_owned(),
+        "main:has(#short:checked) #list:hover { color: blue }".to_owned(),
     ] {
         assert_eq!(first(&css), Value::Null, "{css}");
     }
     // One that it did try, or that is about another box, says nothing for this one.
-    for css in ["@media (max-width: 500px) { main:has(#short:checked) #list { color: canvastext } }", "@media print { main:has(#other:checked) #list, #short:checked { color: red } }"] {
+    for css in ["@media (max-width: 500px) { main:has(#short:checked) #list { color: canvastext } }", "@media print { main:has(#other:checked) #list, #short:checked { color: blue } }"] {
         assert_eq!(first(css)["rule"], "toggle-same", "{css}");
     }
     // A list with nothing to hide proves nothing, if the same box hides something in another one.

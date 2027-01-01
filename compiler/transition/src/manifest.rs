@@ -70,6 +70,46 @@ impl Default for People {
     }
 }
 
+/// What a site says about its look. It changes no program and no page.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct DesignLimits {
+    /// The least contrast of a text and the color behind it.
+    pub contrast: f64,
+    /// Pairs of a design that pass with less, each as the Kit prints it: `#777777 on #ffffff`.
+    pub low_contrast: Vec<String>,
+}
+
+/// The contrast that WCAG 2.2 asks of a text of normal size.
+pub const CONTRAST: f64 = 4.5;
+
+impl Default for DesignLimits {
+    fn default() -> Self {
+        Self { contrast: CONTRAST, low_contrast: Vec::new() }
+    }
+}
+
+impl DesignLimits {
+    /// Whether this text, in six digits, may stand on this color. No setting lets a text
+    /// have the color behind it.
+    pub fn allow(&self, text: &str, fill: &str, ratio: f64) -> bool {
+        let same = text.eq_ignore_ascii_case(fill);
+        !same && (ratio >= self.contrast || self.low_contrast.iter().any(|pair| pair.eq_ignore_ascii_case(&format!("{text} on {fill}"))))
+    }
+
+    fn validate(&self) -> Result<(), Diagnostic> {
+        if !(1.0..=21.0).contains(&self.contrast) {
+            return Err(Diagnostic::project("A000", "aiv.toml · Give design.contrast a number from 1 to 21, as contrast = 4.5."));
+        }
+        let color = |text: &str| text.strip_prefix('#').is_some_and(|hex| hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()));
+        let pair = |pair: &String| pair.split_once(" on ").is_some_and(|(text, fill)| color(text) && color(fill));
+        if !self.low_contrast.iter().all(pair) {
+            return Err(Diagnostic::project("A000", "aiv.toml · Write each pair of design.low_contrast as the Kit prints it, first the text and then the color behind it: \"#777777 on #ffffff\"."));
+        }
+        Ok(())
+    }
+}
+
 /// SQL projections require explicit visibility for every named column.
 /// No wildcard or plaintext variant exists for transaction entries.
 #[derive(Clone, Debug, Deserialize)]
@@ -322,6 +362,8 @@ pub struct Manifest {
     pub pages: Option<Pages>,
     pub acts: Option<Acts>,
     pub people: Option<People>,
+    #[serde(default)]
+    pub design: DesignLimits,
     pub encryption: Option<Encryption>,
     pub postgres: Option<Postgres>,
     pub entry: String,
@@ -366,6 +408,8 @@ struct Source {
     pages: Option<Pages>,
     acts: Option<Acts>,
     people: Option<People>,
+    #[serde(default)]
+    design: DesignLimits,
     encryption: Option<Encryption>,
     postgres: Option<Postgres>,
     entry: Option<String>,
@@ -548,6 +592,7 @@ impl Source {
             pages: self.pages,
             acts: self.acts,
             people: self.people,
+            design: self.design,
             encryption: self.encryption,
             postgres: self.postgres,
             entry,
@@ -595,12 +640,12 @@ pub fn configuration(config: &str) -> Result<(), Diagnostic> {
         Some((name, form)) => (*name, *form),
         None if visible().is_some() => ("encryption.visible", "visible/TABLE"),
         None => {
-            let known = ["entry", "encryption", "postgres", "edition"];
+            let known = ["entry", "design", "encryption", "postgres", "edition"];
             return match table.keys().find(|name| !known.contains(&name.as_str())) {
                 Some(name) => Err(Diagnostic::project(
                     "A000",
                     format!(
-                        "aiv.toml · It has no {name}. It holds entry, [encryption] and [postgres], and a contract is a form in contracts/."
+                        "aiv.toml · It has no {name}. It holds entry, [design], [encryption] and [postgres], and a contract is a form in contracts/."
                     ),
                 )),
                 None => Ok(()),
@@ -683,6 +728,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             "Use strict, warn or skip for advisories, as aivk form modules/MODULE advisories=strict.",
         ));
     }
+    m.design.validate()?;
     super::outbound::validate(&m.outbound)?;
     if m.web.is_some() && m.access.is_none() {
         return Err(Diagnostic::project(

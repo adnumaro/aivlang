@@ -129,7 +129,7 @@ async (ask) => {
       }
       const ratio = (Math.max(ink.light, paper.light) + 0.05) / (Math.min(ink.light, paper.light) + 0.05);
       measured.push({color: ink.name, background: paper.name, ratio, place: globalThis.aivSource(e),
-        text: ink.name === paper.name ? flat(texts[0].data) : undefined});
+        text: ink.name === paper.name || ratio < ask.least ? flat(texts[0].data) : undefined});
     }
     return {measured, skipped};
   }
