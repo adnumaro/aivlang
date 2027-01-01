@@ -162,7 +162,8 @@ async (ask) => {
       try {
         return says(sheet.media.mediaText) || [...sheet.cssRules].some((rule) => says(rule.cssText) || (rule.styleSheet && read(rule.styleSheet)));
       } catch {
-        return true;
+        // A sheet of another site, such as one with fonts. The Kit blocks it, so it has no rule here.
+        return false;
       }
     };
     return [...document.styleSheets].some(read) || says(document.documentElement.outerHTML);
