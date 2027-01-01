@@ -1700,9 +1700,11 @@ people_answers(Conn, Ns, Schema, Expect) ->
         pg_convert(Conn, Schema, fun(Batch) -> people_answer(Conn, Schema, Seal, Others, Batch) end)
     end),
     people_correct(Conn, Schema, Seal, Numbers),
-    [#{num_rows := 1} = pg_query(Conn, <<"UPDATE ", Schema/binary, ".kinds SET sealed=$2 WHERE kind=$1">>,
-        [Number, people_seal(Seal, <<"kind">>, [<<Number:64>>], Tag, <<Type/binary, "\n\n", Answers/binary>>)])
-     || Tag := {#{answers := Answers}, Number, Type, _} <- Others],
+    %% Until an activation these records go by what this program says about them, also if nobody ever
+    %% activates its forms. With `said` the next activation knows that.
+    [#{num_rows := 1} = pg_query(Conn, <<"UPDATE ", Schema/binary, ".kinds SET sealed=$2, said=$3 WHERE kind=$1">>,
+        [Number, people_seal(Seal, <<"kind">>, [<<Number:64>>], Tag, <<Type/binary, "\n\n", Answers/binary>>), people_says(Seal, K)])
+     || Tag := {#{answers := Answers} = K, Number, Type, _} <- Others],
     #{rows := [[Epoch]]} = pg_query(Conn, <<
         "UPDATE ", Schema/binary, ".contract SET grant_epoch=grant_epoch+1, grant_digest='' WHERE singleton RETURNING grant_epoch"
     >>, []),

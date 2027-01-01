@@ -1473,7 +1473,7 @@ impl Target {
         let state = db_policy::audit_state(db, plan).map_err(|e| Diagnostic::project("P404", e))?;
         let grants = state.grants.ok_or_else(|| Diagnostic::project("P404", "Inspect the reported drift with aivk audit first."))?;
         if app.rows.is_some() {
-            let others = grants.others(&activation(app, own)?);
+            let others = grants.others(db, plan, &activation(app, own)?).map_err(|e| Diagnostic::project("P404", e))?;
             let said = match others.is_empty() {
                 true => Vec::new(),
                 false => told(host(app, program, contract(app)?.0, &["--people-told", plan.namespace, &numbers(&others)])).map_err(people_needed)?,
