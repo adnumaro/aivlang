@@ -1,0 +1,95 @@
+pages/README.md
+  s_1f216073481f8a::t_9fae8a1a5a98b6 69
+Cargo.toml
+  s_1f216073481f8a::t_9fae8a1a5a98b6 16
+packages/postgres/README.md
+  s_1f216073481f8a::t_9fae8a1a5a98b6 3
+tools/cli/tests/corrected.rs
+  s_1f216073481f8a::t_9fae8a1a5a98b6 137-174,1047-1068,1290-1391
+  s_1f216073481f8a::t_bf322858f4136e 1392
+tools/cli/tests/check_rule.rs
+  s_1f216073481f8a::t_9fae8a1a5a98b6 26
+docs/research/current.md
+  s_1f216073481f8a::t_9fae8a1a5a98b6 3,5,7,9-11
+pages/home.mjs
+  s_1f216073481f8a::t_9fae8a1a5a98b6 11
+pages/shell.mjs
+  s_1f216073481f8a::t_9fae8a1a5a98b6 21
+docs/guide/pages/effects.md
+  s_1f216073481f8a::t_9fae8a1a5a98b6 41-56
+tools/cli/src/equations/types.rs
+  s_1f216073481f8a::t_9fae8a1a5a98b6 11-14,16,21-23,562-567,569-576,578-603,605,745-746,758,779,812-814,816-828,844,847-883,898-903,1040-1043
+CHANGELOG.md
+  s_1f216073481f8a::t_9fae8a1a5a98b6 14-18
+  s_1f216073481f8a::t_5fe65ed67806f9 7,10-11
+docs/research/status.md
+  s_1f216073481f8a::t_9fae8a1a5a98b6 3,7,9,125-131
+tools/cli/src/syntax.rs
+  s_1f216073481f8a::t_9fae8a1a5a98b6 5-9,26
+docs/research/roadmap.md
+  s_1f216073481f8a::t_9fae8a1a5a98b6 3,55-56,59-63
+  s_1f216073481f8a::t_3a1bbcac9a13c6 64
+pages/render.mjs
+  s_1f216073481f8a::t_9fae8a1a5a98b6 6-7,223
+docs/guide/pages/repairing-a-project.md
+  s_1f216073481f8a::t_9fae8a1a5a98b6 40,62-63
+tools/cli/tests/walk.rs
+  s_1f216073481f8a::t_9fae8a1a5a98b6 182
+tools/cli/src/equations.rs
+  s_1f216073481f8a::t_9fae8a1a5a98b6 110-112,114,116-120,124-130,132-134
+tools/cli/tests/single.rs
+  s_1f216073481f8a::t_9fae8a1a5a98b6 117-123
+pages/home.css
+  s_1f216073481f8a::t_9fae8a1a5a98b6 1-2,12,33-34
+pages/versions.json
+  s_1f216073481f8a::t_9fae8a1a5a98b6 2
+pages/browser-check.js
+  s_1f216073481f8a::t_9fae8a1a5a98b6 14,23,153,184-195,229-233
+tools/cli/tests/contract_review.rs
+  s_1f216073481f8a::t_9fae8a1a5a98b6 692-704
+docs/guide/live.json
+  s_1f216073481f8a::t_9fae8a1a5a98b6 2,4-6,8-9,12-20
+  s_1f216073481f8a::t_190597ad5f15e0 3,7,10-11
+docs/research/outbound.md
+  s_1f216073481f8a::t_9fae8a1a5a98b6 3,100,103-104
+pages/home.js
+  s_1f216073481f8a::t_9fae8a1a5a98b6 140,155-160
+tools/cli/tests/lists.rs
+  s_1f216073481f8a::t_9fae8a1a5a98b6 204-225,227
+docs/research/innovation.md
+  s_1f216073481f8a::t_9fae8a1a5a98b6 119,123,148
+pages/security-research/index.html
+  s_1f216073481f8a::t_9fae8a1a5a98b6 615
+README.md
+  s_1f216073481f8a::t_9fae8a1a5a98b6 22
+tools/cli/tests/compare.rs
+  s_1f216073481f8a::t_9fae8a1a5a98b6 299-310
+docs/research/evidence.md
+  s_1f216073481f8a::t_9fae8a1a5a98b6 11-12
+pages/build.mjs
+  s_1f216073481f8a::t_9fae8a1a5a98b6 137,166,168
+tools/cli/tests/witness.rs
+  s_1f216073481f8a::t_9fae8a1a5a98b6 60,174
+pages/design-research/index.html
+  s_1f216073481f8a::t_9fae8a1a5a98b6 647
+docs/guide/modules/kernel-forms.md
+  s_1f216073481f8a::t_9fae8a1a5a98b6 60
+Cargo.lock
+  s_1f216073481f8a::t_061150beb5414c 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243,256
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0b6e5c9560a9cec2017f67a5dc74cb25eb46af90",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
