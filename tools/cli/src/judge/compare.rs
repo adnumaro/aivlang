@@ -1697,8 +1697,8 @@ impl Bench<'_> {
         }
     }
 
-    /// Whether the first picture of the design or of the page is another one for somebody who asks
-    /// for a dark theme.
+    /// Whether the design or the page says anything for somebody who asks for a dark theme. A rule can
+    /// be about a part that only a press shows, and a script can change the first picture without one.
     fn darkens(&self, pair: &Pair) -> Result<bool, Diagnostic> {
         let scene = self.scene(pair, false);
         let look = || -> Result<bool, Failure> {
@@ -1710,7 +1710,7 @@ impl Bench<'_> {
                     settled(tab, scene.width, scene.height, None, Duration::from_millis(100))
                 });
                 let (light, dark) = (pictures.next().expect("light")?, pictures.next().expect("dark")?);
-                if light.picture != dark.picture {
+                if light.picture != dark.picture || ask(tab, json!({"do":"dark"}))? == true {
                     return Ok(true);
                 }
             }

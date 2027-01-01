@@ -155,6 +155,19 @@ async (ask) => {
     return {measured, skipped, unsure, shadow, height: Math.max(html.scrollHeight, document.body.scrollHeight)};
   }
 
+  // Whether the page says anything for a dark theme, also about a part that nobody sees yet.
+  if (ask.do === "dark") {
+    const says = (text) => /prefers-color-scheme|light-dark\(|color-scheme:[^;}"]*dark/.test(text);
+    const read = (sheet) => {
+      try {
+        return says(sheet.media.mediaText) || [...sheet.cssRules].some((rule) => says(rule.cssText) || (rule.styleSheet && read(rule.styleSheet)));
+      } catch {
+        return true;
+      }
+    };
+    return [...document.styleSheets].some(read) || says(document.documentElement.outerHTML);
+  }
+
   // The same page without its letters. The shadow of a text stays, because it is behind it.
   if (ask.do === "bare") {
     const sheet = new CSSStyleSheet();

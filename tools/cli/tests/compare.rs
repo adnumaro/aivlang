@@ -2123,3 +2123,26 @@ fn a_comparison_has_the_dark_side_that_either_of_them_has() {
     let (report, out) = compare(day, day);
     assert!(out.status.success() && report["states"] == 1, "{report:#}");
 }
+
+/// The first picture of both is the same in the dark. What a press shows is not.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_comparison_finds_a_dark_side_that_only_a_press_shows() {
+    let dir = folder(
+        "view page = case page\n  Home(..) -> frame([html.h1(\"Boats\"), more])\nmore = html.summary(\"More\"), [html.p(\"Kept.\")] |> html.details\n",
+        "",
+    );
+    let night = "@media (prefers-color-scheme: dark) { details p { color: #eee; background: #101010 } }";
+    let body = "<main><h1>Boats</h1><details><summary>More</summary><p>Kept.</p></details></main>";
+    for (design, page, same) in [(night, "", false), ("", night, false), (night, night, true)] {
+        projects::write(dir.path(), "design/Main.html", html(design, body));
+        projects::write(&dir.path().join("site"), "static/site.css", format!("{CSS}{page}"));
+        let (report, out) = compared(dir.path(), &["Main=/"]);
+        assert_eq!(out.status.success(), same, "{report:#}");
+        assert_eq!(report["same"] == report["states"], same, "{report:#}");
+        if !same {
+            let said = messages(&report);
+            assert!(said.iter().any(|one| one.contains("Kept.")), "{said:?}");
+        }
+    }
+}

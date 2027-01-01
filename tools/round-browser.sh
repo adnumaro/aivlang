@@ -41,6 +41,7 @@ set -- \
     picture_contrast_keeps_the_viewport_even_below_the_fold \
     check_reads_the_colors_of_a_dark_theme \
     a_comparison_has_the_dark_side_that_either_of_them_has \
+    a_comparison_finds_a_dark_side_that_only_a_press_shows \
     check_compares_opaque_srgb_colors_without_rounding_to_bytes \
     check_keeps_the_contrast_report_when_an_emoji_straddles_either_text_limit \
     measured_ratios_are_grouped_and_a_low_one_needs_the_word_of_the_project \
