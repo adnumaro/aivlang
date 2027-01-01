@@ -1,0 +1,67 @@
+docs/SHA256SUMS
+  s_eaa2468911635a::t_9778b7bd771cc0 12,29,46,53,56,59-60,68,70-71,78,80,82,87-88,90,92,99,104-105
+docs/docs/a-site.html
+  s_eaa2468911635a::t_68db99a3ebb099 334
+docs/docs/aiv-person.html
+  s_eaa2468911635a::t_0584ad2fde8ec1 201
+docs/docs/contracts.html
+  s_eaa2468911635a::t_67112fbe364dea 269
+docs/docs/diagnostics.html
+  s_eaa2468911635a::t_f230e6f6e259ee 205,207,215,249,251,685
+docs/docs/effects.html
+  s_eaa2468911635a::t_ec125b452685bb 204,207-215,245,254,289-290,302
+docs/docs/forms-and-acts.html
+  s_eaa2468911635a::t_47b2322b3d7b25 210
+docs/docs/functions.html
+  s_eaa2468911635a::t_19ee13038a3ebb 216
+docs/docs/introduction.html
+  s_eaa2468911635a::t_1592567930df8b 253,255
+docs/docs/judging-a-page.html
+  s_eaa2468911635a::t_dc10d6335e4e6b 240
+docs/docs/kernel-forms.html
+  s_eaa2468911635a::t_3725e2d9afa2e1 207,224,226
+docs/docs/modules-and-permissions.html
+  s_eaa2468911635a::t_06937700e9f41a 253
+docs/docs/operators.html
+  s_eaa2468911635a::t_7bcf14fad598da 225
+docs/docs/pages-of-a-service.html
+  s_eaa2468911635a::t_06380d838821dc 205
+docs/docs/repairing-a-project.html
+  s_eaa2468911635a::t_ced921dc99643b 233
+docs/docs/results-and-errors.html
+  s_eaa2468911635a::t_0840ff36e20187 271
+docs/docs/serving-a-site.html
+  s_eaa2468911635a::t_7f430f8f0f7eb8 204,257,270
+docs/docs/storage-keys-and-audit.html
+  s_eaa2468911635a::t_b87498ceb1c3f6 255
+docs/docs/walking-through-a-site.html
+  s_eaa2468911635a::t_c0b96533198dc1 205
+docs/home.js
+  s_eaa2468911635a::t_d98ba31d701642 121
+docs/index.html
+  s_eaa2468911635a::t_2ba6ec4f9847db 353
+pages/browser-check.js
+  s_eaa2468911635a::t_667eec44a051eb 137
+pages/build.mjs
+  s_eaa2468911635a::t_7e75bc217070f3 95
+pages/home.js
+  s_eaa2468911635a::t_6dbfcc9d1d95ba 121
+pages/home.mjs
+  s_eaa2468911635a::t_76c31b4299afa7 52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9fc5be46620f77512fab715458ead2cbb0c33d24",
+  "prompts": {},
+  "sessions": {
+    "s_eaa2468911635a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d145-e0d7-7dc2-8f24-f92de1e79e9c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
