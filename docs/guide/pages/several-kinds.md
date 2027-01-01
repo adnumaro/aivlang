@@ -198,9 +198,11 @@ A shop can hold a seat until a given second. Suppose `state` has the alternative
 aivk form access/seat deadline.at=state.Held,ends,Available --project shop
 ```
 
-This example needs a shop with that kind of seat. At the first read at or after `ends`, the host proposes `Available` with `ends` cleared. It runs the kind's rule with the previous and proposed values. If the rule refuses or fails, the request fails. An earlier confirmation cancels the end. Storing another future second while the seat stays held replaces it.
+This example needs a shop with that kind of seat. At the first read at or after `ends`, the host proposes `Available` with `ends` cleared. It runs the kind's rule with the previous and proposed values. An earlier confirmation cancels the end. Storing another future second while the seat stays held replaces it.
 
 Suppose the hold is version 1. The next reader sees the available seat at version 2, even if nobody ran a timer. The list shows the same version. Reading leaves the stored version alone. When somebody books the seat at version 2, one transaction stores the end as version 2 and the new hold as version 3. Each role still counts only changes it can see. The service checks PostgreSQL time again while it holds the locks, before asking for a commit. If a deadline was crossed, it rolls back and tries the decision again. A lost reply can be checked by reading again or repeating the same request with the same id.
+
+The rule can refuse the end or fail to decide, for example if a free seat may have no note and the hold has one. Then the seat is neither held nor free. Whoever reads the state gets no such seat, on a page or in JSON. An operation that asks for it as another record is refused. The other seats stay in the list. The log has a line with `deadline_refused` and the kind. Somebody who may write the seat still finds its key and its stored version in the JSON list. They can end the hold themselves with a value that the rule accepts, such as `Available` without the note. The host gives their operation the stored hold and refuses every result in another state or with a time. So nobody confirms or renews the hold after its end. If the rule is wrong, correct it and activate the forms again.
 
 The end acts under the active form. Review the rule, the operations of the kind and their imports before approving it. Their digest appears in `aivk inspect --json` under `records.deadline_rules_sha256`. Changing those sources needs a new activation. The end has its own author in the history. It needs no token from whoever held the seat.
 
@@ -215,6 +217,10 @@ aivk people expire seat shop --postgres tickets --limit 50
 `checked` counts the records examined and `expired` the ends stored. If `next` is a number, pass it to the next call with `--after`. Stop at `null`. The limit is 1 through 100 and defaults to 50. It bounds how many records the host opens. PostgreSQL may have to sort more rows to find them.
 
 Each page has its own transaction. After an interruption repeat the page. A stored end will not run twice. Start each new pass at the beginning. A concurrent creation may have committed behind the cursor, and earlier records can have reached their end.
+
+A page with an end that the rule refuses stores nothing. End that hold in the service, or correct the rule, and repeat the page.
+
+Other forms can take the deadline away with `deadline.at=none` or give another one. A seat whose end nobody has stored would then be held again, although people have seen it free. So `aivk grants` counts these records, says how many there are and activates nothing until `aivk people expire` has stored each end with the former forms. It looks again when no request can read any more. If holds end all the time, close the service with `aivk grants --disable` first. `aivk people expire` still works then, with the forms that were active before. Without `--expect` the command also counts the holds that end later. With the new forms they last until somebody changes them.
 
 In a service with a deadline the host refuses a reading from before a previous observation or more than one minute away from its own clock. Look for `database_clock` in the log. Each service process and each operator invocation starts a fresh comparison. A restart loses the earlier reading.
 
@@ -346,7 +352,7 @@ No command moves records from one type to another. What you leave stays in the d
 
 ## When the forms change
 
-Another `public.when` or `name.field` counts for the records that are there already. `aivk grants` reads the last version of each of them and corrects what the database says about it. Another answer to [whom something is about](access-and-roles.md#another-answer) needs a command of its own before that. No other change of the forms reads the records again.
+Another `public.when` or `name.field` counts for the records that are there already. `aivk grants` reads the last version of each of them and corrects what the database says about it. Another answer to [whom something is about](access-and-roles.md#another-answer) needs a command of its own before that. Another [deadline](#when-a-state-ends) reads the last version of each record of that kind and can stop the command. No other change of the forms reads the records again.
 
 Without `--expect` the command changes nothing. It says what everybody would see, and which number to give:
 

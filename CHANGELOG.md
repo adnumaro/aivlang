@@ -4,7 +4,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
-- An optional [end of a state](docs/guide/pages/several-kinds.md#when-a-state-ends) on a record about nobody takes effect on read. The next accepted write or `aivk people expire` stores the end. Review the rule digest and activate the forms before using it. Existing kinds need no change and storage stays at format 1.
+- An optional [end of a state](docs/guide/pages/several-kinds.md#when-a-state-ends) on a record about nobody takes effect on read. The next accepted write or `aivk people expire` stores the end. If the rule refuses an end, only that record is withheld, and somebody who may write it can end it with another value. `aivk grants` activates no forms that would undo an end that nobody has stored. Review the rule digest and activate the forms before using it. Existing kinds need no change and storage stays at format 1.
 - In services with [several kinds of record](docs/guide/pages/several-kinds.md#an-operation-reads-other-records), PostgreSQL now supplies the time for operations and button previews. Existing creation times stay as recorded. Check time limits if the service and database clocks differed. Storage format 1 is unchanged.
 - The [base theme](docs/guide/pages/a-base-theme.md) gives a site a starting palette, spacing, panels, a wrapping row, a grid and a style for actions. Copy two folders from [Walks from the mill](examples/theme). The site keeps its own `Look` and `dress`. Existing projects need no change.
 - The [navigation bar](docs/guide/pages/a-base-theme.md#a-row-of-links) marks the current link in words and with `aria-current`. The application supplies the labels and destinations.

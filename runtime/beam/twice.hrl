@@ -415,7 +415,7 @@ twice_item(World, Right, {Kind, Key} = Name) ->
             Clear = lists:all(fun({Of, _} = Upper) -> case World of #{Upper := {Around, _}} -> people_shown(kind(Of), Around); _ -> false end end, twice_above(World, Name)),
             Record = people_effective(kind(Kind), #{kind => Kind, key => Key, version => 1, value => Value,
                 seen => [1, 1, 1, 1], clear => Clear, role => Role, now => walk_time()}),
-            case people_reads(Record) of true -> people_fields(Kind, Role, maps:get(value, Record)); false -> none end;
+            case people_shows(Record) of true -> people_fields(Kind, Role, maps:get(value, Record)); false -> none end;
         _ -> none
     end.
 

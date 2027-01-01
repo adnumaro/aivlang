@@ -383,8 +383,9 @@ fn unhex(text: &str) -> Option<Vec<u8>> {
 }
 
 /// The kinds that the operator gives up. A kind that has records and that the forms do not have
-/// any more, or not with this type, stops the command until somebody names it.
-fn left_kinds(app: &Checked, program: &Path, plan: &Plan<'_>, leave: &[String]) -> Result<Vec<i64>> {
+/// any more, or not with this type, stops the command until somebody names it. The second answer
+/// has the kinds whose records have another deadline with these forms.
+fn left_kinds(app: &Checked, program: &Path, plan: &Plan<'_>, leave: &[String]) -> Result<(Vec<i64>, Vec<Ends>)> {
     let bytes = host(app, program, contract(app)?.0, &["--people-kinds", plan.namespace])?;
     let bad = || Diagnostic::project("P404", "The kinds of record of this namespace do not open. Check the key and the deployment login.");
     let told: Value = serde_json::from_slice(&bytes).map_err(|_| bad())?;
@@ -440,7 +441,31 @@ fn left_kinds(app: &Checked, program: &Path, plan: &Plan<'_>, leave: &[String]) 
             "--leave {name} gives up nothing. The namespace has no such kind that the forms do not have."
         )));
     }
-    Ok(left)
+    Ok((left, stored_ends(&told["ends"], plan.namespace).ok_or_else(bad)??))
+}
+
+/// The records of a kind whose time is still to come and that would not end with these forms.
+struct Ends {
+    kind: String,
+    waiting: i64,
+}
+
+/// Refuse forms that would put a record back into the state that it has left. Somebody can have read
+/// an end that nobody has stored.
+fn stored_ends(told: &Value, ns: &str) -> Option<Result<Vec<Ends>>> {
+    let mut all = Vec::new();
+    for one in told.as_array()? {
+        let (kind, ended, waiting) = (one["name"].as_str()?, one["ended"].as_i64()?, one["waiting"].as_i64()?);
+        if ended > 0 {
+            let (have, them) = if ended == 1 { ("has", "it") } else { ("have", "them") };
+            return Some(Err(people_needed(format!(
+                "Nothing was activated. {} of the kind {kind} {have} reached the end that the former forms give {them}, and nobody has stored it. With these forms {them} would be back in the state before. Store every end with the former forms, and then activate these: aivk people expire {kind} PROJECT --postgres {ns}",
+                many(ended, "record")
+            ))));
+        }
+        all.push(Ends { kind: kind.to_owned(), waiting });
+    }
+    Some(Ok(all))
 }
 
 /// How many values other answers would take from everybody, and what an operator reads about them. None if
@@ -705,7 +730,7 @@ fn host_input(
         | ["--people-end", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--verify", _] => inputs.push("AIV_DATABASE_URL"),
         ["--people-kinds", _] | ["--people-told", _, _, _]
-        | ["--people-answers" | "--people-told" | "--activation", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
+        | ["--people-answers" | "--people-told" | "--people-ends" | "--activation", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--migrate", _, previous, _] => inputs.extend(["AIV_ADMIN_DATABASE_URL", *previous]),
         _ => return Err(error()),
     }
@@ -1348,7 +1373,7 @@ impl Target {
             let told: Value = serde_json::from_slice(&out).unwrap_or_default();
             let reason = match told["refused"].as_str() {
                 Some("database_clock") => "PostgreSQL time went backwards or differs from the host by more than a minute. Check both clocks.",
-                Some("deadline_refused") => "The rule refused the end or failed to decide. Check the rule.",
+                Some("deadline_refused") => "The rule refused the end or failed to decide. Check the rule, or let somebody who may write the record end it in the service with a value that the rule accepts.",
                 Some("policy") => "The active forms differ from this program. Check the activation.",
                 None if let (Some(checked), Some(expired), Some(next)) =
                         (told["checked"].as_u64(), told["expired"].as_u64(), told.get("next"))
@@ -1424,6 +1449,9 @@ impl Target {
         if !current.matches(forms.digest) {
             let backend = activation_backend(&mut client)?;
             let again = |kinds: &[i64]| {
+                if kinds.is_empty() {
+                    return Ok(Vec::new());
+                }
                 let mode = HostInputs::Development(key, db.admin_url());
                 told(host_input(program, seal, &["--people-told", &self.postgres, &numbers(kinds), &backend], mode, None))
             };
@@ -1503,7 +1531,7 @@ impl Target {
     }
 
     /// What an activation would change, before anybody asks for one.
-    fn foresee(&self, app: &Checked, program: &Path, plan: &Plan<'_>, own: &Confirmed, db: &mut Client) -> Result<()> {
+    fn foresee(&self, app: &Checked, program: &Path, plan: &Plan<'_>, own: &Confirmed, db: &mut Client, ends: &[Ends]) -> Result<()> {
         let state = db_policy::audit_state(db, plan).map_err(|e| Diagnostic::project("P404", e))?;
         let grants = state.grants.ok_or_else(|| Diagnostic::project("P404", "Inspect the reported drift with aivk audit first."))?;
         if let Some(rows) = &app.rows {
@@ -1531,6 +1559,10 @@ impl Target {
             }
             if seen.is_empty() {
                 show::say("Nobody without a role sees another record than before.".into());
+            }
+            for Ends { kind, waiting } in ends.iter().filter(|ends| ends.waiting > 0) {
+                let (records, have) = if *waiting == 1 { (" record of the kind ", " has") } else { (" records of the kind ", " have") };
+                show::say(shown![*waiting, records, Name(kind), have, " an end ahead that these forms do not apply. The state then lasts until somebody changes it."]);
             }
         }
         // All that there are, because whoever activates the forms decides about each of them. `--history`
@@ -1561,19 +1593,30 @@ impl Target {
         }
         self.execute(app, true, |program, plan, own, db| {
             let Some(expect) = expect else {
-                if people {
-                    left_kinds(app, program, plan, leave)?;
-                }
-                return self.foresee(app, program, plan, own, db);
+                let ends = if people { left_kinds(app, program, plan, leave)?.1 } else { Vec::new() };
+                return self.foresee(app, program, plan, own, db, &ends);
             };
             if people && !disable {
                 if !db_policy::namespace_people(db, &self.postgres).map_err(invalid)? {
                     return Err(Diagnostic::project("P407", db_policy::elsewhere(true)));
                 }
-                let left = left_kinds(app, program, plan, leave)?;
+                let (left, ends) = left_kinds(app, program, plan, leave)?;
                 let seal = contract(app)?.0;
                 let backend = activation_backend(db)?;
-                let again = |kinds: &[i64]| told(host(app, program, seal, &["--people-told", plan.namespace, &numbers(kinds), &backend]));
+                let again = |kinds: &[i64]| {
+                    // A record can have ended since the question above. From here on nobody reads one.
+                    if !ends.is_empty() {
+                        let told = host(app, program, seal, &["--people-ends", plan.namespace, &backend]);
+                        let told = told.ok().and_then(|bytes| serde_json::from_slice(&bytes).ok());
+                        told.and_then(|told| stored_ends(&told, plan.namespace))
+                            .ok_or("The ends of this namespace do not open.")?
+                            .map_err(|why| db_policy::Unchanged::Refused(why.message.to_string()))?;
+                    }
+                    match kinds {
+                        [] => Ok(Vec::new()),
+                        _ => told(host(app, program, seal, &["--people-told", plan.namespace, &numbers(kinds), &backend])).map_err(db_policy::Unchanged::Failed),
+                    }
+                };
                 let forms = activation(app, own)?;
                 let row = remembered(app, program, plan.namespace, expect, &opens(app, forms.digest))?;
                 let epoch = db_policy::activate_people(db, plan, expect, &forms, &row, &left, again)

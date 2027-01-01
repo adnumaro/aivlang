@@ -625,3 +625,4 @@ fn the_operator_expires_only_the_seats_in_each_batch() {
 }
 
 mod acceptance;
+mod repairs;

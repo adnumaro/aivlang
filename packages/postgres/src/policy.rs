@@ -1046,15 +1046,16 @@ impl<T: Into<String>> From<T> for Unchanged {
 /// kinds that the operator gives up: their records stay, and nobody reaches them. A kind that
 /// has records and is neither in the forms nor given up stops the change. Other forms can say
 /// another thing about a record that is there. `said` reads that from the values of these kinds,
-/// which only the host opens, while nobody can write.
-pub fn activate_people(
+/// which only the host opens, while nobody can read or write. It runs also without such a kind,
+/// because the host can have another reason to refuse the forms.
+pub fn activate_people<E: Into<Unchanged>>(
     db: &mut Client,
     plan: &Plan<'_>,
     expected: i64,
     forms: &Forms<'_>,
     own: &Activation,
     leave: &[i64],
-    said: impl FnOnce(&[i64]) -> Result<Vec<Said>, String>,
+    said: impl FnOnce(&[i64]) -> Result<Vec<Said>, E>,
 ) -> Result<i64, Unchanged> {
     let schema = plan.schema()?;
     let mut tx = lock_grants(db, plan, &schema)?;
@@ -1108,8 +1109,9 @@ pub fn activate_people(
         .map_err(failure)?
         .ok_or("Grant epoch changed. Audit before retrying.")?;
     let others = said_otherwise(&before, forms);
+    let said = said(&others).map_err(Into::into)?;
     if !others.is_empty() {
-        say_again(&mut tx, &schema, &said(&others)?)?;
+        say_again(&mut tx, &schema, &said)?;
     }
     remember(&mut tx, &schema, row.get(0), own)?;
     tx.commit().map_err(failure)?;

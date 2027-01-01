@@ -246,7 +246,7 @@ walk_within(Kind) -> case kind(Kind) of #{within := {Field, Above}} -> {Field, A
 
 walk_service({get, Kind, Keys}, _, {Records, Person}) ->
     [walk_read({Kind, Key}, get) || Key <- Keys],
-    {[people_raw(Record) || Key <- Keys, Record <- walk_record(Records, Person, Kind, Key), people_reads(Record)], read};
+    {[people_raw(Record) || Key <- Keys, Record <- walk_record(Records, Person, Kind, Key), people_shows(Record)], read};
 walk_service({named, Kind, Place, Name}, _, {Records, Person}) ->
     #{key := Field} = K = kind(Kind),
     All = [Key || {Key, {#{Field := Text} = Value, _}} <- walk_those(Records, Kind), Text =:= Name, walk_lies(K, Value, list, Place)],
@@ -255,7 +255,7 @@ walk_service({What, Kind, Place, After, Limit}, _, {Records, Person}) when What 
     #{newest := Newest} = K = kind(Kind),
     Held = walk_held(Records, Person, Kind),
     All = [{Key, Record} || {Key, {Value, _}} <- walk_those(Records, Kind), walk_lies(K, Value, What, Place),
-                            Record <- walk_record(Records, Person, Kind, Key), people_reads(Record),
+                            Record <- walk_record(Records, Person, Kind, Key), people_shows(Record),
                             What =:= public orelse maps:get(role, Record) =/= owner orelse lists:member(Key, Held),
                             case What of
                                 list -> maps:get(role, Record) =/= denied;
@@ -323,6 +323,7 @@ walk_stores(Records, Person, Kind, Key, _, Asked) ->
         [#{value := Previous, now := Time} = Record] ->
             try
                 Next = people_next(kind(Kind), Previous, Asked, Time),
+                ok = people_ended(kind(Kind), Record, Next),
                 people_reads(Record) andalso people_writes(Record) andalso walk_accepts(Kind, Next, Previous) andalso
                     ok =:= people_stays(kind(Kind), 1, Previous, Next) andalso walk_nameless(Records, kind(Kind), Key, Next)
             catch throw:_ -> false end;

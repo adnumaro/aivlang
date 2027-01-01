@@ -106,7 +106,7 @@ A smaller form of the [Branching Stories study](https://adnumaro.github.io/aivla
 
 ## 0.4.0 Concurrency and recovery
 
-**Time of a decision.** [A state can end](../guide/pages/several-kinds.md#when-a-state-ends) on a record about nobody. The host checks PostgreSQL time on read and again under lock. A pass stores the ends it finds by opening current versions. Compare this with keeping the ends in memory across writes, restarts and two servers before considering another storage format. Check which existing ends a change of forms leaves without a rule.
+**Time of a decision.** [A state can end](../guide/pages/several-kinds.md#when-a-state-ends) on a record about nobody. The host checks PostgreSQL time on read and again under lock. A pass stores the ends it finds by opening current versions. Compare this with keeping the ends in memory across writes, restarts and two servers before considering another storage format.
 
 **Next steps.** Keep the same decisions when a supervised worker runs passes. Before any automatic send, record each attempt outside the database and stop on evidence of a restore. Keep uncertain results until resolved. Then test bounded concurrent sends per destination, a provider's request to wait, and fair progress across tenants. A late reply needs an approved decision of its own. Before combining erasure and delivery, protect replies with the person's key, cancel pending sends and wait for those in flight.
 

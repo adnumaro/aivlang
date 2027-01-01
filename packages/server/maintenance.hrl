@@ -153,6 +153,22 @@ activation_store(Conn, Schema, Seal, Number, Given) ->
     >>, [Number, At, Sealed]),
     ok.
 
+%% The lines of the forms that were active last, also if the service is closed by now. A row
+%% without them has those of the row before. Empty if nobody has activated any.
+activation_lines(Conn, Schema, Seal) -> activation_lines(Conn, Schema, Seal, 9223372036854775807).
+activation_lines(Conn, Schema, Seal, Below) ->
+    case pg_cached(Conn, <<"aiv_activation_lines">>, <<
+        "SELECT " ?ACTIVATION " FROM ", Schema/binary, ".activations WHERE epoch<$1 ORDER BY epoch DESC LIMIT 1"
+    >>, [Below]) of
+        #{rows := []} -> [];
+        #{rows := [[Number | _] = Row]} ->
+            Own = case activation_text(Seal, Row) of error -> #{}; Text -> activation_read(Text) end,
+            case Own of
+                #{<<"lines">> := Lines} -> Lines;
+                _ -> activation_lines(Conn, Schema, Seal, Number)
+            end
+    end.
+
 activation_sealed(Seal, Number, Time, Text) -> seal_row(Seal, <<"activation">>, [<<Number:64>>, Time], Text).
 activation_text(Seal, [Number, Time, Sealed]) -> seal_row_open(Seal, <<"activation">>, [<<Number:64>>, Time], Sealed).
 activation_read(Text) -> json:decode(zlib:unzip(Text)).
