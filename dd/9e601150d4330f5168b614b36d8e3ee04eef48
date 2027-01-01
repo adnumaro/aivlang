@@ -1,0 +1,45 @@
+docs/guide/pages/delivery-and-recovery.md
+  s_5785c6e862759b::t_8d4c620c4ebed6 120,133,135,137-139,145,148-149,177,179
+docs/research/outbound.md
+  s_5785c6e862759b::t_8d4c620c4ebed6 567
+docs/research/evidence.md
+  s_5785c6e862759b::t_3e46586db4d9d7 2062
+packages/server/delivery.hrl
+  s_5785c6e862759b::t_025e7956c2aead 88,305
+docs/research/status.md
+  s_5785c6e862759b::t_3e46586db4d9d7 17-18
+CHANGELOG.md
+  s_5785c6e862759b::t_652ba2cc9b4200 12
+.github/workflows/round.yml
+  s_5785c6e862759b::t_9e3d416a653fdb 5,41
+docs/guide/pages/trust-and-known-limits.md
+  s_5785c6e862759b::t_8d4c620c4ebed6 135
+runtime/beam/dispatch.escript
+  s_5785c6e862759b::t_025e7956c2aead 597
+docs/research/current.md
+  s_5785c6e862759b::t_3e46586db4d9d7 67
+docs/research/roadmap.md
+  s_5785c6e862759b::t_9e3d416a653fdb 117
+  s_5785c6e862759b::t_33d1749a0ded9e 118
+tools/cli/tests/dispatch.rs
+  s_5785c6e862759b::t_48497aac53aa34 373-374,477-503
+  s_5785c6e862759b::t_7d32fce88896e0 504-505
+packages/server/dispatch_pool.hrl
+  s_5785c6e862759b::t_025e7956c2aead 37-38,43,47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dd9e601150d4330f5168b614b36d8e3ee04eef48",
+  "prompts": {},
+  "sessions": {
+    "s_5785c6e862759b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d0ec-ca1d-7652-9ce5-34302be8df78",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
