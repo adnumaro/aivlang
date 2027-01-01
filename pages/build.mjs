@@ -92,7 +92,7 @@ site.set('docs/guide.js', read(join(stage, 'guide.js')))
 const steps = [
   { path: 'hello/aiv.toml', code: 'entry = "main"' },
   { at: 'form', command: 'aivk form modules/main exports=main imports=aiv/console grants=Print --project hello', exit: 0 },
-  { path: 'hello/src/main.aivl', code: 'main!Print = greting("Ada")\ngreeting name!Print = print(f"Hello, $name!")' },
+  { path: 'hello/src/main.aivl', code: 'main!Print = greting("Ada")\ngreeting!Print name = print(f"Hello, $name!")' },
   { at: 'check', command: 'aivk check hello', exit: 1 },
   { at: 'proposal', command: 'aivk repair hello', exit: 1 },
   { at: 'apply', command: 'aivk repair hello --base BASE --apply ID', exit: 0 },

@@ -24,11 +24,11 @@ double s n =
   n == 0 -> s
   _ -> double(s <> s,n-1)
 
-emit rows!Print = case rows
+emit!Print rows = case rows
   [] -> 0
   [text, ..rest] -> line(text,rest)
 
-line text rest!Print =
+line!Print text rest =
   leading = json.trim("  " <> text <> "x ")
   trailing = json.trim(" x" <> text <> "  ")
   control = json.trim("\r\n" <> text <> "x\r\n")

@@ -20,7 +20,7 @@ Page = Home | Town(name String) | Trips(part Int)
 ```
 
 ```aiv main
-view page!Clock = case page
+view!Clock page = case page
   Home -> clock.now() |> front Ok
   Town("Lima") -> "Lima", more(1, "All trips") |> frame Ok
   Town(_) -> Error(Nil)
@@ -135,7 +135,7 @@ A browser asks for a page whenever it likes: twice, or before the person has pre
 
 ```run exit=1
 cp shop/src/main.aivl main.txt
-sed 's/-> "Lima"/-> noted("Lima")/; s/^view page!Clock/view page!Clock,Write/' main.txt > shop/src/main.aivl
+sed 's/-> "Lima"/-> noted("Lima")/; s/^view!Clock page/view!Clock,Write page/' main.txt > shop/src/main.aivl
 printf 'noted name =\n  _ = store.put("last", name)\n  name\n' >> shop/src/main.aivl
 aivk form modules/main --project shop imports+=aiv/store grants+=Write
 aivk check shop
@@ -163,7 +163,7 @@ The effects that a view may have are `Clock`, [`Trace`](aiv-observe.md) and `Abo
 A view can stop, and it can take too long. After one second the host ends it, as it ends a question of [a service](first-web-service.md). It also ends a view that needs too much memory. The person then sees the page that the contract names in `failed`, with the status 500 or 503:
 
 ```run
-sed 's/  Trips(part) -> f"Trips, part $part:d"/  Trips(part) -> heading(part)/; s/^view page!Clock/view page!Abort,Clock/' main.txt > shop/src/main.aivl
+sed 's/  Trips(part) -> f"Trips, part $part:d"/  Trips(part) -> heading(part)/; s/^view!Clock page/view!Abort,Clock page/' main.txt > shop/src/main.aivl
 printf 'heading part =\n  part < 1000 -> f"Trips, part $part:d"\n  _ -> panic as "no such part"\n' >> shop/src/main.aivl
 aivk form modules/main --project shop grants+=Abort
 ```

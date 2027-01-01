@@ -230,7 +230,7 @@ fn reachable_effects_must_hold_both_alone_and_together() {
     let dir = project();
     let root = dir.path();
     let commands = "main!Print = print(\"1\")
-add n!Print = print(n)";
+add!Print n = print(n)";
     fs::write(root.join("src/app.aivl"), commands).unwrap();
     let base = &ticket(root, "app.main")["base"];
     let main = propose(base, "app.main", "add(\"1\")");
@@ -245,8 +245,8 @@ add n!Print = print(n)";
     fs::write(
         root.join("src/app.aivl"),
         commands.replace(
-            "add n!Print = print(n)",
-            "add n String!Print =\n  _ = main()\n  \"2\"",
+            "add!Print n = print(n)",
+            "add!Print n String =\n  _ = main()\n  \"2\"",
         ),
     )
     .unwrap();

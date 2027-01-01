@@ -627,7 +627,7 @@ fn old(kind: usize, dice: &mut Dice) -> Old {
             };
             Old {
                 text: format!(
-                    "probe!Print = probe_say(\"{v}\")\nprobe_up s:String = s <> \"!\"\nprobe_say s!Print = {body}\n"
+                    "probe!Print = probe_say(\"{v}\")\nprobe_up s:String = s <> \"!\"\nprobe_say!Print s = {body}\n"
                 ),
                 answer,
                 prints: true,
@@ -877,7 +877,7 @@ fn a_printed_row_is_accepted_at_its_place() {
                 format!("\n      y = {result}\n      y"),
             ] {
                 let text = format!(
-                    "f u User n xs!Print =\n  s = case {subject}\n    {pattern}{guard} ->{result}\n    _ -> two(xs) <> u.by\n  print(s)\ntwo xs = case xs\n  [x, ..] -> x\n  [] -> \"\"\n"
+                    "f!Print u User n xs =\n  s = case {subject}\n    {pattern}{guard} ->{result}\n    _ -> two(xs) <> u.by\n  print(s)\ntwo xs = case xs\n  [x, ..] -> x\n  [] -> \"\"\n"
                 );
                 // The type of the whole record is no String. So this can only be a new name,
                 // and its author chooses another one.
@@ -897,7 +897,7 @@ fn a_printed_row_is_accepted_at_its_place() {
         ("$s-$n:d.txt for $$", "$s-$n:d.txt for $$$$"),
     ] {
         let program = format!(
-            "f u User n xs!Print = u.id,n |> show print\nshow s n =\n  n > 1 -> \"{text}\"\n  _ -> s\n"
+            "f!Print u User n xs = u.id,n |> show print\nshow s n =\n  n > 1 -> \"{text}\"\n  _ -> s\n"
         );
         let found = try_one(&program, 2);
         let row = format!("  n > 1 -> f\"{value}\"\n");
@@ -908,32 +908,32 @@ fn a_printed_row_is_accepted_at_its_place() {
     // Guards that name a value beside a label, and before a binding that takes the name.
     let guards = [
         (
-            "f u n xs!Print = u |> g print\ng u = case u\n  User(id: a, ..) if a == id -> \"yes\"\n  _ -> \"no\"\n",
+            "f!Print u n xs = u |> g print\ng u = case u\n  User(id: a, ..) if a == id -> \"yes\"\n  _ -> \"no\"\n",
             "yes",
         ),
         (
-            "f u n xs!Print = u |> g print\ng u =\n  first = case u\n    User(id: a, ..) if a == id -> \"yes\"\n    _ -> \"no\"\n  id = \"!\"\n  first <> id\n",
+            "f!Print u n xs = u |> g print\ng u =\n  first = case u\n    User(id: a, ..) if a == id -> \"yes\"\n    _ -> \"no\"\n  id = \"!\"\n  first <> id\n",
             "yes!",
         ),
         // A binding cannot see its own name, and a name inside a row ends with the row.
         (
-            "f u n xs!Print = u |> g print\ng u =\n  id = case u\n    User(id: a, ..) if a == id -> \"yes\"\n    _ -> \"no\"\n  id <> \"!\"\n",
+            "f!Print u n xs = u |> g print\ng u =\n  id = case u\n    User(id: a, ..) if a == id -> \"yes\"\n    _ -> \"no\"\n  id <> \"!\"\n",
             "yes!",
         ),
         (
-            "f u n xs!Print = u,n |> g print\ng u n =\n  first = case n\n    4 ->\n      id = \"inner\"\n      id <> \" \"\n    _ -> \"\"\n  case u\n    User(id: a, ..) if a == id -> first <> \"yes\"\n    _ -> \"no\"\n",
+            "f!Print u n xs = u,n |> g print\ng u n =\n  first = case n\n    4 ->\n      id = \"inner\"\n      id <> \" \"\n    _ -> \"\"\n  case u\n    User(id: a, ..) if a == id -> first <> \"yes\"\n    _ -> \"no\"\n",
             "inner yes",
         ),
         (
-            "f u n xs!Print = u |> g print\ng u =\n  id = \"other\"\n  case u\n    User(id: a, ..) if a == id -> \"yes\"\n    _ -> \"no\"\n",
+            "f!Print u n xs = u |> g print\ng u =\n  id = \"other\"\n  case u\n    User(id: a, ..) if a == id -> \"yes\"\n    _ -> \"no\"\n",
             "no",
         ),
         (
-            "f u n xs!Print = xs |> g print\ng xs = case xs\n  [\"a\", id2] -> case id2\n    x if x == id -> \"root\"\n    x if x == id2 -> \"same\"\n    _ -> \"no\"\n  _ -> \"none\"\n",
+            "f!Print u n xs = xs |> g print\ng xs = case xs\n  [\"a\", id2] -> case id2\n    x if x == id -> \"root\"\n    x if x == id2 -> \"same\"\n    _ -> \"no\"\n  _ -> \"none\"\n",
             "same",
         ),
         (
-            "f u n xs!Print = n |> g print\ng n =\n  a = case n\n    limit2 if limit2 > limit -> 1\n    _ -> 0\n  b = case n\n    x if x > limit && a == 1 -> \"both\"\n    _ -> \"one\"\n  b\n",
+            "f!Print u n xs = n |> g print\ng n =\n  a = case n\n    limit2 if limit2 > limit -> 1\n    _ -> 0\n  b = case n\n    x if x > limit && a == 1 -> \"both\"\n    _ -> \"one\"\n  b\n",
             "both",
         ),
     ];
@@ -959,14 +959,20 @@ fn a_printed_row_is_accepted_at_its_place() {
 pub(super) fn templates(config: &str, beside: &project::Beside, app: &Sources) -> usize {
     let mut asked = 0;
     for (module, source) in app {
-        for (at, _) in source.match_indices("f\"") {
-            let word = source[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_');
-            let end = source[at + 2..].find('"').unwrap();
-            if word || !source[at + 2..][..end].contains('$') || source[..at].ends_with('$') {
+        // The last letter of a literal such as "#ffffff" is not a template prefix.
+        for pair in scan(module, source).unwrap().windows(2) {
+            let [
+                (at, Token::Name { name }, end),
+                (start, Token::String { value }, _),
+            ] = pair
+            else {
+                continue;
+            };
+            if name != "f" || end != start || !value.contains('$') {
                 continue;
             }
             let mut spoiled = app.clone();
-            spoiled.get_mut(module).unwrap().remove(at);
+            spoiled.get_mut(module).unwrap().remove(*at as usize);
             // `$0` names no value, so that String is one more program.
             let error = project::check_config(config, &mut spoiled.clone(), beside).err();
             let Some(error) = error.filter(|e| e.message.starts_with("This String prints $")) else {

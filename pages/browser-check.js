@@ -123,7 +123,7 @@ async page => {
   const seek = page.locator('#seek')
   const toggle = page.locator('#toggle')
   const corrected = async tab => (await tab.locator('#lineA').textContent()).trim() === 'main!Print = greeting("Ada")' &&
-    (await tab.locator('#lineB').textContent()).trim() === 'greeting name!Print = print(f"Hello, $name!")' &&
+    (await tab.locator('#lineB').textContent()).trim() === 'greeting!Print name = print(f"Hello, $name!")' &&
     (await tab.locator('#logB').innerText()).includes('Hello, Ada!')
   verify(await toggle.getAttribute('aria-label') === 'Play' && await seek.inputValue() === '16500' &&
     await corrected(page), 'Reduced motion must start at the successful result')

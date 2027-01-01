@@ -996,7 +996,7 @@ pub fn usage(root: &Path, whole: &str) -> Result<(), Diagnostic> {
         format!(
             "The module that calls it needs the grant: aivk form modules/MODULE 'grants+=Http<{destination}>'. That brings {destination} and outbound, without an import. A function that also prints declares !Http<{destination}>,Print. aivk check says if another module shares one of these names."
         ),
-        format!("{name}{names}!Http<{destination}> ="),
+        format!("{name}!Http<{destination}>{names} ="),
         format!("  result = {sent}"),
         format!("  {call}_told(result)"),
         String::new(),

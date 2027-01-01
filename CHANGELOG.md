@@ -4,6 +4,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- **Breaking syntax change.** Move each declared [effect list](docs/guide/pages/effects.md) from the end of the parameter list to immediately after the function name. For example, change `greeting name!Print` to `greeting!Print name`. Keep the list in alphabetical order. Calls, definitions without parameters such as `main!Print`, and module grants need no changes.
 - The [base theme](docs/guide/pages/a-base-theme.md) gives a site a starting palette, spacing, panels, a wrapping row, a grid and a style for actions. Copy two folders from [Walks from the mill](examples/theme). The site keeps its own `Look` and `dress`. Existing projects need no change.
 - The [navigation bar](docs/guide/pages/a-base-theme.md#a-row-of-links) marks the current link in words and with `aria-current`. The application supplies the labels and destinations.
 - The [table](docs/guide/pages/a-base-theme.md#compare-fares-in-a-table) takes a caption, column headings, named rows and a message to show when there are no rows. Use the new `Scroll` style on its surrounding block so a wide table can scroll inside a narrow page. If you match every `Style` value, add a case for `Scroll`.

@@ -205,7 +205,7 @@ fn project(root: &Path, ports: &Value, real: bool) {
         // The types give the two texts one each. The provider sees no change.
         let (key, order) = (format!("{name}.Key(key)"), format!("{name}.Order(order)"));
         source.push_str(&format!(
-            "{name} id!Http<{name}> = {name}.probe(id)\n{name}_write id key order amount!Http<{name}> = {name}.send(id,{key},{order},amount)\n"
+            "{name}!Http<{name}> id = {name}.probe(id)\n{name}_write!Http<{name}> id key order amount = {name}.send(id,{key},{order},amount)\n"
         ));
         for (file, text) in CONTRACTS {
             let filled = text

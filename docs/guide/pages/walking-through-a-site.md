@@ -24,7 +24,7 @@ Act = Finish(key task.Key, status Status)
 ```
 
 ```text shop/src/site.aivl
-view page!Read<task> = case page
+view!Read<task> page = case page
   Home -> "Desk", desk |> frame Ok
   Tasks(after) -> after |> task.list tasks Ok
   One(key) -> case task.get(key)

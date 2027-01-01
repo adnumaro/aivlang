@@ -552,7 +552,7 @@ fn a_draft_and_a_service_without_pages_tell_too() {
     let root = dir.path();
     edit(root, "src/asks.aivl", "Hide(key post.Key, status Status)", "Hide(key post.Key, status Status) | Call(key blog.Key, name String)");
     edit(root, SITE, "  Hide(..) -> html.done(page, \"Only the authors see it now.\")", "  Hide(..) -> html.done(page, \"Only the authors see it now.\")\n  Call(..) -> html.done(page, \"The blog has a new name.\")");
-    edit(root, SITE, "one found post.Found comments =", "one found post.Found comments!Read<blog> =");
+    edit(root, SITE, "one found post.Found comments =", "one!Read<blog> found post.Found comments =");
     edit(root, SITE, "said(comments), say] |> frame", "said(comments), say, called(blog.get(place), found.value.title)] |> frame");
     add(root, SITE, "\ncalled above title = case above\n  Ok(blog.Found(key, ..)) -> html.button(Call(key, name: title), \"Name the blog after it\")\n  Error(Nil) -> html.p(\"No blog.\")\n");
     fill(root, "acts/asks", &["Call.does=blog.change"]);

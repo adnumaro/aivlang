@@ -12,7 +12,7 @@ sums =
   c = prices.passed
   f"$a:d $b:d $c:d"
 arrive!Read,Write = visits.visit()
-state seen!Read = case visits.full()
+state!Read seen = case visits.full()
   True -> full(seen, visits.limit)
   False -> "open"
 full seen most = f"full at $seen:d of $most:d"

@@ -87,10 +87,8 @@ fn head(module: &str, line: &[Spanned]) -> Option<(String, Vec<Parameter>)> {
     let Token::Name { name } = &line[0].1 else {
         return None;
     };
-    let end = line
-        .iter()
-        .position(|t| matches!(t.1, Token::Equal | Token::Bang))?;
-    let (line, mut at, mut all) = (&line[..end], 1, Vec::new());
+    let end = line.iter().position(|t| t.1 == Token::Equal)?;
+    let (line, mut at, mut all) = (&line[..end], super::parameter_start(line), Vec::new());
     while let Some((start, token, _)) = line.get(at) {
         let name = match token {
             Token::Name { name } => Some(name.to_string()),
@@ -441,8 +439,11 @@ impl Index {
             .iter()
             .find(|line| matches!(&line[0].1, Token::Name { name } if name == function))
             .and_then(|line| {
-                let header = line.iter().take_while(|t| t.1 != Token::Equal);
-                header.into_iter().find_map(|t| match &t.1 {
+                let mut header = line
+                    .iter()
+                    .skip(super::parameter_start(line))
+                    .take_while(|t| t.1 != Token::Equal);
+                header.find_map(|t| match &t.1 {
                     Token::UpName { name } => Some(name.as_str()),
                     _ => None,
                 })
@@ -843,12 +844,9 @@ fn places(tokens: &[Spanned], lines: &[&[Spanned]]) -> Vec<Place> {
             let equal = line.iter().position(|t| t.1 == Token::Equal);
             equal.unwrap_or(line.len())
         };
-        let mut place = Place::Type;
-        for (j, token) in line[..end].iter().enumerate() {
-            if token.1 == Token::Bang {
-                place = Place::Effect;
-            }
-            places[i + j] = place;
+        places[i..i + end].fill(Place::Type);
+        if matches!(line[0].1, Token::Name { .. }) {
+            places[i + 1..i + super::parameter_start(line)].fill(Place::Effect);
         }
         i += line.len();
     }

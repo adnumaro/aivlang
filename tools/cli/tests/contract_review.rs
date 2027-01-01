@@ -715,7 +715,7 @@ fn a_build_leaves_a_signed_file_as_it_is() {
         said.contains("E208 · main.loud has the effect Print (main.loud → print), and at the last check it did not. So main.say has it too,"),
         "{said}"
     );
-    assert!(desk.read("src/main.aivl").contains("loud text!Print ="));
+    assert!(desk.read("src/main.aivl").contains("loud!Print text ="));
     desk.sign();
     let (ok, said) = desk.kit(&["build"]);
     assert!(ok && !said.contains("E208"), "{said}");

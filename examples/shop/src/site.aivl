@@ -1,6 +1,6 @@
 place = shop.key("main")
 
-view page!Person,Read<cart>,Read<order>,Read<product>,Read<shop> = case page
+view!Person,Read<cart>,Read<order>,Read<product>,Read<shop> page = case page
   Home(after) -> after |> home Ok
   One(key) -> case product.get(key)
     Ok(found) -> found |> one Ok
@@ -15,7 +15,7 @@ view page!Person,Read<cart>,Read<order>,Read<product>,Read<shop> = case page
     Ok(found) -> found |> desk Ok
     Error(Nil) -> Error(Nil)
 
-home after!Read<product>,Read<shop> = case shop.get(place)
+home!Read<product>,Read<shop> after = case shop.get(place)
   Ok(found) -> found.value.name, [html.p(welcome(found.value.open)), goods(product.public(place, after))] |> frame
   Error(Nil) -> frame("A shop", html.p("This shop has not opened yet."))
 welcome open = case open
@@ -31,7 +31,7 @@ further next = case next
   Ok(after) -> after |> Ok Home html.a("More") html.p
   Error(Nil) -> html.p("These are all.")
 
-one found product.Found!Person,Read<cart> =
+one!Person,Read<cart> found product.Found =
   price = [html.text(cents(found.value.price)), html.text(stated(found.value.sale))] |> html.p
   form = html.form(Reprice(key: found.key, price: found.value.price, sale: found.value.sale), repricing)
   found.value.name, [price, taking(found.key), form] |> frame
@@ -39,7 +39,7 @@ cents amount = f"$amount:d cents"
 stated sale = case sale
   Selling -> ""
   SoldOut -> ", sold out"
-taking product!Person,Read<cart> = case person.signed_in()
+taking!Person,Read<cart> product = case person.signed_in()
   True -> Nil |> Error cart.mine into(product)
   False -> html.p("Sign in to buy this.")
 into page cart.Listed product = case page.items
@@ -50,14 +50,14 @@ repricing _ price sale =
   state = ui.select(sale, "Sale", [html.option(Selling, "Selling"), html.option(SoldOut, "Sold out")], [])
   [ui.number(price, "Price in cents", []), state, html.submit("Save the price")]
 
-basket page cart.Listed!Read<product> = frame("Your cart", chosen(page.items))
-chosen items List(cart.Found)!Read<product> = case items
+basket!Read<product> page cart.Listed = frame("Your cart", chosen(page.items))
+chosen!Read<product> items List(cart.Found) = case items
   [mine, ..] ->
     key = mine.key
     lines = mine.value.lines |> map(wanted(key)) listed
     [lines, html.button(Buy(key), "Order all of it")]
   [] -> [html.p("You have no cart yet.")]
-wanted line Line cart!Read<product> = case product.get(line.product)
+wanted!Read<product> line Line cart = case product.get(line.product)
   Ok(found) -> [html.text(times(line.count)), html.text(found.value.name), html.button(Drop(key: cart, product: line.product), "Take out " <> found.value.name)] |> html.li
   Error(Nil) -> html.li("Something that is gone")
 times count = f"$count:d × "

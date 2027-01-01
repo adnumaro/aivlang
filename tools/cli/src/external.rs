@@ -165,17 +165,17 @@ grants = ["External"]
 
     #[test]
     fn resolved_calls_include_public_operations_outside_main_and_private_helpers() {
-        let api = "convert value!External = helper(value)\nhelper value!External = gleam_string.reverse(value)\n";
+        let api = "convert!External value = helper(value)\nhelper!External value = gleam_string.reverse(value)\n";
         assert_eq!(required(&checked(api)), ["gleam_stdlib"]);
-        let extra = format!("{api}unused value!External = decimal.add(value, value)\n");
+        let extra = format!("{api}unused!External value = decimal.add(value, value)\n");
         assert_eq!(required(&checked(&extra)), ["decimal", "gleam_stdlib"]);
-        let decimal = "convert value!External = decimal.add(value, value)\n";
+        let decimal = "convert!External value = decimal.add(value, value)\n";
         assert_eq!(required(&checked(decimal)), ["decimal"]);
     }
 
     #[test]
     fn empty_link_plan_still_requires_matching_decisions_for_every_import() {
-        let mut app = checked("convert value!External = value\n");
+        let mut app = checked("convert!External value = value\n");
         assert!(required(&app).is_empty());
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path();

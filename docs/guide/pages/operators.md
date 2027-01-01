@@ -76,6 +76,6 @@ These signs look like operators and are part of the syntax:
 | `->` | separates a condition or a pattern from its result |
 | `|` | separates alternatives in a type or in a pattern |
 | `..` | stands for the rest of a list or the other fields |
-| `!` after a name | starts the list of [effects](effects.md) |
+| `!` after the function name in a definition | starts the list of [effects](effects.md) |
 | `@` | reads a field of a [JSON value](json-and-workers.md) |
 | `?` | a hole, for something not written yet |

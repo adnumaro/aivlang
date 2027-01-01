@@ -8,6 +8,8 @@ The Kit reports [classes with only empty rules](../guide/pages/html-pages.md#att
 
 Track the wall time of [local and database checks](workspace.md#running-tests) separately from compiler build time. Keep real concurrent writers, interrupted connections and recovery in the acceptance criteria when tuning those checks.
 
+Test whether [putting effects next to the function name](evidence.md#where-effects-go) changes how often authors miss an effect or misplace a parameter. Include long lists of named stores. Keep grants and acceptance cases fixed and count repairs separately from source tokens.
+
 The roadmap says what comes next. It does not limit a design. The [principles](principles.md) do that.
 
 | Step | What it brings | What ends it |

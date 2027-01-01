@@ -62,6 +62,8 @@ pub(super) fn obey(sources: &mut Sources, error: &Diagnostic) -> bool {
 /// Change the annotations of every equation. `spoil` gets the text of one if there is any,
 /// and the type that the checker found.
 fn spoiled(
+    config: &str,
+    beside: &project::Beside,
     sources: &Sources,
     app: &project::Checked,
     spoil: impl Fn(Option<&str>, &str) -> Option<Text>,
@@ -89,6 +91,26 @@ fn spoiled(
                 let start = written.map_or(end, |at| source[..at.start as usize].trim_end().len());
                 let old = written.map(|at| &source[at.start as usize..at.end as usize]);
                 if let Some(text) = spoil(old, &ty) {
+                    // A parameter may carry a type that its module cannot name.
+                    // Check that annotation on its own before testing the legal ones together.
+                    if old.is_none()
+                        && let Some((home, _)) = arg.type_.named_type_name()
+                        && ty.starts_with(&format!("{}.", last(&home)))
+                        && !app.policies[module].imports.contains(home.as_str())
+                    {
+                        let mut named = sources.clone();
+                        named.get_mut(module).unwrap().insert_str(end, &text);
+                        let error = project::check_config(config, &mut named, beside)
+                            .err()
+                            .expect("naming a type requires its import");
+                        assert_eq!(error.code, "A002");
+                        assert_eq!(&error.module, module);
+                        assert_eq!(
+                            error.message.to_string(),
+                            project::unimported(module, &home)
+                        );
+                        continue;
+                    }
                     edits.push((start..end, text));
                 }
             }
@@ -135,7 +157,7 @@ pub(super) fn obeyed(
 ) {
     // A type that says nothing, on every parameter without one. Whoever writes the key of a
     // record imports its store, and a module that only passes keys on does not.
-    let (added, n) = spoiled(sources, app, |old, ty| {
+    let (added, n) = spoiled(config, beside, sources, app, |old, ty| {
         let open = ty.split(|c: char| !c.is_alphanumeric());
         let open = open.into_iter().any(|word| word.len() == 1);
         (old.is_none() && !open && !ty.contains(".Key")).then(|| format!(" {ty}"))
@@ -146,13 +168,17 @@ pub(super) fn obeyed(
     assert_eq!(after, *sources);
     totals[0] += n;
     // The same types in the spelling of another language.
-    let (colons, n) = spoiled(sources, app, |old, _| Some(format!(": {}", old?)));
+    let (colons, n) = spoiled(config, beside, sources, app, |old, _| {
+        Some(format!(": {}", old?))
+    });
     let (after, left, _) = follow(config, beside, colons);
     assert!(left.is_none(), "{left:?}\n{after:#?}");
     assert_eq!(after, *sources);
     totals[1] += n;
     // Without any type, the Kit prints each header that only one type fits.
-    let (bare, n) = spoiled(sources, app, |old, _| old.map(|_| Text::new()));
+    let (bare, n) = spoiled(config, beside, sources, app, |old, _| {
+        old.map(|_| Text::new())
+    });
     let (after, left, _) = follow(config, beside, bare);
     match left {
         None => assert_eq!(after, *sources),

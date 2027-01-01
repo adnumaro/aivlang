@@ -498,10 +498,10 @@ fn a_body_in_another_layout_prints_its_rows() {
     assert_eq!(
         rewritten(
             &one_row
-                .replace("f s =", "f s!Print =")
+                .replace("f s =", "f!Print s =")
                 .replace("main =", "main!Print =")
         ),
-        "main!Print = f(\"a\")\nadd a b = a <> b\nf s!Print =\n  s == \"x\" -> s,\"y\" |> add print\n  _ -> s\n"
+        "main!Print = f(\"a\")\nadd a b = a <> b\nf!Print s =\n  s == \"x\" -> s,\"y\" |> add print\n  _ -> s\n"
     );
     let commas = "main = f(\"a\")\nf s = case s { \"x\" -> 1, \"y\" -> 2, _ -> 3 }\n";
     assert_eq!(

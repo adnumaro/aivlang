@@ -1,46 +1,46 @@
-normalize text!Machine =
+normalize!Machine text =
   p = machine.ptr(text)
   n = machine.load(p)
   n > 16384 -> 0
   ascii(p+8,p+8+n) -> p
   _ -> expand(p+8,n)
 
-ascii p stop!Machine =
+ascii!Machine p stop =
   p == stop -> True
   machine.byte(p) >= 128 -> False
   _ -> ascii(p+1,stop)
 
-expand src n!Machine =
+expand!Machine src n =
   buffer = machine.alloc(8+n*32+1)
   start = buffer+8
   end = unpack(src,src+n,start)
   end == 0 -> 0
   _ -> canonical(buffer,start,end)
 
-unpack p stop dst!Machine =
+unpack!Machine p stop dst =
   p == stop -> dst
   _ -> unpack_one(p,stop,dst,scalar(p,stop))
 
-unpack_one p stop dst c!Machine =
+unpack_one!Machine p stop dst c =
   c < 0 -> 0
   _ -> unpack(p+width(c),stop,decompose(c,dst))
 
-digit p!Machine =
+digit!Machine p =
   b = machine.byte(p)
   b == 126 -> 44
   _ -> b-48
 
-field p!Machine = digit(p)*262144+digit(p+1)*4096+digit(p+2)*64+digit(p+3)
+field!Machine p = digit(p)*262144+digit(p+1)*4096+digit(p+2)*64+digit(p+3)
 
-lookup text stride key pair!Machine =
+lookup!Machine text stride key pair =
   table = machine.ptr(text)
   search(table+8,stride,key,pair,0,machine.load(table)/stride)
 
-search base stride key pair lo hi!Machine =
+search!Machine base stride key pair lo hi =
   lo == hi -> 0
   _ -> midpoint(base,stride,key,pair,lo,hi,(lo+hi)/2)
 
-midpoint base stride key pair lo hi i!Machine =
+midpoint!Machine base stride key pair lo hi i =
   row = base+i*stride
   candidate = case pair
     True -> field(row)*16777216+field(row+4)
@@ -49,39 +49,39 @@ midpoint base stride key pair lo hi i!Machine =
   key > candidate -> search(base,stride,key,pair,i+1,hi)
   _ -> row
 
-combining c!Machine =
+combining!Machine c =
   c < 768 -> 0
   _ -> nfc_data.classes,8,c,False |> lookup class_value
 
-class_value row!Machine =
+class_value!Machine row =
   row == 0 -> 0
   _ -> field(row+4)
 
-decompose c dst!Machine =
+decompose!Machine c dst =
   c >= 44032 && c < 55204 -> syllable(c-44032,dst)
   c < 192 -> push(dst,c,0)
   _ -> mapping(c,dst,lookup(nfc_data.decompositions,12,c,False))
 
-mapping c dst row!Machine =
+mapping!Machine c dst row =
   row == 0 -> push(dst,c,combining(c))
   _ -> sequence(dst,field(row+4),field(row+8))
 
-sequence dst first second!Machine =
+sequence!Machine dst first second =
   after = decompose(first,dst)
   second == 0 -> after
   _ -> decompose(second,after)
 
-syllable index dst!Machine =
+syllable!Machine index dst =
   p = push(dst,4352+index/588,0)
   q = push(p,4449+index%588/28,0)
   index%28 == 0 -> q
   _ -> push(q,4519+index%28,0)
 
-push dst c k!Machine =
+push!Machine dst c k =
   _ = machine.store(dst,c*256+k)
   dst+8
 
-canonical buffer start end!Machine =
+canonical!Machine buffer start end =
   _ = order(start,start,end,0,machine.alloc(end-start),machine.alloc(256*8))
   last = compose(start,end,start,0,0)
   finish = encode(start,last,start)
@@ -89,20 +89,20 @@ canonical buffer start end!Machine =
   _ = machine.put(finish,0)
   buffer
 
-order begin p end prev scratch counts!Machine =
+order!Machine begin p end prev scratch counts =
   p == end -> 0
   _ -> order_one(begin,p,end,prev,scratch,counts,machine.load(p)%256)
 
-order_one begin p end prev scratch counts k!Machine =
+order_one!Machine begin p end prev scratch counts k =
   k == 0 -> order(p+8,p+8,end,0,scratch,counts)
   prev <= k -> order(begin,p+8,end,k,scratch,counts)
   _ -> reorder(begin,run_end(p+8,end),end,scratch,counts)
 
-run_end p end!Machine =
+run_end!Machine p end =
   p == end || machine.load(p)%256 == 0 -> p
   _ -> run_end(p+8,end)
 
-reorder begin after end scratch counts!Machine =
+reorder!Machine begin after end scratch counts =
   _ = clear(counts,256)
   _ = histogram(begin,after,counts)
   _ = offsets(counts,256,scratch)
@@ -110,96 +110,96 @@ reorder begin after end scratch counts!Machine =
   _ = machine.copy(begin,scratch,after-begin)
   order(after,after,end,0,scratch,counts)
 
-clear p left!Machine =
+clear!Machine p left =
   left == 0 -> 0
   machine.store(p,0) == 0 -> clear(p+8,left-1)
   _ -> 0
 
-histogram p end counts!Machine =
+histogram!Machine p end counts =
   p == end -> 0
   _ -> bump(p,end,counts,counts+machine.load(p)%256*8)
 
-bump p end counts cell!Machine =
+bump!Machine p end counts cell =
   _ = machine.store(cell,machine.load(cell)+8)
   histogram(p+8,end,counts)
 
-offsets p left dst!Machine =
+offsets!Machine p left dst =
   left == 0 -> 0
   _ -> offset(p,left,dst,machine.load(p))
 
-offset p left dst bytes!Machine =
+offset!Machine p left dst bytes =
   _ = machine.store(p,dst)
   offsets(p+8,left-1,dst+bytes)
 
-scatter p end counts!Machine =
+scatter!Machine p end counts =
   p == end -> 0
   _ -> place(p,end,counts,counts+machine.load(p)%256*8)
 
-place p end counts cell!Machine =
+place!Machine p end counts cell =
   dst = machine.load(cell)
   _ = machine.store(dst,machine.load(p))
   _ = machine.store(cell,dst+8)
   scatter(p+8,end,counts)
 
-compose p end dst starter prev!Machine =
+compose!Machine p end dst starter prev =
   p == end -> dst
   _ -> constituent(p,end,dst,starter,prev,machine.load(p))
 
-constituent p end dst starter prev value!Machine =
+constituent!Machine p end dst starter prev value =
   k = value%256
   c = value/256
   starter == 0 || prev != 0 && prev >= k -> append(p,end,dst,starter,c,k)
   _ -> joined(p,end,dst,starter,prev,c,k,combine(machine.load(starter),c))
 
-joined p end dst starter prev c k result!Machine =
+joined!Machine p end dst starter prev c k result =
   result == 0 -> append(p,end,dst,starter,c,k)
   machine.store(starter,result) == result -> compose(p+8,end,dst,starter,prev)
   _ -> dst
 
-append p end dst starter c k!Machine =
+append!Machine p end dst starter c k =
   _ = machine.store(dst,c)
   k == 0 -> compose(p+8,end,dst+8,dst,0)
   _ -> compose(p+8,end,dst+8,starter,k)
 
-combine first c!Machine =
+combine!Machine first c =
   c < 768 -> 0
   first >= 4352 && first <= 4370 && c >= 4449 && c <= 4469 -> 44032+((first-4352)*21+c-4449)*28
   first >= 44032 && first < 55204 && (first-44032)%28 == 0 && c > 4519 && c < 4547 -> first+c-4519
   _ -> nfc_data.compositions,12,first*16777216+c,True |> lookup pair_value
 
-pair_value row!Machine =
+pair_value!Machine row =
   row == 0 -> 0
   _ -> field(row+8)
 
-encode p end dst!Machine =
+encode!Machine p end dst =
   p == end -> dst
   _ -> encode(p+8,end,write_scalar(dst,machine.load(p)))
 
-write_scalar dst c!Machine =
+write_scalar!Machine dst c =
   c < 128 -> write_byte(dst,c)
   c < 2048 -> dst,192+c/64 |> write_byte continuation(c)
   c < 65536 -> dst,224+c/4096 |> write_byte tail(c)
   _ -> write_byte(dst,240+c/262144),c/4096 |> continuation tail(c)
 
-tail dst c!Machine =
+tail!Machine dst c =
   after = continuation(dst,c/64)
   continuation(after,c)
 
-continuation dst c!Machine = write_byte(dst,128+c%64)
+continuation!Machine dst c = write_byte(dst,128+c%64)
 
-write_byte dst b!Machine =
+write_byte!Machine dst b =
   _ = machine.put(dst,b)
   dst+1
 
-complete text!Machine =
+complete!Machine text =
   p = machine.ptr(text)
   valid(p+8,p+8+machine.load(p))
 
-valid p stop!Machine =
+valid!Machine p stop =
   p == stop -> True
   _ -> next_valid(p,stop,scalar(p,stop))
 
-next_valid p stop c!Machine =
+next_valid!Machine p stop c =
   c < 0 -> False
   _ -> valid(p+width(c),stop)
 
@@ -209,18 +209,18 @@ width c =
   c < 65536 -> 3
   _ -> 4
 
-scalar p stop!Machine =
+scalar!Machine p stop =
   p >= stop -> 0-1
   _ -> lead(p,stop,machine.byte(p))
 
-lead p stop b!Machine =
+lead!Machine p stop b =
   b < 128 -> b
   b < 194 || b > 244 -> 0-1
   b < 224 -> decode(p+1,stop,b-192,1,128)
   b < 240 -> decode(p+1,stop,b-224,2,2048)
   _ -> decode(p+1,stop,b-240,3,65536)
 
-decode p stop n rest min!Machine =
+decode!Machine p stop n rest min =
   rest == 0 && (n < min || n > 1114111 || n >= 55296 && n <= 57343) -> 0-1
   rest == 0 -> n
   p >= stop || machine.byte(p) / 64 != 2 -> 0-1

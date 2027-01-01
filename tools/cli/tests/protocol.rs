@@ -205,17 +205,20 @@ fn synchronous_callbacks_do_not_expand_effect_grants() {
         );
     let effectful = VOTE.replace(
         "valid r Reservation = r.seats > 0 && r.seats <= 8",
-        "valid r Reservation!Print =\n  _ = print(\"observed\")\n  r.seats > 0",
+        "valid!Print r Reservation =\n  _ = print(\"observed\")\n  r.seats > 0",
     );
     expect(&manifest, &effectful, "E201");
     expect(
         &manifest,
-        &effectful.replace("Reservation prior =", "Reservation prior!Print ="),
+        &effectful.replace(
+            "main key next Reservation prior =",
+            "main!Print key next Reservation prior =",
+        ),
         "E207",
     );
     let impure = VIEW.replace(
         "answer generation current =",
-        "answer generation current!Print =\n  logged = print(\"observed\")",
+        "answer!Print generation current =\n  logged = print(\"observed\")",
     );
     expect(VIEW_MANIFEST, &impure, "L005");
 }

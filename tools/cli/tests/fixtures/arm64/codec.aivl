@@ -26,7 +26,7 @@ numeric!Machine =
   s = json.str("-42")
   encoded == source && json.integer(s,7) == 7 && json.int(s,7) == 0-42 && json.int(json.str("+12"),0) == 12 && json.int(json.str("+-7"),1) == 1
 
-invalid s!Machine = machine.parse(s) == json.null
+invalid!Machine s = machine.parse(s) == json.null
 
 malformed!Machine = invalid("01") && invalid("-") && invalid("9223372036854775808") && invalid("-9223372036854775809") && invalid("\"\\uD800\"") && invalid("\"\\uDE00\"") && invalid("\"\\uD800\\u0000\"") && invalid("\"\\q\"") && invalid("\"\n\"")
 

@@ -133,8 +133,9 @@ fn owner(
     let fields: BTreeSet<_> = line.windows(3).filter_map(read).collect();
     let list = fields.iter().cloned().collect::<Vec<_>>().join(", ");
     let owners = index.owners(module, policy, &fields);
-    let equal = line.iter().position(|t| matches!(t.1, Equal | Bang))?;
-    let parameter = line[1..equal]
+    let equal = line.iter().position(|t| t.1 == Equal)?;
+    let header = line.get(super::parameter_start(line)..equal)?;
+    let parameter = header
         .iter()
         .find(|t| matches!(&t.1, Name { name: own } if own == name));
     let why = format!(
@@ -155,7 +156,6 @@ fn owner(
         let (_, Name { name: list }, _) = &line[line.iter().position(|t| t.1 == Case)? + 1] else {
             return None;
         };
-        let header = &line[1..equal];
         let list = header
             .iter()
             .find(|t| matches!(&t.1, Name { name } if name == list));
@@ -323,8 +323,8 @@ fn slotted(source: &str, tokens: &[Spanned], at: usize, wanted: &str, given: &st
             (equation(tokens.get(open.checked_sub(1)?)?)?, Some(k))
         }
     };
-    let equal = line.iter().position(|t| matches!(t.1, Equal | Bang))?;
-    let header = &line[1..equal];
+    let equal = line.iter().position(|t| t.1 == Equal)?;
+    let header = line.get(super::parameter_start(line)..equal)?;
     let names = header.iter().enumerate().filter_map(|(i, t)| match &t.1 {
         // The module of a type is no parameter.
         Name { name } if !matches!(header.get(i + 1), Some((_, Dot, _))) => Some(name.as_str()),
@@ -381,8 +381,8 @@ fn labelled(module: &str, source: &str, tokens: &[Spanned], at: usize) -> Option
     let line = lines
         .iter()
         .find(|line| line[0].1 == called.1 && !qualified)?;
-    let equal = line.iter().position(|t| matches!(t.1, Equal | Bang))?;
-    let header = &line[1..equal];
+    let equal = line.iter().position(|t| t.1 == Equal)?;
+    let header = line.get(super::parameter_start(line)..equal)?;
     // The module of a type is no parameter, and neither is a type variable.
     let names = header.iter().enumerate().filter_map(|(i, t)| match &t.1 {
         Name { name } if !matches!(header.get(i + 1), Some((_, Dot, _))) => Some(name),

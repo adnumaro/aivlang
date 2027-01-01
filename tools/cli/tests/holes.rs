@@ -216,6 +216,13 @@ fn a_skeleton_writes_what_the_project_already_says() {
         &[],
         "label order Order = ?",
     );
+    fits(
+        POLICY,
+        &[("main", &main("label!Print o Order = print(o.id)\n"))],
+        "main.label",
+        &[],
+        "label!Print o Order = ?",
+    );
     let calls = main("label o Order = o.id <> state(o.stage)\n");
     let state = "state stage = case stage
   Paid -> ?

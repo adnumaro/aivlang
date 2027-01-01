@@ -136,13 +136,13 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
     ),
     // Effects that a private function names and does not have.
     (
-        "shown = label(\"Lima\")\nlabel town !Clock = \"To \" <> town\n",
+        "shown = label(\"Lima\")\nlabel!Clock town = \"To \" <> town\n",
         "shown = label(\"Lima\")\nlabel town = \"To \" <> town\n",
         "To Lima",
     ),
     (
-        "shown!Print = say(\"x\")\nsay text!Clock,Print = print(text)\n",
-        "shown!Print = say(\"x\")\nsay text!Print = print(text)\n",
+        "shown!Print = say(\"x\")\nsay!Clock,Print text = print(text)\n",
+        "shown!Print = say(\"x\")\nsay!Print text = print(text)\n",
         "x",
     ),
     (
@@ -156,13 +156,13 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
         "hi",
     ),
     (
-        "shown = sign(label(\"a\"))\nsign text String!Clock = text <> \"!\"\nlabel text!Trace = text\n",
+        "shown = sign(label(\"a\"))\nsign!Clock text String = text <> \"!\"\nlabel!Trace text = text\n",
         "shown = \"a\" |> label sign\nsign text = text <> \"!\"\nlabel text = text\n",
         "a!",
     ),
     (
-        "shown!Print = ping(1)\nping n!Clock,Print =\n  n == 0 -> print(\"even\")\n  _ -> pong(n - 1)\npong n!Print,Trace =\n  n == 0 -> print(\"odd\")\n  _ -> ping(n - 1)\n",
-        "shown!Print = ping(1)\nping n!Print =\n  n == 0 -> print(\"even\")\n  _ -> pong(n - 1)\npong n!Print =\n  n == 0 -> print(\"odd\")\n  _ -> ping(n - 1)\n",
+        "shown!Print = ping(1)\nping!Clock,Print n =\n  n == 0 -> print(\"even\")\n  _ -> pong(n - 1)\npong!Print,Trace n =\n  n == 0 -> print(\"odd\")\n  _ -> ping(n - 1)\n",
+        "shown!Print = ping(1)\nping!Print n =\n  n == 0 -> print(\"even\")\n  _ -> pong(n - 1)\npong!Print n =\n  n == 0 -> print(\"odd\")\n  _ -> ping(n - 1)\n",
         "odd",
     ),
     // Rows.
@@ -700,8 +700,8 @@ fn the_number_of_places_is_no_limit() {
     let rows =
         |row: &str| -> String { (0..300).map(|i| row.replace('#', &i.to_string())).collect() };
     let head = "O(id Int, by String)\nmain!Print = print(\"a\")\n";
-    let wrong = "a# n =\n  let m = n + #\n  m * 2\nb# o = o.id\nc# s!Print = print s <> 'x'\nd# n = d(d(n))\ne# n =\n  n + 1\n";
-    let right = "a# n =\n  m = n + #\n  m * 2\nb# o O = o.id\nc# s!Print = print(s <> \"x\")\nd# n = n |> d d\ne# n = n + 1\n";
+    let wrong = "a# n =\n  let m = n + #\n  m * 2\nb# o = o.id\nc#!Print s = print s <> 'x'\nd# n = d(d(n))\ne# n =\n  n + 1\n";
+    let right = "a# n =\n  m = n + #\n  m * 2\nb# o O = o.id\nc#!Print s = print(s <> \"x\")\nd# n = n |> d d\ne# n = n + 1\n";
     let program = |row: &str| format!("{head}{}d n = n + 1\n", rows(row));
     let dir = alone(&program(wrong));
     assert_eq!(
@@ -1187,9 +1187,9 @@ fn a_repair_in_a_corrected_row_takes_the_correction_along() {
 /// any effect of its header.
 #[test]
 fn only_a_finished_private_header_loses_an_effect() {
-    let signs = "board town!Clock = label(town)\nlabel town!Trace = \"To \" <> town\n";
+    let signs = "board!Clock town = label(town)\nlabel!Trace town = \"To \" <> town\n";
     let main =
-        "main!Clock,Print = \"Lima\" |> both print\nboth town!Clock,Print = signs.board(town)\n";
+        "main!Clock,Print = \"Lima\" |> both print\nboth!Clock,Print town = signs.board(town)\n";
     let dir = project(&[("main", "\"main\"", main), ("signs", "\"board\"", signs)]);
     assert_eq!(prints(&dir, &["run"]), "To Lima\n");
     assert_eq!(text(&dir, "src/main.aivl"), main);
@@ -1199,14 +1199,14 @@ fn only_a_finished_private_header_loses_an_effect() {
         let line = format!("Corrected {file} · 1 line · header of {name}\n");
         assert!(built.contains(&line), "{built}");
     }
-    let left = main.replace("both town!Clock,Print", "both town!Clock");
+    let left = main.replace("both!Clock,Print town", "both!Clock town");
     assert_eq!(text(&dir, "src/main.aivl"), left);
-    let left = signs.replace("label town!Trace", "label town");
+    let left = signs.replace("label!Trace town", "label town");
     assert_eq!(text(&dir, "src/signs.aivl"), left);
     assert!(!prints(&dir, &["build"]).contains("Corrected"));
 
     // A store has its own name in an effect.
-    let source = "main!Read<pages> = \"7\" |> pages.key seek show\nseek key!Read<pages>,Write<pages> = pages.get(key)\nshow found!Read<pages> = case found\n  Ok(text) -> text\n  Error(Nil) -> \"nothing\"\n";
+    let source = "main!Read<pages> = \"7\" |> pages.key seek show\nseek!Read<pages>,Write<pages> key = pages.get(key)\nshow!Read<pages> found = case found\n  Ok(text) -> text\n  Error(Nil) -> \"nothing\"\n";
     let dir = alone(source);
     grant(&dir, "\"aiv/store/pages\"", "\"Read<pages>\"");
     let built = prints(&dir, &["build"]);
@@ -1215,11 +1215,11 @@ fn only_a_finished_private_header_loses_an_effect() {
         "{built}"
     );
     let left = source
-        .replace("seek key!Read<pages>,Write<pages>", "seek key!Read<pages>")
-        .replace("show found!Read<pages>", "show found");
+        .replace("seek!Read<pages>,Write<pages> key", "seek!Read<pages> key")
+        .replace("show!Read<pages> found", "show found");
     assert_eq!(text(&dir, "src/main.aivl"), left);
 
-    let source = "main!Print = \"Lima\" |> label print\nlabel town!Trace = ?\n";
+    let source = "main!Print = \"Lima\" |> label print\nlabel!Trace town = ?\n";
     let dir = alone(source);
     for command in ["check", "build"] {
         assert!(refusal(&dir, command).starts_with("P011 · One hole is left."));
@@ -1301,7 +1301,7 @@ fn the_kit_asks_once_about_an_effect_that_an_edit_gave_to_a_function() {
         built.starts_with("Corrected src/main.aivl · 4 lines · headers of a, b, c, d\n"),
         "{built}"
     );
-    let exact = versions[1].replace(" t = ", " t!Trace = ");
+    let exact = versions[1].replace(" t = ", "!Trace t = ");
     assert_eq!(text(&dir, "src/main.aivl"), exact);
     assert!(!prints(&dir, &["build"]).contains("Corrected"));
     assert_eq!(prints(&dir, &["run"]), "x\n");
@@ -1444,7 +1444,7 @@ fn a_question_stands_at_the_function_nearest_to_the_operation() {
     // The author named the effect in d, so the question is about c.
     let err = says(
         "b t = c(t)\nc t = d(t)\nd t = t\n",
-        "b t = c(t)\nc t = d(t)\nd t!Trace = trace(t)\n",
+        "b t = c(t)\nc t = d(t)\nd!Trace t = trace(t)\n",
     );
     assert!(
         err.starts_with("E208 · main.c has the effect Trace (main.c → main.d → trace), and at the last check it did not. So main.b has it too, and the exported main.main performs it."),
@@ -1520,7 +1520,7 @@ fn a_name_without_parameters_that_gets_an_effect_gets_parentheses_too() {
     );
     assert_eq!(prints(&dir, &["run"]), "x\n");
     // No call fits in a template or in a guard, so the author names the result.
-    let guard = "main!Print,Trace = pick(\"x\")\npick s!Print,Trace = case s\n  y if y == mark -> print(\"same\")\n  _ -> print(\"other\")\n";
+    let guard = "main!Print,Trace = pick(\"x\")\npick!Print,Trace s = case s\n  y if y == mark -> print(\"same\")\n  _ -> print(\"other\")\n";
     let template = "main!Print,Trace = print(f\"at $mark\")\n";
     for mark in [mark, "mark!Trace = trace(\"x\")\n"] {
         let refused = refusal(&traced(&format!("{template}{mark}")), "check");

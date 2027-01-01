@@ -266,7 +266,7 @@ H010 · main.towns holds the page "/towns/Atlantis/", and main.view gives an Err
 A page can also read something, such as the time. `aivk inspect` lists the effects of each page and not only those of `view`:
 
 ```text shop/src/main.aivl
-view page!Clock = case page
+view!Clock page = case page
   Home -> frame("Trips", now())
   Town(name) -> frame(name, "")
 towns = [Town("Lima")]

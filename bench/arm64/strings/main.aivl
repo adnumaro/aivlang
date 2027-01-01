@@ -4,10 +4,10 @@ main!Print =
   json.matches("Ω","(?i)^ω$") -> print("match")
   _ -> print("miss")
 
-emit rows!Print = case rows
+emit!Print rows = case rows
   [] -> 0
   [text, ..rest] -> line(text,rest)
 
-line text rest!Print =
+line!Print text rest =
   _ = print(text)
   emit(rest)

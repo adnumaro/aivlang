@@ -48,7 +48,7 @@ T001 · Expected String and found Bool.
 
 ## Values
 
-A definition without parameters is a value. We use it by its name alone:
+A definition without parameters or [effects](effects.md) is a value. We use it by its name alone:
 
 ```aiv
 main!Print = print(ready)
