@@ -18,7 +18,7 @@ export function siteHeader(page) {
     <a href="${prefix}index.html"${current('home')}>Home</a>
     <a href="${page === 'docs' ? '' : prefix + 'docs/'}introduction.html"${current('docs')}>Docs</a>
     <a href="${prefix}research.html"${current('research')}>Research</a>
-    <a class="aiv-site-github" href="https://github.com/adnumaro/aivlang" aria-label="Aiv on GitHub">GitHub
+    <a class="aiv-site-github" href="https://github.com/aiv-lang/aiv" aria-label="Aiv on GitHub">GitHub
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
     </a>
   </nav>

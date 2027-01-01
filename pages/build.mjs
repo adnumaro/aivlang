@@ -134,6 +134,7 @@ function screen(name, html) {
   ]) assert(!pattern.test(text), 'Possible ' + label + ' in ' + name + '. Review before publication.')
 }
 
+const repository = 'https://github.com/aiv-lang/aiv'
 const targets = new Map()
 for (const [file, text] of site) {
   screen(file, text)
@@ -162,10 +163,9 @@ for (const file of targets.keys()) {
       assert(type === 'href' && new URL(url).hostname, 'Unexpected external asset in ' + file)
       if (['index.html', 'research.html', 'version-notes.html'].includes(file) || file.startsWith(pilot + '/')) {
         const evidence = file === 'version-notes.html' && url.startsWith(sourceBase)
-        const repository = file === 'index.html' && url === 'https://github.com/aiv-lang/aiv'
-        assert(evidence || repository || url === 'https://github.com/adnumaro/aivlang', 'Unexpected external link in ' + file)
+        assert(evidence || url === repository, 'Unexpected external link in ' + file)
       }
-      if (paper && url !== 'https://github.com/adnumaro/aivlang') {
+      if (paper && url !== repository) {
         assert(index > references, 'Unexpected external link in ' + file + ': ' + url)
       }
       continue
