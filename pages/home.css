@@ -75,21 +75,20 @@ button svg { width: 1.8rem; height: 1.8rem; display: block }
 #seek { position: absolute; top: -0.7rem; left: 0; width: 100%; margin: 0; height: 2.7rem; cursor: ew-resize; opacity: 0 }
 .progress:focus-within .track { outline: 2px solid #e89f90; outline-offset: 0.3rem }
 
-.checks, .beyond { text-align: center }
+.checks, .beyond { text-align: center; padding-block: 3.6rem 4.9rem }
 .checks, #research { background: var(--ink); color: var(--paper) }
-.checks { padding-block: 3.2rem 3.9rem }
-.beyond { padding-block: 3.7rem 5.1rem }
+.checks { --accent: #ff7770 }
+.beyond { --accent: #e85453 }
 h2 { margin: 0; font: bold 5.6rem/7.6rem var(--title); letter-spacing: -.23rem }
-.topics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-inline: 3.75rem }
+.topics { display: grid; margin-top: 1.75rem; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-inline: 3.75rem }
 .topics a { text-decoration: none }
 .topics a:hover h3 { text-decoration: underline; text-decoration-color: #e35c59; text-underline-offset: .6rem }
-.topics svg { display: block; width: 16rem; margin: 0 auto 1.9rem }
-.topics text { text-anchor: middle; fill: currentColor; stroke: none; font-family: var(--title); font-style: italic }
-.checks .topics { margin-top: 2.5rem }
-.checks svg { margin-bottom: 2rem }
-.topics h3 { margin: 0; font: 700 2.6rem/3.5rem var(--title); letter-spacing: -.11rem }
+.topics svg { display: block; width: 11.2rem; margin: 0 auto 1.9rem }
+.topics a:first-child .rays { transform: translate(-31px, 1px) rotate(-30deg); transform-origin: 56px 26px }
+.topics a:last-child .rays { transform: translate(24px, 1px) rotate(30deg); transform-origin: 56px 26px }
+.topics h3 { margin: 0; font: 700 2.5rem/3.5rem var(--title); letter-spacing: -.11rem }
 .topics p { margin: .7rem 0 0; font-size: 2rem; line-height: 1.35; letter-spacing: -.036rem }
-.beyond h3 span { font: 500 2.5rem/1 var(--title); margin-left: .3rem; vertical-align: 1px }
+.topics h3 span { font: 500 .9em/1 var(--title); vertical-align: 1px }
 
 #research .wrap { min-height: 33rem; display: grid; grid-template-columns: 33.4rem 1fr; gap: 4rem; padding: 0 4.8rem; align-items: center }
 .research-copy h2 { margin: 0; font: 700 5.6rem/1.1 var(--title); letter-spacing: -0.26rem }
@@ -126,8 +125,8 @@ footer img { width: 7.2rem; height: auto }
   .status > span:first-child { font-size: 3.8cqw; width: 21cqw }
   h2 { font-size: min(9.8vw, 4.4rem); line-height: 1.2; letter-spacing: -.04em }
   .topics { padding-inline: 1.5rem; gap: 1rem }
-  .topics svg { width: 12rem }
-  .topics h3 { font-size: 2.1rem; line-height: 1.2; letter-spacing: -.06rem }
+  .topics svg { width: 9.6rem }
+  .topics h3 { font-size: min(2.82vw, 2.1rem); line-height: 1.2; letter-spacing: -.04em }
   .topics p { font-size: 1.65rem; letter-spacing: -.02rem; text-wrap: balance }
   .topics br { display: none }
   #research .wrap { grid-template-columns: 1fr; max-width: 48rem; gap: 1.5rem; padding: 4rem 5% 2.4rem }
@@ -138,11 +137,10 @@ footer img { width: 7.2rem; height: auto }
 }
 @media (max-width: 640px) {
   .checks, .beyond { padding-block: 4rem }
-  .topics { max-width: 40rem; grid-template-columns: 1fr; gap: 2.8rem; padding-inline: 5% }
-  .checks .topics, .beyond .topics { margin-top: 3.3rem }
+  .topics { max-width: 40rem; grid-template-columns: 1fr; gap: 2.8rem; padding-inline: min(5%, 2rem); margin-top: 3.3rem }
   .topics a { display: grid; grid-template-columns: 23% 1fr; column-gap: 6%; text-align: left; align-items: center }
   .topics svg { grid-row: 1 / 3; width: 100%; margin: 0 }
-  .topics h3 { align-self: end; font-size: 2.3rem }
+  .topics h3 { align-self: end; font-size: clamp(1.85rem, 5.8vw, 2.3rem) }
   .topics p { align-self: start; margin-top: .5rem; text-wrap: pretty }
   footer .wrap { display: grid; grid-template-columns: auto auto auto; justify-content: space-between; gap: 1.7rem 0 }
   footer a:last-child { grid-area: 1/2/2/4; justify-self: end }
