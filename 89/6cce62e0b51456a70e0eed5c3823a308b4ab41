@@ -1,0 +1,68 @@
+docs/research/current.md
+  s_a9da08470758df::t_6ec54151f1b13c 5-6
+docs/research/workspace.md
+  s_a9da08470758df::t_6ec54151f1b13c 46-47
+docs/research/evidence.md
+  s_a9da08470758df::t_6ec54151f1b13c 5-10
+  s_a9da08470758df::t_7ea02bd0b77899 11-12
+bench/browser-compiler/worker.js
+  s_a9da08470758df::t_441b6e4715726a 86-94,109,113,118-123,125
+  s_a9da08470758df::t_64218917d2e2e8 1-85,95-108,110-112,114-117,124,126-127
+docs/guide/pages/browser-clients.md
+  s_a9da08470758df::t_00adf629021636 123-137
+tools/round-check.sh
+  s_a9da08470758df::t_30931770bb5e49 59
+bench/browser-compiler/pack.mjs
+  s_a9da08470758df::t_dd18d33b986a3b 16-17
+  s_a9da08470758df::t_80a3e60bba6218 1-15,18-28
+bench/browser-compiler/engine.js
+  s_a9da08470758df::t_80a3e60bba6218 1-2,5-17,19-32
+  s_a9da08470758df::t_dd18d33b986a3b 3-4
+  s_a9da08470758df::t_88ca89f3cc469e 18
+bench/browser-compiler/index.html
+  s_a9da08470758df::t_577d53a413bfee 1-4,6-65,68-85,87-123,128-132,134-154,158-201
+  s_a9da08470758df::t_4d53479a0bc5ab 66-67,86,124,126-127,133,155-157
+  s_a9da08470758df::t_0ee0d722eb333f 125
+  s_a9da08470758df::t_dd18d33b986a3b 5
+bench/browser-compiler/build.sh
+  s_a9da08470758df::t_80a3e60bba6218 1-18
+tools/cli/src/project.rs
+  s_a9da08470758df::t_0b42254148404e 569-578
+tools/cli/src/main.rs
+  s_a9da08470758df::t_0b42254148404e 1641-1645
+bench/browser-compiler/README.md
+  s_a9da08470758df::t_966d7e87d377e1 1-25,27-29,31
+  s_a9da08470758df::t_7ea02bd0b77899 26
+  s_a9da08470758df::t_441b6e4715726a 30
+docs/research/roadmap.md
+  s_a9da08470758df::t_6ec54151f1b13c 131-132
+CHANGELOG.md
+  s_a9da08470758df::t_6ec54151f1b13c 7-8
+docs/research/status.md
+  s_a9da08470758df::t_6ec54151f1b13c 21-22
+bench/browser-compiler/check.mjs
+  s_a9da08470758df::t_20ee61697a970b 117,133-135
+  s_a9da08470758df::t_30931770bb5e49 11,17,28,36-38,42-43,114-115,118-122,128-129,131,137-138
+  s_a9da08470758df::t_441b6e4715726a 39-41,45-46,104-105,123-127
+  s_a9da08470758df::t_9388bd718afdfd 1-10,12-16,18-27,29-35,44,47-103,106-113,116,130,132,136,139-148
+tools/cli/src/javascript.rs
+  s_a9da08470758df::t_cde2827d6eb958 52-53,84-91,98-105
+  s_a9da08470758df::t_6cdb9a89a86e06 22-23,35,60,65-68,73-74,92-97
+  s_a9da08470758df::t_0b42254148404e 15-21,24-34,36-51,54-59,61-64,69-72,75-83,106-107,129-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "896cce62e0b51456a70e0eed5c3823a308b4ab41",
+  "prompts": {},
+  "sessions": {
+    "s_a9da08470758df": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d0f6-1184-7a82-8692-af96e6a94ea8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
