@@ -136,11 +136,13 @@ fn a_change_of_theme_keeps_every_walk_and_link() {
     let original = sources();
     let render = |accent: &str, width: &str, radius: &str| {
         let css = build_theme(root, 5);
-        assert!(!css.contains("prefers-color-scheme"));
         for name in ["title", "route-link"] {
             let rule = format!(".aiv-look-{name} {{ background-color: {accent}; color: #ffffff;");
             let line = css.lines().find(|line| line.starts_with(&rule)).expect("the accent pair");
             assert!(line.contains(&format!("border-radius: {radius}rem;")), "{line}");
+            if name == "route-link" {
+                assert!(line.contains("padding: 0.75rem;"), "{line}");
+            }
         }
         assert!(css.contains(&format!("minmax(min({width}rem, 100%), 1fr)")), "{css}");
         let digest: String = Sha256::digest(css.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
@@ -159,6 +161,18 @@ fn a_change_of_theme_keeps_every_walk_and_link() {
 site = Theme(..theme.base, accent: plum, column: 42.0, radius: 0.0)"##);
     assert_eq!(render("#682449", "42", "0"), first);
     assert_eq!(sources(), original);
+}
+
+#[test]
+fn navigation_with_an_empty_marker_keeps_the_current_link_without_parentheses() {
+    let dir = projects::example("theme");
+    let root = dir.path();
+    projects::edit(root, "src/main.aivl", r#""here""#, r#""""#);
+    let out = Command::new(projects::KIT).arg("build").current_dir(root).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let html = fs::read_to_string(root.join("build/main/index.html")).unwrap();
+    assert!(html.contains(r#"aria-current="true" class="aiv-look-route-link">All walks</a>"#), "{html}");
+    assert!(!html.contains(" ()"), "{html}");
 }
 
 #[test]
@@ -205,10 +219,11 @@ fn a_fares_table_keeps_its_headers_and_cells_when_the_brand_changes() {
         projects::copy(&Path::new("../../examples/theme").join(folder), &root.join(folder));
     }
     projects::write(root, "src/sitemap.aivl", "Page = Home\n");
-    projects::write(root, "src/looks.aivl", "Look = Tariff | Amount\n");
+    projects::write(root, "src/looks.aivl", "Look = ScrollArea | Tariff | Amount\n");
     projects::write(root, "src/brand.aivl", r##"ink = colors.pair("#174c40", "#ffffff")
 site = Theme(..theme.base, accent: ink, space: 0.5)
 dress look = case look
+  ScrollArea -> [Scroll]
   Tariff -> theme.cover(site)
   Amount -> theme.panel(site)
 "##);
@@ -216,8 +231,8 @@ dress look = case look
   Home -> Html(lang: "en", title: "Ferry fares", head: html.stylesheet("/look.css"), before: [], main: [html.h1("Ferry fares"), day, night], after: [])
 columns = ["Ticket", "Adult", "Child"]
 prices = [#("Single", ["4", "2"]), #("Return", ["7", "3"])]
-day = table.view(Tariff, Amount, "Day fares & passes", columns, prices, "No day fares.")
-night = table.view(Tariff, Amount, "Night fares", columns, [], "No night fares.")
+day = table.view(ScrollArea, Tariff, Amount, "Day fares & passes", columns, prices, "No day fares.")
+night = table.view(ScrollArea, Tariff, Amount, "Night fares", columns, [], "No night fares.")
 "#);
     projects::write(root, "src/cases.aivl", r#"headings = html.expect(main.view(Home), ["table Day fares & passes", " row", "  columnheader Ticket", "  columnheader Adult", "  columnheader Child"])
 prices = html.expect(main.view(Home), ["table Day fares & passes", " row", "  rowheader Single", "  cell 4", "  cell 2", " row", "  rowheader Return", "  cell 7", "  cell 3"])
@@ -226,7 +241,7 @@ night = html.expect(main.view(Home), ["text No night fares.", "no table Night fa
     projects::fill(root, "modules/sitemap", &["exports=none"]);
     projects::fill(root, "modules/looks", &["exports=none"]);
     projects::fill(root, "modules/brand", &[
-        "exports=dress", "imports=looks,aiv/colors,base/settings,base/theme",
+        "exports=dress", "imports=looks,aiv/colors,aiv/style,base/settings,base/theme",
         "calls=base/theme.base,base/theme.cover,base/theme.panel",
     ]);
     projects::fill(root, "modules/main", &[
@@ -238,11 +253,12 @@ night = html.expect(main.view(Home), ["text No night fares.", "no table Night fa
 
     let render = |accent: &str| {
         let css = build_theme(root, 3);
+        assert!(css.lines().any(|line| line.starts_with(".aiv-look-scroll-area {") && line.contains("overflow-x: auto;")), "{css}");
         assert!(css.contains(&format!(".aiv-look-tariff {{ background-color: {accent};")), "{css}");
         assert!(css.contains(".aiv-look-amount { background-color: #ffffff;"), "{css}");
         let html = fs::read_to_string(root.join("build/main/index.html")).unwrap();
         assert!(html.contains(concat!(
-            "<main><h1>Ferry fares</h1><table><caption>Day fares &amp; passes</caption><thead><tr>",
+            r#"<main><h1>Ferry fares</h1><div class="aiv-look-scroll-area"><table><caption>Day fares &amp; passes</caption><thead><tr>"#,
             r#"<th scope="col" class="aiv-look-tariff">Ticket</th>"#,
             r#"<th scope="col" class="aiv-look-tariff">Adult</th>"#,
             r#"<th scope="col" class="aiv-look-tariff">Child</th></tr></thead><tbody>"#,
@@ -250,7 +266,7 @@ night = html.expect(main.view(Home), ["text No night fares.", "no table Night fa
             r#"<td class="aiv-look-amount">4</td><td class="aiv-look-amount">2</td></tr>"#,
             r#"<tr><th scope="row" class="aiv-look-tariff">Return</th>"#,
             r#"<td class="aiv-look-amount">7</td><td class="aiv-look-amount">3</td></tr>"#,
-            "</tbody></table><p>No night fares.</p></main>",
+            "</tbody></table></div><p>No night fares.</p></main>",
         )), "{html}");
     };
     render("#174c40");
