@@ -1,0 +1,28 @@
+tools/cli/tests/people_postgres/erase.rs
+  s_1f216073481f8a::t_c0c0a0f4bc22d9 772-803,805,813,816-822
+  s_1f216073481f8a::t_d5e365f5ecd4d7 804,806-812,814-815
+docs/guide/pages/erasing-a-person.md
+  s_1f216073481f8a::t_0bf5e9dad44e65 81
+packages/server/erase.hrl
+  s_1f216073481f8a::t_96cf7d9bb1c446 424-425
+pages/render.mjs
+  s_1f216073481f8a::t_f87ec6c08ff458 7
+CHANGELOG.md
+  s_1f216073481f8a::t_0bf5e9dad44e65 7-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5be63b7435776a5412210e807ff6db3c8e21046c",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
