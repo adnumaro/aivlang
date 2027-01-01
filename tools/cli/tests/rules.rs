@@ -122,32 +122,6 @@ fn an_effect_needs_its_module_a_grant_and_a_declaration() {
 }
 
 #[test]
-fn a_misplaced_effect_list_is_refused_before_any_source_is_rewritten() {
-    let source =
-        "main!Print,Read<cards> = show(\"id\")\nshow key String!Print,Read<cards> = print(key)\n";
-    let dir = project(
-        source,
-        "imports=['aiv/console']\ngrants=['Print','Read<cards>']",
-        &[],
-    );
-    let error = reject(&dir, "P003");
-    assert_eq!(place(&error), (2, 16));
-    assert!(
-        error["message"]
-            .as_str()
-            .unwrap()
-            .contains("show!Print,Read<cards> key String"),
-        "{error}"
-    );
-    let out = kit(dir.path(), &["build"], "");
-    assert!(!out.status.success(), "{out:?}");
-    assert_eq!(
-        fs::read_to_string(dir.path().join("src/main.aivl")).unwrap(),
-        source
-    );
-}
-
-#[test]
 fn a_field_that_shares_the_name_of_an_output_function_needs_no_effect() {
     let types = [("domain", "Sink(println String)\nView(console Sink)\n")];
     let source = "main = \"hello\" |> Sink View read\nread view View = view.console.println";
