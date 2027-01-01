@@ -1,0 +1,49 @@
+# Walks from the mill
+
+Choose a walk by distance or time. Each page gives directions from the gate
+and a link back to the three walks.
+
+Run from the root of the repository with a built Kit and local OTP.
+
+```sh
+bin/aivk build examples/theme
+bin/aivk judge examples/theme --tree
+bin/aivk dev examples/theme
+```
+
+Open the address printed by `dev`. Follow **Start River bend** to the
+footbridge directions and use **All walks** to return. The static build
+also has all four pages, the page for a missing address and `look.css`.
+
+## Use the same theme elsewhere
+
+The [theme](src/base/theme.aivl) and its [settings](src/base/settings.aivl)
+belong to a source library in this repository. Copy `src/base` and
+`contracts/modules/base` into another site as shown in
+[A base theme](../../docs/guide/pages/a-base-theme.md). The Kit supplies
+`aiv/style` and generates the stylesheet. The site names its own
+[looks](src/looks.aivl) and chooses a style for each in [dress](src/brand.aivl).
+
+## Change the colors and layout
+
+Run these commands from the repository root to try wider columns, square
+corners and a plum background for both the heading and the links.
+
+```sh
+copy=$(mktemp -d)
+cp -R examples/theme/aiv.toml examples/theme/contracts examples/theme/src "$copy"
+bin/aivk form modules/brand --project "$copy" imports+=aiv/colors,base/settings
+cat > "$copy/src/brand.aivl" <<'END'
+plum = colors.pair("#682449", "#ffffff")
+site = Theme(..theme.base, accent: plum, column: 42.0, radius: 0.0)
+END
+sed '1d' examples/theme/src/brand.aivl >> "$copy/src/brand.aivl"
+bin/aivk build "$copy"
+bin/aivk check "$copy" --browser
+cmp examples/theme/src/main.aivl "$copy/src/main.aivl"
+bin/aivk dev "$copy"
+```
+
+With Chromium, the check includes page width, text colors and keyboard
+focus. Use `--no-browser` for the declared color pairs and the page cases
+alone. The same five cases check both versions, including every destination.

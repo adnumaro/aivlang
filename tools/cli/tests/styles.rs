@@ -89,6 +89,74 @@ fn the_recipe_keeps_its_views_and_cases_when_the_dress_changes() {
     assert_eq!(read("src/cases.aivl"), cases);
 }
 
+/// Check the page cases independently of the files that a static build writes.
+fn build_theme(root: &Path, cases: usize) -> String {
+    let out = Command::new(projects::KIT)
+        .args(["check", "--no-browser", "--json"]).current_dir(root).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(report["judged"]["cases"], cases);
+    assert_eq!(report["judged"]["findings"], serde_json::json!([]));
+    let out = Command::new(projects::KIT).arg("build").current_dir(root).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    fs::read_to_string(root.join("build/main/look.css")).unwrap()
+}
+
+#[test]
+fn a_change_of_theme_keeps_every_walk_and_link() {
+    let dir = projects::example("theme");
+    let root = dir.path();
+    let read = |file: &str| fs::read_to_string(root.join(file)).unwrap();
+    let sources = || ["main", "cases", "looks", "sitemap", "base/settings", "base/theme"]
+        .map(|name| read(&format!("src/{name}.aivl")));
+    let original = sources();
+    let render = |accent: &str, width: &str, radius: &str| {
+        let css = build_theme(root, 5);
+        assert!(!css.contains("prefers-color-scheme"));
+        for name in ["title", "route-link"] {
+            let rule = format!(".aiv-look-{name} {{ background-color: {accent}; color: #ffffff;");
+            let line = css.lines().find(|line| line.starts_with(&rule)).expect("the accent pair");
+            assert!(line.contains(&format!("border-radius: {radius}rem;")), "{line}");
+        }
+        assert!(css.contains(&format!("minmax(min({width}rem, 100%), 1fr)")), "{css}");
+        let digest: String = Sha256::digest(css.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+        let url = format!("/look.css?v={}", &digest[..12]);
+        ["index.html", "river/index.html", "grove/index.html", "ridge/index.html", "404.html"]
+            .map(|path| {
+                let html = read(&format!("build/main/{path}"));
+                assert!(html.contains(&url) && html.contains("aiv-look-route-link"), "{html}");
+                html.replace(&url, "/look.css")
+            })
+    };
+    let first = render("#174c40", "20", "0.75");
+    projects::fill(root, "modules/brand", &["imports+=aiv/colors,base/settings"]);
+    projects::edit(root, "src/brand.aivl", "site = theme.base", r##"plum = colors.pair("#682449", "#ffffff")
+site = Theme(..theme.base, accent: plum, column: 42.0, radius: 0.0)"##);
+    assert_eq!(render("#682449", "42", "0"), first);
+    assert_eq!(sources(), original);
+}
+
+/// Take only the library. The recipe keeps its own Look, button labels and form.
+#[test]
+fn the_recipe_can_use_the_same_theme_for_its_buttons() {
+    let dir = projects::example("looks");
+    let root = dir.path();
+    for folder in ["src/base", "contracts/modules/base"] {
+        projects::copy(&Path::new("../../examples/theme").join(folder), &root.join(folder));
+    }
+    projects::fill(root, "modules/brand", &[
+        "imports+=base/theme", "calls+=base/theme.base,base/theme.grid,base/theme.action",
+    ]);
+    let brand = "src/brand.aivl";
+    projects::edit(root, brand, "[Grid(least: 14.5, gap: 0.75)]", "theme.grid(theme.base)");
+    projects::edit(root, brand, "[On(leaf), Bold, Padding(1.5), Round(1.0)]", "theme.action(theme.base)");
+    let css = build_theme(root, 7);
+    assert!(css.contains(".aiv-look-portion { background-color: #174c40; color: #ffffff; font-weight: bold;"));
+    assert!(css.contains(".aiv-look-sizes { display: grid;") && css.contains("min(20rem, 100%)"));
+    let html = fs::read_to_string(root.join("build/main/index.html")).unwrap();
+    assert!(html.contains(r#"<button name="size" value="four" class="aiv-look-portion">4 glasses</button>"#));
+}
+
 /// Keep the pages and stylesheets of a site with no looks contract.
 fn site(looks: &str, brand: &str) -> tempfile::TempDir {
     let dir = projects::example("styled");

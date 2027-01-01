@@ -1,0 +1,11 @@
+canvas = colors.pair("#edf2ec", "#19352d")
+paper = colors.pair("#ffffff", "#19352d")
+accent = colors.pair("#174c40", "#ffffff")
+base = Theme(canvas, paper, accent, space: 1.25, radius: 0.75, column: 20.0)
+
+frame t Theme = [On(t.canvas), Padding(t.space)]
+cover t Theme = [On(t.accent), Padding(t.space), Round(t.radius)]
+panel t Theme = [On(t.paper), Padding(t.space), Round(t.radius)]
+grid t Theme = [Grid(least: t.column, gap: t.space)]
+row t Theme = [Row(t.space)]
+action t Theme = [On(t.accent), Bold, Padding(0.75), Round(t.radius)]

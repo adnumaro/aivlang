@@ -1,6 +1,6 @@
 # aiv/style
 
-Describe how a part of a page should look. A project can name its looks with a type of its own.
+Describe how a part of a page should look. A project can name its looks with a type of its own. For a set of styles to start with, see [A base theme](a-base-theme.md).
 
 The console program here and the site below are separate projects. For each, start in a fresh directory with `aivk` on the path. Create the project from that directory.
 

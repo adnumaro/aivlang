@@ -1,0 +1,8 @@
+site = theme.base
+dress look = case look
+  Guide -> theme.frame(site)
+  Title -> theme.cover(site)
+  Trails -> theme.grid(site)
+  Trail -> theme.panel(site)
+  Links -> theme.row(site)
+  RouteLink -> theme.action(site)

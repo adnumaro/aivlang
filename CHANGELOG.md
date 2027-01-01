@@ -2,6 +2,10 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- The [base theme](docs/guide/pages/a-base-theme.md) gives a site a starting palette, spacing, panels, a wrapping row, a grid and a style for actions. Copy two folders from [Walks from the mill](examples/theme). The site keeps its own `Look` and `dress`. Existing projects need no change.
+
 ## 0.3.1-dev.5
 
 **Breaking storage change.** New PostgreSQL transaction namespaces use Kit storage format 1. This number describes the Kit's tables. The application defines the shape of its records separately. The Kit refuses other numbers and unnumbered namespaces, including those from 0.3.0 and 0.3.1-dev.4, without changing them.
