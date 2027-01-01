@@ -5,6 +5,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 ## Unreleased
 
 - Fixed a regression in dev.5 that could stop `aivk grants --expect` from closing a service or activating forms during the [history walk of an erasure](docs/guide/pages/erasing-a-person.md#the-end). The short write batches still check the contract.
+- `aivk people erase` now follows the active forms when it encrypts old versions again. From a project whose forms were not active, it could show everybody what lies in a record that the active forms hide. Now it leaves the versions of such a record and reports `P469`. Run it again with [the project whose forms are active](docs/guide/pages/erasing-a-person.md#the-end), and give your timer that project whenever you activate other forms.
+- `aivk grants` with stricter forms now also hides what lies in a record if the erasure of somebody with a part in it has not ended. Before, that waited for the end of the erasure.
 - The service and `aivk migrate` now name an unsupported [storage format](docs/guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format). A migration refused for that reason before any write reports `P404`. An unconfirmed commit still reports `P405`.
 
 - The [base theme](docs/guide/pages/a-base-theme.md) gives a site a starting palette, spacing, panels, a wrapping row, a grid and a style for actions. Copy two folders from [Walks from the mill](examples/theme). The site keeps its own `Look` and `dress`. Existing projects need no change.

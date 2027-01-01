@@ -1560,9 +1560,10 @@ people_said(Conn, Schema, Seal, Only, Visit, Acc) ->
                 %% One that does not open is named with the rows of the ledger.
                 invalid -> Now;
                 {#{<<"key">> := Key, <<"value">> := Value}, [_ | Parts]} ->
-                    %% If a part of somebody who is erased is still there, so is what the table has from it,
-                    %% and the end of that erasure takes both (erase.hrl).
-                    case [One || {_, Fields, erased} <- Parts, One <- Fields, One =:= Field orelse is_map_key(One, When)] of
+                    %% If a part of somebody who is erased is still there, the table can have what came from it
+                    %% until that erasure ends (erase.hrl). To the audit that is no damage. Whoever writes the
+                    %% table goes by what is left, and such a field says nothing.
+                    case [One || Only =:= all, {_, Fields, erased} <- Parts, One <- Fields, One =:= Field orelse is_map_key(One, When)] of
                         [] -> Visit({[Entity, Number, Parent, Above, Shown, Sealed], {Shown, Name},
                                      {people_shown(K, Value), people_label(Seal, K, Parent, Value)}, <<(maps:get(name, K))/binary, "/", Key/binary>>}, Now);
                         _ -> Now

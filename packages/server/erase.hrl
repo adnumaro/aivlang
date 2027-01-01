@@ -429,8 +429,8 @@ erase_rest(Ns, Schema) ->
         case [Holder || Holder := 1 <- All] of [] -> none; Left -> {Left, erase_versions(Conn, Pool, Schema, Seal, All)} end
     end, [{timeout, infinity}]),
     case Walked of
-        none -> #{versions => 0, unread => [], left => 0, waited => 0};
-        {Left, #{versions := Versions, unread := Unread, still := Still}} ->
+        none -> #{versions => 0, unread => [], left => 0, waited => 0, inactive => false};
+        {Left, #{versions := Versions, unread := Unread, still := Still, inactive := Inactive}} ->
             pg_migrate(Ns, fun(Conn, _, _) -> erase_tables(Conn, Schema, erase_opened(Conn, Ns), erase_persons(Left)) end),
             %% Before the row says that nothing is left, or a command that stops here would never do it.
             Waited = pg_compact(Pool, Schema),
@@ -440,7 +440,7 @@ erase_rest(Ns, Schema) ->
                 erase_store(Conn, Schema, Seal, [{Holder, Row, seal_erased(Holder, Keys, 2, At)} || [Holder, Row] <- erase_rows(Conn, Schema, Done),
                                                  Keys <- [seal_kept(Own, Holder, Row)], Keys =/= closed, {erased, 1, At} <- [seal_state(Keys)]])
             end),
-            #{versions => Versions, unread => Unread, left => length(Left) - length(Done), waited => Waited}
+            #{versions => Versions, unread => Unread, left => length(Left) - length(Done), waited => Waited, inactive => Inactive}
     end.
 
 %% Everybody who is erased, with the state of their row.
@@ -451,7 +451,8 @@ erase_all(Conn, Schema, #{people := Own}) ->
     All.
 
 %% One walk for everybody. A version that does not open is named and stops nothing. If its head says that
-%% it has something of somebody who is erased, that one is in `still`, and the next run tries again.
+%% it has something of somebody who is erased, that one is in `still`, and the next run tries again. So is
+%% whoever has a piece in a version that stays because other forms are active, and then `inactive` is true.
 erase_versions(Conn, Pool, Schema, Seal, All) ->
     erase_batch(Pool, Schema, Seal, All, erase_heads(Conn, Schema, Seal, fun
         ([Request | _], closed, State) -> erase_unread(State, Request);
@@ -462,15 +463,15 @@ erase_versions(Conn, Pool, Schema, Seal, All) ->
                     (erase_batch(Pool, Schema, Seal, All, State))#{batch := [Request], bytes := Size};
                 _ -> State#{batch := [Request | Batch], bytes := Bytes + Size}
             end
-    end, #{versions => 0, unread => [], still => #{}, batch => [], bytes => 0})).
+    end, #{versions => 0, unread => [], still => #{}, inactive => false, batch => [], bytes => 0})).
 
 erase_unread(#{unread := Unread} = State, Request) when length(Unread) < ?PEOPLE_NAMED ->
     State#{unread := Unread ++ [people_where(<<"ledger">>, [Request])]};
 erase_unread(State, _) -> State.
 
 erase_batch(_, _, _, _, #{batch := []} = State) -> State;
-erase_batch(Pool, Schema, Seal, All, #{batch := Batch, versions := Versions, still := Still} = State) ->
-    {ok, {Good, Bad}} = pg_transaction(Pool, fun(Conn) ->
+erase_batch(Pool, Schema, Seal, All, #{batch := Batch, versions := Versions, still := Still, inactive := Inactive} = State) ->
+    {ok, {Good, Bad, Kept}} = pg_transaction(Pool, fun(Conn) ->
         pg_query(Conn, <<"SET LOCAL lock_timeout = '10s'">>, []),
         %% If the namespace has got other keys since, nothing would open, and that would look like damage.
         pg_query(Conn, <<"LOCK TABLE ", Schema/binary, ".contract IN ACCESS SHARE MODE">>, []),
@@ -478,18 +479,21 @@ erase_batch(Pool, Schema, Seal, All, #{batch := Batch, versions := Versions, sti
         erase_again(Conn, Schema, Seal, Batch)
     end, [{timeout, infinity}]),
     Named = lists:foldl(fun([Request | _], Now) -> erase_unread(Now, Request) end, State, Bad),
-    Theirs = #{Holder => true || Row <- Bad, Holder <- people_heads([Seal], [Row]), is_map_key(Holder, All)},
-    Named#{versions := Versions + Good, still := maps:merge(Still, Theirs), batch := [], bytes := 0}.
+    Theirs = #{Holder => true || Row <- Bad ++ Kept, Holder <- people_heads([Seal], [Row]), is_map_key(Holder, All)},
+    Named#{versions := Versions + Good, still := maps:merge(Still, Theirs), inactive := Inactive orelse Kept =/= [], batch := [], bytes := 0}.
 
 %% These versions without what is about somebody who is erased. What is about anybody else, also about
-%% somebody who is closed, stays under their key.
+%% somebody who is closed, stays under their key. The answer is how many it was, the versions that do not
+%% open, and those that stay as they are because other forms are active.
 erase_again(Conn, Schema, Seal, Requests) ->
-    #{rows := Rows} = pg_query(Conn, <<"SELECT " ?AIV_COLUMNS " FROM ", Schema/binary, ".ledger WHERE request_id=ANY($1::bytea[])">>, [Requests]),
+    #{rows := All} = pg_query(Conn, <<"SELECT " ?AIV_COLUMNS " FROM ", Schema/binary, ".ledger WHERE request_id=ANY($1::bytea[])">>, [Requests]),
     %% The locks of the functions that change a record, in the same order. The table `records` goes by the
     %% last version, and nobody may store another one in between.
     pg_query(Conn, <<
         "SELECT pg_catalog.pg_advisory_xact_lock(1095325202, x.n) FROM (SELECT DISTINCT u.n FROM unnest($1::integer[]) AS u(n) ORDER BY u.n) AS x"
-    >>, [[Lock || [_, <<Lock:32/signed, _/binary>> | _] <- Rows]]),
+    >>, [[Lock || [_, <<Lock:32/signed, _/binary>> | _] <- All]]),
+    Others = erase_others(Conn, Schema, Seal, [Entity || [_, Entity | _] <- All]),
+    {Kept, Rows} = lists:partition(fun([_, Entity | _]) -> is_map_key(Entity, Others) end, All),
     Open = people_batch(Conn, Schema, Seal),
     Keyed = Open(Rows),
     {Good, Bad} = lists:partition(fun(Row) -> try pg_auth_frame(Keyed, Row) of _ -> true catch _:_ -> false end end, Rows),
@@ -504,7 +508,19 @@ erase_again(Conn, Schema, Seal, Requests) ->
             "AND (SELECT l.request_id FROM ", Schema/binary, ".ledger AS l WHERE l.entity_key=r.entity_key ORDER BY l.revision DESC LIMIT 1)=ANY($3::bytea[])"
         >>, [Entities, [people_number(Seal, maps:get(tag, kind(Name))) || Name <- kinds()], [Request || [Request | _] <- Good]])
     end,
-    {length(Good), Bad}.
+    {length(Good), Bad, Kept}.
+
+%% The ones of these records about whose kind the active forms say something else than the forms of this
+%% program: who sees such a record, which field is its name, or that there is no such kind. An operator can
+%% activate other forms between two batches, and can run this with forms that nobody has activated. The
+%% caller has the table `contract`, so no other ones become active before its transaction ends.
+erase_others(Conn, Schema, Seal, Entities) ->
+    Own = #{people_number(Seal, Tag) => people_says(Seal, K) || Name <- kinds(), #{tag := Tag} = K <- [kind(Name)]},
+    #{rows := Rows} = pg_query(Conn, <<
+        "SELECT r.entity_key, r.kind, c.said FROM ", Schema/binary, ".records AS r LEFT JOIN ", Schema/binary, ".kinds AS c ON c.kind=r.kind "
+        "WHERE r.entity_key=ANY($1::bytea[])"
+    >>, [Entities]),
+    #{Entity => true || [Entity, Number, Said] <- Rows, maps:get(Number, Own, nil) =/= Said}.
 
 %% Their number goes from every other table. In the history of the roles a mark that everybody shares
 %% takes its place, because what happened stays.

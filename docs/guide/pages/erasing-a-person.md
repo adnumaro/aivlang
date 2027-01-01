@@ -78,7 +78,11 @@ One command at a time has the list. If another one has it at that moment, or if 
 
 The service goes on meanwhile. Every request waits while PostgreSQL writes `keys` anew, and the command prints for how long that was. On the same computer it was 45 milliseconds with 20,000 people and 170 with 100,000. With a million versions the whole command took about 20 seconds, and 51 for somebody who was in 100,000 of them. No request failed in these runs, and the longest one took 0.17 seconds.
 
-During the third step you can close the service with `aivk grants --expect N --disable` or activate its forms. Each short batch that writes versions checks the contract again.
+During the third step you can close the service with `aivk grants --expect N --disable` or activate other forms. Each short batch that writes versions checks the contract again.
+
+Only the active forms say when everybody may see a record and which field is its name. If the forms of the command say something else about that, the versions of such a record stay as they are, and the command ends with `P469`. In its answer `left` counts the people who still have a piece in such a version. Nobody opens that piece.
+
+Run the command again with the project whose forms are active. When you activate other forms, give the timer that project too.
 
 A backup that runs at the same moment is in the way of the second step, and any transaction that began before the erasure is in the way of the last one. PostgreSQL keeps the old row for it. Then the command says what is left, and the next run goes on.
 
@@ -125,7 +129,7 @@ If the list is lost, the next run with `--list` writes a whole one from the tabl
 
 1. Stop the timer that runs `--due`. Somebody can be closed in the tables of the backup whom you have taken back since then, and the timer would erase them. If the list has somebody who is not erased in these tables, the command erases nobody and says why. But a list without such a line does not tell it.
 2. Put the tables back. Do not start the service yet.
-3. Run the first command below. It changes nothing. It says how many lines the list has, who of the list is in these tables again, and who else is closed in them. With the digest from its last line, as `--expect DIGEST`, it erases the first ones again, and nobody can undo that.
+3. Run the first command below. It changes nothing. It says how many lines the list has, who of the list is in these tables again, and who else is closed in them. With the digest from its last line, as `--expect DIGEST`, it erases the first ones again, and nobody can undo that. The tables of the backup have the forms that were active then. If the command ends with `P469` because of that, activate yours with `aivk grants` and run it again.
 4. Compare the list with the tables, with the second command.
 5. Whoever you had taken back after that backup is closed again. The first command and `aivk people list` name everybody who is closed. Take these people back once more.
 6. Whoever you have only closed after that backup is open again, and no list has them. Close them again.
