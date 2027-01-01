@@ -293,7 +293,7 @@ walk_record(Records, Person, Kind, Key) ->
             Own = walk_role(K, Whose, Person),
             Best = case people_height(Own) >= people_height(Upper) of true -> Own; false -> Upper end,
             [#{kind => Kind, key => Key, entity => people_name(K, Key), above => Above, names => Names, version => 1, seen => [1, 1, 1, 1],
-               value => Value, made => none, clear => Clear, role => Best, grant => none}];
+               value => Value, made => none, clear => Clear, role => Best, grant => none, now => walk_time()}];
         _ -> []
     end.
 

@@ -106,6 +106,8 @@ A smaller form of the [Branching Stories study](https://adnumaro.github.io/aivla
 
 ## 0.4.0 Concurrency and recovery
 
+**Time of a decision.** [Operations on several kinds of record](../guide/pages/several-kinds.md#an-operation-reads-other-records) now take their time from PostgreSQL when they read. A reservation can expire while a change waits for a lock. Test the decision after that wait and check that readers agree on when the reservation ends even when no worker runs.
+
 **Incremental scan.** Scanning prior history is a cost of [dispatch](dispatch.md#transfer-and-recovery-under-load). Compare an incremental scan with the full authenticated replay after late commits, cancellation, restoration and concurrent key changes. A simple maximum identifier could skip a late commit.
 
 **Contention.** Measure the [inbox](dispatch.md#inspect-without-delivery) under sustained contention.

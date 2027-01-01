@@ -506,19 +506,22 @@ people_select(Live, none, Name, Fields, Joins, Params) ->
     {nobody, Rows};
 people_select({postgres, _, {_, Seal}} = Live, Digest, Name, Fields, Joins, Params) ->
     Token = people_token(Seal, Digest),
-    {[Person, Sealed, Row], Rows} = people_ask(Live, Token, Name, Fields, Joins, Params),
+    {[Person, Sealed, Row, Time], Rows} = people_ask(Live, Token, Name, Fields, Joins, Params),
     gate_require(Person =/= nil),
     gate_require(people_token_open(Seal, crypto:hash(sha256, Token), Person, Sealed) =:= Digest),
-    {(people_somebody(Seal, Person, Row))#{sealed => Sealed, token => Token, row => Row}, Rows}.
+    {(people_somebody(Seal, Person, Row))#{sealed => Sealed, token => Token, row => Row, now => Time}, Rows}.
 
+%% The first read of each attempt gives the operation its time, also when a creation
+%% needs no records. Each row for a page carries the same second as the rest of that read.
 people_ask({postgres, Pool, {Schema, Seal}}, Token, Name, Fields, Joins, Params) ->
     #{rows := [First | _] = Rows} = people_query(Pool, Name, <<
         "SELECT ", (pg_contract_fields())/binary,
-        ", pg_catalog.current_setting('statement_timeout'), grant_epoch, grant_digest, people, t.person, t.sealed, who.sealed",
+        ", pg_catalog.current_setting('statement_timeout'), grant_epoch, grant_digest, people, t.person, t.sealed, who.sealed"
+        ", pg_catalog.floor(extract(epoch FROM pg_catalog.statement_timestamp()))::bigint",
         Fields/binary, (people_from(Schema))/binary, Joins/binary
     >>, [Token | Params]),
     {_, Role} = aiv_storage(),
-    {Role, [Timeout, Epoch, Active, <<"rows">> | Asks]} =
+    {Role, [Timeout, Epoch, Active, <<"rows">>, Person, Sealed, Row, Time | Data]} =
         pg_check_binding(Seal, <<"read committed">>, First),
     Timeout = <<(integer_to_binary(?PEOPLE_LIMIT))/binary, "ms">>,
     Policy = gate_digest(),
@@ -527,7 +530,9 @@ people_ask({postgres, Pool, {Schema, Seal}}, Token, Name, Fields, Joins, Params)
         Policy when Epoch > 0 -> ok;
         _ -> throw(aiv_stale_directory)
     end,
-    {lists:sublist(Asks, 3), [lists:nthtail(13, Row) || Row <- Rows]}.
+    true = is_integer(Time),
+    Skip = length(First) - length(Data),
+    {[Person, Sealed, Row, Time], [lists:nthtail(Skip, One) || One <- Rows]}.
 
 %% The records with these names, as far as they are there, in one statement: the value, the role
 %% of this person and what a change needs. `Want` says how much of each value the answer needs:
@@ -580,13 +585,14 @@ people_record(Seal, Self, #{name := Kind, tag := Tag, reads := Most} = K,
             [Tag, Key] = binary:split(Whole, <<0>>),
             {Version, Made, Seen, Parts} = people_head(Seal, K, Key, Frame),
             {Own, Given} = people_right(Seal, Self, Entity, Above, [Upper, Role, Of, Place, Grant]),
+            Time = case Self of nobody -> none; #{now := At} -> At end,
             %% Only somebody without a role depends on what everybody may see, and a change.
             {Clear, Now} = case Own =/= denied orelse Most =:= public of
                 true -> people_clear(Seal, Above, Names, Lines, Known);
                 false -> {false, Known}
             end,
             {[#{kind => Kind, key => Key, entity => Entity, above => Above, names => Names, version => Version, seen => Seen, shown => Shown,
-                made => Made, clear => Clear, role => Own, grant => Given, frame => Frame, parts => Parts}], Now};
+                made => Made, clear => Clear, role => Own, grant => Given, frame => Frame, parts => Parts, now => Time}], Now};
         invalid -> {[], Known}
     end.
 
@@ -749,11 +755,11 @@ people_counted(#{seen := Seen} = Old, New) -> gate_counted(Seen, people_gives(Ol
 people_gives(#{kind := Kind, value := Value} = Record) ->
     fun(Role) -> case people_reads(Record#{role => Role}) of true -> people_fields(Kind, Role, Value); false -> none end end.
 
-%% For a page: what the person reads, and for the host alone the role and the whole value, on
-%% which the forms of the page depend.
-people_raw(#{kind := Kind, key := Key, value := Value, role := Role} = Record) ->
+%% For a page: what the person reads, and for the host alone the role, the whole value
+%% and the time of the read, on which the forms of the page depend.
+people_raw(#{kind := Kind, key := Key, value := Value, role := Role, now := Time} = Record) ->
     #{<<"key">> => Key, <<"version">> => people_version(Record), <<"value">> => people_fields(Kind, Role, Value),
-      <<"role">> => Role, <<"open">> => true, <<"whole">> => Value}.
+      <<"role">> => Role, <<"open">> => true, <<"whole">> => Value, <<"now">> => Time}.
 
 -define(PEOPLE_AWAY, 1000000000).
 -define(PEOPLE_HALF, (?PEOPLE_AWAY div 2)).
@@ -1056,9 +1062,8 @@ people_changes(#{name := Kind, operated := Operated} = K, Key, Id, V, Ask, Ns, D
 %% What PostgreSQL answers to the next version of this record, with its counts, or with the digest of
 %% its name if that is the answer.
 people_changed(#{tag := Tag} = K, #{key := Key, version := Now, value := Old, role := Role, made := Made, entity := Entity, grant := {Upper, Grant}} = Record,
-               Request, Ask, Ns, Self, Found, Digest, {postgres, _, {_, Seal}} = Live) ->
+               Request, Ask, Ns, #{now := Time} = Self, Found, Digest, {postgres, _, {_, Seal}} = Live) ->
     Actor = people_ref(Seal, Ns, K, Key, Self),
-    Time = erlang:system_time(second),
     First = [Author, Created] = case Made of none -> [Actor, Time]; _ -> Made end,
     %% Whoever does not read a field sends the value without it.
     Hidden = people_hidden(K, Role),
@@ -1315,10 +1320,10 @@ people_run(#{name := Kind, shape := Shape}, Name, Ctx, Input, Old, Found, Digest
 %% the one of the operation itself. Without everything that it asks for there is none: another
 %% record, who asks and who made the record, and when. Then the button stays, and so it does if
 %% the operation fails.
-people_suits(Kind, Name, Input, #{role := Role, whole := Value, key := Key}) ->
+people_suits(Kind, Name, Input, #{role := Role, whole := Value, key := Key, now := Time}) ->
     {_, Loads, Asks} = kind_ask(Kind, Name),
     Loads =/= [] orelse Asks -- [<<"actor">>, <<"author">>, <<"created">>] =/= Asks orelse begin
-        Ctx = #{<<"role">> => people_word(Role), <<"now">> => erlang:system_time(second), <<"key">> => Key},
+        Ctx = #{<<"role">> => people_word(Role), <<"now">> => Time, <<"key">> => Key},
         false =/= people_alone(fun() ->
             case kind_run(Kind, Name, Ctx, Input, decode_record(maps:get(shape, kind(Kind)), Value), []) of {ok, _} -> true; _ -> false end
         end)
@@ -1401,12 +1406,11 @@ people_create(#{name := Kind, created := Built} = K, Id, Ask, Ns, Digest, {postg
         {0, _} -> Again(aiv_denied)
     catch throw:Refusal -> Again(Refusal) end.
 
-people_made(#{tag := Tag, within := Within, owned := Most} = K, Id, Ask, Ns, #{refers := Refers, person := Person} = Self,
+people_made(#{tag := Tag, within := Within, owned := Most} = K, Id, Ask, Ns, #{refers := Refers, person := Person, now := Time} = Self,
             Found, Request, Digest, {postgres, _, {_, Seal}} = Live) ->
     <<Made:16/binary, _/binary>> = seal_index(Seal, <<"made">>, [Tag, Refers, Id]),
     Key = binary:encode_hex(Made, lowercase),
     Actor = people_ref(Seal, Ns, K, Key, Self),
-    Time = erlang:system_time(second),
     {Value, Given} = case Ask of
         {value, Own} -> {Own, #{}};
         {input, Input} ->
