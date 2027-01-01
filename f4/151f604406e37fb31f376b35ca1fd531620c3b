@@ -1,0 +1,45 @@
+examples/theme/src/base/table.aivl
+  s_1f216073481f8a::t_ed6665e1097e04 1,6-7
+tools/cli/src/pages/style.rs
+  s_1f216073481f8a::t_ed6665e1097e04 72,88-89,140,215,242-268
+  s_1f216073481f8a::t_63a958ca4b72a4 269
+tools/cli/tests/styles.rs
+  s_1f216073481f8a::t_ed6665e1097e04 143-145,166-177,222,226,234-235,244,256,261,269
+tools/cli/tests/compare.rs
+  s_1f216073481f8a::t_ed6665e1097e04 196-283
+  s_1f216073481f8a::t_7bc0700fd0bf0c 194-195
+docs/guide/pages/a-base-theme.md
+  s_1f216073481f8a::t_ed6665e1097e04 97-98,130,230,235-253,260,288,294
+docs/research/roadmap.md
+  s_1f216073481f8a::t_ed6665e1097e04 54
+packages/core/style.gleam
+  s_1f216073481f8a::t_ed6665e1097e04 11-12
+tools/round-browser.sh
+  s_1f216073481f8a::t_ed6665e1097e04 29
+examples/theme/src/base/navigation.aivl
+  s_1f216073481f8a::t_ed6665e1097e04 10
+docs/guide/modules/aiv-style.md
+  s_1f216073481f8a::t_ed6665e1097e04 132,136-137
+docs/research/status.md
+  s_1f216073481f8a::t_ed6665e1097e04 11
+CHANGELOG.md
+  s_1f216073481f8a::t_ed6665e1097e04 9
+docs/research/current.md
+  s_1f216073481f8a::t_ed6665e1097e04 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f4151f604406e37fb31f376b35ca1fd531620c3b",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
