@@ -117,7 +117,7 @@ OK · 3 modules · 4 functions · types, architecture, and effects · no recorde
 
 ## Running it
 
-The person who operates the service installs the queue once, for a login of its own. After that, each run of the command sends what is waiting:
+The person who operates the service installs the queue once, for a login of its own. After that, run the second command to send a batch of waiting requests.
 
 ```sh
 aivk dispatch shop --postgres payments --install shop_sender
@@ -130,18 +130,22 @@ The command prints a report. If something needs a person, it is in the report, w
 
 ## How long a run takes
 
-The stored decisions are the queue, so each run reads them first. It opens every version of every record of the service, also of the records that ask for nothing. Then it sends.
+Each delivery run first opens every version of every record, including those that ask for nothing. It starts sending only after that scan succeeds.
 
-With 100,000 versions of small records, this reading took 17 to 20 seconds on a busy machine. A run has ten minutes for it. When they are over, it stops with `Q502` and has sent nothing, and the next run begins at the start again. At the speed that we measured, that happens at about three million versions. We calculated this number and have not tried it. It depends on the machine and on the size of the records.
+The Kit gives each database transaction for the scan ten minutes. A run can take longer. If a timeout interrupts the initial scan, this run sends nothing and the next run reads the history from the beginning.
 
-So count the versions of a service that grows, for example with `aivk audit --deep`, and look at how long its runs take. There is no way yet to read only what is new.
+`Q502` means the Kit could not confirm completion. It can also occur after a request has left. Check the queue and retry with the same selector and dispatch key.
+
+There is no fixed number of versions that fit in a scan. Count them with `aivk audit --deep` and measure the time on your system as the history grows.
 
 ## If something stops
 
 Just before the first byte leaves, the queue notes in the database that it is sending. That note is what makes the rest possible:
 
-- If the command stops before the note, nothing has left, and the next run sends the request.
+- If the command stops before the note, nothing has left on that attempt. A later run can try again if the decision still stands and attempts remain.
 - If it stops after the note, nobody can know whether the request arrived. The delivery becomes `unknown`, and the queue never sends it again.
+
+The queue gives each attempt a limited time called a lease. Each search for expired leases uses the time when PostgreSQL starts that statement. A lease that ends while the search waits can stay until the next search. A new lease starts when the queue grants it.
 
 An unknown delivery can be settled by asking. If the service has a call that searches, `Pending.lookup` in the form names it, and the next runs use it until there is an answer. After `deadline_seconds`, a person has to look.
 
@@ -170,6 +174,6 @@ A test makes up orders of events, such as a crash or a change of mind at a bad m
 
 There is another kind of delivery, for a service that [publishes with approvals](access-and-roles.md#approving-a-publication). Readers can follow a chapter and get a notice in an inbox of the service for each new publication. It uses the same command, with `--followers`. The notice stays inside the service, and nothing goes out by mail.
 
-This command also reads the whole history, and it has one minute. At the same speed that is enough for about 300,000 versions. This number is calculated too.
+To deliver these notices, the Kit also reads the whole history. It gives that read transaction one minute.
 
-@checks just delivery-check, just dispatch-load, tools/cli/tests/contracts.rs, just publication-check, tools/cli/tests/delivery.rs
+@checks just delivery-check, just dispatch-load, tools/cli/tests/contracts.rs, just publication-check, tools/cli/tests/delivery.rs, tools/cli/tests/dispatch.rs, tools/cli/tests/delivery_postgres/review.rs

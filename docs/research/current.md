@@ -64,7 +64,7 @@ Aiv is an experimental language for software written by an agent from product re
 
 **Call an external service** · A program can [call an approved destination](outbound.md) and must give `Unknown` its own row. Keep recorded replies in `samples/DESTINATION.toml` and `aivk check` [compares them with the declaration](outbound.md#compare-the-declaration-with-recorded-replies). A provider that changes after the recording stays invisible. The comparison has [limits of memory and time](outbound.md#limits-of-the-comparison), but reading the files has only one, 64 MiB for each. Several large files, or one that is hard to parse, can still take gigabytes of memory.
 
-**Send a committed decision** · `aivk dispatch` [sends each decision once](outbound.md#what-the-queue-promises) and gives every answer of the provider a place.
+**Send a committed decision** · `aivk dispatch` [checks the whole history before sending](../guide/pages/delivery-and-recovery.md#how-long-a-run-takes). Each search for expired leases uses one time from PostgreSQL.
 
 - One queue holds [several calls](outbound.md#several-calls-in-one-queue), and an answer can [lead to the next call](outbound.md#follow-an-answer-to-its-end) up to an approved number.
 - A guarded web service can [send what its people decide](outbound.md#serve-people-and-send-from-one-project).

@@ -564,7 +564,7 @@ A limit that nobody crosses in a test is a guess about what happens there. These
 | 4,096 rows in one statement of a scan | The next statement takes the rest | Measured by hand behind 10,000 revisions. No test does it |
 | 65,536 rows in one result of the database | What a person closed is read in parts of 1,024 | `review::seventy_thousand_closed_deliveries_do_not_stop_a_pass` |
 | 5 seconds for one statement outside a walk | It fails. An answer in hand is stored again, a scan asks again for its lock, and anything else ends the pass with Q502 | `sequence::the_next_page_waits_for_the_scan_of_another_pass` |
-| 10 minutes for a walk over the ledger | The pass stops with Q502 and has staged nothing | Not crossed. 10,000 revisions take three seconds |
+| 10 minutes for a walk over the ledger | If the initial scan times out, this pass sends nothing. Q502 can also occur later, after sending | Not crossed. 10,000 revisions took three seconds |
 
 ### A busy machine
 

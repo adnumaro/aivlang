@@ -114,6 +114,8 @@ A smaller form of the [Branching Stories study](https://adnumaro.github.io/aivla
 
 The [dispatcher](dispatch.md) runs in batches and scans the entire source history. Persistent history grows. A recipient outside the database needs its own duplicate handling. The current scheduler exercises selected interleavings. General typed actor messaging and supervision remain open.
 
+**Lease expiry.** Each expiry search now compares leases to `statement_timestamp()`. The [queue index](../../runtime/beam/dispatch.escript) covers state and ticket. Measure the plan and cost of a search with many active leases before adding an index on expiry.
+
 **Exit test.** Reproduce failures on both sides of publication and delivery. Explain every pending, completed and exhausted job from durable evidence. Under continuous load, measure backlog, age of the oldest job, retries, memory and recovery time. Any lost obligation, second publication or unauthorized completion blocks expansion. Replace the full scan if it cannot keep up while preserving recovery after a crash.
 
 ## Regular work of the development line
