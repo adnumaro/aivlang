@@ -643,10 +643,10 @@ pub(crate) fn check(root: &Path, app: &Checked, json: bool, drawing: &Drawing) -
         lines.extend(measurements);
         answer["browser"] = details;
     }
-    let loosened = crate::pages::style::loosened(&app.design);
-    if !loosened.is_empty() {
+    let settings = crate::pages::style::contrast_settings(&app.design);
+    if !settings.is_empty() {
         answer["design"] = json!({"contrast":app.design.contrast, "low_contrast":app.design.low_contrast});
-        lines.splice(0..0, loosened);
+        lines.splice(0..0, settings);
     }
     Ok(Verdict { good: answer["ok"] == true, lines, report: answer })
 }
