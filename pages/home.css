@@ -61,7 +61,8 @@ button svg { width: 1.8rem; height: 1.8rem; display: block }
 .caret::after { content: ''; display: inline-block; width: 2px; background: #ff9087; height: 1.04em; vertical-align: -.14em; margin-left: 2px }
 .errorName { box-shadow: 0 2px var(--rose); color: #fff3ec; background: #512c2c }
 .fixedName { color: var(--mint) }
-#resize-e { display: inline-block; overflow: hidden; vertical-align: bottom; color: #a8f4c1 }
+#resize-e { display: inline-block; overflow: hidden; vertical-align: bottom }
+.fixedName #resize-e { color: #a8f4c1 }
 .log { height: 7.7rem; display: flex; flex-direction: column; justify-content: center; font-size: 1.6rem; letter-spacing: -0.014rem; line-height: 2.6rem }
 .status { height: 2.6rem; white-space: pre; display: flex; align-items: center; color: #fff7f2 }
 .status > span:first-child { display: inline-block; width: 8.4rem; flex-shrink: 0; color: #d5c9c4; font-size: 1.5rem }
