@@ -8,13 +8,18 @@ function scene(art) {
     return body.split(end)[0].trim()
   }
 
-  return `<svg id="scene" viewBox="460 140 422 263" fill="none" aria-hidden="true">
+  return `<svg id="scene" viewBox="460 140 422 263" overflow="visible" fill="none" aria-hidden="true">
   <defs>
     ${part('chevron')}
     <clipPath id="sign"><use href="#aiv-sloth-chevron" transform="translate(596 99) scale(.42) translate(142 411)"/></clipPath>
+    <!-- In the perch's coordinates the terminal starts just below y=716. -->
+    <clipPath id="terminal-overlap"><rect x="100" y="716" width="220" height="40"/></clipPath>
     <path id="route" pathLength="1000" d="M510.86 240.54 H502 C456 240.54 460 313 533 321 C589 327 626 310 680 323 C726 334 741 362 802 348 C837 340 854 356 854 389 V397"/>
   </defs>
-  <g transform="translate(596 99) scale(.42)">${part('sloth')}</g>
+  <g transform="translate(596 99) scale(.42)">
+    <use href="#aiv-sloth-perch" clip-path="url(#terminal-overlap)" stroke="white" stroke-width="10"/>
+    ${part('sloth')}
+  </g>
   <g stroke-linecap="round" stroke-width="3.6">
     <use href="#route" stroke="#1a1a1a"/>
     <use href="#route" clip-path="url(#sign)" stroke="#fff9ee"/>
@@ -71,38 +76,45 @@ const research = `<section id="research" aria-labelledby="research-title">
   </div>
 </section>`
 
-// Give each link its own drawing so the columns can stack on narrow screens.
-const types = `<rect x="41" y="6" width="79" height="73" rx="16"/>
-    <text x="80" y="53" font-size="39">f</text>`
-const effects = `<path d="M39 42 C72 42 68 11 112 11 M39 42 C72 42 68 71 112 71"/>
-    <g fill="currentColor" stroke="none"><circle cx="113" cy="11" r="10.7"/><circle cx="113" cy="71" r="10.7"/></g>`
-const modules = `<rect x="11" y="21" width="60" height="58" rx="13"/>
-    <rect x="93" y="21" width="60" height="58" rx="13"/>
-    <text x="41" y="59" font-size="25">M</text><text x="123" y="59" font-size="25">M</text>`
-const patterns = `<g stroke-width="5">
-      <path d="M38 52 H77 M38 96 H77 M38 140 H77"/>
-      <rect x="77" y="36" width="48" height="33" rx="9"/>
-      <rect x="77" y="80" width="48" height="33" rx="9"/>
-      <rect x="77" y="124" width="48" height="33" rx="9"/>
-      <path stroke="#e85453" stroke-linecap="square" d="M92 54 l5 5 13 -13 M92 98 l5 5 13 -13 M92 142 l5 5 13 -13"/>
-    </g>
-    <path stroke="#e85453" stroke-width="4.5" d="M22 26 l12 11 M11 45 l14 5 M41 14 l6 13"/>`
-const security = `<path d="M54 93 V83 A25.5 25.5 0 0 1 105 83 V93"/>
-    <rect x="35" y="92" width="90" height="65" rx="12"/>
-    <path stroke="none" fill="currentColor" d="M76 127 A10 10 0 1 1 84 127 L85 140 H75Z"/>
-    <path stroke="#e85453" stroke-width="4.5" d="M61 29 l7 12 M82 21 v16 M104 29 l-7 12"/>`
-const contracts = `<path d="M29 59 Q29 50 38 50 H103 L130 77 V148 Q130 157 121 157 H38 Q29 157 29 148Z"/>
-    <path d="M103 50 V77 H130 Z" fill="#ef625c" stroke-width="4.5"/>
-    <path d="M47 70 H86 M47 86 H99 M47 101 H82 M47 136 Q59 106 60 127 Q57 141 71 128 Q71 136 84 133" stroke-width="4"/>
-    <circle cx="106" cy="131" r="14" stroke="none" fill="#e85453"/>
-    <path stroke="#e85453" stroke-width="4.5" d="M113 17 l-4 14 M133 26 l-10 11 M145 44 l-12 5"/>`
+// Keep the same drawing scale, ink and red details on both backgrounds.
+const types = `<rect x="16" y="26" width="48" height="48" rx="9"/>
+    <path d="M27 56 37 38 47 56Z"/>
+    <rect x="50" y="55" width="48" height="48" rx="9" fill="var(--ink)"/>
+    <circle cx="74" cy="79" r="11" fill="var(--accent)" stroke="none"/>`
 
-function topic(page, title, description, art, more = false) {
+const effects = `<path d="M66 97H24q-10 0-10-10V40q0-10 10-10h64q10 0 10 10v22"/>
+    <path d="M14 49H98 M29 63l9 9-9 9 M46 81h9"/>
+    <path d="M26 40h1m8 0h1"/>
+    <path fill="var(--accent)" stroke="var(--accent)" stroke-width="3" d="M87 58 65 84h15l-5 20 27-32H84Z"/>`
+
+const modules = `<path d="M56 54v11 M28 75v-4q0-6 6-6h44q6 0 6 6v4"/>
+    <rect x="38" y="26" width="36" height="28" rx="7"/>
+    <rect x="11" y="75" width="34" height="27" rx="7"/>
+    <rect x="67" y="75" width="34" height="27" rx="7"/>
+    <path d="M50 40h12 M22 88.5h12 M78 88.5h12" stroke="var(--accent)"/>`
+
+const patterns = `<path d="M17 65h38 M30 65V46q0-10 10-10h15 M30 65v19q0 10 10 10h15"/>
+    <rect x="55" y="25" width="36" height="22" rx="6"/>
+    <rect x="55" y="54" width="36" height="22" rx="6"/>
+    <rect x="55" y="83" width="36" height="22" rx="6"/>
+    <path stroke="var(--accent)" d="M66 36l5 4 9-9 M66 65l5 4 9-9 M66 94l5 4 9-9"/>`
+
+const security = `<path d="M35 55v-9a21 21 0 0 1 42 0v9"/>
+    <rect x="20" y="55" width="72" height="48" rx="10"/>
+    <path fill="var(--accent)" stroke="none" d="M52 81a8 8 0 1 1 8 0l1 11H51Z"/>`
+
+const contracts = `<path d="M23 33q0-8 8-8h37l21 21v49q0 8-8 8H31q-8 0-8-8Z"/>
+    <path d="M68 25v21h21" fill="var(--accent)"/>
+    <path d="M36 43h17 M36 55h37 M36 67h24 M35 88q10-21 11-9 0 11 8 3 2 6 7 3"/>
+    <circle cx="74" cy="84" r="9" fill="var(--accent)" stroke="none"/>`
+
+function topic(page, title, description, art) {
   return `<a href="docs/${page}.html">
-  <svg aria-hidden="true" viewBox="0 0 160 ${more ? 161 : 83}" stroke="currentColor" fill="none" stroke-width="${more ? 6 : 4.3}" stroke-linecap="round" stroke-linejoin="round">
+  <svg aria-hidden="true" viewBox="0 0 112 112" stroke="currentColor" fill="none" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">
+    <path class="rays" stroke="var(--accent)" stroke-width="3.6" d="M56 4v10 M41 9l5 8 M71 9l-5 8"/>
     ${art}
   </svg>
-  <h3>${title}${more ? ' <span aria-hidden="true">→</span>' : ''}</h3>
+  <h3>${title}<span aria-hidden="true">&nbsp;→</span></h3>
   <p>${description}</p>
 </a>`
 }
@@ -134,9 +146,9 @@ export function home(version, art) {
 <section class="beyond" aria-labelledby="more">
   <h2 id="more">Beyond the basics</h2>
   <div class="topics wrap">
-    ${topic('pattern-matching', 'Patterns', 'Each match must<br> cover every case.', patterns, true)}
-    ${topic('access-and-roles', 'Security', 'Roles control who<br> can read each field.', security, true)}
-    ${topic('contracts', 'Contracts', 'External calls require<br> a signed contract.', contracts, true)}
+    ${topic('pattern-matching', 'Patterns', 'Each match must<br> cover every case.', patterns)}
+    ${topic('access-and-roles', 'Security', 'Roles control who<br> can read each field.', security)}
+    ${topic('contracts', 'Contracts', 'External calls require<br> a signed contract.', contracts)}
   </div>
 </section>
 ${research}`
