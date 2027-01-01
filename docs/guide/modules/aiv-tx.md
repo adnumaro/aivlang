@@ -7,11 +7,6 @@ A service that stores records asks the program about each change. The program an
 ```toml
 entry = "seat"
 
-[encryption]
-cipher = "aes-256-gcm"
-key_id = "v1"
-key_env = "AIV_SHOP_KEY"
-
 [postgres]
 role = "aiv_shop"
 ```

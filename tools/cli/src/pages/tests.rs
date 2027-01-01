@@ -120,10 +120,6 @@ frame main = Html(lang: \"en\", title: \"\", head: [], before: [], main:, after:
 ";
 #[cfg(feature = "server")]
 const WITH_ACTS: &str = "entry = 'rule'
-[encryption]
-cipher = 'aes-256-gcm'
-key_id = 'v1'
-key_env = 'AIV_KEY'
 [postgres]
 role = 'aiv_notes'
 [modules.rule]

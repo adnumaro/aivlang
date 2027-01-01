@@ -30,15 +30,6 @@ pub struct Intent {
     pub via: Option<String>,
 }
 
-/// A key reference is part of the checked contract. Key bytes never enter it.
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct Seal {
-    pub cipher: String,
-    pub key_id: String,
-    pub key_env: String,
-}
-
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Postgres {
@@ -68,15 +59,6 @@ impl Default for People {
         let start = |name| crate::form::PEOPLE.about(name).and_then(|field| field.start.parse().ok());
         Self { erase_days: start("erase_days").expect("a number of the Kit") }
     }
-}
-
-/// SQL projections require explicit visibility for every named column.
-/// No wildcard or plaintext variant exists for transaction entries.
-#[derive(Clone, Debug, Deserialize)]
-#[serde(untagged, deny_unknown_fields)]
-pub enum Encryption {
-    Sealed(Seal),
-    Projection { visible: BTreeMap<String, String> },
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -322,7 +304,10 @@ pub struct Manifest {
     pub pages: Option<Pages>,
     pub acts: Option<Acts>,
     pub people: Option<People>,
-    pub encryption: Option<Encryption>,
+    /// The columns of each SQL table that the database may read. No wildcard, and none for a
+    /// transaction, which seals everything.
+    #[serde(default)]
+    pub visible: BTreeMap<String, String>,
     pub postgres: Option<Postgres>,
     pub entry: String,
     pub modules: BTreeMap<String, Policy>,
@@ -366,7 +351,8 @@ struct Source {
     pages: Option<Pages>,
     acts: Option<Acts>,
     people: Option<People>,
-    encryption: Option<Encryption>,
+    #[serde(default)]
+    visible: BTreeMap<String, String>,
     postgres: Option<Postgres>,
     entry: Option<String>,
     modules: Option<BTreeMap<String, Policy>>,
@@ -548,7 +534,7 @@ impl Source {
             pages: self.pages,
             acts: self.acts,
             people: self.people,
-            encryption: self.encryption,
+            visible: self.visible,
             postgres: self.postgres,
             entry,
             modules,
@@ -574,6 +560,7 @@ const MOVED: &[(&str, &str)] = &[
     ("acts", "acts/MODULE"),
     ("people", "people/service"),
     ("transitions", "transitions/MODULE"),
+    ("visible", "visible/TABLE"),
 ];
 
 /// What a person writes in aiv.toml. Only the Kit writes the tables of a contract,
@@ -589,23 +576,21 @@ pub fn configuration(config: &str) -> Result<(), Diagnostic> {
             "aiv.toml · This Kit cannot serve UI pages. Use a matching earlier Kit to run this project.",
         ));
     }
+    if let Some(own) = table.get("encryption") {
+        return Err(Diagnostic::project("A000", keyed(own)));
+    }
     let moved = MOVED.iter().find(|(name, _)| table.contains_key(*name));
-    let visible = || table.get("encryption")?.get("visible");
-    let (name, form) = match moved {
-        Some((name, form)) => (*name, *form),
-        None if visible().is_some() => ("encryption.visible", "visible/TABLE"),
-        None => {
-            let known = ["entry", "encryption", "postgres", "edition"];
-            return match table.keys().find(|name| !known.contains(&name.as_str())) {
-                Some(name) => Err(Diagnostic::project(
-                    "A000",
-                    format!(
-                        "aiv.toml · It has no {name}. It holds entry, [encryption] and [postgres], and a contract is a form in contracts/."
-                    ),
-                )),
-                None => Ok(()),
-            };
-        }
+    let Some(&(name, form)) = moved else {
+        let known = ["entry", "postgres", "edition"];
+        return match table.keys().find(|name| !known.contains(&name.as_str())) {
+            Some(name) => Err(Diagnostic::project(
+                "A000",
+                format!(
+                    "aiv.toml · It has no {name}. It holds entry and [postgres], and a contract is a form in contracts/."
+                ),
+            )),
+            None => Ok(()),
+        };
     };
     let known = table.get("modules").and_then(own).filter(|_| name == "modules");
     let form = known.unwrap_or_else(|| form.into());
@@ -615,6 +600,26 @@ pub fn configuration(config: &str) -> Result<(), Diagnostic> {
             "aiv.toml · [{name}] is a contract, and this file holds none. Fill its form with aivk form {form} and take the table out."
         ),
     ))
+}
+
+/// Where the root key stands, for a file that names a variable with it. The records of a namespace
+/// open with the key that it has, so the way there keeps it.
+fn keyed(encryption: &toml::Value) -> String {
+    // The message repeats nothing that is no name of a variable.
+    let word = |name: &&str| {
+        name.starts_with(|c: char| c.is_ascii_uppercase())
+            && name.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+    };
+    let variable = encryption.get("key_env").and_then(|own| own.as_str()).filter(word);
+    let keep = variable.map(|name| {
+        format!(
+            " To keep the one that {name} has: (umask 077; set -C; printf 'NAMESPACE %s\\n' \"${name}\" | tr 'A-F' 'a-f' > FILE)"
+        )
+    });
+    format!(
+        "aiv.toml · Take [encryption] out. The root key of a namespace stands in a file outside the project, and AIV_KEY_FILE has its absolute path. For a new namespace: aivk key new FILE --postgres NAMESPACE.{}",
+        keep.unwrap_or_default()
+    )
 }
 
 /// The form of the first module in an old table, with the values that it had.
@@ -662,7 +667,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             if ["encryption", "postgres", "outbound", "\\"].iter().any(|key| config.contains(key)) {
                 let location = error.span().map(|s| format!(" near byte {}", s.start)).unwrap_or_default();
                 Diagnostic::project("A000", format!(
-                    "Invalid aiv.toml{location}. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with backup_days, and shards and rebalance for several servers. Never paste key material."
+                    "Invalid aiv.toml{location}. Check the manifest fields. Use [postgres] role, with backup_days, and shards and rebalance for several servers. Never paste key material."
                 ))
             } else {
                 Diagnostic::project("A000", crate::show::Message::framed("aiv.toml · ".into(), &error.to_string()))

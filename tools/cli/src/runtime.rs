@@ -302,7 +302,7 @@ pub(crate) fn contract_shape(app: &Checked) -> String {
 
 #[cfg(feature = "server")]
 pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
-    let (seal, role) = crate::database::contract(app)?;
+    let role = crate::database::login(app)?;
     let rows = app.rows.is_some();
     let mut policy = crate::database::policy_template(
         role,
@@ -329,8 +329,7 @@ pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
         policy.push_str(&format!("\n-define(AIV_PROJECTED, [{keys}]).\n"));
     }
     Ok(format!(
-        "{policy}\naiv_storage() -> {{\"{}\",<<\"{role}\">>}}.\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
-        seal.key_env,
+        "{policy}\naiv_role() -> <<\"{role}\">>.\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
         aiv_postgres::CONNECT,
         aiv_postgres::QUERY,
         aiv_server::POSTGRES,
@@ -527,7 +526,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                 "{modes}{maintenance}main([\"--postgres\" | Args]) -> ledger(postgres, Args);\n\
                  main([\"--verify\",Name]) -> seal_verify(Name);\n\
                  main([\"--key-check\",Name]) -> seal_check(Name);\n\
-                 main([\"--migrate\",Name,Env,What]) -> seal_migrate(Name,Env,What);\n\
+                 main([\"--migrate\",Name,What]) -> seal_migrate(Name,What);\n\
                  {fallback}{tail}\n{topology}{guarded}{asks}\n{pages}\n{}\n{}\n{access}\n{acts}\n{web}\n{storage}\n{routing}\n{admin}",
                 aiv_server::LEDGER,
                 aiv_http::LISTEN
@@ -904,7 +903,7 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
     let program = compile(app, tmp.path())?;
     let urls = database_inputs(app);
     let inputs = if protected || guarded {
-        let key = crate::database::contract(app)?.0.key_env.as_str();
+        let key = crate::database::KEY_FILE;
         if provision {
             vec![key, "AIV_ADMIN_DATABASE_URL"]
         } else {
@@ -947,9 +946,9 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
     }
     let status = command.status()?;
     if (protected || guarded) && !status.success() {
-        // The program has said what is wrong with the key exchange of its database.
-        if status.code() == Some(78) {
-            std::process::exit(78);
+        // The program has said what is wrong with the key exchange of its database or the root key.
+        if let Some(own @ (78 | 79)) = status.code() {
+            std::process::exit(own);
         }
         let message = if provision {
             "Provisioning did not confirm a commit. Check the owner connection, key, revision and input. Retry the same envelope."
@@ -1041,7 +1040,7 @@ pub(crate) fn serve(
             "The people of this service are in the database, and AIV_IDENTITY_FILE names a file that nobody would read. Take the variable away. aivk people adds and removes people.",
         ));
     }
-    let mut inputs = vec!["AIV_TRACE", &crate::database::contract(app)?.0.key_env];
+    let mut inputs = vec!["AIV_TRACE", crate::database::KEY_FILE];
     inputs.extend(urls.iter().map(String::as_str));
     if app.gate.is_some() {
         inputs.push("AIV_IDENTITY_FILE");

@@ -306,7 +306,7 @@ rec_activate(Name,Epoch) ->
             pg_audit(Conn,Ns),
             {_,Seal} = pg_storage(Conn,Ns),
             Admin = pg_contract(Conn,Schema,Seal,<<"read committed">>),
-            {_,Service} = aiv_storage(),
+            Service = aiv_role(),
             true = Admin =/= Service,
             %% The shape check and any new sealed descriptor roll back along
             %% with this update if a prior field has changed or disappeared.

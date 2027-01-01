@@ -1,7 +1,14 @@
 //! Projects for a test, made from an example of the repository. Only the Kit writes
 //! a form, so a test changes one through `aivk form`, as an author does.
 use aiv_transition::form::{self, file, lower};
-use std::{fs, path::Path, process::Command};
+use std::{
+    ffi::OsStr,
+    fs,
+    io::Read,
+    ops::Deref,
+    path::{Path, PathBuf},
+    process::Command,
+};
 use tempfile::{TempDir, tempdir};
 use toml::{Table, Value};
 
@@ -19,6 +26,108 @@ pub fn copy(from: &Path, to: &Path) {
             false => drop(fs::copy(entry.path(), to).unwrap()),
         }
     }
+}
+
+/// A root key in a file, as an operator has it. A command takes it as the path, in
+/// `.env("AIV_KEY_FILE", &key)`. As a text it is the 64 digits, for a test that looks for them. The
+/// file goes with it.
+pub struct RootKey {
+    _folder: TempDir,
+    path: PathBuf,
+    namespace: String,
+    digits: String,
+}
+
+impl RootKey {
+    pub fn new(namespace: &str) -> Self {
+        let mut bytes = [0; 32];
+        fs::File::open("/dev/urandom").unwrap().read_exact(&mut bytes).unwrap();
+        let digits: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+        Self::of(namespace, &digits)
+    }
+
+    /// The same with digits that the test chooses.
+    pub fn of(namespace: &str, digits: &str) -> Self {
+        let folder = tempdir().unwrap();
+        let path = folder.path().join("root.key");
+        let key = Self { _folder: folder, path, namespace: namespace.into(), digits: digits.into() };
+        key.write(&key.line());
+        key
+    }
+
+    /// Another key for the namespace, with this one in the second line, as `aivk migrate` wants them.
+    pub fn next(&self) -> Self {
+        let key = Self::new(&self.namespace);
+        key.write(&(key.line() + &self.line()));
+        key
+    }
+
+    /// Take the second line out, as the command says at its end.
+    pub fn settle(&self) {
+        self.write(&self.line());
+    }
+
+    pub fn path(&self) -> String {
+        self.path.to_str().unwrap().to_owned()
+    }
+
+    pub fn line(&self) -> String {
+        format!("{} {}\n", self.namespace, self.digits)
+    }
+
+    /// Put another text into the file.
+    pub fn write(&self, text: &str) {
+        fs::write(&self.path, text).unwrap();
+        #[cfg(unix)]
+        fs::set_permissions(&self.path, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+    }
+}
+
+impl AsRef<OsStr> for RootKey {
+    fn as_ref(&self) -> &OsStr {
+        self.path.as_os_str()
+    }
+}
+
+impl Deref for RootKey {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.digits
+    }
+}
+
+/// Ask `ps` again and again while `work` runs, and count for each text the answers that have it. With
+/// `e` an answer lists every program of this account with the variables with which it started.
+#[cfg(unix)]
+pub fn listed<T, const N: usize>(texts: [&str; N], work: impl FnOnce() -> T) -> (T, [usize; N]) {
+    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    /// Ends the questions also if `work` panics.
+    struct Ended<'a>(&'a AtomicBool);
+    impl Drop for Ended<'_> {
+        fn drop(&mut self) {
+            self.0.store(true, SeqCst);
+        }
+    }
+    let ended = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let asked = scope.spawn(|| {
+            let mut seen = [0; N];
+            while !ended.load(SeqCst) {
+                let out = Command::new("ps").args(["axeww", "-o", "command"]).output().unwrap();
+                let list = String::from_utf8_lossy(&out.stdout);
+                for (count, text) in seen.iter_mut().zip(texts) {
+                    *count += usize::from(list.contains(text));
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            seen
+        });
+        let done = {
+            let _ended = Ended(&ended);
+            work()
+        };
+        (done, asked.join().unwrap())
+    })
 }
 
 /// An example with its sources and contracts, and without its recorded replies.
@@ -522,16 +631,11 @@ fn split(root: &Path, text: &str) -> (String, Vec<(String, Values)>, Vec<(String
         forms.push((format!("web/{base}"), own));
     }
     assert!(queue.is_none(), "Fill the form of the queue with `fill`.");
-    if let Some(Value::Table(encryption)) = all.get_mut("encryption") {
-        if let Some(Value::Table(visible)) = encryption.remove("visible") {
-            for (table, columns) in visible {
-                let columns: Vec<_> = columns.as_str().unwrap().split(' ').collect();
-                let values = vec![("columns".into(), columns.join(", "))];
-                forms.push((format!("visible/{table}"), values));
-            }
-        }
-        if encryption.is_empty() {
-            all.remove("encryption");
+    if let Some(Value::Table(visible)) = all.remove("visible") {
+        for (table, columns) in visible {
+            let columns: Vec<_> = columns.as_str().unwrap().split(' ').collect();
+            let values = vec![("columns".into(), columns.join(", "))];
+            forms.push((format!("visible/{table}"), values));
         }
     }
     (toml::to_string(&all).unwrap(), forms, types)

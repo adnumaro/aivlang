@@ -74,7 +74,7 @@ fn references(fx: &Followers) -> Value {
     let mut host = aivlang::beam_command("escript", &[]);
     host.arg("tests/dispatch/followers/readback.escript")
         .env("ERL_FLAGS", "+S 1:1 +A 1")
-        .env("AIV_SECRET", &f.key)
+        .env("AIV_KEY_FILE", &f.key)
         .env("AIV_FOLLOWERS_KEY", &f.dispatch_key);
     let result = fx.input(host, &input.to_string(), &[], true);
     assert_eq!(result["events"].as_object().unwrap().len(), CHAPTERS.len());

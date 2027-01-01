@@ -34,7 +34,6 @@ impl Pair {
         let documents = new.root.path().join("documents");
         projects::place("documents", &documents);
         projects::edit(&documents, "aiv.toml", "aiv_documents", &new.login);
-        projects::edit(&documents, "aiv.toml", "AIV_DOCUMENTS_KEY", "AIV_EDITORIAL_KEY");
         let policy = output(
             Command::new(KIT)
                 .arg("inspect")
@@ -53,14 +52,9 @@ impl Pair {
     }
 
     fn command(&self, source_epoch: i64, rollback: Option<i64>) -> Command {
-        // The two service fixtures both use AIV_EDITORIAL_KEY. Give the
-        // old environment reference a separate name for the combined tool.
-        let from = self.old.root.path().join("original");
-        projects::copy(&self.aggregate, &from);
-        projects::edit(&from, "aiv.toml", "AIV_EDITORIAL_KEY", "AIV_ORIGINAL_KEY");
         let mut cmd = Command::new(KIT);
         cmd.arg("repartition")
-            .arg(from)
+            .arg(&self.aggregate)
             .arg(&self.documents)
             .args([
                 "--postgres",
@@ -71,8 +65,7 @@ impl Pair {
                 &source_epoch.to_string(),
             ])
             .env("AIV_ADMIN_DATABASE_URL", &self.old.admin_url)
-            .env("AIV_EDITORIAL_KEY", &self.new.key)
-            .env("AIV_ORIGINAL_KEY", &self.old.key)
+            .env("AIV_KEY_FILE", self.both(&self.old.key))
             .env("ERL_FLAGS", "+S 1:1 +A 1")
             .env_remove("AIV_TEST_DATABASE_URL")
             .env_remove("AIV_DATABASE_URL")
@@ -81,6 +74,20 @@ impl Pair {
             cmd.args(["--rollback", "--expect-documents", &epoch.to_string()]);
         }
         cmd
+    }
+
+    /// The file of this command has a line for each namespace.
+    fn both(&self, old: &str) -> PathBuf {
+        let file = self.new.root.path().join("both.key");
+        let mut keys = OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .write(true)
+            .mode(0o600)
+            .open(&file)
+            .unwrap();
+        writeln!(keys, "{}{} {old}", self.new.key.line(), self.old.ns).unwrap();
+        file
     }
 
     fn split(&self) -> Value {
@@ -295,7 +302,8 @@ fn rollback_refuses_new_writes_even_when_the_original_content_returns() {
 fn both_votes_and_superseded_source_frames_are_checked_before_commit() {
     let mut p = Pair::new();
     disable(&p.old, &p.aggregate);
-    output(p.command(2, None).env("AIV_ORIGINAL_KEY", secret()), false);
+    let mut wrong = p.command(2, None);
+    output(wrong.env("AIV_KEY_FILE", p.both(&secret())), false);
     p.absent();
     for (project, first, replacement) in [
         (

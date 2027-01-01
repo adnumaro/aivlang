@@ -1054,11 +1054,6 @@ mod records {
                 "postgres.role",
             ),
             (
-                "key_env = \"AIV_RECORDS_KEY\"",
-                "key_env = \"OTHER_KEY\"",
-                "encryption.key_env",
-            ),
-            (
                 "edit = \"project.edit\"\napprove = \"project.approve\"",
                 "edit = \"project.approve\"\napprove = \"project.edit\"",
                 "records/tasks.update.edit",

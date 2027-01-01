@@ -810,25 +810,19 @@ fn every_operator_command_accepts_a_served_queue() {
         .unwrap();
     assert!(served.trial.quiet(out).status.success());
     // Other storage keys keep the tickets, so nothing is sent again.
-    let config = fs::read_to_string(served.app.join("aiv.toml")).unwrap();
-    let previous = served.trial.dir.path().join("previous.toml");
-    fs::write(&previous, config.swap("AIV_PAYMENTS_KEY", "AIV_OLD_KEY")).unwrap();
-    fs::write(served.app.join("aiv.toml"), config.swap("key_id = \"v1\"", "key_id = \"v2\"")).unwrap();
-    let old = std::mem::replace(&mut served.trial.key, random());
+    served.trial.key = served.trial.key.next();
     let moved = served.trial.quiet(
         served
             .trial
             .command("migrate", &served.app)
             .arg("--leaked")
-            .arg("--from")
-            .arg(&previous)
-            .env("AIV_OLD_KEY", old)
             .env("AIV_ADMIN_DATABASE_URL", &served.trial.owner_url)
             .env_remove("AIV_DATABASE_URL")
             .output()
             .unwrap(),
     );
     assert!(moved.status.success(), "{moved:?}");
+    served.trial.key.settle();
     assert_eq!(
         counts(&served.pass()),
         BTreeMap::from([("sent", 1), ("cancelled", 1)])

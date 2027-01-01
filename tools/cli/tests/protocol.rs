@@ -39,7 +39,7 @@ fn kit(mode: &str, path: &Path) -> Command {
         .env_remove("AIV_TEST_DATABASE_URL")
         .env_remove("AIV_DATABASE_URL")
         .env_remove("AIV_ADMIN_DATABASE_URL")
-        .env_remove("AIV_PROTOCOL_SECRET");
+        .env_remove("AIV_KEY_FILE");
     cmd
 }
 

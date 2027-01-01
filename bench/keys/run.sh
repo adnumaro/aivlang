@@ -42,10 +42,17 @@ clock() { perl -MTime::HiRes=time -e 'printf "%.2f", time'; }
 size() { sql -c "SELECT coalesce(sum(pg_total_relation_size(c.oid)), 0) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'aiv_tx_$1' AND c.relkind = 'r'"; }
 wal() { sql -c "SELECT pg_current_wal_lsn() - '0/0'::pg_lsn"; }
 
+# Another root key, with the one from before in the second line, as the command wants them.
+another() {
+    mv "$AIV_KEY_FILE" "$run/old.key"
+    "$kit" key new "$AIV_KEY_FILE" --postgres "$1" >/dev/null
+    head -n 1 "$run/old.key" >> "$AIV_KEY_FILE"
+}
+
 measure() {
     local ns=$1 r=$2 g=$3 people=$4 delay=$5 bytes=$6 app=$run/$1 table shape keys
-    AIV_TASKS_KEY=$(openssl rand -hex 32)
-    export AIV_TASKS_KEY
+    export AIV_KEY_FILE=$run/$ns.key
+    "$kit" key new "$AIV_KEY_FILE" --postgres "$ns" >/dev/null
     export AIV_DATABASE_URL="postgresql://aiv_$ns:$login@127.0.0.1:$port/keys"
     sql -c "CREATE ROLE aiv_$ns LOGIN PASSWORD '$login'" >/dev/null
     mkdir -p "$app" "$run/data"
@@ -71,17 +78,12 @@ measure() {
     [ "$people" = file ] || sql -c "INSERT INTO aiv_tx_$ns.people SELECT person, kind, count(*) FROM aiv_tx_$ns.grants WHERE role = 3 GROUP BY 1, 2"
     sql -c 'VACUUM ANALYZE' -c CHECKPOINT
     "$kit" audit "$app" --postgres "$ns" --deep --json | jq -e --argjson r "$r" '.history_rows == $r' >/dev/null
-    sed 's/AIV_TASKS_KEY/AIV_OLD_KEY/' "$app/aiv.toml" > "$run/previous.toml"
-    sed 's/"v1"/"v2"/' "$app/aiv.toml" > "$run/next.toml"
-    mv "$run/next.toml" "$app/aiv.toml"
     local before log start took root
-    export AIV_OLD_KEY=$AIV_TASKS_KEY
-    AIV_TASKS_KEY=$(openssl rand -hex 32)
+    another "$ns"
     start=$(clock)
-    "$kit" migrate "$app" --postgres "$ns" --from "$run/previous.toml" | jq -e '.rows == 0' >/dev/null
+    "$kit" migrate "$app" --postgres "$ns" | jq -e '.rows == 0' >/dev/null
     root=$(echo "$(clock) - $start" | bc)
-    AIV_OLD_KEY=$AIV_TASKS_KEY
-    AIV_TASKS_KEY=$(openssl rand -hex 32)
+    another "$ns"
     # Count the waits in every run. Without a delay the way through costs little.
     local own memory waits
     rm -f "$run/waits" "$run/address"
@@ -91,7 +93,7 @@ measure() {
     read -r own < "$run/address"
     before=$(size "$ns") log=$(wal) start=$(clock)
     AIV_ADMIN_DATABASE_URL="postgresql://deployer:$login@127.0.0.1:$own/keys" /usr/bin/time -l \
-        "$kit" migrate "$app" --postgres "$ns" --from "$run/previous.toml" --leaked >/dev/null 2>"$run/usage"
+        "$kit" migrate "$app" --postgres "$ns" --leaked >/dev/null 2>"$run/usage"
     took=$(echo "$(clock) - $start" | bc)
     kill -KILL "$between"
     wait "$between" 2>/dev/null || true
@@ -101,6 +103,7 @@ measure() {
     waits=$(awk '{n += $1} END {print n}' "$run/waits")
     printf '%-8s %9s %9s %9s %9s %9s %9s %9s %9s %9s\n' "$ns" "$g" "$r" "$root" "$took" "$waits" \
         "$((before / 1048576))" "$(($(size "$ns") / 1048576))" "$((($(wal) - log) / 1048576))" "$memory"
+    sed -i.old 2d "$AIV_KEY_FILE"
     "$kit" audit "$app" --postgres "$ns" --deep --json | jq -e --argjson r "$r" '.history_rows == $r' >/dev/null
     if [ "$people" = rows ]; then "$kit" people list "$app" --postgres "$ns" | jq -es --argjson p "$persons" 'length == $p and all(.person != null and .tokens == 1)' >/dev/null; fi
 }

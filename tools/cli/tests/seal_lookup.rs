@@ -166,14 +166,14 @@ fn local_provider_probe_uses_no_deployment_inputs() {
     let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
         .args(["inspect", "--crypto"])
         .arg(dir)
-        .env("AIV_SECRET", "probe-secret-canary")
+        .env("AIV_KEY_FILE", "probe-secret-canary")
         .env("AIV_DATABASE_URL", "probe-db-canary")
         .env("ERL_FLAGS", "invalid-probe-canary")
         .output()
         .unwrap();
     assert!(out.status.success() && out.stderr.is_empty(), "{out:?}");
     let raw = String::from_utf8(out.stdout).unwrap();
-    assert!(!raw.contains("canary") && !raw.contains("AIV_SECRET"));
+    assert!(!raw.contains("canary") && !raw.contains("AIV_KEY_FILE"));
     let report: serde_json::Value = serde_json::from_str(&raw).unwrap();
     assert_eq!(report["cipher"], "xaes-256-gcm");
     assert_eq!((&report["known_answers"], &report["round_trip"]), (&true.into(), &true.into()));

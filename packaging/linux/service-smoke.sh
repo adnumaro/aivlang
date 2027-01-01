@@ -84,7 +84,9 @@ env -u ERL_LIBS escript service/app.escript --check
 aivk inspect tasks --json > inspect.json
 export AIV_IDENTITY_FILE=/work/identity.json
 export ERL_CRASH_DUMP_SECONDS=0
-AIV_TASKS_KEY=$(erl -noshell -eval '
+export AIV_KEY_FILE=/work/root.key
+aivk key new "$AIV_KEY_FILE" --postgres tasks
+erl -noshell -eval '
     {ok, Bytes} = file:read_file("inspect.json"),
     #{<<"access">> := #{<<"policy">> := Policy}} = json:decode(Bytes),
     Random = fun() -> binary:encode_hex(crypto:strong_rand_bytes(32), lowercase) end,
@@ -95,8 +97,7 @@ AIV_TASKS_KEY=$(erl -noshell -eval '
                records => #{demo => Record}},
     ok = file:write_file("identity.json", json:encode(Grants)),
     ok = file:write_file("token", Token),
-    io:put_chars(Random()), halt().')
-export AIV_TASKS_KEY
+    halt().'
 export AIV_ADMIN_DATABASE_URL="postgresql://deploy:${owner:?}@127.0.0.1:5432/tasks"
 aivk deploy tasks --postgres tasks
 aivk grants tasks --postgres tasks --expect 0
@@ -118,7 +119,7 @@ test "$(head -n 1 address)" = http://127.0.0.1:9186/
 
 # OTP supplies the HTTP client. Match the entire receipt for both calls.
 (
-    unset AIV_DATABASE_URL AIV_TASKS_KEY AIV_IDENTITY_FILE
+    unset AIV_DATABASE_URL AIV_KEY_FILE AIV_IDENTITY_FILE
     erl -noshell -eval '
         ok = logger:set_primary_config(level, none),
         {ok, _} = application:ensure_all_started(inets),

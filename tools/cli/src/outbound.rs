@@ -8,7 +8,7 @@ use crate::{
 };
 use aiv_core::strings::to_snake_case;
 use aiv_transition::{
-    Call, Destination, Encryption, Field, Kind, Piece, Shape, input_type, secret_name,
+    Call, Destination, Field, Kind, Piece, Shape, input_type, secret_name,
 };
 use serde_json::{Value, json};
 use std::{
@@ -68,7 +68,6 @@ pub fn install(
 pub fn validate(
     destinations: &Destinations,
     mode: &Entry,
-    encryption: Option<&Encryption>,
     queued: bool,
 ) -> Result<(), Diagnostic> {
     if destinations.is_empty() {
@@ -84,9 +83,7 @@ pub fn validate(
         let Some(env) = &destination.secret_env else {
             continue;
         };
-        if !secret_name(env)
-            || matches!(encryption, Some(Encryption::Sealed(seal)) if seal.key_env == *env)
-        {
+        if !secret_name(env) {
             return Err(Diagnostic::project(
                 "N101",
                 format!(

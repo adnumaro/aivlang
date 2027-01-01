@@ -78,6 +78,7 @@ fn the_database_says_since_when_somebody_could_read_a_field() {
     for change in [another_root, renew] {
         let (mut migrate, _) = change(&mut app);
         app.ok(&mut migrate, None);
+        app.key.settle();
         assert_eq!(history(&app), (true, whole.clone(), String::new()));
     }
 
@@ -95,11 +96,7 @@ fn the_database_says_since_when_somebody_could_read_a_field() {
             assert!(history(&app).0);
         }
     }
-    let older = std::mem::replace(&mut app.key, "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789".into());
-    let previous = fs::read_to_string(app.project().join("aiv.toml")).unwrap().replace("AIV_TASKS_KEY", "AIV_OLDER_TASKS_KEY");
-    fs::write(app.project().join("previous.toml"), previous).unwrap();
-    let mut again = app.kit("migrate");
-    again.arg("--from").arg(app.project().join("previous.toml")).arg("--leaked").env("AIV_OLDER_TASKS_KEY", &older);
+    let (mut again, older) = renew(&mut app);
     app.refused(&mut again, "P405", "activations WHERE epoch='2'");
     // The numbers have no gap, so a row that is gone is missed too.
     app.key = older;

@@ -61,7 +61,7 @@ fn swap(text: &str, from: &str, to: &str) -> String {
 
 /// The same modules under a console entry that only prints a verdict.
 fn judge(payment: &str, adapter: &str) -> String {
-    let (head, _) = MANIFEST.split_once("[encryption]").unwrap();
+    let (head, _) = MANIFEST.split_once("[postgres]").unwrap();
     let manifest = swap(head, "entry = \"payment\"", "entry = \"oracle\"")
         + "[modules.oracle]\nexports = ['main']\ngrants = ['Print']\nimports = ['aiv/console', 'aiv/tx', 'aiv/outbound/gateway', 'domain', 'payment', 'adapter']\ncalls = ['any']\n";
     // The entry of a console program gets no types from the host.
@@ -318,8 +318,8 @@ fn the_queue_only_accepts_an_approved_call_and_pure_operations() {
     // Third-party code only links into console programs, never into a queue.
     let external = swap(
         MANIFEST,
-        "[encryption]",
-        "[external]\npolicy = \"strict\"\n\n[encryption]",
+        "[postgres]",
+        "[external]\npolicy = \"strict\"\n\n[postgres]",
     );
     let external = swap(
         &external,
@@ -327,9 +327,6 @@ fn the_queue_only_accepts_an_approved_call_and_pure_operations() {
         "imports = [\"aiv/outbound/gateway\", \"aiv/external/decimal\", \"domain\"]\ngrants = [\"External\"]",
     );
     refused(&external, ADAPTER, "X105");
-    // The storage key can never become a provider credential.
-    let key = swap(MANIFEST, "\"AIV_PAYMENTS_KEY\"", "\"GATEWAY_KEY\"");
-    refused(&key, ADAPTER, "U018");
 }
 
 /// Values that a dispatcher holds. The process that starts the child keeps all
@@ -337,10 +334,7 @@ fn the_queue_only_accepts_an_approved_call_and_pure_operations() {
 #[cfg(unix)]
 const HELD: [(&str, &str); 9] = [
     ("GATEWAY_KEY", "synthetic-gateway-key"),
-    (
-        "AIV_PAYMENTS_KEY",
-        "5d1c5d1c5d1c5d1c5d1c5d1c5d1c5d1c5d1c5d1c5d1c5d1c5d1c5d1c5d1c5d1c",
-    ),
+    ("AIV_KEY_FILE", "/synthetic/root.key"),
     (
         "AIV_DISPATCH_KEY",
         "9e2b9e2b9e2b9e2b9e2b9e2b9e2b9e2b9e2b9e2b9e2b9e2b9e2b9e2b9e2b9e2b",
@@ -374,11 +368,9 @@ fn payments() -> TempDir {
     )
 }
 
-/// The example that people reach over HTTP, with the same storage key name.
+/// The example that people reach over HTTP.
 fn checkout() -> TempDir {
-    assert!(CHECKOUT.contains("AIV_CHECKOUT_KEY"));
-    let manifest = CHECKOUT.replace("AIV_CHECKOUT_KEY", "AIV_PAYMENTS_KEY");
-    served(&manifest)
+    served(CHECKOUT)
 }
 
 fn served(manifest: &str) -> TempDir {
@@ -631,6 +623,7 @@ fn dispatch(root: &Path, path: &str) -> String {
     let out = Command::new(KIT)
         .args(["dispatch", root.to_str().unwrap(), "--postgres", "pay"])
         .envs(HELD)
+        .env("AIV_KEY_FILE", &projects::RootKey::new("pay"))
         .env("PATH", path)
         .output()
         .unwrap();
@@ -1057,7 +1050,7 @@ fn an_operation_may_search_a_text_in_the_child() {
 /// the credential of its calls.
 #[test]
 fn a_console_program_with_outbound_calls_may_search_a_text() {
-    let (head, _) = MANIFEST.split_once("[encryption]").unwrap();
+    let (head, _) = MANIFEST.split_once("[postgres]").unwrap();
     let manifest = swap(head, "entry = \"payment\"", "entry = \"oracle\"")
         + "[modules.oracle]\nexports = ['main']\ngrants = ['Print']\nimports = ['aiv/console', 'aiv/json', 'aiv/text']\n";
     let payment = swap(

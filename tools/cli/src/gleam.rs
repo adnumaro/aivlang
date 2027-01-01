@@ -65,7 +65,7 @@ fn read(config: &str) -> Result<(Manifest, BTreeMap<String, Rows>), Diagnostic> 
     let Ok(mut tables) = config.parse::<toml::Table>() else {
         return Ok((aiv_transition::manifest(config)?, effects));
     };
-    let known = ["entry", "encryption", "postgres", "modules"];
+    let known = ["entry", "visible", "postgres", "modules"];
     if let Some(other) = tables.keys().find(|name| !known.contains(&name.as_str())) {
         return Err(invalid(format!(
             "A program in Gleam has the forms of its modules, with exports, imports, calls, grants and effects, and those in contracts/visible/. This project says more, for {other}."
@@ -152,8 +152,8 @@ pub fn check_config(
         project::Profile::Gleam(contracts),
     )?;
     // The Kit runs no program in Gleam, so one without storage says nothing about it.
-    if manifest.encryption.is_some() || manifest.postgres.is_some() {
-        app.storage = crate::database::storage(&app.mode, manifest.encryption, manifest.postgres, false)?;
+    if !manifest.visible.is_empty() || manifest.postgres.is_some() {
+        app.storage = crate::database::storage(&app.mode, manifest.visible, manifest.postgres)?;
     }
     app.manifest_hash = runtime::shape_id(config);
     Ok(app)

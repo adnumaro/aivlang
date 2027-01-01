@@ -11,6 +11,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - `aivk migrate --about` works out who may see the records with the forms of its project, and now it notes that. Before, if you activated other forms afterwards, the records kept what those of the migration said, and everybody could see what lies in a record that the active forms hide.
 - `aivk audit --deep` names each row of `records` that an earlier version left with the wrong visibility or name. To correct all of them, activate another `public.when` for their kind and then yours again. Start no service with the forms in between.
 
+- **Deployment change.** The Kit passes the absolute path in `AIV_KEY_FILE` to the host, which reads the root key from a file outside the project. To upgrade from dev.6, [move the existing key into a file](docs/guide/pages/storage-keys-and-audit.md#moving-an-existing-key-into-a-file) and remove `[encryption]` from `aiv.toml`. Review and sign any contracts for outside services again before rebuilding. Run `aivk grants` again for services with forms in `contracts/records/`.
+- The host ignores the old key variable. For a [key change](docs/guide/pages/storage-keys-and-audit.md#another-key), put the new key above the old one in the file. The `--from` option of `aivk migrate` is gone. The storage format is unchanged.
+
 ## 0.3.1-dev.6
 
 - The service and `aivk migrate` now name an unsupported [storage format](docs/guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format). A migration refused for that reason before any write reports `P404`. An unconfirmed commit still reports `P405`.

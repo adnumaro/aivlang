@@ -78,11 +78,6 @@ A service on PostgreSQL asks the program whether to save a record. With this mod
 ```toml
 entry = "reserve"
 
-[encryption]
-cipher = "aes-256-gcm"
-key_id = "v1"
-key_env = "AIV_PROTOCOL_SECRET"
-
 [postgres]
 role = "aiv_reservations"
 ```

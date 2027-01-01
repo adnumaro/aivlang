@@ -7,7 +7,7 @@ main(["--protected", Name]) -> start(Name);
 main(["--provision",Name]) -> provision(Name);
 main(["--verify",Name]) -> seal_verify(Name);
 main(["--key-check",Name]) -> seal_check(Name);
-main(["--migrate",Name,Env,What]) -> seal_migrate(Name,Env,What);
+main(["--migrate",Name,What]) -> seal_migrate(Name,What);
 main(_) -> halt(64).
 
 start(Name) ->
@@ -23,11 +23,14 @@ start(Name) ->
         Source = {Path, effective_uid()},
         _ = identities(Source),
         Database = pg_open(Name),
-        {Env, _} = aiv_storage(),
-        true = os:unsetenv(Env),
+        ok = seal_forget(),
         true = os:unsetenv("AIV_DATABASE_URL"),
         loop({Source, Database})
-    catch _:_ ->
+    catch throw:{aiv_storage_format, Message} ->
+            io:format(standard_error, "Aiv ledger closed. ~s~n", [Message]),
+            halt(74);
+        throw:{aiv_refused, Why} -> seal_stops(seal_refusal(Why, Name));
+        _:_ ->
         io:format(standard_error, "Aiv identity source or pipe unavailable.~n", []),
         halt(74)
     end.

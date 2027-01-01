@@ -31,11 +31,7 @@
   "ok": true,
   "required_storage_format": 1,
   "storage": {
-    "encryption": {
-      "cipher": "aes-256-gcm",
-      "key_env": "AIV_EDITORIAL_KEY",
-      "key_id": "v1"
-    },
+    "encryption": "xaes-256-gcm",
     "policy": "append-only",
     "role": "aiv_review",
     "sql_plaintext": ["status"],

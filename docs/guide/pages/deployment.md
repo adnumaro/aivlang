@@ -12,7 +12,7 @@ In this guide we take a service from the project to a machine where people use i
 aivk bundle shop --out build/shop
 ```
 
-The result is `build/shop/app.escript`. Copy it to the machine that runs the service, which needs Erlang/OTP 29 and nothing else of Aiv. The file does not contain the key, a password or the list of people. This command checks that it can start there, without connecting to anything:
+The result is `build/shop/app.escript`. Copy it to the machine that runs the service, which needs Erlang/OTP 29 and nothing else of Aiv. The file does not contain the root key, a password or the list of people. This command checks that it can start there, without connecting to anything:
 
 ```sh
 ./app.escript --check
@@ -25,17 +25,36 @@ The result is `build/shop/app.escript`. Copy it to the machine that runs the ser
 | It needs | In the variable | Who prepares it |
 |---|---|---|
 | the address of the database, with the service login | `AIV_DATABASE_URL` | the operator |
-| the encryption key | the one that `aiv.toml` names | the operator |
+| the absolute path of the file with [the root key](storage-keys-and-audit.md#the-key) | `AIV_KEY_FILE` | the operator |
 | the directory of people and roles, unless [they are in the database](access-and-roles.md#people-in-the-database) | `AIV_IDENTITY_FILE` | the operator |
 | the certificate authority of the database, if it is on another machine | `AIV_PG_CA_FILE` | the operator |
 | only if it should accept nothing but a [hybrid key exchange](#the-connection-to-the-database): the word `hybrid` | `AIV_PG_KEY_EXCHANGE` | the operator |
 
-None of them belongs in the project. The files can be read only by the user that runs the service.
+None of them belongs in the project. Let only the user that runs the service read the files.
+
+### Where the root key comes from
+
+`aivk key new` creates a file with mode `0600` outside the project and its repository. For an existing namespace, keep the key that opens it. If that key still comes from a variable, [move it into a file](storage-keys-and-audit.md#moving-an-existing-key-into-a-file) before you deploy.
+
+On Linux and macOS the service checks the permissions of the file it opened and reads it once at startup. We tested the file directly. The systemd, Docker and Kubernetes configurations below have not been tested with Aiv.
+
+| Where | How the file gets there |
+|---|---|
+| a server with systemd | the unit has the lines `LoadCredential=root:/etc/aiv/shop.key` and `Environment=AIV_KEY_FILE=%d/root`. systemd puts [a copy](https://systemd.io/CREDENTIALS/) into memory that does not go to the disk. Only the user of the service can read it |
+| Docker | Mount the secret with `mode: 0400` and the `uid` of the service. Set `AIV_KEY_FILE=/run/secrets/shop_key`. The default mode `0444` is refused. Check the actual permissions of the mounted file |
+| Kubernetes | Mount a Secret as a [volume](https://kubernetes.io/docs/tasks/inject-data-application/distribute-credentials-secure/) with `defaultMode: 0400`. A non-root service can use `0440` on a root-owned file with `fsGroup` in the [security context](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/). Set `AIV_KEY_FILE` to the mounted path. The default `0644` is refused |
+| the computer of an author | `aivk dev` makes a key for its database and deletes both at the end |
+
+Give the service its own account. Other programs under that account can read its files. The host checks [which permissions the file grants](storage-keys-and-audit.md#the-key) without requiring its owner to be the service account.
+
+Protect the directory too. The host does not check who can replace the file in it. A replacement can prevent a restart or give a new namespace a different key.
+
+The runtime cannot guarantee that memory holding the key is wiped after startup. Database connection strings, queue and follower keys and tokens for external services still use environment variables.
 
 ## In order
 
 1. Create the two logins in PostgreSQL, for deployment and for the service.
-2. Run `aivk deploy` with the deployment login and the encryption key. It creates the tables and [the keys of the service](storage-keys-and-audit.md#the-key). All access is still closed.
+2. For a new namespace, make the root key with `aivk key new` and set `AIV_KEY_FILE` to the absolute path of the file. Run `aivk deploy` with the deployment login. It creates the tables and [the keys of the service](storage-keys-and-audit.md#the-key). All access is still closed.
 3. Write the directory of people and activate it with `aivk grants`. With the people in the database, run `aivk grants` without a file and add each person with `aivk people add`. Now the service can answer.
 4. Check with `aivk audit`, using the service login.
 5. Start the service.
@@ -104,11 +123,6 @@ If the shape of the records changes, the new version needs tables of its own. Th
 A service with [documents](lists-and-documents.md#documents-with-a-version-of-their-own) can divide its records, such as the boards of this example, among 2 to 8 PostgreSQL servers. Each board lives in one of them. `aiv.toml` names them, because that is a setting and no contract:
 
 ```toml
-[encryption]
-cipher = "aes-256-gcm"
-key_id = "v1"
-key_env = "AIV_BOARD_KEY"
-
 [postgres]
 role = "aiv_board"
 shards = ["east", "west"]
@@ -153,6 +167,8 @@ aivk placement shop --postgres boards --key garden
 {"algorithm":"aiv/shards/v1","namespace":"boards","shard":"west"}
 {"algorithm":"aiv/shards/v1","namespace":"boards","shard":"east"}
 ```
+
+All the primaries of a namespace use the same root key. To [change it](storage-keys-and-audit.md#another-key), select each primary in turn with `AIV_SHARD` and its deployment connection. Keep both keys in the file until the change has succeeded on every primary.
 
 With `rebalance = true`, `aivk rebalance` moves boards from one server to another while the service keeps answering. The servers have to be decided before the first deployment. If one fails, its boards are unavailable until it returns.
 

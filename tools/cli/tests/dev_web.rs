@@ -262,12 +262,21 @@ fn fresh_project_serves_private_tasks_and_removes_credentials_on_term() {
         let out = curl.arg("-q").arg("--config").arg(member.unwrap()).arg(url).output().unwrap();
         serde_json::from_slice::<Value>(&out.stdout).unwrap_or_default()
     };
-    while now() != shown {
-        assert!(Instant::now() < deadline, "the member does not get the notes: {}", now());
-        thread::sleep(Duration::from_millis(100));
-    }
+    // The key of this run lies in its folder, and no program shows it, neither the service nor the
+    // commands that activate the form.
+    let key = info.owner.with_file_name("root.key");
+    let own = fs::read_to_string(&key).unwrap();
+    assert_eq!(key.metadata().unwrap().permissions().mode() & 0o777, 0o600);
+    let digits = own.strip_prefix("dev ").unwrap();
+    let ((), [named, listed]) = projects::listed([key.to_str().unwrap(), digits], || {
+        while now() != shown {
+            assert!(Instant::now() < deadline, "the member does not get the notes: {}", now());
+            thread::sleep(Duration::from_millis(100));
+        }
+    });
+    assert!(digits.len() == 64 && named > 0 && listed == 0, "{named} {listed}");
     assert!(service.terminate(), "aivk dev did not exit cleanly on TERM");
-    assert!(!info.owner.try_exists().unwrap() && !member.unwrap().try_exists().unwrap());
+    assert!(!info.owner.try_exists().unwrap() && !member.unwrap().try_exists().unwrap() && !key.try_exists().unwrap());
     assert_eq!(
         fs::read_to_string(dir.path().join("readiness"))
             .unwrap()

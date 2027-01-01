@@ -65,8 +65,7 @@ pg_open(Name) ->
 %% The keys of a namespace. Whoever reads them has checked first what its tables are.
 pg_storage(Conn, Ns) -> pg_storage(Conn, Ns, pg_scope(Ns)).
 pg_storage(Conn, Ns, Scope) ->
-    {Env, _} = aiv_storage(),
-    Keys = seal_opened(seal_root(Env), Scope, aiv_shape(), pg_wrapped(Conn, pg_schema(Ns))),
+    Keys = seal_opened(Ns, Scope, aiv_shape(), pg_wrapped(Conn, pg_schema(Ns))),
     {pg_schema(Ns), seal_keys(Scope, aiv_shape(), Keys)}.
 
 pg_wrapped(Conn, Schema) ->
@@ -89,7 +88,7 @@ pg_connect(Env) -> pg_connect(Env, Env =:= "AIV_DATABASE_URL").
 pg_connect(Env, Service) ->
     ok = logger:set_primary_config(level, none),
     Options = pg_options(Env),
-    {_, Role} = aiv_storage(),
+    Role = aiv_role(),
     Login = proplists:get_value(username, Options),
     true = (Login =:= Role) =:= Service,
     pg_driver(Options).
@@ -491,7 +490,7 @@ pg_authorize(Conn, {Schema, Seal}, Fingerprint) ->
         "ON i.nspname=$2 WHERE l.nspname=$1) AS binding) "
         "FROM ", Schema/binary, ".contract WHERE singleton" ?AIV_PRIMARY
     >>, [Schema,<<"aiv_issuer_",Ns/binary>>]),
-    {_, Role} = aiv_storage(),
+    Role = aiv_role(),
     {Role, [Epoch,Active,Authority]} = pg_check_binding(Seal, <<"read committed">>, Row),
     case Active of
         <<>> -> throw(aiv_denied);
@@ -501,7 +500,7 @@ pg_authorize(Conn, {Schema, Seal}, Fingerprint) ->
 -endif.
 
 pg_service(Conn, {Schema, Seal}, Isolation) ->
-    {_, Role} = aiv_storage(),
+    Role = aiv_role(),
     Role = pg_contract(Conn, Schema, Seal, Isolation),
     ok.
 
@@ -583,7 +582,7 @@ pg_read(Pool, {Schema, Seal}, Key) ->
         "FROM ", Schema/binary, ".contract LEFT JOIN LATERAL (",
         (pg_latest(Schema))/binary, ") AS latest ON true WHERE singleton"
     >>, [Entity]),
-    {_, Role} = aiv_storage(),
+    Role = aiv_role(),
     {Role, Frame} = pg_check_binding(Seal, <<"read committed">>, Row),
     case Frame of
         [nil, nil, nil, nil | _] -> {0, #{}};
@@ -657,11 +656,11 @@ pg_migrate(Ns, Operation) ->
         >>, [Ns]),
         #{rows := [[Admin, Admin]]} =
             pg_query(Conn, <<"SELECT CURRENT_USER::text, SESSION_USER::text">>, []),
-        {_, Role} = aiv_storage(),
+        Role = aiv_role(),
         true = Admin =/= Role,
         N = case Operation of
-            {wrap, Former} -> pg_wrap(Conn, Ns, Schema, Former);
-            {renew, Former} -> pg_count(Conn, Schema, pg_renew(Conn, Ns, Schema, Former));
+            wrap -> pg_wrap(Conn, Ns, Schema);
+            renew -> pg_count(Conn, Schema, pg_renew(Conn, Ns, Schema));
             _ when is_function(Operation) -> Operation(Conn, Ns, Schema)
         end,
         %% What the service will do at its next start.
@@ -673,25 +672,25 @@ pg_migrate(Ns, Operation) ->
 
 %% Another root wraps the same keys. Only a start of the service reads this row, so one that runs
 %% notices nothing, and no record is read or written.
-pg_wrap(Conn, Ns, Schema, Former) ->
+pg_wrap(Conn, Ns, Schema) ->
     pg_audit(Conn, Ns, migrate),
-    pg_hold(Conn, Ns, Schema, pg_former(Conn, Ns, Schema, Former)),
+    pg_hold(Conn, Ns, Schema, pg_former(Conn, Ns, Schema)),
     0.
 
-%% The keys, opened with the root of before. If the new one opens them too, both are the same or
-%% this change is already done.
-pg_former(Conn, Ns, Schema, Former) ->
-    {{Env, _}, Wrapped} = {aiv_storage(), pg_wrapped(Conn, Schema)},
-    case [seal_unwrap(Root, pg_scope(Ns), aiv_shape(), Wrapped) || Root <- [seal_root(Env), Former]] of
+%% The keys, opened with the root of before, which is the second one of the file. If the first one
+%% opens them, this change is already done.
+pg_former(Conn, Ns, Schema) ->
+    Wrapped = pg_wrapped(Conn, Schema),
+    case [seal_unwrap(Root, pg_scope(Ns), aiv_shape(), Wrapped) || Root <- seal_roots(Ns)] of
         [other_root, [_ | _] = Keys] -> Keys;
-        [other_root, Why] -> throw({aiv_refused, Why});
-        _ -> throw({aiv_refused, same_root})
+        [_] -> throw({aiv_refused, one_root});
+        [[_ | _] | _] -> throw({aiv_refused, same_root});
+        None -> throw({aiv_refused, case lists:member(closed, None) of true -> closed; false -> other_root end})
     end.
 
 %% Wrap these keys with the root of now.
 pg_hold(Conn, Ns, Schema, Keys) ->
-    {Env, _} = aiv_storage(),
-    [Mark, Sealed] = seal_wrap(seal_root(Env), pg_scope(Ns), aiv_shape(), Keys),
+    [Mark, Sealed] = seal_wrap(seal_root(Ns), pg_scope(Ns), aiv_shape(), Keys),
     #{num_rows := 1} = pg_query(Conn, <<
         "UPDATE ", Schema/binary, ".keys SET mark=$2, sealed=$3 WHERE holder=$1"
     >>, [seal_service(), Mark, Sealed]),
@@ -699,13 +698,13 @@ pg_hold(Conn, Ns, Schema, Keys) ->
 
 %% After a leak every value gets another key, and every row another digest. Only the reference to
 %% a person stays what it was. No request is answered meanwhile.
-pg_renew(Conn, Ns, Schema, Former) ->
+pg_renew(Conn, Ns, Schema) ->
     pg_query(Conn, <<
         "LOCK TABLE ", Schema/binary, ".contract, ", Schema/binary, ".keys, ", Schema/binary, ".ledger",
         (iolist_to_binary(people_tables(Schema)))/binary, " IN ACCESS EXCLUSIVE MODE"
     >>, []),
     pg_audit(Conn, Ns, migrate),
-    Keys = pg_former(Conn, Ns, Schema, Former),
+    Keys = pg_former(Conn, Ns, Schema),
     Next = seal_renew(Keys),
     [Old, New] = [seal_keys(pg_scope(Ns), aiv_shape(), Own) || Own <- [Keys, Next]],
     pg_contract(Conn, Schema, Old, <<"read committed">>),
@@ -773,8 +772,8 @@ pg_create(Conn, Ns) ->
     Seal.
 
 pg_fresh(Ns) ->
-    {{Env, _}, Scope, Keys} = {aiv_storage(), pg_scope(Ns), seal_new()},
-    {seal_wrap(seal_root(Env), Scope, aiv_shape(), Keys), seal_keys(Scope, aiv_shape(), Keys)}.
+    {Scope, Keys} = {pg_scope(Ns), seal_new()},
+    {seal_wrap(seal_root(Ns), Scope, aiv_shape(), Keys), seal_keys(Scope, aiv_shape(), Keys)}.
 
 %% Refuse legacy relations that can silently filter history or run user
 %% triggers on the administrative connection. The dev.12 foreign key uses

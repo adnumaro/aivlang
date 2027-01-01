@@ -50,13 +50,22 @@ fn a_contract_in_aiv_toml_names_its_form() {
         ("[dispatch]", "queue/RECORD"),
         ("[access]", "access/RECORD"),
         ("[web.post]", "web/NAME"),
-        ("[encryption.visible]", "visible/TABLE"),
+        ("[visible]", "visible/TABLE"),
     ] {
         let why = configuration(&format!("entry='task'\n{table}\n")).unwrap_err();
         let command = format!("Fill its form with aivk form {form} ");
         assert!(why.code == "A000" && why.message.contains(&command), "{why:?}");
     }
-    assert!(configuration("entry='task'\n[encryption]\nkey_id='v1'\n[postgres]\nrole='a'").is_ok());
+    assert!(configuration("entry='task'\n[postgres]\nrole='a'").is_ok());
+    // Whoever has a root key in a variable reads how it gets into a file.
+    let keyed = |own: &str| configuration(&format!("entry='task'\n[encryption]\n{own}\n[postgres]\nrole='a'")).unwrap_err();
+    let why = keyed("cipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SHOP_KEY'");
+    assert_eq!(why.code, "A000");
+    assert_eq!(why.message.to_string(), "aiv.toml · Take [encryption] out. The root key of a namespace stands in a file outside the project, and AIV_KEY_FILE has its absolute path. For a new namespace: aivk key new FILE --postgres NAMESPACE. To keep the one that AIV_SHOP_KEY has: (umask 077; set -C; printf 'NAMESPACE %s\\n' \"$AIV_SHOP_KEY\" | tr 'A-F' 'a-f' > FILE)");
+    for other in ["key='pasted'", "key_env='pasted'", "key_env=''"] {
+        let why = keyed(other).message.to_string();
+        assert!(why.ends_with("--postgres NAMESPACE.") && !why.contains("pasted"), "{why}");
+    }
 }
 
 #[test]

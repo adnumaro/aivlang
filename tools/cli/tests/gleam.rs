@@ -367,12 +367,12 @@ fn entities_beside_gleam_sources_become_a_plan() {
     assert!(!good && refused["code"] == "I007", "{refused}");
 }
 
-/// A setting means the same as for a program in Aiv, a value of [encryption] is never
+/// A setting means the same as for a program in Aiv, a key that somebody pasted is never
 /// repeated, and a form that only an Aiv program can have is refused.
 #[test]
 fn a_program_in_gleam_reads_the_settings_and_no_form_of_a_service() {
     let config = |more: &str| format!("entry = \"app\"\n{more}");
-    let sealed = "[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_KEY\"\n[postgres]\nrole = \"aiv_app\"\n";
+    let sealed = "[postgres]\nrole = \"aiv_app\"\n";
     let dir = project(RESERVATION, POLICY);
     let root = dir.path();
     projects::fill(root, "modules/app", &["imports=aiv/json, aiv/tx"]);
@@ -388,9 +388,8 @@ fn a_program_in_gleam_reads_the_settings_and_no_form_of_a_service() {
         ("[web]\nbase = \"/app\"\n", "A000"),
         ("[ui]\ncompatibility = \"modern\"\n", "A000"),
         ("color = \"red\"\n", "A000"),
-        ("[encryption]\ncipher = \"none\"\nkey_id = \"v1\"\nkey_env = \"AIV_KEY\"\n[postgres]\nrole = \"aiv_app\"\n", "P401"),
         ("[postgres]\nrole = \"aiv_app\"\nshards = [\"east\", \"west\"]\n", "H001"),
-        ("[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey = \"pasted-secret\"\n", "A000"),
+        ("[encryption]\nkey = \"pasted-secret\"\n", "A000"),
     ] {
         fs::write(root.join("aiv.toml"), config(more)).unwrap();
         let refused = check(root, Some(code));

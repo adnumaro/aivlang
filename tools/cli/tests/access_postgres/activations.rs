@@ -32,10 +32,9 @@ fn the_history_names_the_file_of_the_people_and_nobody_in_it() {
     assert_eq!(history(&f, &project), said);
     // A row with another number does not open, and stops the change of the keys.
     f.admin.batch_execute(&format!("UPDATE aiv_tx_{}.activations SET epoch = 7 WHERE epoch = 3", f.ns)).unwrap();
-    let old = std::mem::replace(&mut f.key, secret());
-    let mut again = f.cli(&project, "migrate");
-    again.args(["--leaked", "--from"]).arg(f.root.path().join("previous.toml"));
-    let out = again.env("AIV_OLD_EDITORIAL_KEY", &old).output().unwrap();
+    let next = f.key.next();
+    let old = std::mem::replace(&mut f.key, next);
+    let out = f.cli(&project, "migrate").arg("--leaked").output().unwrap();
     let why = String::from_utf8(out.stderr).unwrap();
     assert!(!out.status.success() && why.contains("P405") && why.contains("activations WHERE epoch='7'"), "{why}");
     f.key = old;

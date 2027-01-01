@@ -2,6 +2,7 @@
 //! Exercise real Aiv voters in packaged escripts. Rust is only the client.
 mod projects;
 use postgres::{Client, NoTls};
+use projects::RootKey;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -40,10 +41,9 @@ fn command(program: &str) -> Command {
         .env_remove("AIV_ADMIN_DATABASE_URL")
         .env_remove("AIV_DATABASE_URL")
         .env_remove("AIV_TRACE")
-        .env_remove("AIV_NEW_SECRET")
+        .env_remove("AIV_KEY_FILE")
         .env("ERL_FLAGS", "+S 1")
-        .env("AIV_PRIVATE_TERMS", "none")
-        .env("AIV_SECRET", KEY);
+        .env("AIV_PRIVATE_TERMS", "none");
     cmd
 }
 
@@ -71,23 +71,26 @@ fn build_for(source: &str, role: Option<&str>) -> TempDir {
     fs::write(root.join("src/main.aivl"), voter).unwrap();
     if let Some(role) = role {
         manifest.push_str(&format!(
-            "[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='{role}'\n"
+            "[postgres]\nrole='{role}'\n"
         ));
     }
     projects::modules(&root, &manifest);
     let output = command(KIT)
         .arg("build")
         .arg(root)
-        .env_remove("AIV_SECRET")
         .output()
         .unwrap();
     assert!(output.status.success(), "{output:?}");
+    // Keep the private mode of the fixture when copying the local ledger key.
+    fs::copy(RootKey::of("local", KEY).path(), root.join("root.key")).unwrap();
     dir
 }
 
+/// A directory has no name that anybody gave it, so it takes a file for any namespace.
 fn ledger(dir: &TempDir) -> Command {
     let mut cmd = command("escript");
     cmd.current_dir(dir.path())
+        .env("AIV_KEY_FILE", dir.path().join("root.key"))
         .args(["build/main.escript", "--ledger", "store"]);
     cmd
 }
@@ -294,11 +297,11 @@ fn file_ledger_rejects_missing_or_incorrect_keys_and_altered_frames() {
     let mut bytes = fs::read(&file).unwrap();
     assert!(!bytes.windows(10).any(|w| w == b"private_id"));
     for cmd in [
-        ledger(&dir).env_remove("AIV_SECRET"),
-        ledger(&dir).env("AIV_SECRET", NEXT_KEY),
+        ledger(&dir).env_remove("AIV_KEY_FILE"),
+        ledger(&dir).env("AIV_KEY_FILE", &RootKey::of("local", NEXT_KEY)),
     ] {
         let out = cmd.output().unwrap();
-        assert_eq!(out.status.code(), Some(74));
+        assert_eq!(out.status.code(), Some(79));
         assert!(out.stdout.is_empty());
         assert!(!String::from_utf8_lossy(&out.stderr).contains(NEXT_KEY));
         assert_eq!(fs::read(&file).unwrap(), bytes);
@@ -336,9 +339,11 @@ fn typed_host_checks_exact_records_and_binds_the_directory_to_the_schema() {
         .arg(other.path().join("build/main.escript"))
         .arg("--ledger")
         .arg(dir.path().join("store"))
+        .env("AIV_KEY_FILE", dir.path().join("root.key"))
         .output()
         .unwrap();
-    assert_eq!(output.status.code(), Some(74));
+    assert_eq!(output.status.code(), Some(79));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("do not open for this program"), "{output:?}");
     let mut app = Host::start(&dir, &[]);
     assert_eq!(app.ask(write("second", 1, 2)), receipt("second", 2));
 }
@@ -474,12 +479,11 @@ fn competing_clients(hosts: &[&str]) {
 fn postgres_dry_run_shows_the_append_only_policy_without_credentials() {
     let dir = build(TYPED_VOTER);
     let inspected = command(KIT).arg("inspect").arg(dir.path()).arg("--json")
-        .env_remove("AIV_SECRET").output().unwrap();
+        .env_remove("AIV_KEY_FILE").output().unwrap();
     assert!(inspected.status.success(), "{inspected:?}");
     let report: Value = serde_json::from_slice(&inspected.stdout).unwrap();
     assert_eq!(report["required_storage_format"], 1);
     let out = command(KIT)
-        .env_remove("AIV_SECRET")
         .arg("deploy")
         .arg(dir.path())
         .args(["--postgres", "preview", "--dry-run"])
@@ -501,7 +505,7 @@ fn postgres_dry_run_shows_the_append_only_policy_without_credentials() {
     ] {
         assert!(sql.contains(required), "missing {required} in {sql}");
     }
-    for forbidden in ["GRANT UPDATE", "GRANT DELETE", "GRANT ALL", "GRANT INSERT ON TABLE aiv_tx_preview.keys", "AIV_SECRET"] {
+    for forbidden in ["GRANT UPDATE", "GRANT DELETE", "GRANT ALL", "GRANT INSERT ON TABLE aiv_tx_preview.keys", "AIV_KEY_FILE"] {
         assert!(!sql.contains(forbidden));
     }
 }
@@ -528,6 +532,7 @@ struct Database {
     ns: String,
     role: String,
     app_url: String,
+    key: RootKey,
 }
 
 impl Database {
@@ -583,6 +588,7 @@ impl Database {
         Self {
             admin,
             dir,
+            key: RootKey::of(&ns, KEY),
             ns,
             role,
             app_url,
@@ -599,6 +605,7 @@ impl Database {
         let mut cmd = command(KIT);
         cmd.arg(action)
             .arg(self.dir.path())
+            .env("AIV_KEY_FILE", &self.key)
             .args(["--postgres", &self.ns]);
         if matches!(action, "deploy" | "migrate") {
             cmd.env("AIV_ADMIN_DATABASE_URL", test_database_url());
@@ -611,44 +618,27 @@ impl Database {
     fn worker(&self) -> Command {
         let mut cmd = command("escript");
         cmd.current_dir(self.dir.path())
+            .env("AIV_KEY_FILE", &self.key)
             .env("AIV_DATABASE_URL", &self.app_url)
             .args(["build/main.escript", "--postgres", &self.ns]);
         cmd
     }
 
-    fn prepare_rotation(&self) {
-        let manifest = self.dir.path().join("aiv.toml");
-        let previous = self.dir.path().join("before.toml");
-        fs::copy(&manifest, &previous).unwrap();
-        let next = fs::read_to_string(&previous)
-            .unwrap()
-            .replace("'v1'", "'v2'")
-            .replace("AIV_SECRET", "AIV_NEW_SECRET");
-        fs::write(manifest, next).unwrap();
+    /// The new key in the first line and the old one in the second.
+    fn prepare_rotation(&mut self) {
+        let old = std::mem::replace(&mut self.key, RootKey::of(&self.ns, NEXT_KEY));
+        self.key.write(&(self.key.line() + &old.line()));
     }
 
     fn migrate(&self) -> Command {
-        let mut cmd = self.cli("migrate");
-        cmd.arg("--from")
-            .arg(self.dir.path().join("before.toml"))
-            .env("AIV_NEW_SECRET", NEXT_KEY);
-        cmd
+        self.cli("migrate")
     }
 
     fn rotated_host(&self) -> Host {
-        let rebuilt = command(KIT)
-            .arg("build")
-            .arg(self.dir.path())
-            .env_remove("AIV_SECRET")
-            .output()
-            .unwrap();
-        assert!(rebuilt.status.success(), "{rebuilt:?}");
-        self.assert_refused(self.worker().env("AIV_NEW_SECRET", KEY));
-        Host::spawn(
-            self.worker()
-                .env_remove("AIV_SECRET")
-                .env("AIV_NEW_SECRET", NEXT_KEY),
-        )
+        let said = self.assert_refused(self.worker().env("AIV_KEY_FILE", &RootKey::of(&self.ns, KEY)), 79);
+        assert!(said.contains("is not the one that wraps the keys"), "{said}");
+        self.key.settle();
+        Host::spawn(&mut self.worker())
     }
 
     fn assert_redacted(&self, out: &Output) {
@@ -671,10 +661,11 @@ impl Database {
         }
     }
 
-    fn assert_refused(&self, cmd: &mut Command) -> String {
+    #[track_caller]
+    fn assert_refused(&self, cmd: &mut Command, status: i32) -> String {
         let out = cmd.output().unwrap();
         self.assert_redacted(&out);
-        assert_eq!(out.status.code(), Some(74), "{out:?}");
+        assert_eq!(out.status.code(), Some(status), "{out:?}");
         assert!(out.stdout.is_empty());
         String::from_utf8(out.stderr).unwrap()
     }
@@ -701,7 +692,6 @@ impl Database {
             .cli("audit")
             .args(args)
             .arg("--json")
-            .env("AIV_NEW_SECRET", NEXT_KEY)
             .output()
             .unwrap();
         self.assert_redacted(&out);
@@ -772,7 +762,7 @@ fn postgres_format_inventory_reads_only_the_declaration_without_a_key() {
     let inspect = |db: &mut Database, expected: Option<Value>| {
         let before = db.snapshot();
         let out = db.cli("audit").args(["--format-only", "--json"])
-            .env_remove("AIV_SECRET").output().unwrap();
+            .env_remove("AIV_KEY_FILE").output().unwrap();
         db.assert_redacted(&out);
         assert_eq!(db.snapshot(), before);
         assert_eq!(out.status.success(), expected.is_some(), "{out:?}");
@@ -787,7 +777,7 @@ fn postgres_format_inventory_reads_only_the_declaration_without_a_key() {
     // A missing contract must never look like an unnumbered table.
     db.admin.batch_execute("ALTER TABLE contract RENAME TO saved_contract").unwrap();
     let missing = db.cli("audit").arg("--format-only")
-        .env_remove("AIV_SECRET").output().unwrap();
+        .env_remove("AIV_KEY_FILE").output().unwrap();
     db.assert_redacted(&missing);
     assert!(!missing.status.success(), "{missing:?}");
     assert!(String::from_utf8_lossy(&missing.stderr).contains("Missing contract table"), "{missing:?}");
@@ -823,7 +813,7 @@ fn postgres_storage_format_refuses_old_or_unknown_namespaces_without_repair() {
     for (sql, label) in OTHER_STORAGE_FORMATS {
         db.admin.batch_execute(sql).unwrap();
         let before = db.snapshot();
-        let startup = db.assert_refused(&mut db.worker());
+        let startup = db.assert_refused(&mut db.worker(), 74);
         assert!(startup.contains("storage format") && startup.contains(label), "{startup}");
         db.audit(&[], false);
         let out = db.cli("deploy").output().unwrap();
@@ -845,6 +835,8 @@ fn postgres_migrate_names_the_wrong_storage_format_before_writing() {
     for (change, label) in OTHER_STORAGE_FORMATS {
         db.admin.batch_execute(change).unwrap();
         let before = db.snapshot();
+        // The two-line file must leave the entire P404 diagnostic readable as JSON.
+        db.audit(&[], false);
         for leaked in [false, true] {
             let mut command = db.migrate();
             if leaked {
@@ -965,7 +957,8 @@ fn postgres_two_independent_hosts_serialize_and_recover_around_kills() {
     assert_eq!(app.ask(read())["version"], 3);
     drop(app);
     let typed = build_for(TYPED_VOTER, Some(&db.role));
-    db.assert_refused(db.worker().current_dir(typed.path()));
+    let said = db.assert_refused(db.worker().current_dir(typed.path()), 79);
+    assert!(said.contains("do not open for this program"), "{said}");
     assert_eq!(db.count(), 3);
 }
 
@@ -1070,7 +1063,7 @@ fn postgres_audit_detects_policy_and_grant_drift_without_repairing_it() {
             .batch_execute(&change.replace("$role", &db.role))
             .unwrap();
         db.audit(&[], false);
-        let failure = db.assert_refused(&mut db.worker());
+        let failure = db.assert_refused(&mut db.worker(), 74);
         assert!(!failure.contains("Unsupported storage format"), "{failure}");
         db.admin
             .batch_execute(&restore.replace("$role", &db.role))
@@ -1083,14 +1076,16 @@ fn postgres_audit_detects_policy_and_grant_drift_without_repairing_it() {
 fn postgres_refuses_missing_invalid_or_wrong_keys_and_admin_login() {
     let mut db = Database::new(TYPED_VOTER);
     let before = db.snapshot();
-    let supply = "Supply 32 random bytes as 64 hexadecimal digits in AIV_SECRET.";
-    for (cmd, says) in [
-        (db.worker().env_remove("AIV_SECRET"), supply),
-        (db.worker().env("AIV_SECRET", "not-a-key"), supply),
-        (db.worker().env("AIV_SECRET", NEXT_KEY), "The key in AIV_SECRET is not the one that wraps the keys"),
-        (db.worker().env("AIV_DATABASE_URL", test_database_url()), "Aiv ledger unavailable."),
+    let [next, short, other] = [&*db.ns, &db.ns, "desk"].map(|ns| RootKey::of(ns, NEXT_KEY));
+    short.write("not-a-key");
+    for (cmd, status, says) in [
+        (db.worker().env_remove("AIV_KEY_FILE"), 79, "Set AIV_KEY_FILE to the absolute path of the file with the root key of the namespace t_"),
+        (db.worker().env("AIV_KEY_FILE", &short), 79, "Line 1 is not the name of the namespace"),
+        (db.worker().env("AIV_KEY_FILE", &next), 79, "is not the one that wraps the keys of t_"),
+        (db.worker().env("AIV_KEY_FILE", &other), 79, "It is for the namespace desk and not for t_"),
+        (db.worker().env("AIV_DATABASE_URL", test_database_url()), 74, "Aiv ledger unavailable."),
     ] {
-        let said = db.assert_refused(cmd);
+        let said = db.assert_refused(cmd, status);
         assert!(said.contains(says), "{said}");
         assert_eq!(db.snapshot(), before);
     }
@@ -1111,36 +1106,76 @@ fn postgres_another_root_key_touches_one_row_and_no_host_stops() {
 
     db.prepare_rotation();
     let before = db.snapshot();
-    let mut refused = |old: Option<&str>, new: &str, part: &str| {
-        let mut migrate = db.migrate();
-        match old {
-            Some(key) => migrate.env("AIV_SECRET", key),
-            None => migrate.env_remove("AIV_SECRET"),
-        };
-        let out = migrate.env("AIV_NEW_SECRET", new).output().unwrap();
+    let [new, first] = [NEXT_KEY, KEY].map(|key| RootKey::of(&db.ns, key).line());
+    let stranger = first.replace("1e1f", "1e20");
+    // A single line never establishes that either kind of rotation is complete.
+    for line in [&first, &new] {
+        db.key.write(line);
+        for leaked in [false, true] {
+            let mut command = db.migrate();
+            if leaked {
+                command.arg("--leaked");
+            }
+            let out = command.output().unwrap();
+            db.assert_redacted(&out);
+            assert!(!out.status.success() && out.stdout.is_empty());
+            let said = String::from_utf8_lossy(&out.stderr);
+            assert!(said.contains("P405") && said.contains("aivk migrate needs both root keys"), "{said}");
+            assert!(!said.contains("This change is done."), "{said}");
+            assert_eq!(db.snapshot(), before);
+        }
+    }
+    for (lines, code, part) in [
+        (new.clone() + "short\n", "P403", "Line 2 is not the name of the namespace"),
+        (new.clone() + &stranger, "P405", "is not the one that wraps the keys of t_"),
+        (first.clone() + &first, "P403", "Both lines have the same key."),
+        (first.clone() + &new, "P405", "already wraps the keys of t_"),
+    ] {
+        db.key.write(&lines);
+        let out = db.migrate().output().unwrap();
         db.assert_redacted(&out);
         let said = String::from_utf8_lossy(&out.stderr);
-        assert!(!out.status.success() && said.contains("P405") && said.contains(part), "{said}");
+        assert!(!out.status.success() && said.contains(code) && said.contains(part), "{said}");
         assert_eq!(db.snapshot(), before);
-    };
-    refused(None, NEXT_KEY, "Supply both keys");
-    refused(Some(KEY), "short", "the new one in AIV_NEW_SECRET");
-    refused(Some(&NEXT_KEY.replace("20", "21")), NEXT_KEY, "The key in AIV_SECRET is not the one that wraps the keys");
-    refused(Some(KEY), KEY, "both variables have the same key");
+    }
+    // Between the edit of the file and the command nothing starts with the new key, and it says why.
+    db.key.write(&(new + &first));
+    let told = "The second line of the file that AIV_KEY_FILE names has the root key that wraps the keys of t_";
+    let said = db.assert_refused(&mut db.worker(), 79);
+    assert!(said.contains(told) && said.contains("run aivk migrate PROJECT --postgres t_"), "{said}");
+    let early = db.cli("audit").output().unwrap();
+    let said = String::from_utf8_lossy(&early.stderr);
+    assert!(!early.status.success() && said.contains("P403") && said.contains(told), "{said}");
+    assert!(said.contains("The file with the root key has a second line."), "{said}");
+    let machine = db.cli("audit").arg("--json").output().unwrap();
+    db.assert_redacted(&machine);
+    assert!(!machine.status.success() && machine.stdout.is_empty());
+    let error: Value = serde_json::from_slice(&machine.stderr).unwrap();
+    assert_eq!(error["ok"], false);
+    assert_eq!(error["code"], "P403");
+    assert!(error["message"].as_str().unwrap().contains(told), "{error}");
+    assert_eq!(db.snapshot(), before);
 
     let success = db.migrate().output().unwrap();
     db.assert_redacted(&success);
-    assert!(success.status.success(), "{success:?}");
+    assert!(success.status.success() && success.stderr.is_empty(), "{success:?}");
     let report: Value = serde_json::from_slice(&success.stdout).unwrap();
-    assert_eq!((&report["key_id"], &report["rows"]), (&json!("v2"), &json!(0)));
-    assert!(report["note"].as_str().unwrap().contains("No record was touched"), "{report}");
+    assert_eq!(report["rows"], 0);
+    for part in ["No record was touched", "Now take the second line out of the file"] {
+        assert!(report["note"].as_str().unwrap().contains(part), "{report}");
+    }
     let after = db.snapshot();
     for part in ["contract", "ledger", "tables", "policies"] {
         assert_eq!(after[part], before[part], "{part}");
     }
     assert_ne!(after["keys"], before["keys"]);
     let again = db.migrate().output().unwrap();
-    assert!(String::from_utf8_lossy(&again.stderr).contains("already opens the namespace"), "{again:?}");
+    assert!(String::from_utf8_lossy(&again.stderr).contains("already wraps the keys of t_"), "{again:?}");
+
+    // One that starts with both lines takes the first one and says that there is a second.
+    let both = db.worker().output().unwrap();
+    db.assert_redacted(&both);
+    assert!(both.status.success() && String::from_utf8_lossy(&both.stderr).contains("has a second line."), "{both:?}");
 
     // Both hosts read what the other one writes, each with the root of its own start.
     let mut new = db.rotated_host();
@@ -1158,13 +1193,13 @@ fn postgres_the_row_of_the_keys_is_needed_and_opens_as_it_was_written() {
     let mut db = Database::new(TYPED_VOTER);
     let kept = "CREATE TEMP TABLE kept AS SELECT * FROM keys";
     db.admin.batch_execute(kept).unwrap();
-    for (change, says) in [
-        ("DELETE FROM keys", "The keys of the service are gone"),
-        ("UPDATE keys SET sealed = set_byte(sealed, 40, get_byte(sealed, 40) # 1)", "key confirmation"),
-        ("UPDATE keys SET mark = set_byte(mark, 0, get_byte(mark, 0) # 1)", "The key in AIV_SECRET is not the one"),
+    for (change, status, says) in [
+        ("DELETE FROM keys", 74, "The keys of the service are gone"),
+        ("UPDATE keys SET sealed = set_byte(sealed, 40, get_byte(sealed, 40) # 1)", 79, "key confirmation"),
+        ("UPDATE keys SET mark = set_byte(mark, 0, get_byte(mark, 0) # 1)", 79, "is not the one that wraps the keys"),
     ] {
         db.admin.batch_execute(change).unwrap();
-        db.assert_refused(&mut db.worker());
+        db.assert_refused(&mut db.worker(), status);
         let out = db.cli("audit").output().unwrap();
         let said = String::from_utf8_lossy(&out.stderr);
         assert!(!out.status.success() && said.contains(says), "{change}: {said}");
@@ -1274,8 +1309,10 @@ fn unavailable_database_does_not_start_a_listener_or_echo_credentials() {
     let socket = TcpListener::bind("127.0.0.1:0").unwrap();
     socket.set_nonblocking(true).unwrap();
     let address = socket.local_addr().unwrap();
+    let key = RootKey::of("test", KEY);
     let mut app = command("escript")
         .current_dir(dir.path())
+        .env("AIV_KEY_FILE", &key)
         .env(
             "AIV_DATABASE_URL",
             format!("postgresql://local_app:sentinel@{address}/db"),
@@ -1470,16 +1507,13 @@ fn postgres_migration_measurement() {
         elapsed
     };
     let planned = measure(&mut db.migrate(), "rows", 0);
-    // Back to the first variable, with a third key.
-    let third = KEY.chars().rev().collect::<String>();
-    let [previous, manifest] = ["before.toml", "aiv.toml"].map(|name| db.dir.path().join(name));
-    let texts = [&previous, &manifest].map(|path| fs::read_to_string(path).unwrap());
-    fs::write(&manifest, &texts[0]).unwrap();
-    fs::write(&previous, &texts[1]).unwrap();
-    let leaked = measure(db.migrate().arg("--leaked").env("AIV_SECRET", &third), "rows", ROWS);
-    let deep = measure(db.cli("audit").args(["--deep", "--json"]).env("AIV_SECRET", &third), "history_rows", ROWS);
+    // And a third key after a leak.
+    let third = db.key.next();
+    let leaked = measure(db.migrate().arg("--leaked").env("AIV_KEY_FILE", &third), "rows", ROWS);
+    third.settle();
+    let deep = measure(db.cli("audit").args(["--deep", "--json"]).env("AIV_KEY_FILE", &third), "history_rows", ROWS);
     assert_eq!(sizes(&mut db), [frames, requests, entities]);
-    let mut new = Host::spawn(db.worker().env("AIV_SECRET", &third));
+    let mut new = Host::spawn(db.worker().env("AIV_KEY_FILE", &third));
     for version in 0..ROWS {
         let (frame, expected) = sample(version);
         assert_eq!(new.ask(frame), expected);

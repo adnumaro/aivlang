@@ -28,7 +28,7 @@ fn project() -> TempDir {
     fs::write(root.join("src/main.aivl"), "main = Nil").unwrap();
     projects::manifest(
         root,
-        "entry = \"main\"\n\n[encryption.visible]\narticles = 'slug category working version published created updated edited'\nunits = 'id label retired'\nfixed = 'id retired'\n[modules.main]\nexports = [\"main\"]\n",
+        "entry = \"main\"\n\n[visible]\narticles = 'slug category working version published created updated edited'\nunits = 'id label retired'\nfixed = 'id retired'\n[modules.main]\nexports = [\"main\"]\n",
     );
     fs::write(
         root.join("infra/storage.toml"),

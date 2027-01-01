@@ -3396,7 +3396,7 @@ fn no_text_of_a_project_writes_the_words_of_the_kit() {
             )
         }),
         ("a table", |r, x| {
-            edit(r, "aiv.toml", "[encryption]", &format!("[{}]", toml(x)))
+            edit(r, "aiv.toml", "[postgres]", &format!("[{}]", toml(x)))
         }),
         ("a module's file", |r, x| {
             let name = format!("src/a{}.aivl", x.replace('/', "_"));
@@ -3565,6 +3565,11 @@ fn a_refusal_leaves_nothing_to_ship_and_no_line_to_move() {
             "inside the project or its repository",
         );
     }
+    // Such a .git names no folder, and an author can write it. So no other checkout is ruled out.
+    held(
+        environment(&app, &["check"], Some(&trust)),
+        "Nobody can say which folders belong to the repository",
+    );
 }
 
 /// A module that answers yes in the place of OTP's own. The environment of the
@@ -4031,10 +4036,6 @@ fn a_fill_fits_what_lies_beside_the_form() {
         assert_eq!(fs::read(root.join(FORM)).unwrap(), FORMS);
         fs::write(root.join("aiv.toml"), &manifest).unwrap();
     };
-    let key = manifest.replace("AIV_PAYMENTS_KEY", "PAY_KEY");
-    assert_ne!(key, manifest);
-    let why = "gateway.aivf · secret_env · aiv.toml names this variable in [encryption]. It holds the key of the database";
-    refuses(&key, "secret_env=PAY_KEY", "U018", why);
     let broken = format!("{manifest}\n[broken");
     refuses(&broken, "port=8444", "A000", "aiv.toml · Invalid TOML.");
     // The recorded reply has the order under metadata.

@@ -532,7 +532,7 @@ fn validate_client(spec: &Manifest) -> Result<(), Diagnostic> {
     if spec.access.is_some()
         || spec.web.is_some()
         || spec.postgres.is_some()
-        || spec.encryption.is_some()
+        || !spec.visible.is_empty()
         || spec.external.is_some()
         || !spec.transitions.is_empty()
     {
@@ -1619,7 +1619,7 @@ fn check_once(
         intent,
         inputs,
         postgres,
-        encryption,
+        visible,
     } = spec;
     // Bind all modules (including helpers) before lowering equations. The
     // byte-exact manifest and sorted source map make a rule change a new
@@ -1643,12 +1643,10 @@ fn check_once(
         crate::outbound::validate(
             &app.outbound,
             &app.mode,
-            encryption.as_ref(),
             app.dispatch.is_some(),
         )?;
-        let distributed = web.as_ref().is_some_and(|web| !web.shards.is_empty());
         let backups = postgres.as_ref().and_then(|own| own.backup_days);
-        app.storage = crate::database::storage(&app.mode, encryption, postgres, distributed)?;
+        app.storage = crate::database::storage(&app.mode, visible, postgres)?;
         if let Some(web) = web {
             if app.dispatch.is_some() {
                 crate::delivery::served(&web)?;

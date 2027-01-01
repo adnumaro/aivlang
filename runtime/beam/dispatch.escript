@@ -21,9 +21,9 @@ dispatch_main([Space, Selector, Destination | Args]) ->
     try
         Ns = pg_namespace(Space),
         Schema = <<"aiv_events_",Ns/binary>>,
-        {Env, Service} = aiv_storage(),
+        Service = aiv_role(),
         <<Key:32/binary>> = binary:decode_hex(list_to_binary(os:getenv("AIV_DISPATCH_KEY"))),
-        true = Key =/= seal_root(Env),
+        true = Key =/= seal_root(Ns),
         Names = [list_to_binary(Name) || Name <- [Selector,Destination]],
         {Choice,Proof} = selection(Ns,Key,Names),
         true = os:unsetenv("AIV_DISPATCH_KEY"),
@@ -34,7 +34,7 @@ dispatch_main([Space, Selector, Destination | Args]) ->
         %% Open the ledger with the login of this command, and then forget the root.
         Unlock = fun(Pool) ->
             {_,Own} = pg_unlock(Pool,Ns),
-            true = os:unsetenv(Env),
+            ok = seal_forget(),
             Own
         end,
         Outcome = case Args of
@@ -71,6 +71,7 @@ dispatch_main([Space, Selector, Destination | Args]) ->
         ok = After()
     catch
         throw:{refused,Why} -> ok = file:write(standard_io,json:encode(#{refused=>Why})), halt(65);
+        throw:{aiv_refused,Why} -> seal_stops(seal_refusal(Why,Space));
         _:_ -> halt(74)
     end.
 

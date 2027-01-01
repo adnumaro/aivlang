@@ -403,11 +403,10 @@ fn a_policy_that_nobody_approved_is_not_deployed() {
     assert!(ok, "{said}");
     projects::fill(desk.root(), "access/task", &["sql.plaintext=title"]);
     let why = "U006 · contracts/project.seal · The forms are not as they were approved:\n  + access/task sql.plaintext=title\n";
-    let old = desk.root().join("aiv.toml").to_str().unwrap().to_owned();
     for args in [
         &review[..],
         &["deploy", "--postgres", "app"],
-        &["migrate", "--postgres", "app", "--from", &old],
+        &["migrate", "--postgres", "app"],
         &["grants", "--postgres", "app", "--expect", "0"],
         &["rebalance", "--postgres", "app"],
         &["provision", "--postgres", "app"],

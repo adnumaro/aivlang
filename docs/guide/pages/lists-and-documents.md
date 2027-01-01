@@ -7,11 +7,6 @@ In this guide a project holds several lists whose items refer to each other, suc
 A board has columns, and each card is in one of them. The types are ordinary lists, and every item has an `id`:
 
 ```toml
-[encryption]
-cipher = "aes-256-gcm"
-key_id = "v1"
-key_env = "AIV_BOARD_KEY"
-
 [postgres]
 role = "aiv_board"
 ```
@@ -100,11 +95,6 @@ The number of the version goes up with every change and is the same for everybod
 `document=true` gives each item of a list a version of its own. Here each column becomes a document, together with its cards. We also say with `rooms=true` that people work on them together. The rest of the project is as before:
 
 ```toml
-[encryption]
-cipher = "aes-256-gcm"
-key_id = "v1"
-key_env = "AIV_BOARD_KEY"
-
 [postgres]
 role = "aiv_board"
 ```

@@ -62,7 +62,7 @@ fn config(path: &str) -> String {
     };
     let sealed = match path {
         "aiv/privacy" => {
-            "[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_SECRET\"\n[postgres]\nrole = \"aiv_reader\"\n"
+            "[postgres]\nrole = \"aiv_reader\"\n"
         }
         _ => "",
     };

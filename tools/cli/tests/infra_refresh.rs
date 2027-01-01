@@ -40,7 +40,7 @@ fn project() -> TempDir {
         root,
         r#"entry = "main"
 
-[encryption.visible]
+[visible]
 assets = 'id token title alternate'
 links = 'id start finish'
 notes = 'id body'

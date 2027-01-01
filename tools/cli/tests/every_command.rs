@@ -29,7 +29,7 @@ const SOURCES: (&str, &str) = (
 fn kit(root: &Path, args: &[&str], input: &str) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_aivk"));
     // Nothing here reaches a database, a socket or a container.
-    for name in ["AIV_DATABASE_URL", "AIV_RECORDS_KEY", "AIV_TASKS_KEY"] {
+    for name in ["AIV_DATABASE_URL", "AIV_KEY_FILE"] {
         command.env_remove(name);
     }
     let bin = root.join("../bin");
@@ -137,10 +137,11 @@ const SERVICE: &[Step] = &[
     ),
     (
         "migrate",
-        &["--postgres", "twin", "--from", "aiv.toml"],
+        &["--postgres", "twin"],
         "",
-        "P401",
+        "P402",
     ),
+    ("key", &["new", "../root.key", "--postgres", "twin"], "", "ok"),
     ("serve", &["--postgres", "twin"], "", "I004"),
     ("provision", &["--postgres", "twin"], "{}", "P410"),
     ("bundle", &["--out", "dist"], "", "ok"),

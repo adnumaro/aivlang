@@ -58,11 +58,14 @@ With 0 nobody can be taken back. Whoever is closed already keeps the moment that
 
 ## The end
 
-A timer of yours runs the next command, for example every night:
+A timer of yours runs the next command, for example every night. It does not have the variables of your terminal. So give it `AIV_KEY_FILE`, with the path of [the root key](storage-keys-and-audit.md#the-key), and `AIV_ADMIN_DATABASE_URL`, with the address of the database and the deployment login:
 
 ```sh
+export AIV_KEY_FILE=/secure/shop.key
 aivk people erase --due shop --postgres shop --list /safe/shop-erased.txt
 ```
+
+With [another root key](storage-keys-and-audit.md#another-key) the timer needs the new file too. Without a key that fits, the command erases nobody and says why.
 
 It does this for everybody whose days are over, in this order:
 

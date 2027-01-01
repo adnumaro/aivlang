@@ -324,7 +324,7 @@ export async function library() {
     [plain, form('console observe clock person store store/pages text list dict day json html ui colors style flow protocol tx outbound external/decimal external/gleam_string',
       "'grants=Print,Trace,Clock,Person,Read,Write,Read<pages>,Write<pages>,External'"), 'main = 1'],
     [plain, form('once/chapters', `calls=${once}`), 'main = 1'],
-    [plain + '\n[encryption]\ncipher = "aes-256-gcm"\nkey_id = "v1"\nkey_env = "AIV_CONTACT_SECRET"\n[postgres]\nrole = "aiv_contact_reader"', form('privacy'),
+    [plain + '\n[postgres]\nrole = "aiv_contact_reader"', form('privacy'),
       'main viewer email = privacy.reply(viewer,email)'],
   ].map(async ([manifest, forms, main]) => {
     const {status, out, err} = await execute({manifest, forms, modules: {main}}, ['context', 'main', '--types', '--json']);

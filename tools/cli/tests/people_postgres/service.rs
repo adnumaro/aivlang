@@ -17,7 +17,6 @@ use std::{
 use tempfile::{TempDir, tempdir};
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
-const KEY: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const NOBODY: &str = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
 
 pub(super) fn token(name: &str) -> String {
@@ -32,7 +31,7 @@ pub(super) fn hex(bytes: &[u8]) -> String {
 pub(super) struct App {
     pub(super) space: Space,
     root: TempDir,
-    pub(super) key: String,
+    pub(super) key: projects::RootKey,
     /// Another way to the database, for a test that stands between both.
     pub(super) through: Option<u16>,
     /// Where the next host writes what it tells the operator.
@@ -59,7 +58,7 @@ fn a_preview_rechecks_the_format_without_the_activation_lock() {
     let preview = |app: &App, more: &[&str]| {
         Command::new("escript").arg(&program)
             .args(["--people-told", &app.space.ns, "1"]).args(more)
-            .env("AIV_TASKS_KEY", &app.key)
+            .env("AIV_KEY_FILE", &app.key)
             .env("AIV_ADMIN_DATABASE_URL", app.url("deploy"))
             .env("ERL_FLAGS", "+S 1:1 +A 1").output().unwrap()
     };
@@ -72,7 +71,7 @@ fn a_preview_rechecks_the_format_without_the_activation_lock() {
 }
 
 impl App {
-    fn placed(share: &str, owned: &str) -> Self {
+    pub(super) fn placed(share: &str, owned: &str) -> Self {
         let app = Self::empty("tasks");
         let list = ["list=true", &format!("owned={owned}")];
         projects::fill(app.project(), "web/tasks", &list);
@@ -92,14 +91,13 @@ impl App {
         let file = root.path().join("aiv.toml");
         let mut config: toml::Table = fs::read_to_string(&file).unwrap().parse().unwrap();
         config["postgres"]["role"] = space.role().into();
-        config["encryption"]["key_env"] = "AIV_TASKS_KEY".into();
         // The forms say where a service begins, and an older program names it here too.
         config.remove("entry");
         fs::write(file, toml::to_string(&config).unwrap()).unwrap();
         Self {
+            key: projects::RootKey::new(&space.ns),
             space,
             root,
-            key: KEY.into(),
             through: None,
             told: None,
         }
@@ -116,7 +114,7 @@ impl App {
         app.deployed(people)
     }
 
-    fn deployed(self, people: &[&str]) -> Self {
+    pub(super) fn deployed(self, people: &[&str]) -> Self {
         let app = self;
         let done = app.ok(&mut app.kit("deploy"), None);
         assert_eq!(done["people"], "database");
@@ -141,7 +139,7 @@ impl App {
         command.args(action).arg(self.project());
         command
             .args(["--postgres", &self.space.ns])
-            .env("AIV_TASKS_KEY", &self.key)
+            .env("AIV_KEY_FILE", &self.key)
             .env("AIV_PRIVATE_TERMS", "none")
             .env("ERL_FLAGS", "+S 1:1 +A 1")
             .env_remove("AIV_IDENTITY_FILE")

@@ -12,9 +12,9 @@ main([Name,Selector,Action|Args]) ->
         Ns = pg_namespace(Name),
         [Field,<<"Published">>] = binary:split(list_to_binary(Selector),<<"=">>),
         S = <<"aiv_followers_",Ns/binary>>,
-        {Env,Service} = aiv_storage(),
+        Service = aiv_role(),
         <<Key:32/binary>> = binary:decode_hex(list_to_binary(os:getenv("AIV_FOLLOWERS_KEY"))),
-        true = Key =/= seal_root(Env),
+        true = Key =/= seal_root(Ns),
         true = os:unsetenv("AIV_FOLLOWERS_KEY"),
         Scope = [<<"aiv/followers/1">>,0,Ns,0,aiv_shape(),0,Field,0,<<"Published">>,0],
         Mac = fun(Label,Data) -> crypto:mac(hmac,sha256,Key,[Scope,Label,0,Data]) end,
@@ -26,7 +26,8 @@ main([Name,Selector,Action|Args]) ->
             _ -> manage(Ns,S,Service,Field,Mac,Binding,Request)
         end,
         ok = file:write(standard_io,[json:encode(Report#{ok=>true}),$\n])
-    catch _:_ -> halt(74) end.
+    catch throw:{aiv_refused,Why} -> seal_stops(seal_refusal(Why,Name));
+          _:_ -> halt(74) end.
 
 request("install",[Role],_) -> {install,list_to_binary(Role)};
 request("deliver",[],_) -> deliver;
@@ -109,8 +110,7 @@ connect(Env) ->
 
 unlock(Pool,Ns) ->
     Storage = pg_unlock(Pool,Ns),
-    {Env,_} = aiv_storage(),
-    true = os:unsetenv(Env),
+    ok = seal_forget(),
     Storage.
 
 tx(Pool,Fun) ->

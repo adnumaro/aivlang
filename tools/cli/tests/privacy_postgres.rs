@@ -50,7 +50,7 @@ struct Fixture {
     service_url: String,
     namespace: String,
     role: String,
-    key: String,
+    key: projects::RootKey,
     alice: String,
     bob: String,
 }
@@ -97,10 +97,6 @@ impl Fixture {
 [modules.main]
 exports = ["main"]
 imports = ["aiv/privacy"]
-[encryption]
-cipher = "aes-256-gcm"
-key_id = "v1"
-key_env = "AIV_SECRET"
 [postgres]
 role = "{role}"
 "#
@@ -142,9 +138,9 @@ role = "{role}"
             admin,
             owner_url,
             service_url,
+            key: projects::RootKey::new(&namespace),
             namespace,
             role,
-            key: random_hex(),
             alice,
             bob,
         }
@@ -155,7 +151,7 @@ role = "{role}"
         cmd.arg(action)
             .arg(self.dir.path().join("project"))
             .env("ERL_FLAGS", "+S 1:1 +A 1")
-            .env("AIV_SECRET", &self.key)
+            .env("AIV_KEY_FILE", &self.key)
             .env("AIV_PRIVATE_TERMS", "none")
             .env_remove("AIV_TEST_DATABASE_URL")
             .env_remove("AIV_ADMIN_DATABASE_URL")
@@ -216,7 +212,7 @@ role = "{role}"
                 .next()
                 .unwrap();
             for secret in [
-                self.key.as_str(),
+                &*self.key,
                 &self.alice,
                 &self.bob,
                 &digest(&self.alice),
@@ -296,9 +292,13 @@ fn only_the_owner_can_provision_an_encrypted_address_and_only_self_can_read_it()
         .unwrap();
     let first = json!({"id":"first", "key":"alice", "version":0, "value":{"email":FIRST}});
     let next = json!({"id":"next", "key":"alice", "version":1, "value":{"email":NEXT}});
-    app.provision(&first, 1);
-    app.provision(&first, 1);
-    app.verify(1, FIRST);
+    let (path, key) = (app.key.path(), app.key.to_string());
+    let ((), [named, shown]) = projects::listed([&path, &key], || {
+        app.provision(&first, 1);
+        app.provision(&first, 1);
+        app.verify(1, FIRST);
+    });
+    assert!(named > 0 && shown == 0, "{named} {shown}");
 
     // Test the login directly, independently of the CLI's role checks.
     let mut service = Client::connect(&app.service_url, NoTls).unwrap();
@@ -373,7 +373,7 @@ fn only_the_owner_can_provision_an_encrypted_address_and_only_self_can_read_it()
     app.execute(
         app.pg("audit")
             .args(["--deep", "--json"])
-            .env("AIV_SECRET", random_hex()),
+            .env("AIV_KEY_FILE", &projects::RootKey::new(&app.namespace)),
         "",
         false,
     );
@@ -391,30 +391,19 @@ fn protected_history_survives_rotation_with_the_same_owner_and_read_only_login()
         .unwrap();
     let first = json!({"id":"first", "key":"alice", "version":0, "value":{"email":FIRST}});
     app.provision(&first, 1);
-    let path = app.dir.path().join("project/aiv.toml");
-    let previous = app.dir.path().join("previous.toml");
-    let old = fs::read_to_string(&path).unwrap();
-    fs::write(&previous, old.replace("AIV_SECRET", "AIV_PREVIOUS_SECRET")).unwrap();
-    fs::write(&path, old.replace("v1", "v2")).unwrap();
-    let old_key = std::mem::replace(&mut app.key, random_hex());
+    let next = projects::RootKey::new(&app.namespace);
+    let old_key = std::mem::replace(&mut app.key, next);
     let missing = app.execute(&mut app.pg("migrate"), "", false);
-    assert_eq!(missing.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&missing.stderr).contains("--from"));
-    let migration = app.execute(
-        app.pg("migrate")
-            .arg("--leaked")
-            .arg("--from")
-            .arg(&previous)
-            .env("AIV_PREVIOUS_SECRET", &old_key),
-        "",
-        true,
-    );
+    let why = String::from_utf8_lossy(&missing.stderr);
+    assert!(why.contains("P405") && why.contains("aivk migrate needs both root keys"), "{why}");
+    app.key.write(&(app.key.line() + &old_key.line()));
+    let migration = app.execute(app.pg("migrate").arg("--leaked"), "", true);
     let reply: Value = serde_json::from_slice(&migration.stdout).unwrap();
     assert_eq!(reply["rows"], 1);
-    assert_eq!(reply["key_id"], "v2");
     assert!(reply["note"].as_str().unwrap().starts_with("Every record has new keys"));
-    assert!(!String::from_utf8_lossy(&migration.stdout).contains(&old_key));
-    app.execute(app.pg("run").env("AIV_SECRET", old_key), "", false);
+    assert!(!String::from_utf8_lossy(&migration.stdout).contains(&*old_key));
+    app.key.settle();
+    app.execute(app.pg("run").env("AIV_KEY_FILE", &old_key), "", false);
     app.provision(&first, 1);
     app.verify(1, FIRST);
 }
@@ -622,7 +611,7 @@ fn postgres_privacy_measurement() {
         println!(
             "{}",
             json!({
-                "transport":"pipe", "cipher":"aes-256-gcm", "clients":1, "operation":operation,
+                "transport":"pipe", "cipher":"xaes-256-gcm", "clients":1, "operation":operation,
                 "warmup":WARMUP, "requests":samples.len(),
                 "p50_us":quantile(50), "p95_us":quantile(95), "p99_us":quantile(99)
             })

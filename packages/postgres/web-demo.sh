@@ -2,11 +2,11 @@
 # Sourced only by the local demos. Keep all authority and test credentials
 # temporary. Use a fixed allowlist for the role interpolated into setup SQL.
 case "$demo" in
-    examples/tasks) role=aiv_tasks; binding=AIV_TASKS_KEY ;;
+    examples/tasks) role=aiv_tasks ;;
     *) exit 64 ;;
 esac
 export AIV_PRIVATE_TERMS="${AIV_PRIVATE_TERMS:-none}"
-unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_IDENTITY_FILE AIV_TASKS_KEY AIV_TRACE
+unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_IDENTITY_FILE AIV_KEY_FILE AIV_TRACE
 unset ERL_LIBS ERL_FLAGS ERL_AFLAGS ERL_ZFLAGS
 kit=bin/aivk
 engine=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
@@ -87,9 +87,8 @@ cat > "$AIV_IDENTITY_FILE" <<JSON
  "records":{"demo":{"owner":"alice","members":["bob"],"editors":[],"revision":0,"approvals":[]}}}
 JSON
 
-storage_key=$(openssl rand -hex 32)
-export "$binding=$storage_key"
-unset storage_key
+export AIV_KEY_FILE="$work/root.key"
+"$kit" key new "$AIV_KEY_FILE" --postgres tasks >/dev/null
 AIV_ADMIN_DATABASE_URL="postgresql://aiv:$admin@$port/tasks"
 export AIV_ADMIN_DATABASE_URL AIV_IDENTITY_FILE
 "$kit" deploy "$project" --postgres tasks >/dev/null
@@ -98,7 +97,7 @@ unset admin AIV_ADMIN_DATABASE_URL
 AIV_DATABASE_URL="postgresql://$role:$service@$port/tasks" \
     "$kit" serve "$project" --postgres tasks --port 0 > "$work/address" &
 server=$!
-unset service "$binding" AIV_IDENTITY_FILE
+unset service AIV_KEY_FILE AIV_IDENTITY_FILE
 i=0
 until [ -s "$work/address" ]; do
     i=$((i + 1))

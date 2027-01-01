@@ -103,21 +103,6 @@ fn primary_names_are_canonical_bound_and_limited_to_documents() {
         "H001",
         "postgres.shards",
     );
-    for name in ["AIV_DATABASE_URL_EAST", "AIV_SHARD"] {
-        let changed = nodes("['east','west']")
-            .lines()
-            .map(|line| {
-                if line.starts_with("key_env =") {
-                    format!("key_env = '{name}'")
-                } else {
-                    line.into()
-                }
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
-        reject(&changed, "P401", "key_env");
-        inspect(&changed.replace("shards = ['east','west']", ""), true);
-    }
 }
 
 #[test]

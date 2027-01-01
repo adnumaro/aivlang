@@ -517,7 +517,7 @@ people_ask({postgres, Pool, {Schema, Seal}}, Token, Name, Fields, Joins, Params)
         ", pg_catalog.current_setting('statement_timeout'), grant_epoch, grant_digest, people, t.person, t.sealed, who.sealed",
         Fields/binary, (people_from(Schema))/binary, Joins/binary
     >>, [Token | Params]),
-    {_, Role} = aiv_storage(),
+    Role = aiv_role(),
     {Role, [Timeout, Epoch, Active, <<"rows">> | Asks]} =
         pg_check_binding(Seal, <<"read committed">>, First),
     Timeout = <<(integer_to_binary(?PEOPLE_LIMIT))/binary, "ms">>,

@@ -125,7 +125,7 @@ fn start(f: &Fixture, program: &Path) -> (Host, Receiver<Vec<u8>>) {
         .env("ERL_FLAGS", "+S 1:1 +A 1")
         .env("AIV_TRACE", "1")
         .env("AIV_DATABASE_URL", &f.db)
-        .env("AIV_EDITORIAL_KEY", &f.key)
+        .env("AIV_KEY_FILE", &f.key)
         .env("AIV_IDENTITY_FILE", f.root.path().join("directory"))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -423,6 +423,7 @@ fn run_cases() {
             .unwrap()
             .get(0);
         assert!(unused, "expected an unused observer namespace");
+        f.key = crate::projects::RootKey::new(&ns);
         f.ns = ns;
         bytes
     } else {
@@ -497,7 +498,7 @@ fn run_cases() {
         let deployment = admin(&f.cli(project, "deploy")).expect("deployment failed");
         assert!(
             deployment
-                == json!({"ok":true,"namespace":f.ns,"role":"aiv_review","cipher":"aes-256-gcm","key_id":"v1","storage_format":1})
+                == json!({"ok":true,"namespace":f.ns,"role":"aiv_review","storage_format":1})
         );
         f.directory(&policy, 1, &["bob", "cam"], false);
         let directory = fingerprint(&fs::read(f.root.path().join("directory")).unwrap());

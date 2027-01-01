@@ -55,7 +55,7 @@ fn project() -> TempDir {
     fs::create_dir(root.join("infra")).unwrap();
     projects::manifest(
         root,
-        "entry = \"main\"\n\n[encryption.visible]\nbooks = 'id title hidden author cover'\npages = 'id book position title body weight'\nremarks = 'id page message'\n[modules.main]\nexports = [\"main\"]\n",
+        "entry = \"main\"\n\n[visible]\nbooks = 'id title hidden author cover'\npages = 'id book position title body weight'\nremarks = 'id page message'\n[modules.main]\nexports = [\"main\"]\n",
     );
     fs::write(root.join("src/main.aivl"), "main = Nil").unwrap();
     fs::write(root.join("infra/storage.toml"), STORAGE).unwrap();

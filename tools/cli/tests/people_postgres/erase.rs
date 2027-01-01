@@ -620,6 +620,7 @@ fn a_record_that_went_with_somebody_stays_away() {
                     }
                     let (mut migrate, _) = renew(&mut all.site.app);
                     all.site.app.ok(&mut migrate, None);
+                    all.site.app.key.settle();
                     all.site.host = all.site.app.serve();
                 }
             }

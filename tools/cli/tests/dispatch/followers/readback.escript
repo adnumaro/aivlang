@@ -15,10 +15,9 @@ main([]) ->
         #{<<"ns">> := Ns, <<"shape">> := Shape, <<"keys">> := Wrapped, <<"ledger">> := Rows,
           <<"readers">> := Readers, <<"requests">> := Requests} = decode(io:get_line(standard_io, "")),
         Place = seal_scope([<<"postgres">>, Ns]),
-        Keys = seal_unwrap(seal_root("AIV_SECRET"), Place, Shape, [binary:decode_hex(Hex) || Hex <- Wrapped]),
+        Keys = seal_unwrap(seal_root(Ns), Place, Shape, [binary:decode_hex(Hex) || Hex <- Wrapped]),
         Seal = seal_keys(Place, Shape, Keys),
         <<Key:32/binary>> = binary:decode_hex(list_to_binary(os:getenv("AIV_FOLLOWERS_KEY"))),
-        true = os:unsetenv("AIV_SECRET"),
         true = os:unsetenv("AIV_FOLLOWERS_KEY"),
         Scope = [<<"aiv/followers/1">>, 0, Ns, 0, Shape, 0, <<"status">>, 0, <<"Published">>, 0],
         Ref = fun(Label, Data) ->

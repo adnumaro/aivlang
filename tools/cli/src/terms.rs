@@ -99,8 +99,10 @@ fn pointer(file: &Path, mark: &str) -> std::io::Result<PathBuf> {
 
 /// The tree itself and every place that belongs to a repository around it: the
 /// checkout, the common Git directory, the main checkout and each linked worktree.
-/// `seen` holds the directories that an earlier path has looked at.
-pub(crate) fn homes(path: &Path, seen: &mut BTreeSet<PathBuf>) -> std::io::Result<Vec<PathBuf>> {
+/// `seen` holds the directories that an earlier path has looked at. The .git of a copied worktree or
+/// submodule names a Git directory that is not here. With `copied` such a checkout has no repository.
+/// Without it that is an error, because nobody can say what else belongs to the repository.
+pub(crate) fn homes(path: &Path, seen: &mut BTreeSet<PathBuf>, copied: bool) -> std::io::Result<Vec<PathBuf>> {
     let path = path.canonicalize()?;
     let mut homes = vec![path.clone()];
     for dir in path.ancestors().filter(|dir| dir.is_dir()) {
@@ -112,7 +114,11 @@ pub(crate) fn homes(path: &Path, seen: &mut BTreeSet<PathBuf>) -> std::io::Resul
             continue;
         }
         homes.push(dir.to_path_buf());
-        let own = if git.is_dir() { git.canonicalize()? } else { pointer(&git, "gitdir: ")? };
+        let own = if git.is_dir() { git.canonicalize() } else { pointer(&git, "gitdir: ") };
+        let own = match own {
+            Err(e) if copied && e.kind() == ErrorKind::NotFound => continue,
+            own => own?,
+        };
         let common = own.join("commondir");
         let common = if common.try_exists()? { pointer(&common, "")? } else { own };
         if common.file_name().is_some_and(|name| name == ".git") {
@@ -154,7 +160,7 @@ struct Search {
 impl Terms {
     fn outside(&self, tree: &Path, seen: &mut BTreeSet<PathBuf>) -> Result<(), Diagnostic> {
         let Some(list) = &self.list else { return Ok(()) };
-        let homes = homes(tree, seen).map_err(|e| self.unreadable(tree, &e))?;
+        let homes = homes(tree, seen, false).map_err(|e| self.unreadable(tree, &e))?;
         if homes.iter().any(|home| list.starts_with(home)) {
             return Err(unsearched(
                 "The list of private terms lies inside the tree that it protects, or inside a checkout of its repository. Keep it outside every project.",

@@ -129,6 +129,26 @@ fn alone(file: &Path) -> Result<bool, Diagnostic> {
     Ok(true)
 }
 
+/// Refuse a file that lies where an author of the project can write. `copied` takes a .git that names
+/// a missing folder for a copy without its repository. An author can write such a .git too, and then
+/// nobody hears of the other checkouts. So that is not for a file that says who may approve something.
+pub fn apart(root: &Path, file: &Path, copied: bool, refuse: impl Fn(&str) -> Diagnostic) -> Result<(), Diagnostic> {
+    if file.starts_with(reach(root)?) {
+        return Err(refuse(
+            "It lies inside the project or its repository, where an author can write.",
+        ));
+    }
+    // A worktree lies beside the main checkout, and the same author writes in both.
+    let homes = crate::terms::homes(root, &mut BTreeSet::new(), copied);
+    let homes = homes.map_err(|_| refuse("Nobody can say which folders belong to the repository of the project. Repair its .git."))?;
+    if homes.iter().any(|home| file.starts_with(home)) {
+        return Err(refuse(
+            "It lies in another checkout of the repository of the project, where an author can write.",
+        ));
+    }
+    Ok(())
+}
+
 /// A regular file under one name, outside the repository of the project.
 /// `forbidden` are the mode bits that would let somebody else read or change
 /// it. Nothing here can tell who runs as the same account.
@@ -152,19 +172,7 @@ fn outside(root: &Path, file: &Path, forbidden: u32) -> Result<PathBuf, Diagnost
         }
     }
     let file = file.canonicalize()?;
-    if file.starts_with(reach(root)?) {
-        return Err(refuse(
-            "It lies inside the project or its repository, where an author can write.",
-        ));
-    }
-    // A worktree lies beside the main checkout, and the same author writes in both.
-    let homes = crate::terms::homes(root, &mut BTreeSet::new());
-    let homes = homes.map_err(|_| refuse("Nobody can say which folders belong to the repository of the project. Repair its .git."))?;
-    if homes.iter().any(|home| file.starts_with(home)) {
-        return Err(refuse(
-            "It lies in another checkout of the repository of the project, where an author can write.",
-        ));
-    }
+    apart(root, &file, false, refuse)?;
     #[cfg(unix)]
     if !alone(&file)? {
         return Err(refuse(
@@ -388,12 +396,8 @@ impl Key {
     }
 }
 
-/// Make a key pair. The private half goes to one new file that only its owner
-/// reads. The public half is printed, for the trust file of an operator.
-pub fn generate(name: &str, file: &Path) -> Result<(), Diagnostic> {
-    if !identifier(name) {
-        return Err(Diagnostic::project("U013", "Name the holder with one lowercase identifier."));
-    }
+/// Write a key into one new file that only this account reads, outside every project.
+pub fn keep(file: &Path, line: &str, refuse: impl Fn(&str) -> Diagnostic) -> Result<(), Diagnostic> {
     let folder = file
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
@@ -403,22 +407,31 @@ pub fn generate(name: &str, file: &Path) -> Result<(), Diagnostic> {
         .ancestors()
         .any(|dir| dir.join(MANIFEST).exists() || dir.join(".git").exists())
     {
-        return Err(wrong(
+        return Err(refuse(
             "Keep the private key outside every project and repository. Nothing was written.",
         ));
     }
-    let pair = run(json!({"task":"generate"}))?;
-    let (Some(public), Some(private)) = (pair["public"].as_str(), pair["private"].as_str()) else {
-        return Err(wrong("No key was made."));
-    };
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     options
         .open(file)
-        .and_then(|mut out| writeln!(out, "aiv-key {name} {private}"))
-        .map_err(|e| Diagnostic::project("IO02", format!("Could not create the key file · {e}")))?;
+        .and_then(|mut out| writeln!(out, "{line}").and_then(|()| out.sync_all()))
+        .map_err(|e| Diagnostic::project("IO02", format!("Could not create the key file · {e}")))
+}
+
+/// Make a key pair. The private half goes to a file of its own. The public half is printed, for the
+/// trust file of an operator.
+pub fn generate(name: &str, file: &Path) -> Result<(), Diagnostic> {
+    if !identifier(name) {
+        return Err(Diagnostic::project("U013", "Name the holder with one lowercase identifier."));
+    }
+    let pair = run(json!({"task":"generate"}))?;
+    let (Some(public), Some(private)) = (pair["public"].as_str(), pair["private"].as_str()) else {
+        return Err(wrong("No key was made."));
+    };
+    keep(file, &format!("aiv-key {name} {private}"), |why| wrong(why.to_owned()))?;
     show::whole(shown![
         "Created ",
         Name(&file.to_string_lossy()),

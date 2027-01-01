@@ -16,7 +16,8 @@ rebalance(Name, Mode) ->
             move -> move_plan(Keys, Nodes, Context)
         end,
         io:put_chars([json:encode(Result), $\n])
-    catch _:_ -> halt(74) end.
+    catch throw:{aiv_refused, Why} -> seal_stops(seal_refusal(Why, Name));
+          _:_ -> halt(74) end.
 
 owner_audit(Current) ->
     Owners = [case State of

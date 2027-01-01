@@ -15,7 +15,7 @@ aivk new shop --web
 ```
 
 ```output
-Created a task service. Inside the project, run aivk prepare then aivk dev. Use aivk inspect --web for the API. Its lessons: aivk teach --syntax --library --service --access --encryption --starter
+Created a task service. Inside the project, run aivk prepare then aivk dev. Use aivk inspect --web for the API. Its lessons: aivk teach --syntax --library --service --access --starter
 ```
 
 The file `src/domain.aivl` holds only types:
@@ -75,7 +75,7 @@ reads=effort, status
 record=none
 ```
 
-Each module has a form too, which says [what it may use](modules-and-permissions.md). `aiv.toml` holds the settings. They name the module in which the program starts, the cipher, the variable that will hold the key, and the role that the service uses in the database. The key itself is never in the project.
+Each module has a form too, which says [what it may use](modules-and-permissions.md). `aiv.toml` holds the settings, and here that is only the role that the service uses in the database. The [key](storage-keys-and-audit.md#the-key) that protects the records is never in the project. `aivk dev` makes one for each run.
 
 The file `src/task.aivl` has the rule that accepts or refuses a change. The guide on [transactions and votes](transactions-and-votes.md) looks at it.
 

@@ -50,7 +50,7 @@ fn project() -> TempDir {
     fs::create_dir(root.join("infra")).unwrap();
     projects::manifest(
         root,
-        "entry = \"main\"\n\n[encryption.visible]\nusers = 'id name'\nnotes = 'id owner position title body weight data'\nevents = 'id owner position label'\nsessions = 'token user_id'\n[modules.main]\nexports = [\"main\"]\n",
+        "entry = \"main\"\n\n[visible]\nusers = 'id name'\nnotes = 'id owner position title body weight data'\nevents = 'id owner position label'\nsessions = 'token user_id'\n[modules.main]\nexports = [\"main\"]\n",
     );
     fs::write(root.join("src/main.aivl"), "main = Nil").unwrap();
     dir

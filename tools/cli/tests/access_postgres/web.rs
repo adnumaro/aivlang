@@ -43,7 +43,6 @@ fn deploy_tasks(f: &Fixture, customize: impl FnOnce(&Path)) -> (PathBuf, Value) 
     let project = f.root.path().join("tasks");
     projects::place("tasks", &project);
     projects::edit(&project, "aiv.toml", "aiv_tasks", &f.login);
-    projects::edit(&project, "aiv.toml", "AIV_TASKS_KEY", "AIV_EDITORIAL_KEY");
     customize(&project);
     let policy = output(
         Command::new(KIT).arg("inspect").arg(&project).arg("--json"),

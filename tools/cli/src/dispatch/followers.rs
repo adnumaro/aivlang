@@ -1,7 +1,7 @@
 //! Optional protected-publication inbox. Keep user modules and bearer tokens
 //! out of the database host. Only this Kit-owned policy is linked.
 use super::Args;
-use crate::{Diagnostic, backend, project, project::Checked, runtime};
+use crate::{Diagnostic, backend, database, project, project::Checked, runtime};
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::process::Stdio;
@@ -100,7 +100,6 @@ pub(super) fn execute(
     opts: &Args,
     action: Action,
     on: &str,
-    ledger_key: &str,
 ) -> Result<serde_json::Value, Diagnostic> {
     use clap::ValueEnum;
     let field = on.split_once('=').unwrap().0;
@@ -110,17 +109,13 @@ pub(super) fn execute(
         .is_some_and(|gate| gate.can_read("member", field))
         || !app.shards().is_empty()
         || opts.receiver.is_some() != (action == Action::Install)
-        || matches!(
-            ledger_key,
-            "AIV_FOLLOWERS_KEY" | "AIV_FOLLOWERS_DATABASE_URL"
-        )
     {
         return Err(Diagnostic::project(
             "Q501",
-            "Use a single protected ledger with a member-readable publication field and independent keys. Supply --receiver only for --followers install.",
+            "Use a single protected ledger with a member-readable publication field. Supply --receiver only for --followers install.",
         ));
     }
-    let mut inputs = vec![ledger_key, "AIV_FOLLOWERS_KEY"];
+    let mut inputs = vec![database::KEY_FILE, "AIV_FOLLOWERS_KEY"];
     let mut payload = String::new();
     if matches!(action, Action::Follow | Action::Unfollow | Action::Receipt) {
         payload = request(action)?;
@@ -158,13 +153,13 @@ pub(super) fn execute(
         .args(&opts.receiver)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
         .map_err(|_| error())?;
     let submitted = child.stdin.take().unwrap().write_all(payload.as_bytes());
     let output = child.wait_with_output().map_err(|_| error())?;
     if submitted.is_err() || !output.status.success() {
-        return Err(crate::database::stopped(output.status, error));
+        return Err(database::stopped(&output, error));
     }
     let reply: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|_| error())?;
     if reply["ok"] != true {

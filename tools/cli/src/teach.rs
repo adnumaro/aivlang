@@ -92,7 +92,7 @@ const KINDS: &[(&str, &str, &str)] = &[
     ("an outside service", "contract alternatives approval", "outbound queue"),
     (
         "a web service",
-        "service access encryption starter",
+        "service access starter",
         "kinds web transaction vote collection related documents collaborate document identity privacy protocol transfer bundle",
     ),
     (
@@ -103,7 +103,7 @@ const KINDS: &[(&str, &str, &str)] = &[
     (
         "a running service",
         "postgres provision",
-        "grants people audit migrate dispatch crypto evidence shards rebalance repartition",
+        "key grants people audit migrate dispatch crypto evidence shards rebalance repartition",
     ),
     ("a reviewed rule", "rule", "decide policy invariants witness expect spec"),
     ("database tables", "entity", "ids columns"),
@@ -211,7 +211,7 @@ topics! {
     columns => "String String(n) Bool Bytes Int16 Int32 Int64 or Draft | Published. One optional suffix, Exp for SQL plaintext or PII for omitted personal data. n counts Unicode characters.",
     provision => "aivk provision PROJECT --postgres NS. Deployment owner only. One stdin line {\"id\":\"r1\",\"key\":\"alice\",\"version\":0,\"value\":{\"email\":\"a@example.invalid\"}} then EOF.",
     privacy => "main viewer Principal email Email = privacy.reply(viewer,email)\nNeeds aivk form modules/NAME imports+=aiv/privacy. Owner only. privacy.deny refuses. No effects.",
-    encryption => "[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='aiv_service'",
+    key => "Operator only. The root key of a namespace stands in a file outside the project. aivk key new /secure/shop.key --postgres NS makes one and never writes over a file. Keep a copy apart from the backups of the database: without it the records are lost.\nAIV_KEY_FILE=/secure/shop.key for the service and for each command that opens its records. The file has one line: NS, a space and 64 hex digits. aivk dev makes its own.",
     postgres => "Inject AIV_DATABASE_URL for the service or AIV_ADMIN_DATABASE_URL for deployment. postgresql://USER:$PASSWORD@db.example.org:5432/DB\nDNS requires AIV_PG_CA_FILE=/absolute/ca.pem. TLS verifies that name. Its key exchange is hybrid with ssl_groups='X25519MLKEM768:X25519:prime256v1' in PostgreSQL. AIV_PG_KEY_EXCHANGE=hybrid accepts no other. No URL options. Without CA only 127.0.0.1 or localhost.",
     audit => "aivk audit PROJECT --postgres NS --json. --deep verifies history. --active checks AIV_IDENTITY_FILE against enabled grants. --erased FILE compares the list of everybody who is erased with the tables, after each restore.",
     crypto => "aivk inspect PROJECT --crypto. Local provider and frame checks with a disposable key. signatures says whether this OTP can check an approval, which needs both. Use audit --deep for stored data.",
@@ -227,7 +227,7 @@ For each operation with both identities, include one action allowed for one acto
     expect => r#"Reviewer JSON for witness --expect FILE. {"baseline_base":"TICKET_BASE","operation":"main.allow","parameters":["owner","member"],"allow":[[false,true]],"deny":[]}. Every listed row must flip in that direction. All others must stay unchanged."#,
     people => "Operator only, for a service whose people are in the database, as each one with owned. aivk deploy PROJECT --postgres NS, then aivk grants PROJECT --postgres NS --expect 0 without a file.\nprintf %s \"$TOKEN\" | shasum -a 256 | aivk people add bob PROJECT --postgres NS\naivk people remove bob PROJECT --postgres NS. With --one-token it reads the SHA-256 of that token. It fails if there was nothing to remove. aivk people list PROJECT --postgres NS prints name, tokens and records.\naivk people rename ana ana.gil PROJECT --postgres NS changes the name and nothing else. Whoever gets a free name later is somebody else. If people add says that the person is here already and you mean another one, rename the first.\naivk people own ana shop=main PROJECT --postgres NS starts a record that nobody can create in the service, and its owner stores the first value with version 0. For one that is there it gives the record to ana. aivk grants --leave KIND gives up the records of a kind whose type has changed.\naivk people erase ana PROJECT --postgres NS says what an erasure takes and leaves, and with --expect DIGEST nobody gets anything of theirs any more. client=KEY stands for a record that stands for a person. For erase_days of the form people/service, 7 at the start, --undo takes them back. aivk people erase --due PROJECT --postgres NS --list FILE ends what is over: a timer runs it. FILE is newer than every backup and lies where no login of the database can write. After a restore stop the timer first. aivk people erase --from FILE says who is there again and who is closed again, and with --expect DIGEST it erases them, before the service starts.\nWith share.by, GET /base/{key}/people lists who has a record and POST {\"person\":\"bob\",\"role\":\"editor\"} shares it. Roles: editor, member, none.",
     grants => "Operator only. Read grants.epoch from audit. Set AIV_IDENTITY_FILE to the reviewed 0600 file. aivk grants PROJECT --postgres NS --expect N. Add --disable to deny all. --history alone prints each activation: when, whose approvals counted and which lines of the forms changed.",
-    migrate => "Another key, as when somebody who knew it leaves: supply both. aivk migrate PROJECT --postgres NS --from OLD.toml. It touches no record and the service goes on.\nIf one hand may have the old key and the row of the table keys from before, which is in every copy of the database, back up, stop writers and add --leaked. Every record gets new keys. Audit --deep before restart.\nIf a form gives another answer to whom a kind is about (about.whom, FIELD.about) and there are records, back up and add --about in place of --from. It seals their versions again and closes the service until aivk grants.",
+    migrate => "Another root key, as when somebody who knew it leaves:\naivk key new /secure/new.key --postgres NS\ncat /secure/old.key >> /secure/new.key\nAIV_KEY_FILE=/secure/new.key aivk migrate PROJECT --postgres NS\nIt touches no record and the service goes on. Then take the second line out of new.key, and keep old.key apart from the backups.\nIf one hand may have the old key and the row of the table keys from before, which is in every copy of the database, back up, stop writers and add --leaked. Every record gets new keys. Audit --deep before restart.\nIf a form gives another answer to whom a kind is about (about.whom, FIELD.about) and there are records, back up and run aivk migrate with --about and one key. It seals their versions again and closes the service until aivk grants.",
     call => "add(2,3)",
     pipe => "main!Print = [1,2],0 |> sum label print\nWhole result. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. print and constructors with one field are stages too.",
     starter => "aivk new app --web\naivk prepare app\naivk dev app\nFresh local PostgreSQL via Docker. Read url, owner and member from stdout. Stop resets data.",
@@ -249,9 +249,10 @@ rebalance=true
 aivk rebalance PATH --postgres NS --watch-seconds 30
 Use the same service URLs, key and directory as serve. Omit --watch-seconds for one pass. Balances grant counts. Rerun after interruption. Never promote a stale copy."#,
     repartition => r#"Stop writers. Back up the aggregate. Disable grants on SOURCE. Keep its receipts.
+AIV_KEY_FILE names a file with two lines, one for each namespace. aivk key new FILE --postgres FRESH makes the one of FRESH.
 aivk repartition AGGREGATE DOCUMENTS --postgres SOURCE --into FRESH --expect DISABLED_EPOCH
 Audit both before activating only one. Roll back an unchanged split with the same command using current disabled epochs and --rollback --expect-documents EPOCH. One PostgreSQL primary."#,
-    documents => r#"With --encryption:
+    documents => r#"With the aiv.toml of --service:
 aivk form access/project plans=member tasks=member teams=member
 aivk form web/projects list=true
 aivk form collections/plans limit=64 write=editor document=true rooms=true
@@ -263,7 +264,7 @@ PUT /projects/demo once as owner at version 0 with metadata only. Omit lists. ma
 POST /projects/demo/plans/main/changes
 {"id":"create","version":0,"changes":[{"collection":"plans","put":{"id":"main","name":"Quarterly review"}},{"collection":"tasks","put":{"id":"a","plan":"main","text":"Review schedule","team":null}}]}
 GET the document before editing. On 409 reload just that document. GET /projects/demo/teams/operations/references lists visible links from other documents. Run aivk inspect --web to see the routes."#,
-    collaborate => r#"With --encryption:
+    collaborate => r#"With the aiv.toml of --service:
 aivk form access/project plans=member teams=member tasks=member
 aivk form web/projects list=true
 aivk form collections/plans limit=64 write=editor rooms=true
@@ -319,9 +320,11 @@ approvals 1
 4. The author chooses what to read. Review and sign again.
 Where a trust file is set, nothing is sent and no program is made without the approval. A changed file needs a new one. A new recording does not."#,
     outbound => "A form in contracts/ describes the service, see --contract. Grant Http<shop> to one module and declare !Http<shop>. shop.place(key,sku) returns Outcome(Order,Problem):\n  Answered(reply: order, kept)\n  Refused(status, refusal: problem, kept)\n  Unsent(_) nothing left the host\n  Unknown(..) it may have happened\nEverything undeclared is Unknown. Name its row. The host never retries.\nWrite replies by hand in samples/shop.toml until an operator records some:\n[place.paid]\norigin='written'\nexpect='Answered' # or Refused, Unknown\nstatus=200\nbody='{\"id\":\"o1\",\"status\":\"paid\",\"lines\":[]}'\naivk check reads each reply with the host's client and reports the first place that disagrees (N104). aivk inspect --samples lists every value of them.",
-    queue => "The form queue/RECORD, for the record of main. With --contract and --encryption:\naivk form queue/order on=stage deadline_seconds=86400 Pending.send=shop.place Pending.key=key Pending.request=order.place Pending.settle=order.placed\nA lookup is optional and uses GET: Pending.lookup=shop.search Pending.lookup_key=delivery Pending.lookup_request=order.search Pending.lookup_settle=order.found\nAnother state of the same field can ask for another call: Paid.send=.. aivk form queue/order Pending.key tells about one field.\nrequest: (String,T)->PlaceInput. settle: (T,Outcome(Order,Problem))->T. Both pure. T is the record of main. key names the String input where the host writes the delivery's own key.\nIn a web service people=Draft,Pending lists the states that a person may write, with the one that asks for the call. Only the queue writes any other. Omit publish.field and owned, and the forms of collections and records.\naivk dispatch PROJECT --postgres NS --install ROLE once, then without --install for each pass. An unknown delivery is never sent again. The lookup settles it, or it is escalated after the deadline. Each pass lists what a person has to look at, answers first, and more counts the rest. --cancel TICKET closes an entry. settle must leave the state that asked, or ask for the next call after Answered or Refused. sequence=5 on the approved call lets one decision lead to it five times. Then settle gets Unsent(Exhausted). If the record would pass 1 MiB it gets Unknown(cause: RecordFull, ..) and the record as it was. Only the current revision is sent.\nA new selector, call, dispatch key or record type needs --install again. It replaces the queue, or names the open deliveries and what closes them (Q504). --include-history also sends what waits. What was sent or closed stays closed. A new dispatch key needs the former one as AIV_DISPATCH_PREVIOUS_KEY. If that is lost, --unread-to-review sends nothing of the past and leaves each unread delivery in the review.",
+    queue => "The form queue/RECORD, for the record of main. With --contract and the aiv.toml of --service:\naivk form queue/order on=stage deadline_seconds=86400 Pending.send=shop.place Pending.key=key Pending.request=order.place Pending.settle=order.placed\nA lookup is optional and uses GET: Pending.lookup=shop.search Pending.lookup_key=delivery Pending.lookup_request=order.search Pending.lookup_settle=order.found\nAnother state of the same field can ask for another call: Paid.send=.. aivk form queue/order Pending.key tells about one field.\nrequest: (String,T)->PlaceInput. settle: (T,Outcome(Order,Problem))->T. Both pure. T is the record of main. key names the String input where the host writes the delivery's own key.\nIn a web service people=Draft,Pending lists the states that a person may write, with the one that asks for the call. Only the queue writes any other. Omit publish.field and owned, and the forms of collections and records.\naivk dispatch PROJECT --postgres NS --install ROLE once, then without --install for each pass. An unknown delivery is never sent again. The lookup settles it, or it is escalated after the deadline. Each pass lists what a person has to look at, answers first, and more counts the rest. --cancel TICKET closes an entry. settle must leave the state that asked, or ask for the next call after Answered or Refused. sequence=5 on the approved call lets one decision lead to it five times. Then settle gets Unsent(Exhausted). If the record would pass 1 MiB it gets Unknown(cause: RecordFull, ..) and the record as it was. Only the current revision is sent.\nA new selector, call, dispatch key or record type needs --install again. It replaces the queue, or names the open deliveries and what closes them (Q504). --include-history also sends what waits. What was sent or closed stays closed. A new dispatch key needs the former one as AIV_DISPATCH_PREVIOUS_KEY. If that is lost, --unread-to-review sends nothing of the past and leaves each unread delivery in the review.",
     web => "aivk form web/tasks list=false # serves /tasks\naivk form queries/estimate operation=task.estimate reads=effort,status\nPure (view,request)->reply or Result(reply,reason). The Kit makes the type of the view from reads. Public records. Needs a form in contracts/access/, see --access.\naivk inspect --web",
-    service => r#"aiv.toml has --encryption and no entry
+    service => r#"aiv.toml, without an entry:
+[postgres]
+role='aiv_service'
 The forms:
 aivk form modules/item exports=main,add imports=aiv/tx,domain
 aivk form modules/domain exports=none
@@ -1075,7 +1078,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Run aivk prepare PROJECT --plan. Check the trusted Kit directory and required build tools. Repair an invalid installation separately before retrying."
         }
         "A000" => {
-            "aiv.toml holds entry, [encryption] and [postgres], and nothing else. Write entry = \"main\" for a program that starts in src/main.aivl. A service with a form in contracts/access/ has none. Put each text in quotes. A contract is a form in contracts/, and aivk form lists and fills them. See aivk teach --service --encryption for a service."
+            "aiv.toml holds entry and [postgres], and nothing else. Write entry = \"main\" for a program that starts in src/main.aivl. A service with a form in contracts/access/ has none. Put each text in quotes. A contract is a form in contracts/, and aivk form lists and fills them. See aivk teach --service for a service."
         }
         "A001" | "A004" | "A005" => {
             "Check the names of the sources and their forms in contracts/modules/. Aiv uses .aivl and checked Gleam uses .gleam."
@@ -1505,7 +1508,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Nobody can be taken back once the days of erase_days are over, because the list beside the backups can name them by then. Add them as somebody new with aivk people add. There is one exception: the tables of a backup close somebody again whom the operator had taken back since then. If the list does not have them, --undo --list FILE takes them back again. The app says how many days there are: aivk form people/service erase_days=30."
         }
         "P467" => {
-            "The list has a line for everybody who is erased: 34 hexadecimal digits, a blank and a day. If it is cut or has something else in it, take the newest whole copy. aivk people erased prints it from the tables, but those of a backup lack whoever was erased after it. If another command has the list, run this again when that one has ended. If it cannot be locked or written, put it on another disk. If nobody was erased yet, there is none, and a restore needs none."
+            "The list has a line for everybody who is erased: 34 hexadecimal digits, a blank and a day. If the message names an option, look whether its path is that of another file. If the list is cut, take the newest whole copy. aivk people erased prints it from the tables, but those of a backup lack whoever was erased after it. If another command has the list, run this again later. If it cannot be locked or written, put it on another disk. If nobody was erased yet, a restore needs none."
         }
         "P468" => {
             "The list and the tables do not say the same about who is erased. If somebody is back, the tables come from an older backup. Stop the timer that ends erasures, because whoever was taken back after that backup is closed in it. Then run aivk people erase --from FILE, read who that is and begin with --expect, before the service starts. If the list lacks somebody, somebody has taken a line out or this is an older list: print it again with aivk people erased."
@@ -1545,7 +1548,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Accept Principal and Email and return only Reply. Remove all effects. See aivk teach --privacy."
         }
         "P401" => {
-            "Transactions need an approved key reference and dedicated role. See aivk teach --encryption. SQL plans show only the columns of a form, as aivk form visible/books columns=id,title."
+            "Transactions need a login of their own, as [postgres] role='aiv_shop' in aiv.toml. See aivk teach --service. SQL plans show only the columns of a form, as aivk form visible/books columns=id,title."
         }
         "P402" => {
             "Use the restricted app login for audit and serving. Use a separate deployment login for deploy and migrate. See aivk teach --postgres."
@@ -1554,7 +1557,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "AIV_PG_KEY_EXCHANGE=hybrid accepts only a key exchange that this server does not have. The operator sets ssl_groups in PostgreSQL or takes the variable away. aivk audit names the key exchange of its connection."
         }
         "P403" => {
-            "Resolve key_env from a secret manager. Supply 32 random bytes as 64 hex digits. Never print key material."
+            "This is the root key of the operator. AIV_KEY_FILE is the absolute path of a file outside the project, whose line is the namespace, a space and 64 hex digits. The message says what is wrong. aivk key new makes a file for a new namespace, and one that is there needs the key that it has. Never print key material. As an author, stop and ask."
         }
         "P404" => {
             "Stop serving on drift. Check the storage format with audit --format-only. Review the installed role, grants, RLS and history against the approved contract. Never auto-grant or silently rewrite data."

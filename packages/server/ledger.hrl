@@ -50,10 +50,7 @@ host(Backend, Location, Mode) ->
         throw:{aiv_storage_format, Message} ->
             io:format(standard_error, "Aiv ledger closed. ~s~n", [Message]),
             halt(74);
-        throw:{aiv_refused, Why} ->
-            {Env, _} = aiv_storage(),
-            io:format(standard_error, "Aiv ledger closed. ~s~n", [seal_refusal(Why, Env)]),
-            halt(74);
+        throw:{aiv_refused, Why} -> seal_stops(["Aiv ledger closed. ", seal_refusal(Why, Location)]);
         _:_ ->
             %% Never continue with potentially stale memory after an I/O failure.
             io:format(standard_error, "Aiv ledger unavailable. Check ownership, integrity and storage.~n", []),
@@ -69,10 +66,7 @@ host(Backend, Location, Mode) ->
 run_host(Mode, State) ->
     ok = ?START_PAGES(Mode),
     ok = web_start(Mode, State),
-    %% The root is not needed after opening storage. This limits further
-    %% inheritance and does not guarantee erasure from OS memory.
-    {Env, _} = aiv_storage(),
-    true = os:unsetenv(Env),
+    ok = seal_forget(),
     ok = ledger_clear_database(),
     Ready = ?INIT_GUARD(State),
     case Mode of
@@ -111,7 +105,7 @@ acquire(Dir) ->
             {ok, Socket} = gen_udp:open(0, Options),
             {ok, Port} = inet:port(Socket),
             Name = crypto:strong_rand_bytes(16),
-            {Root, Scope, Keys} = {file_root(), file_scope(Name), seal_new()},
+            {Root, Scope, Keys} = {seal_root(any), file_scope(Name), seal_new()},
             [Mark, Sealed] = seal_wrap(Root, Scope, aiv_shape(), Keys),
             publish(Dir, "lease", <<"AIV3", Port:16, Name/binary, Mark/binary, Sealed/binary>>),
             {Socket, seal_keys(Scope, aiv_shape(), Keys)};
@@ -119,14 +113,13 @@ acquire(Dir) ->
             %% The keys of the directory lie in its lease, as those of a namespace in a table.
             <<"AIV3", Port:16, Name:16/binary, Mark:8/binary, Sealed/binary>> =
                 read_regular(filename:join(Dir, "lease"), 1024),
-            {Root, Scope} = {file_root(), file_scope(Name)},
-            Keys = seal_opened(Root, Scope, aiv_shape(), [Mark, Sealed]),
+            Scope = file_scope(Name),
+            Keys = seal_opened(any, Scope, aiv_shape(), [Mark, Sealed]),
             true = Port > 0,
             {ok, Socket} = gen_udp:open(Port, Options),
             {Socket, seal_keys(Scope, aiv_shape(), Keys)}
     end.
 
-file_root() -> {Env, _} = aiv_storage(), seal_root(Env).
 %% The port is only the lease of this computer, so no value is bound to it.
 file_scope(Name) -> seal_scope([<<"files">>, Name]).
 

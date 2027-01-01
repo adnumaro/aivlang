@@ -299,11 +299,8 @@ fn both_clients_prefer_the_hybrid_key_exchange() {
     let db = Cluster::start();
     certificates(root);
     db.secure(root);
-    let [owner, password, key] = [
-        secret(),
-        secret(),
-        format!("{}{}", secret(), &secret()[..16]),
-    ];
+    let [owner, password] = [secret(), secret()];
+    let key = projects::RootKey::new("shop");
     db.logins("aiv_booking", &owner, &password);
     let port = db.port();
     let file = |name: &str| root.join(name).to_str().unwrap().to_owned();
@@ -317,7 +314,7 @@ fn both_clients_prefer_the_hybrid_key_exchange() {
         kit.env_clear()
             .env("PATH", std::env::var_os("PATH").unwrap())
             .env("ERL_FLAGS", "+S 1:1 +A 1");
-        kit.env("AIV_SECRET", &key)
+        kit.env("AIV_KEY_FILE", &key)
             .env("AIV_DISPATCH_KEY", "7".repeat(64))
             .env("AIV_PRIVATE_TERMS", "none");
         for (name, login) in [
@@ -349,7 +346,7 @@ fn both_clients_prefer_the_hybrid_key_exchange() {
         let out = child.wait_with_output().unwrap();
         said.push_str(&String::from_utf8_lossy(&out.stderr));
         assert!(
-            [&owner, &password, &key]
+            [&*owner, &*password, &*key]
                 .iter()
                 .all(|secret| !said.contains(*secret)),
             "credential disclosed"
@@ -512,6 +509,7 @@ fn a_service_with_several_databases_names_the_one_that_refuses() {
         format!(r#"{{"namespace":"shop","policy":{policy},"tokens":{{}},"records":{{}}}}"#);
     fs::write(&people, nobody).unwrap();
     fs::set_permissions(&people, fs::Permissions::from_mode(0o600)).unwrap();
+    let key = projects::RootKey::new("shop");
     let kit = |action: &str| {
         let out = Command::new(projects::KIT)
             .arg(action)
@@ -521,7 +519,7 @@ fn a_service_with_several_databases_names_the_one_that_refuses() {
             .env("PATH", std::env::var_os("PATH").unwrap())
             .env("ERL_FLAGS", "+S 1:1 +A 1")
             .env("AIV_PRIVATE_TERMS", "none")
-            .env("AIV_DOCUMENTS_KEY", "7".repeat(64))
+            .env("AIV_KEY_FILE", &key)
             .env("AIV_PG_CA_FILE", root.join("ca.pem"))
             .env("AIV_PG_KEY_EXCHANGE", "hybrid")
             .env("AIV_IDENTITY_FILE", &people)
