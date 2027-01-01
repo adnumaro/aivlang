@@ -46,6 +46,26 @@ impl App {
     }
 }
 
+#[test]
+fn people_and_grants_refuse_another_storage_format_without_changing_rows() {
+    let mut app = App::new("owner", "5", &["alice"]);
+    app.space.run("ALTER TABLE $S.contract DROP CONSTRAINT contract_storage_format_1_check;
+        UPDATE $S.contract SET storage_format=77;
+        ALTER TABLE $S.contract ADD CONSTRAINT contract_storage_format_1_check CHECK (storage_format = 77)");
+    app.keep();
+    let reason = "Unsupported storage format (77)";
+    app.refused(&mut app.command(&["people", "remove", "alice"]), "P404", reason);
+    app.refused(&mut app.command(&["people", "erase", "alice"]), "P404", reason);
+    app.refused(app.kit("grants").args(["--expect", "1", "--disable"]), "P404", reason);
+    for table in KEPT {
+        assert_eq!(app.changed(table), 0, "{table}");
+        let removed: i64 = app.space.one(&format!(
+            "SELECT count(*) FROM (SELECT * FROM kept_$S.{table} EXCEPT SELECT ctid, * FROM $S.{table}) AS gone"
+        ));
+        assert_eq!(removed, 0, "{table}");
+    }
+}
+
 /// One row changes. Whoever gets the old name later is somebody else.
 #[test]
 fn somebody_gets_another_name_and_keeps_everything() {

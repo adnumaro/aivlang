@@ -80,12 +80,13 @@ pub(crate) fn policy_template(
             .replace('\n', "\\n");
         format!("binary:replace(<<\"{escaped}\"/utf8>>, <<\"{token}\">>, pg_schema(Ns), [global])")
     };
+    let queries = format!(
+        "pg_policy_query(Ns) -> {}.\npg_format_query() -> <<{:?}/utf8>>.",
+        embed(&query), db_policy::FORMAT_DECLARATION
+    );
     // Repartition only creates document namespaces with an external directory.
     if people {
-        return Ok(format!(
-            "pg_policy_query(Ns) -> {}.\npg_create_sql(_) -> error(no_repartition).",
-            embed(&query)
-        ));
+        return Ok(format!("{queries}\npg_create_sql(_) -> error(no_repartition)."));
     }
     let plan = Plan {
         namespace: placeholder,
@@ -110,10 +111,7 @@ pub(crate) fn policy_template(
         })
         .collect::<Vec<_>>()
         .join(",\n    ");
-    Ok(format!(
-        "pg_policy_query(Ns) -> {}.\npg_create_sql(Ns) -> [\n    {create}].",
-        embed(&query)
-    ))
+    Ok(format!("{queries}\npg_create_sql(Ns) -> [\n    {create}]."))
 }
 
 /// Expose only the verified count and grant status outside the database check.
@@ -1966,6 +1964,10 @@ impl Target {
         let refused = |why: String| Err(Diagnostic::project("P405", format!("Nothing was changed. {why}")));
         let told: Value = serde_json::from_slice(&out).unwrap_or_default();
         match told["refused"].as_str() {
+            Some("storage_format") => {
+                let why = told["more"].as_str().unwrap_or("Unsupported storage format. Run audit --format-only.");
+                return Err(Diagnostic::project("P404", format!("Nothing was changed. {why}")));
+            }
             Some("same_root") => {
                 return refused(format!(
                     "The key in {} already opens the namespace {}. Either this change is done, or both variables have the same key.",

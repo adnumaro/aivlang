@@ -806,6 +806,13 @@ fn postgres_format_inventory_reads_only_the_declaration_without_a_key() {
     }
 }
 
+const OTHER_STORAGE_FORMATS: [(&str, &str); 2] = [
+    ("ALTER TABLE contract DROP CONSTRAINT contract_storage_format_1_check;
+      UPDATE contract SET storage_format=77;
+      ALTER TABLE contract ADD CONSTRAINT contract_storage_format_1_check CHECK (storage_format = 77)", "77"),
+    ("ALTER TABLE contract DROP COLUMN storage_format", "unnumbered"),
+];
+
 #[test]
 fn postgres_storage_format_refuses_old_or_unknown_namespaces_without_repair() {
     let mut db = Database::new(TYPED_VOTER);
@@ -813,15 +820,11 @@ fn postgres_storage_format_refuses_old_or_unknown_namespaces_without_repair() {
     assert_eq!(host.ask(write("initial", 0, 7)), receipt("initial", 1));
     drop(host);
     db.audit(&["--deep"], true);
-    for (sql, label) in [
-        ("ALTER TABLE contract DROP CONSTRAINT contract_storage_format_1_check;
-          UPDATE contract SET storage_format=77;
-          ALTER TABLE contract ADD CONSTRAINT contract_storage_format_1_check CHECK (storage_format = 77)", "77"),
-        ("ALTER TABLE contract DROP COLUMN storage_format", "unnumbered"),
-    ] {
+    for (sql, label) in OTHER_STORAGE_FORMATS {
         db.admin.batch_execute(sql).unwrap();
         let before = db.snapshot();
-        db.assert_refused(&mut db.worker());
+        let startup = db.assert_refused(&mut db.worker());
+        assert!(startup.contains("storage format") && startup.contains(label), "{startup}");
         db.audit(&[], false);
         let out = db.cli("deploy").output().unwrap();
         db.assert_redacted(&out);
@@ -829,6 +832,32 @@ fn postgres_storage_format_refuses_old_or_unknown_namespaces_without_repair() {
         let error = String::from_utf8_lossy(&out.stderr);
         assert!(error.contains("Unsupported storage format") && error.contains(label), "{error}");
         assert_eq!(db.snapshot(), before, "the failed deployment changed data");
+    }
+}
+
+#[test]
+fn postgres_migrate_names_the_wrong_storage_format_before_writing() {
+    let mut db = Database::new(TYPED_VOTER);
+    let mut host = Host::postgres(&db, false);
+    assert_eq!(host.ask(write("initial", 0, 7)), receipt("initial", 1));
+    drop(host);
+    db.prepare_rotation();
+    for (change, label) in OTHER_STORAGE_FORMATS {
+        db.admin.batch_execute(change).unwrap();
+        let before = db.snapshot();
+        for leaked in [false, true] {
+            let mut command = db.migrate();
+            if leaked {
+                command.arg("--leaked");
+            }
+            let out = command.output().unwrap();
+            db.assert_redacted(&out);
+            assert!(!out.status.success());
+            let error = String::from_utf8_lossy(&out.stderr);
+            assert!(error.contains("P404 · Nothing was changed. Unsupported storage format") && error.contains(label), "{error}");
+            assert!(!error.contains("P405"), "{error}");
+            assert_eq!(db.snapshot(), before, "the failed migration changed data");
+        }
     }
 }
 
@@ -1041,7 +1070,8 @@ fn postgres_audit_detects_policy_and_grant_drift_without_repairing_it() {
             .batch_execute(&change.replace("$role", &db.role))
             .unwrap();
         db.audit(&[], false);
-        db.assert_refused(&mut db.worker());
+        let failure = db.assert_refused(&mut db.worker());
+        assert!(!failure.contains("Unsupported storage format"), "{failure}");
         db.admin
             .batch_execute(&restore.replace("$role", &db.role))
             .unwrap();
