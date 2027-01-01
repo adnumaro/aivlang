@@ -108,7 +108,7 @@ Contrast · Card · #777777 on #ffffff · 4.48:1
 Contrast · aiv.toml accepts #777777 on #ffffff
 ```
 
-A check that passes still says what `aiv.toml` accepts. Prefer a pair to a lower number, which also lets through every other text of the site. No setting accepts a text with the color behind it.
+A check that passes still says what `aiv.toml` accepts. Prefer a pair to a lower number, which also lets through every other text of the site. No setting accepts a text with the color behind it. In a [service with pages](pages-of-a-service.md) these settings change no rule, so nobody has to activate anything.
 
 An agent that writes the program can also write this file. In a project with [an outside service](contracts.md) the approval of its contract covers `aiv.toml`. Elsewhere somebody has to read these lines.
 

@@ -90,7 +90,7 @@ impl Default for DesignLimits {
 }
 
 impl DesignLimits {
-    /// Whether this text, in six digits, may stand on this color. No setting lets a text
+    /// Whether this text, as the Kit prints its color, may stand on this one. No setting lets a text
     /// have the color behind it.
     pub fn allow(&self, text: &str, fill: &str, ratio: f64) -> bool {
         let same = text.eq_ignore_ascii_case(fill);
@@ -101,7 +101,11 @@ impl DesignLimits {
         if !(1.0..=21.0).contains(&self.contrast) {
             return Err(Diagnostic::project("A000", "aiv.toml · Give design.contrast a number from 1 to 21, as contrast = 4.5."));
         }
-        let color = |text: &str| text.strip_prefix('#').is_some_and(|hex| hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()));
+        // Chromium mixes colors that no six digits hold. The Kit prints those with their three parts.
+        let part = |text: &str| text.parse::<f64>().is_ok_and(|n| (0.0..=1.0).contains(&n));
+        let mixed = |text: &str| text.strip_prefix("color(srgb ").and_then(|own| own.strip_suffix(')')).is_some_and(|own| own.split(' ').count() == 3 && own.split(' ').all(part));
+        let digits = |text: &str| text.strip_prefix('#').is_some_and(|hex| hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()));
+        let color = |text: &str| digits(text) || mixed(text);
         let pair = |pair: &String| pair.split_once(" on ").is_some_and(|(text, fill)| color(text) && color(fill));
         if !self.low_contrast.iter().all(pair) {
             return Err(Diagnostic::project("A000", "aiv.toml · Write each pair of design.low_contrast as the Kit prints it, first the text and then the color behind it: \"#777777 on #ffffff\"."));

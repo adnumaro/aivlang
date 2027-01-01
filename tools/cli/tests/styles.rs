@@ -554,6 +554,7 @@ ink = colors.dark(colors.pair("#174c40", "#ffffff"), "#9fd8c6", "#9fd8c7")
     for (settings, why) in [
         ("[design]\ncontrast = 0.5\n", "from 1 to 21"),
         ("[design]\nlow_contrast = [\"grey on white\"]\n", "as the Kit prints it"),
+        ("[design]\nlow_contrast = [\"color(srgb 0.5 2 0) on #ffffff\"]\n", "as the Kit prints it"),
         ("[design]\ncontrasts = 3\n", "contrasts"),
     ] {
         design(settings);

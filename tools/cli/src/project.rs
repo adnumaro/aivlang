@@ -1730,7 +1730,7 @@ fn check_once(
 }
 
 /// What a rule can depend on in a program with pages: the forms and the sources without the ones
-/// that only the pages use. A page decides nothing, so nobody has to activate a new one.
+/// that only the pages use. A page and its look decide nothing, so nobody has to activate new ones.
 fn deciding(
     entry: &str,
     modules: &BTreeMap<String, Policy>,
@@ -1755,6 +1755,7 @@ fn deciding(
     }
     let mut forms: toml::Table = config.parse().expect("forms that were read before");
     forms.remove("pages");
+    forms.remove("design");
     if let Some(toml::Value::Table(own)) = forms.get_mut("modules") {
         own.retain(|name, _| kept.contains(name));
     }

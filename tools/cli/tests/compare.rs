@@ -674,7 +674,19 @@ fn measured_ratios_are_grouped_and_a_low_one_needs_the_word_of_the_project() {
     assert!(!refused.status.success() && said.contains("Y025 · The text \"Wake\" is #777777 on #ffffff in Chromium. That is a contrast of 4.47:1, and a text needs 4.5:1. Write #767676, "), "{said}");
     assert!(said.contains("Y025 · The text \"Sail\"") && said.contains("src/site.aivl:"), "{said}");
 
+    // A color between two that six digits can hold goes into aiv.toml as the message has it.
     let config = fs::read_to_string(root.join("aiv.toml")).unwrap();
+    let sheet = fs::read_to_string(root.join("static/site.css")).unwrap();
+    projects::write(&root, "static/site.css", sheet.replace("--ink: #777", "--ink: color-mix(in srgb, #777 90%, white)"));
+    let refused = check();
+    let said = String::from_utf8_lossy(&refused.stderr);
+    let printed = said.split("\"Wake\" is ").nth(1).and_then(|rest| rest.split(" in Chromium").next()).unwrap();
+    assert!(printed.starts_with("color(srgb ") && printed.ends_with(") on #ffffff"), "{said}");
+    fs::write(root.join("aiv.toml"), format!("{config}\n[design]\nlow_contrast = [\"{printed}\"]\n")).unwrap();
+    let checked = check();
+    assert!(checked.status.success(), "{checked:?}");
+    projects::write(&root, "static/site.css", sheet);
+
     for (settings, word) in [("contrast = 4.4", "asks for 4.4:1 in place of 4.5:1"), ("low_contrast = [\"#777777 on #ffffff\"]", "accepts #777777 on #ffffff")] {
         fs::write(root.join("aiv.toml"), format!("{config}\n[design]\n{settings}\n")).unwrap();
         let checked = check();
