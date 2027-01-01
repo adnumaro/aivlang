@@ -196,6 +196,79 @@ fn the_recipe_can_use_the_same_theme_for_its_buttons() {
     assert!(html.contains(r#"<button name="size" value="four" class="aiv-look-portion">4 glasses</button>"#));
 }
 
+#[test]
+fn a_fares_table_keeps_its_headers_and_cells_when_the_brand_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    projects::write(root, "aiv.toml", "entry='main'\n");
+    for folder in ["src/base", "contracts/modules/base"] {
+        projects::copy(&Path::new("../../examples/theme").join(folder), &root.join(folder));
+    }
+    projects::write(root, "src/sitemap.aivl", "Page = Home\n");
+    projects::write(root, "src/looks.aivl", "Look = Tariff | Amount\n");
+    projects::write(root, "src/brand.aivl", r##"ink = colors.pair("#174c40", "#ffffff")
+site = Theme(..theme.base, accent: ink, space: 0.5)
+dress look = case look
+  Tariff -> theme.cover(site)
+  Amount -> theme.panel(site)
+"##);
+    projects::write(root, "src/main.aivl", r#"view page = case page
+  Home -> Html(lang: "en", title: "Ferry fares", head: html.stylesheet("/look.css"), before: [], main: [html.h1("Ferry fares"), day, night], after: [])
+columns = ["Ticket", "Adult", "Child"]
+prices = [#("Single", ["4", "2"]), #("Return", ["7", "3"])]
+day = table.view(Tariff, Amount, "Day fares & passes", columns, prices, "No day fares.")
+night = table.view(Tariff, Amount, "Night fares", columns, [], "No night fares.")
+"#);
+    projects::write(root, "src/cases.aivl", r#"headings = html.expect(main.view(Home), ["table Day fares & passes", " row", "  columnheader Ticket", "  columnheader Adult", "  columnheader Child"])
+prices = html.expect(main.view(Home), ["table Day fares & passes", " row", "  rowheader Single", "  cell 4", "  cell 2", " row", "  rowheader Return", "  cell 7", "  cell 3"])
+night = html.expect(main.view(Home), ["text No night fares.", "no table Night fares", "no text No day fares."])
+"#);
+    projects::fill(root, "modules/sitemap", &["exports=none"]);
+    projects::fill(root, "modules/looks", &["exports=none"]);
+    projects::fill(root, "modules/brand", &[
+        "exports=dress", "imports=looks,aiv/colors,base/settings,base/theme",
+        "calls=base/theme.base,base/theme.cover,base/theme.panel",
+    ]);
+    projects::fill(root, "modules/main", &[
+        "exports=view", "imports=aiv/html,sitemap,looks,base/table", "calls=base/table.view",
+    ]);
+    projects::fill(root, "modules/cases", &["exports=none", "imports=aiv/html,main,sitemap", "calls=main.view"]);
+    projects::fill(root, "pages/sitemap", &["view=main.view", "Home.path=/"]);
+    projects::fill(root, "looks/looks", &["dress=brand.dress"]);
+
+    let render = |accent: &str| {
+        let css = build_theme(root, 3);
+        assert!(css.contains(&format!(".aiv-look-tariff {{ background-color: {accent};")), "{css}");
+        assert!(css.contains(".aiv-look-amount { background-color: #ffffff;"), "{css}");
+        let html = fs::read_to_string(root.join("build/main/index.html")).unwrap();
+        assert!(html.contains(concat!(
+            "<main><h1>Ferry fares</h1><table><caption>Day fares &amp; passes</caption><thead><tr>",
+            r#"<th scope="col" class="aiv-look-tariff">Ticket</th>"#,
+            r#"<th scope="col" class="aiv-look-tariff">Adult</th>"#,
+            r#"<th scope="col" class="aiv-look-tariff">Child</th></tr></thead><tbody>"#,
+            r#"<tr><th scope="row" class="aiv-look-tariff">Single</th>"#,
+            r#"<td class="aiv-look-amount">4</td><td class="aiv-look-amount">2</td></tr>"#,
+            r#"<tr><th scope="row" class="aiv-look-tariff">Return</th>"#,
+            r#"<td class="aiv-look-amount">7</td><td class="aiv-look-amount">3</td></tr>"#,
+            "</tbody></table><p>No night fares.</p></main>",
+        )), "{html}");
+    };
+    render("#174c40");
+    projects::edit(root, "src/brand.aivl", "#174c40", "#682449");
+    render("#682449");
+
+    // Judge the page alone so a failed price case cannot stand in for the missing cell.
+    projects::edit(root, "src/main.aivl", r#"["7", "3"]"#, r#"["7"]"#);
+    let out = Command::new(projects::KIT)
+        .args(["judge", "--page", "/", "--json"]).current_dir(root).output().unwrap();
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let findings = report["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 1, "{report}");
+    assert_eq!(findings[0]["code"], "Y006", "{report}");
+    assert_eq!(findings[0]["rule"], "uneven-rows", "{report}");
+}
+
 /// Keep the pages and stylesheets of a site with no looks contract.
 fn site(looks: &str, brand: &str) -> tempfile::TempDir {
     let dir = projects::example("styled");

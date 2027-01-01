@@ -1,0 +1,13 @@
+view heading cell caption columns rows empty = case rows
+  [] -> html.p(empty)
+  _ ->
+    head = columns |> map(header(heading)) html.tr html.thead
+    body = rows |> map(row(heading, cell)) html.tbody
+    [html.caption(caption), head, body] |> html.table
+
+row pair #(String, List(String)) heading cell =
+  values = map(pair.1, value(cell))
+  [header(pair.0, heading), ..values] |> html.tr
+
+header name look = [html.look(look), html.text(name)] |> html.th
+value text look = [html.look(look), html.text(text)] |> html.td
