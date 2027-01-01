@@ -1,0 +1,63 @@
+docs/research/evidence.md
+  s_d406ea63552078::t_5383de604e2599 11-12
+tools/cli/tests/single.rs
+  s_d406ea63552078::t_8584f72c78df88 117-123
+tools/cli/tests/walk.rs
+  s_d406ea63552078::t_a890d6e59cc6ab 182
+CHANGELOG.md
+  s_d406ea63552078::t_2e6319bc3ea37c 10
+  s_d406ea63552078::t_9611cd7109719d 9,11-13
+tools/cli/tests/lists.rs
+  s_d406ea63552078::t_e69df5eae5f135 204-225,227
+tools/cli/src/syntax.rs
+  s_d406ea63552078::t_fe7734eb6b6efb 5-9,26
+tools/cli/tests/compare.rs
+  s_d406ea63552078::t_778d106daa7bf2 299-310
+docs/guide/pages/effects.md
+  s_d406ea63552078::t_06fa7d33ab5de8 41-56
+tools/cli/tests/witness.rs
+  s_d406ea63552078::t_a890d6e59cc6ab 60,174
+docs/guide/modules/kernel-forms.md
+  s_d406ea63552078::t_06fa7d33ab5de8 60
+docs/guide/pages/repairing-a-project.md
+  s_d406ea63552078::t_d42c54d1fa1677 40
+  s_d406ea63552078::t_06fa7d33ab5de8 62-63
+tools/cli/src/equations.rs
+  s_d406ea63552078::t_fe7734eb6b6efb 110-112,114,116-120,124-130,132-134
+tools/cli/tests/corrected.rs
+  s_d406ea63552078::t_e69df5eae5f135 137-143,146-174,1047-1068,1290-1294,1296,1298-1302,1304-1307,1309-1332,1334-1339,1341-1343,1345-1366,1378-1392
+  s_d406ea63552078::t_ac28efeb6c6918 144-145,1303
+  s_d406ea63552078::t_778d106daa7bf2 1295,1297,1308,1340,1344
+  s_d406ea63552078::t_7c89303e599e5d 1333,1367-1377
+tools/cli/tests/check_rule.rs
+  s_d406ea63552078::t_a890d6e59cc6ab 26
+docs/research/status.md
+  s_d406ea63552078::t_9611cd7109719d 7
+docs/research/current.md
+  s_d406ea63552078::t_9611cd7109719d 5
+tools/cli/src/equations/types.rs
+  s_d406ea63552078::t_fe7734eb6b6efb 21-23,562-567,569-576,578-603,605,758,812-814
+  s_d406ea63552078::t_89d9c4470fde02 819-821,824-826,850-854,863-868,872-878
+  s_d406ea63552078::t_83afd60b42bbba 11-14,16,745-746,779,816-818,822-823,827-828,844,847-848,856-862,869-871,879-883,898-903,1040-1043
+  s_d406ea63552078::t_441ddb5019b4e2 849,855
+docs/research/innovation.md
+  s_d406ea63552078::t_06fa7d33ab5de8 119,123,148
+tools/cli/tests/contract_review.rs
+  s_d406ea63552078::t_2e6319bc3ea37c 692-704
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b136206fc33dd979755566016eb026f35aafcf8c",
+  "prompts": {},
+  "sessions": {
+    "s_d406ea63552078": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a0048e26-6964-4f9c-922b-426c59c1960d",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
