@@ -1,0 +1,48 @@
+README.md
+  s_4ac54d2fd87c27::t_b023bf21388c7a 22
+pages/render.mjs
+  s_4ac54d2fd87c27::t_b023bf21388c7a 6-7
+Cargo.toml
+  s_4ac54d2fd87c27::t_b023bf21388c7a 16
+CHANGELOG.md
+  s_4ac54d2fd87c27::t_b023bf21388c7a 5
+docs/research/roadmap.md
+  s_4ac54d2fd87c27::t_b023bf21388c7a 3,55-56,59-63
+  s_4ac54d2fd87c27::t_569ce958529222 64
+packages/postgres/README.md
+  s_4ac54d2fd87c27::t_b023bf21388c7a 3
+docs/research/status.md
+  s_4ac54d2fd87c27::t_b023bf21388c7a 3,7,9,125-131
+docs/research/current.md
+  s_4ac54d2fd87c27::t_b023bf21388c7a 3,5,7,9
+pages/versions.json
+  s_4ac54d2fd87c27::t_b023bf21388c7a 2
+Cargo.lock
+  s_4ac54d2fd87c27::t_3e7d18b9430862 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243,256
+docs/guide/live.json
+  s_1f216073481f8a::t_cdcb4147307060 2-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6617800d068cf4b102d8b2a68f04dae529e0d8a6",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_4ac54d2fd87c27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f268a98-4ec6-4c81-a5bf-4f3b0388b9a8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
