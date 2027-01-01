@@ -145,6 +145,8 @@ Each request checks that the service and the namespace agree. The value they com
 
 Only format 1 opens. Deployment leaves a namespace with a different number or no number untouched. A backup keeps its original format.
 
+At startup the service reports `Aiv ledger closed. Unsupported storage format (77).` for a namespace that declares 77. A table without a format column gives `(unnumbered)`. If `aivk migrate` refuses the format before changing any rows, it reports `P404` and says that nothing changed. If the Kit cannot confirm a commit, check the installed keys and audit the namespace before trying again.
+
 Keep the old database and the Kit that wrote it. Use a fresh namespace for new data. Neither `aivk migrate` nor adding a number by hand converts an older format.
 
 Deployment also refuses to reuse a name in a plaintext history, which this Kit cannot import.

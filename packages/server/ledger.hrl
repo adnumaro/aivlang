@@ -47,6 +47,9 @@ host(Backend, Location, Mode) ->
                 after gen_udp:close(Lease) end
         end
     catch
+        throw:{aiv_storage_format, Message} ->
+            io:format(standard_error, "Aiv ledger closed. ~s~n", [Message]),
+            halt(74);
         throw:{aiv_refused, Why} ->
             {Env, _} = aiv_storage(),
             io:format(standard_error, "Aiv ledger closed. ~s~n", [seal_refusal(Why, Env)]),

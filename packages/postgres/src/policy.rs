@@ -462,18 +462,19 @@ pub fn declared_format(db: &mut Client, namespace: &str, role: &str) -> Result<O
     Ok(number)
 }
 
+/// Also used by a generated host to explain a rejected catalog. No row of
+/// the contract itself can be trusted yet. Two matches already mean ambiguity.
+pub const FORMAT_DECLARATION: &str = "SELECT a.attnum, pg_get_expr(k.conbin, k.conrelid)
+    FROM pg_namespace n JOIN pg_class c ON c.relnamespace=n.oid
+    LEFT JOIN pg_attribute a ON a.attrelid=c.oid AND a.attname='storage_format'
+        AND a.attnum>0 AND NOT a.attisdropped
+    LEFT JOIN pg_constraint k ON k.conrelid=c.oid AND k.contype='c'
+        AND k.convalidated AND k.conkey=ARRAY[a.attnum]
+        AND a.atttypid='integer'::regtype AND a.attnotnull AND a.attgenerated=''
+    WHERE n.nspname=$1 AND c.relname='contract' AND c.relkind='r' LIMIT 2";
+
 fn format_declaration(tx: &mut Transaction<'_>, schema: &str) -> Result<Option<i32>, String> {
-    let rows = tx.query(
-        "SELECT a.attnum, pg_get_expr(k.conbin, k.conrelid)
-         FROM pg_namespace n JOIN pg_class c ON c.relnamespace=n.oid
-         LEFT JOIN pg_attribute a ON a.attrelid=c.oid AND a.attname='storage_format'
-             AND a.attnum>0 AND NOT a.attisdropped
-         LEFT JOIN pg_constraint k ON k.conrelid=c.oid AND k.contype='c'
-             AND k.convalidated AND k.conkey=ARRAY[a.attnum]
-             AND a.atttypid='integer'::regtype AND a.attnotnull AND a.attgenerated=''
-         WHERE n.nspname=$1 AND c.relname='contract' AND c.relkind='r'",
-        &[&schema],
-    ).map_err(failure)?;
+    let rows = tx.query(FORMAT_DECLARATION, &[&schema]).map_err(failure)?;
     let invalid = "Missing contract table or ambiguous storage format declaration.";
     let [row] = rows.as_slice() else { return Err(invalid.into()) };
     if row.get::<_, Option<i16>>(0).is_none() {

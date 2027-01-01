@@ -32,6 +32,8 @@ fn lessons_and_discovery_use_the_checked_program() {
     assert!(kit(root, &["teach", "--syntax"]).contains("size n Int"));
     assert!(kit(root, &["teach", "--bind"]).contains("s = \"Aiv\" |> print"));
     assert!(kit(root, &["teach", "--pipe"]).contains("sum label print"));
+    let deploy = kit(root, &["teach", "--error", "P407"]);
+    assert!(deploy.contains("retry deployment") && deploy.contains("incompatible storage"), "{deploy}");
     let lessons = kit(
         root,
         &[

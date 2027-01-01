@@ -1563,7 +1563,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Verify which key binding is active. Preserve both keys and the backup until a deep audit passes. Never retry a migration blindly."
         }
         "P407" => {
-            "Check deployment permissions and the approved login. Keep incompatible storage intact and choose a new namespace. The Kit does not convert it."
+            "Check deployment permissions and the approved login. If another deployment created the namespace first, retry deployment to read its installed contract and keys. For incompatible storage, keep it intact and choose a new namespace. The Kit does not convert it."
         }
         "P001" => "Check delimiters and commas. Use #(a,b) for tuples and f(x) for calls.",
         "P006" => {
