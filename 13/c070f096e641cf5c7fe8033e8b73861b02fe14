@@ -1,0 +1,57 @@
+CHANGELOG.md
+  s_d9581dc19e8b28::t_70a4953c51585e 7-10
+Cargo.lock
+  s_d9581dc19e8b28::t_2f12e9568927b5 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243,256
+Cargo.toml
+  s_d9581dc19e8b28::t_93cd997e508004 16
+README.md
+  s_d9581dc19e8b28::t_ad182071568806 22
+docs/guide/live.json
+  s_d9581dc19e8b28::t_13db6bf3ca67a7 2-20
+docs/research/current.md
+  s_d9581dc19e8b28::t_d15be479ce02aa 3,5,7,9
+docs/research/roadmap.md
+  s_d9581dc19e8b28::t_b297aee2b62522 3,55-56,59-64
+docs/research/status.md
+  s_d9581dc19e8b28::t_14e1fa924fe80a 3,7,9,125-131
+packages/postgres/README.md
+  s_d9581dc19e8b28::t_5a0a6566156e2c 3
+pages/README.md
+  s_d9581dc19e8b28::t_55fb6574fed50d 69
+pages/browser-check.js
+  s_d9581dc19e8b28::t_945f3d46b27547 14,23,153,184-195,229-233
+pages/build.mjs
+  s_d9581dc19e8b28::t_fa667d097bd819 137,166,168
+pages/design-research/index.html
+  s_d9581dc19e8b28::t_3b92314aa52a6a 647
+pages/home.css
+  s_d9581dc19e8b28::t_fa9823aef12311 1-2,12,33-34
+pages/home.js
+  s_d9581dc19e8b28::t_d6d46a738cfc86 140,155-160
+pages/home.mjs
+  s_d9581dc19e8b28::t_05c5c3acb49e33 11
+pages/render.mjs
+  s_d9581dc19e8b28::t_1c1be6e70c59da 6-7,223
+pages/security-research/index.html
+  s_d9581dc19e8b28::t_10bbb7769c5b0c 615
+pages/shell.mjs
+  s_d9581dc19e8b28::t_cd423b61b6a196 21
+pages/versions.json
+  s_d9581dc19e8b28::t_6e9086e4aee31d 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "13c070f096e641cf5c7fe8033e8b73861b02fe14",
+  "prompts": {},
+  "sessions": {
+    "s_d9581dc19e8b28": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_d9581dc19e8b28",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
