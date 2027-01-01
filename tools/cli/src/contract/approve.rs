@@ -1,9 +1,9 @@
 //! One approval for every form that is not of a service outside: who reads a record,
 //! what a program offers, and what a module may do. Each value that somebody has to
 //! approve stands in `contracts/project.seal` as text, so a review of the repository
-//! shows it. The seal is about the contracts and not about the program, so a change
-//! in src/ needs no new signature, unless the program then tells somebody something else
-//! (learns.rs). An environment without a trust file asks for none.
+//! shows it. A change in src/ needs a new signature if it changes what somebody
+//! learns (learns.rs) or a rule that can end a state at a deadline.
+//! An environment without a trust file asks for none.
 use super::{
     hold, say,
     store::{last, remember},
@@ -18,6 +18,7 @@ use aiv_transition::{
 use std::{collections::{BTreeMap, BTreeSet}, path::Path};
 
 pub const FILE: &str = "contracts/project.seal";
+const RULES: &str = "Deadline rules SHA-256 ";
 
 /// Which forms there are and what they grant, a line for each value.
 #[derive(Default)]
@@ -56,9 +57,29 @@ impl Approval {
         })
     }
 
+    pub(super) fn with_rules(mut self, rules: Option<&str>) -> Self {
+        if let Some(digest) = rules {
+            self.rows.push(format!("{RULES}{digest}"));
+            self.rows.sort();
+        }
+        self
+    }
+
     /// The same for a project as it lies there, which nobody has checked.
-    fn here(root: &Path, forms: &Forms) -> Result<Self, Diagnostic> {
-        Self::of(forms, about::leaves(root, forms)?)
+    pub(super) fn here(root: &Path, forms: &Forms) -> Result<Self, Diagnostic> {
+        let own = Self::of(forms, about::leaves(root, forms)?)?;
+        if !forms.rows().iter().any(|(_, sheet, _)| sheet.get(form::DEADLINE).is_some()) {
+            return Ok(own);
+        }
+        let config = super::lowered(&super::manifest(root)?, forms)?;
+        let files = crate::project::files(&crate::project::load(root)?);
+        Ok(own.with_rules(Some(&crate::kinds::deadline_rules(&config, &files)?)))
+    }
+
+    /// The same lines in the activation history as in the review.
+    #[cfg(feature = "server")]
+    pub(super) fn lines(self) -> Vec<String> {
+        [self.rows, self.types, self.leaves].concat()
     }
 
     fn body(&self) -> String {
@@ -96,6 +117,9 @@ impl Approval {
     /// The digest has no key, so whoever writes the project can compute it for any line.
     fn plain(&self) -> bool {
         let row = |row: &String| {
+            if let Some(digest) = row.strip_prefix(RULES) {
+                return digest.len() == 64 && digest.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'));
+            }
             let (whole, value) = row.split_once(' ').unwrap_or((row, ""));
             let Some((kind, _)) = form::find(whole).filter(|(kind, _)| **kind != OUTBOUND) else {
                 return false;
@@ -152,13 +176,11 @@ fn sealed(root: &Path) -> Result<Option<Approval>, Diagnostic> {
 
 /// Who approved the forms of a project here, or why nobody did. None if nothing asks
 /// for it: no trust file, or no form.
-pub fn judge(
+pub(super) fn judge(
     root: &Path,
-    forms: &Forms,
-    leaves: &[String],
+    now: &Approval,
     trust: Option<&Trust>,
 ) -> Result<Option<Result<Vec<String>, Diagnostic>>, Diagnostic> {
-    let now = Approval::of(forms, leaves.to_vec())?;
     let Some(trust) = trust.filter(|_| !(now.rows.is_empty() && now.types.is_empty())) else {
         return Ok(None);
     };
@@ -197,13 +219,6 @@ pub fn judge(
         return Ok(Some(Err(Diagnostic::project("U011", why))));
     }
     Ok(Some(Ok(by)))
-}
-
-/// What a review shows of these forms, a text for each line.
-#[cfg(feature = "server")]
-pub fn lines(forms: &Forms, leaves: &[String]) -> Result<Vec<String>, Diagnostic> {
-    let own = Approval::of(forms, leaves.to_vec())?;
-    Ok([own.rows, own.types, own.leaves].concat())
 }
 
 /// The lines that changed between two of them, as a review says it.
@@ -315,7 +330,11 @@ pub fn seal(root: &Path, key: Option<&Path>, expect: Option<&str>) -> Result<(),
             say(format!(
                 "The review has {count} lines above this one. If you see fewer, your view is cut: write it to a file and read all of it."
             ));
-            say(COVERS);
+            if new.rows.iter().any(|row| row.starts_with(RULES)) {
+                say("Review the source of each kind with a deadline. The digest covers its rule, the operations of the kind and the modules they import, including indirect imports. An edit there needs a new approval. This approval does not cover the Kit, credentials or the database. An older approval stays valid for its original inputs.");
+            } else {
+                say(COVERS);
+            }
             if guards(&forms) {
                 say(LEARNED);
             }

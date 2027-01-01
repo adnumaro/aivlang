@@ -382,10 +382,11 @@ pub fn check_without_samples(
 ) -> Result<Checked, Diagnostic> {
     let files = files(sources);
     let contracts = read(root)?;
-    let mut app =
-        check_target(&contracts.config(false)?, sources, Target::Erlang)?.finished(sources)?;
+    let config = contracts.config(false)?;
+    let mut app = check_target(&config, sources, Target::Erlang)?.finished(sources)?;
     let infra = crate::infra::inputs(root)?;
     app.files = files;
+    crate::kinds::bind_deadlines(&mut app, &config)?;
     app.files.extend(crate::infra::files(&infra));
     app.bundle = crate::infra::compile(&infra, &app, &contracts)?;
     Ok(app)
@@ -497,6 +498,7 @@ fn compiled(config: &str, sources: &mut BTreeMap<String, String>) -> Result<Chec
     let files = files(sources);
     let mut app = check_target(config, sources, Target::Erlang)?;
     app.files = files;
+    crate::kinds::bind_deadlines(&mut app, config)?;
     Ok(app)
 }
 
@@ -696,6 +698,7 @@ pub(crate) fn check_given(
     let files = files(sources);
     let mut app = corrected::check(config, sources, Target::Erlang, check_once)?;
     app.files = files;
+    crate::kinds::bind_deadlines(&mut app, config)?;
     whole(app, beside)?.finished(sources)
 }
 

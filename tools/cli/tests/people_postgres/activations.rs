@@ -26,6 +26,30 @@ fn approver(folder: &Path) -> (String, String) {
 }
 
 #[test]
+fn a_changed_deadline_rule_needs_a_new_activation() {
+    use super::kinds::Site;
+    use serde_json::json;
+    let mut site = Site::new("shop", json!({"name":"Tickets","open":true}), &[], projects::seats);
+    let value = json!({"shop":"main","state":"Held","ends":null,"note":"A"});
+    let key = site.done("editor", "POST", "/seats", json!({"id":"one","value":value}));
+    let path = format!("/seats/{key}");
+    projects::edit(site.app.project(), "src/seat.aivl", "not_held", "already_free");
+    site.app.refused(site.app.kit("audit").arg("--active"), "P422", "Active grants unconfirmed");
+    site.app.refused(&mut site.app.command(&["people", "expire", "seat"]), "P430", "active forms");
+    assert_eq!(site.read("editor", &path), Some(value.clone()));
+    site.app.activate(1);
+    site.denied("editor", "GET", &path, serde_json::Value::Null);
+    site.host = site.app.serve();
+    assert_eq!(site.read("editor", &path), Some(value));
+    let audit = site.app.ok(site.app.kit("audit").args(["--deep", "--active", "--json"]), None);
+    assert_eq!(audit["active_forms_match"], true);
+    let (ok, lines, error) = history(&site.app);
+    assert!(ok, "{error}");
+    assert_eq!(lines.matches("+ Deadline rules SHA-256 ").count(), 2, "{lines}");
+    assert_eq!(lines.matches("- Deadline rules SHA-256 ").count(), 1, "{lines}");
+}
+
+#[test]
 fn the_database_says_since_when_somebody_could_read_a_field() {
     let mut app = App::new("none", "5", &[]);
     let folder = tempfile::tempdir().unwrap();

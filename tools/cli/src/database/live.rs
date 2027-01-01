@@ -656,6 +656,8 @@ fn host_input(
             )
         } else if matches!(args[0], "--people-look" | "--people-close" | "--people-undo" | "--people-there" | "--people-end") {
             erase::unconfirmed()
+        } else if args[0] == "--people-expire" {
+            people_needed("The host did not confirm the page. Run audit and repeat the same page. Each record that ended already keeps its version.")
         } else if args[0] == "--record-activate" {
             Diagnostic::project(
                 "P421",
@@ -697,6 +699,7 @@ fn host_input(
         | ["--people-row", _, _]
         | ["--people-name", _, _, _] => (),
         ["--people-start", _, _, _, _, _]
+        | ["--people-expire", _, _, _, _]
         | ["--people-look" | "--people-close" | "--people-undo", _, _, _, _]
         | ["--people-there", _]
         | ["--people-end", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
@@ -1331,6 +1334,35 @@ impl Target {
         })
     }
 
+    /// Give the host a bounded page. Only the host opens the sealed record,
+    /// applies the approved rule and checks the time under the record lock.
+    pub(crate) fn expire(&self, app: &Checked, kind: &str, after: i64, limit: u32) -> Result<()> {
+        with_people(app)?;
+        if !app.kinds.iter().any(|k| k.name == kind && k.deadline.is_some()) {
+            return Err(people_needed(format!("Choose a kind with deadline.at. There is no such rule for {kind}.")));
+        }
+        self.execute(app, true, |program, plan, own, _| {
+            opened(own)?;
+            let args = ["--people-expire", plan.namespace, kind, &after.to_string(), &limit.to_string()];
+            let out = host(app, program, contract(app)?.0, &args)?;
+            let told: Value = serde_json::from_slice(&out).unwrap_or_default();
+            let reason = match told["refused"].as_str() {
+                Some("database_clock") => "PostgreSQL time went backwards or differs from the host by more than a minute. Check both clocks.",
+                Some("deadline_refused") => "The rule refused the end or failed to decide. Check the rule.",
+                Some("policy") => "The active forms differ from this program. Check the activation.",
+                None if let (Some(checked), Some(expired), Some(next)) =
+                        (told["checked"].as_u64(), told["expired"].as_u64(), told.get("next"))
+                    && expired <= checked && checked <= u64::from(limit)
+                    && (next.is_null() || next.as_i64().is_some_and(|n| n > after)) => {
+                    show::json(&json!({"checked":checked, "expired":expired, "next":next}));
+                    return Ok(());
+                }
+                _ => "The host could not check every record. Run audit.",
+            };
+            Err(people_needed(format!("{reason} Repeat the same page after the repair. Earlier pages keep their changes.")))
+        })
+    }
+
     /// Start a record that nobody can create in the service, or give it to another owner.
     pub(crate) fn own(&self, app: &Checked, person: &str, kind: &str, key: &str) -> Result<()> {
         person_name(person)?;
@@ -1474,7 +1506,10 @@ impl Target {
     fn foresee(&self, app: &Checked, program: &Path, plan: &Plan<'_>, own: &Confirmed, db: &mut Client) -> Result<()> {
         let state = db_policy::audit_state(db, plan).map_err(|e| Diagnostic::project("P404", e))?;
         let grants = state.grants.ok_or_else(|| Diagnostic::project("P404", "Inspect the reported drift with aivk audit first."))?;
-        if app.rows.is_some() {
+        if let Some(rows) = &app.rows {
+            if let Some(rules) = &rows.deadline_rules {
+                show::say(shown!["Deadline rules SHA-256 ", Name(rules)]);
+            }
             let others = grants.others(&activation(app, own)?);
             let said = match others.is_empty() {
                 true => Vec::new(),

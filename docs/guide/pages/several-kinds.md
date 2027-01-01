@@ -138,6 +138,10 @@ The person has to be able to read each of these records. If one is missing or is
 
 `actor` is a reference to whoever acts, and `author` one to whoever created the record. They are no names, and the same person has another one in each record. So `ctx.actor == ctx.author` asks whether they are the same person, and an operation can compare `actor` with a reference that it stored in this record before. One that comes from another record is never equal, and nothing says so. To know who somebody is in the record around this one, ask for `role`, because a role there counts here too. Nobody finds out from a reference whose it is, but it does tell [which changes come from the same person](trust-and-known-limits.md#services).
 
+`now` and `created` are whole seconds since 1 January 1970 at midnight UTC. PostgreSQL gives `now` at the start of the first query that reads the records for an attempt. A retry takes a fresh reading. When an order is placed, `created` equals `now`. When the order changes, `created` keeps the original value.
+
+The service can wait before it stores the order. A check of `now` alone cannot guarantee that the order will be stored before a deadline.
+
 The function gives the new record, or a `Result` with it. The rule of the kind looks at the result as at every other change.
 
 We try it. `aivk dev shop` starts a shop with the key `main` for four people: its owner, an editor, a member, and `second_owner`, who has no role in it. The owner gives the shop its first value, the editor adds a product, and the customer orders two of them:
@@ -186,6 +190,34 @@ If something changes between the moment in which the operation reads it and the 
 
 `aivk check-rule` [compares such a function with cases](decisions.md) that somebody else has written. A case has each record under the name of its parameter, and the dictionary as an object with the keys.
 
+## When a state ends
+
+A shop can hold a seat until a given second. Suppose `state` has the alternatives `Held`, `Available` and `Confirmed`. Give `ends` the type `Result(Int, Nil)`. An integer is a Unix second in UTC. The other choice, `Error(Nil)` in Aiv and `null` in JSON, leaves the hold open.
+
+```sh
+aivk form access/seat deadline.at=state.Held,ends,Available --project shop
+```
+
+This example needs a shop with that kind of seat. At the first read at or after `ends`, the host proposes `Available` with `ends` cleared. It runs the kind's rule with the previous and proposed values. If the rule refuses or fails, the request fails. An earlier confirmation cancels the end. Storing another future second while the seat stays held replaces it.
+
+Suppose the hold is version 1. The next reader sees the available seat at version 2, even if nobody ran a timer. The list shows the same version. Reading leaves the stored version alone. When somebody books the seat at version 2, one transaction stores the end as version 2 and the new hold as version 3. Each role still counts only changes it can see. The service checks PostgreSQL time again while it holds the locks, before asking for a commit. If a deadline was crossed, it rolls back and tries the decision again. A lost reply can be checked by reading again or repeating the same request with the same id.
+
+The end acts under the active form. Review the rule, the operations of the kind and their imports before approving it. Their digest appears in `aivk inspect --json` under `records.deadline_rules_sha256`. Changing those sources needs a new activation. The end has its own author in the history. It needs no token from whoever held the seat.
+
+Use this form only for a record and fields about nobody. Give the state and time the same readers and keep both out of `public.when`. Share the shop around the seat. The seat itself has neither `share.by` nor `owned`. This form has no delivery to an outside service. The second stays inside the sealed value in storage format 1.
+
+An operator can run a pass from a timer with the deployment login and the key of the namespace.
+
+```sh
+aivk people expire seat shop --postgres tickets --limit 50
+```
+
+`checked` counts the records examined and `expired` the ends stored. If `next` is a number, pass it to the next call with `--after`. Stop at `null`. The limit is 1 through 100 and defaults to 50. It bounds how many records the host opens. PostgreSQL may have to sort more rows to find them.
+
+Each page has its own transaction. After an interruption repeat the page. A stored end will not run twice. Start each new pass at the beginning. A concurrent creation may have committed behind the cursor, and earlier records can have reached their end.
+
+In a service with a deadline the host refuses a reading from before a previous observation or more than one minute away from its own clock. Look for `database_clock` in the log. Each service process and each operator invocation starts a fresh comparison. A restart loses the earlier reading.
+
 ## What a view reads
 
 A view asks for each kind that its form [grants](modules-and-permissions.md), as `Read<product>`. The store of a kind has the functions that its forms allow:
@@ -231,6 +263,8 @@ Act = Start(shop shop.Key) | Pick(key cart.Key, product product.Key, count Int) 
 ```
 
 A page shows a form only to somebody whose role allows the act. A button has all its values already, so the service can do more: it runs the operation with them and leaves the button out if the operation refuses. So a customer sees no button to send an order, and nobody sees one for an order that is already sent.
+
+For a button that asks for `now`, the preview uses the time when the page first read that record. Pressing the button runs the operation again with a fresh reading. An offer can expire while the page is open.
 
 The service never guesses. A form in which the person still has to write something stays, and so does a button whose operation needs another record, asks who acts or when the record was made. If the operation then refuses, the words of `refused` say why.
 

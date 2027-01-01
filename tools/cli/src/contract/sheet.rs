@@ -296,7 +296,7 @@ fn other(
     let strange = |own: &str| {
         let field = own.strip_suffix(".about").unwrap_or(own);
         let fields = fields.as_ref().filter(|fields| {
-            kind.is_place(own) && own != WHOM && !fields.iter().any(|known| known == field)
+            kind.is_place(own) && !matches!(own, WHOM | form::DEADLINE) && !fields.iter().any(|known| known == field)
         })?;
         let why = format!("The record has no such field. It has {}.", fields.join(", "));
         Some(problem("U002", 0, own, why))

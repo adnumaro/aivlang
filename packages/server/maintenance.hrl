@@ -1,4 +1,4 @@
-%% Administrative entry points never start a listener or call the voter.
+%% These maintenance commands check storage without starting a listener or calling the voter.
 seal_check(Name) ->
     seal_admin(fun() ->
         {Told, _} = pg_given(pg_namespace(Name)),

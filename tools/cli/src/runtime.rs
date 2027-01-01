@@ -502,6 +502,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                 let start = head.split_once("main(").expect("worker entry").0;
                 format!(
                     "{start}{PAST}main([\"--people-check\",Name|People]) -> people_check(Name,People);\nmain([\"--people-kinds\",Name]) -> people_kinds(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\nmain([\"--people-name\",Name,Old,New]) -> people_renamed(Name,Old,New);\nmain([\"--people-start\",Name,Person,Kind,Key,Role]) -> people_start(Name,Person,Kind,Key,Role);\nmain([\"--people-list\",Name]) -> people_list(Name);\nmain([\"--people-told\",Name,Kinds]) -> people_corrected(Name,Kinds,preview);\nmain([\"--people-told\",Name,Kinds,Pid]) -> people_corrected(Name,Kinds,list_to_integer(Pid));\nmain([\"--people-answers\",Name,Expect]) -> seal_answers(Name,Expect);\n\
+                     main([\"--people-expire\",Name,Kind,After,Limit]) -> people_expire(Name,Kind,After,Limit);\n\
                      main([\"--people-look\",Name,Whom,Days,Backups]) -> erase_look(Name,Whom,Days,Backups);\n\
                      main([\"--people-close\",Name,Whom,Number,Days]) -> erase_close(Name,Whom,Number,Days);\n\
                      main([\"--people-undo\",Name,Whom,Called,How]) -> erase_undo(Name,Whom,Called,How);\n\
@@ -656,6 +657,7 @@ pub(crate) fn walked(
                 ("people_laid({postgres, Pool, {Schema, Seal}}, Self,", "people_laid({postgres, {twice, _, _}, {_, Seal}}, _, _, _, _, Next, _) -> {Seal, [{[], Next}], []};"),
                 ("seal_frame(Seal, Position, #{<<\"value\">> := Value} = Command, [About, Fields]) when", "seal_frame(#{twice := true}, _, Bound, _) -> twice_frame(Bound);"),
                 ("people_call({postgres, Pool, {Schema, #{proof := Proof} = Seal}},", "people_call({postgres, {twice, World, _}, _}, _, K, _, _) -> twice_store(World, K);"),
+                ("people_checked(Live, Self, K, Function, Params, none, none, none) ->", "people_checked({postgres, {twice, World, _}, _}, _, K, _, _, _, _, _) -> twice_store(World, K);"),
             ] {
                 assert!(wrapper.contains(first) || app.rows.is_none(), "{first}");
                 wrapper = wrapper.replacen(first, &format!("{own}\n{first}"), 1);

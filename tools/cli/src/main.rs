@@ -259,6 +259,20 @@ enum PeopleChange {
         #[command(flatten)]
         db: database::Target,
     },
+    /// Store the ends already visible on reading this kind. Run again with --after
+    /// and the returned next number until next is null.
+    Expire {
+        /// A kind with deadline.at in its access form.
+        kind: String,
+        #[command(flatten)]
+        db: database::Target,
+        /// Use the next number from the preceding page. Start a new pass at 0.
+        #[arg(long, default_value_t = 0, value_parser = clap::value_parser!(i64).range(0..))]
+        after: i64,
+        /// Open at most this many current records, from 1 through 100.
+        #[arg(long, default_value_t = 50, value_parser = clap::value_parser!(u32).range(1..=100))]
+        limit: u32,
+    },
     /// Print a line for each person: the name, the tokens and the records.
     List {
         #[command(flatten)]
@@ -306,7 +320,7 @@ impl PeopleChange {
     fn db(&self) -> &database::Target {
         match self {
             Self::Add { db, .. } | Self::Rename { db, .. } | Self::Remove { db, .. } | Self::Own { db, .. } | Self::List { db }
-            | Self::Erase { db, .. } | Self::Erased { db } => db,
+            | Self::Erase { db, .. } | Self::Erased { db } | Self::Expire { db, .. } => db,
         }
     }
 
@@ -1142,7 +1156,7 @@ fn execute(
             | Migrate { .. }
             | Grants { disable: false, history: false, .. }
             | People {
-                change: PeopleChange::Add { .. } | PeopleChange::Remove { .. } | PeopleChange::Own { .. } | PeopleChange::Erase { .. }
+                change: PeopleChange::Add { .. } | PeopleChange::Remove { .. } | PeopleChange::Own { .. } | PeopleChange::Erase { .. } | PeopleChange::Expire { .. }
             }
             | Rebalance { .. }
             | Provision { .. }
@@ -1220,10 +1234,14 @@ fn execute(
             change: PeopleChange::Erased { db },
         } => db.erased(&app)?,
         #[cfg(feature = "server")]
+        People {
+            change: PeopleChange::Expire { db, kind, after, limit },
+        } => db.expire(&app, kind, *after, *limit)?,
+        #[cfg(feature = "server")]
         People { change } => {
             let own = match change {
                 PeopleChange::List { .. } | PeopleChange::Own { .. } | PeopleChange::Rename { .. }
-                | PeopleChange::Erase { .. } | PeopleChange::Erased { .. } => unreachable!("above"),
+                | PeopleChange::Erase { .. } | PeopleChange::Erased { .. } | PeopleChange::Expire { .. } => unreachable!("above"),
                 PeopleChange::Add { name, .. } => {
                     database::People::Add(name, database::token_fingerprint()?)
                 }

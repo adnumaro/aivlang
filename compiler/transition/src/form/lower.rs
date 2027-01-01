@@ -6,7 +6,7 @@
 //! program needs its types and its recordings too, and `aivk` lowers it.
 use super::{
     ACCESS, ACTS, COLLECTIONS, KINDS, Kind, LEARNS, LOOKS, MODULES, NONE, OUTBOUND, PAGES, PEOPLE, Problem, QUERIES, QUEUE,
-    RECORDS, TRANSITIONS, VISIBLE, WEB, WHOM,
+    RECORDS, TRANSITIONS, VISIBLE, WEB, WHOM, DEADLINE,
     file::{AIVF, Sheet},
     problem, split, store,
 };
@@ -350,7 +350,7 @@ impl Forms {
             let start = |name: &str| kind.fields.iter().find(|field| field.name == name).map(|field| field.start);
             names.iter().any(|name| sheet.get(name).is_some() && sheet.get(name) != start(name))
         };
-        let own = ["within.field", "name.field", "write.by", "public.when", "share.by"];
+        let own = ["within.field", "name.field", "write.by", "public.when", "share.by", DEADLINE];
         // People own what a list or an operation of the service adds to a record also in a file.
         let file = [&COLLECTIONS, &RECORDS].iter().any(|kind| self.of(kind.folder).next().is_some());
         let most = |sheet: &Sheet| sheet.get("owned").and_then(|most| most.parse::<u32>().ok());
@@ -434,7 +434,7 @@ impl Forms {
                 ("whom", text(sheet, WHOM).into()),
                 ("about", sheet.places().iter().filter_map(|(name, at)| Some((name.strip_suffix(".about")?.to_owned(), at.clone()?.into()))).collect::<Table>().into()),
             ]);
-            for (key, name) in [("within", "within.field"), ("named", "name.field")] {
+            for (key, name) in [("within", "within.field"), ("named", "name.field"), ("deadline", DEADLINE)] {
                 if let Some(field) = sheet.get(name).filter(|field| *field != "none") {
                     own.insert(key.into(), field.into());
                 }

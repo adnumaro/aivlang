@@ -111,6 +111,42 @@ fn an_approval_is_asked_for_only_where_keys_are_trusted() {
 }
 
 #[test]
+fn an_approved_deadline_covers_imported_helpers_but_not_the_page() {
+    let desk = Desk::new("shop", 1);
+    let root = desk.root();
+    projects::seats(root);
+    fs::write(root.join("src/labels.aivl"), "allowed note = note != \"closed\"\n").unwrap();
+    fs::write(root.join("src/checks.aivl"), "open note = labels.allowed(note)\n").unwrap();
+    projects::fill(root, "modules/labels", &["exports=allowed", "imports=none", "calls=none"]);
+    projects::fill(root, "modules/checks", &["exports=open", "imports=labels", "calls=labels.allowed"]);
+    projects::fill(root, "modules/seat", &["imports+=checks", "calls+=checks.open"]);
+    projects::edit(root, "src/seat.aivl", "old.state == Held ->", "old.state == Held && checks.open(old.note) ->");
+    let review = desk.sign("alice");
+    let report = |command: &str| {
+        let text = desk.good(&[command, "--json"]);
+        serde_json::from_str::<serde_json::Value>(&text).unwrap()
+    };
+    let before = report("inspect");
+    let digest = before["records"]["deadline_rules_sha256"].as_str().unwrap();
+    assert!(review.contains(&format!("+ Deadline rules SHA-256 {digest}")), "{review}");
+    assert!(review.contains("+ access/seat deadline.at=state.Held,ends,Available"));
+    let approval = report("check")["forms"].clone();
+    assert!(approval["approved_by"].is_array(), "{approval}");
+    projects::edit(root, "src/site.aivl", "Orders of the shop", "All orders");
+    assert_eq!(report("inspect")["records"], before["records"]);
+    assert_eq!(report("check")["forms"], approval);
+    projects::edit(root, "src/labels.aivl", "closed", "blocked");
+    let after = report("inspect");
+    assert_ne!(after["records"]["policy"], before["records"]["policy"]);
+    assert_ne!(after["records"]["deadline_rules_sha256"], digest);
+    assert_eq!(report("check")["forms"]["why"]["code"], "U006");
+    desk.refused(&["build"], "Deadline rules SHA-256");
+    let review = desk.sign("alice");
+    assert!(review.contains(&format!("- Deadline rules SHA-256 {digest}")), "{review}");
+    assert_eq!(report("check")["forms"], approval);
+}
+
+#[test]
 fn a_change_of_authority_shows_as_text_and_waits_for_an_approval() {
     let desk = Desk::new("tasks", 1);
     desk.sign("alice");

@@ -106,9 +106,13 @@ A smaller form of the [Branching Stories study](https://adnumaro.github.io/aivla
 
 ## 0.4.0 Concurrency and recovery
 
+**Time of a decision.** [A state can end](../guide/pages/several-kinds.md#when-a-state-ends) on a record about nobody. The host checks PostgreSQL time on read and again under lock. A pass stores the ends it finds by opening current versions. Compare this with keeping the ends in memory across writes, restarts and two servers before considering another storage format. Check which existing ends a change of forms leaves without a rule.
+
+**Next steps.** Keep the same decisions when a supervised worker runs passes. Before any automatic send, record each attempt outside the database and stop on evidence of a restore. Keep uncertain results until resolved. Then test bounded concurrent sends per destination, a provider's request to wait, and fair progress across tenants. A late reply needs an approved decision of its own. Before combining erasure and delivery, protect replies with the person's key, cancel pending sends and wait for those in flight.
+
 **Incremental scan.** Scanning prior history is a cost of [dispatch](dispatch.md#transfer-and-recovery-under-load). Compare an incremental scan with the full authenticated replay after late commits, cancellation, restoration and concurrent key changes. A simple maximum identifier could skip a late commit.
 
-**Contention.** Measure the [inbox](dispatch.md#inspect-without-delivery) under sustained contention.
+**Contention.** Measure outbound calls separately from the [inbox](dispatch.md#inspect-without-delivery). The local marker takes one statement. Its cost cannot predict how long an outside call will occupy a worker.
 
 **Decision.** Use monitored BEAM workers with bounded admission, expiring leases and a retry limit. The [dispatcher tests](../../tools/cli/tests/dispatch.rs) interrupt workers before and after the local inbox commit, force reassignment and reject late acknowledgements. Two dispatchers produced 128 distinct inbox rows for 128 eligible commits in one run. The ownership trail survives process loss.
 
