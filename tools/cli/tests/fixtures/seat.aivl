@@ -1,0 +1,26 @@
+main next Seat = next.state == Held || next.ends == Error(Nil)
+
+effective ctx Clock old Seat = case old.ends
+  Ok(deadline) if old.state == Held && ctx.now >= deadline -> Seat(..old, state: Available, ends: Error(Nil))
+  _ -> old
+
+confirm ctx Clock old Seat =
+  seat = effective(ctx, old)
+  seat.state == Held -> Ok(Seat(..seat, state: Confirmed, ends: Error(Nil)))
+  _ -> Error("not_held")
+
+renew ctx Clock input Renewal old Seat =
+  seat = effective(ctx, old)
+  seat.state != Held -> Error("not_held")
+  input.until <= ctx.now -> Error("not_future")
+  _ -> Ok(Seat(..seat, ends: Ok(input.until)))
+
+cancel ctx Clock old Seat =
+  seat = effective(ctx, old)
+  seat.state == Held -> Ok(Seat(..seat, state: Available, ends: Error(Nil)))
+  _ -> Error("not_held")
+
+edit ctx Clock input Note old Seat =
+  seat = effective(ctx, old)
+  seat.state == Held -> Ok(Seat(..seat, note: input.text))
+  _ -> Error("not_held")

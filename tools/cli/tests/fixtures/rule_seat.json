@@ -1,0 +1,33 @@
+[
+  {"operation": "seat.confirm", "cases": [
+    {"name":"one second left","actor":"guest","author":"guest","given":{"ctx":{"now":99},"old":{"state":"Held","ends":100,"note":"A"}},"expect":{"state":"Confirmed","ends":null,"note":"A"}},
+    {"name":"exactly at expiry","actor":"guest","author":"guest","given":{"ctx":{"now":100},"old":{"state":"Held","ends":100,"note":"A"}},"expect":null},
+    {"name":"after expiry","actor":"guest","author":"guest","given":{"ctx":{"now":101},"old":{"state":"Held","ends":100,"note":"A"}},"expect":null},
+    {"name":"the renewal still holds at the old end","actor":"guest","author":"guest","given":{"ctx":{"now":100},"old":{"state":"Held","ends":120,"note":"A"}},"expect":{"state":"Confirmed","ends":null,"note":"A"}},
+    {"name":"the new end counts","actor":"guest","author":"guest","given":{"ctx":{"now":120},"old":{"state":"Held","ends":120,"note":"A"}},"expect":null},
+    {"name":"a hold without an end","actor":"guest","author":"guest","given":{"ctx":{"now":999},"old":{"state":"Held","ends":null,"note":"A"}},"expect":{"state":"Confirmed","ends":null,"note":"A"}},
+    {"name":"a cancelled hold","actor":"guest","author":"guest","given":{"ctx":{"now":99},"old":{"state":"Available","ends":null,"note":"A"}},"expect":null},
+    {"name":"already confirmed","actor":"guest","author":"guest","given":{"ctx":{"now":99},"old":{"state":"Confirmed","ends":null,"note":"A"}},"expect":null}
+  ]},
+  {"operation": "seat.renew", "cases": [
+    {"name":"replace the deadline","actor":"guest","author":"guest","given":{"ctx":{"now":99},"old":{"state":"Held","ends":100,"note":"A"},"input":{"until":120}},"expect":{"state":"Held","ends":120,"note":"A"}},
+    {"name":"too late to renew at the end","actor":"guest","author":"guest","given":{"ctx":{"now":100},"old":{"state":"Held","ends":100,"note":"A"},"input":{"until":120}},"expect":null},
+    {"name":"too late to renew after the end","actor":"guest","author":"guest","given":{"ctx":{"now":101},"old":{"state":"Held","ends":100,"note":"A"},"input":{"until":120}},"expect":null},
+    {"name":"the new end is now","actor":"guest","author":"guest","given":{"ctx":{"now":95},"old":{"state":"Held","ends":100,"note":"A"},"input":{"until":95}},"expect":null},
+    {"name":"the new end has passed","actor":"guest","author":"guest","given":{"ctx":{"now":95},"old":{"state":"Held","ends":100,"note":"A"},"input":{"until":94}},"expect":null},
+    {"name":"a cancelled hold stays free","actor":"guest","author":"guest","given":{"ctx":{"now":99},"old":{"state":"Available","ends":null,"note":"A"},"input":{"until":120}},"expect":null}
+  ]},
+  {"operation": "seat.cancel", "cases": [
+    {"name":"cancel clears the deadline","actor":"guest","author":"guest","given":{"ctx":{"now":99},"old":{"state":"Held","ends":100,"note":"A"}},"expect":{"state":"Available","ends":null,"note":"A"}},
+    {"name":"the hold has ended","actor":"guest","author":"guest","given":{"ctx":{"now":100},"old":{"state":"Held","ends":100,"note":"A"}},"expect":null},
+    {"name":"a confirmation stands","actor":"guest","author":"guest","given":{"ctx":{"now":99},"old":{"state":"Confirmed","ends":null,"note":"A"}},"expect":null},
+    {"name":"cancel a hold without an end","actor":"guest","author":"guest","given":{"ctx":{"now":123},"old":{"state":"Held","ends":null,"note":"A"}},"expect":{"state":"Available","ends":null,"note":"A"}}
+  ]},
+  {"operation": "seat.edit", "cases": [
+    {"name":"a note preserves the deadline","actor":"guest","author":"guest","given":{"ctx":{"now":99},"old":{"state":"Held","ends":100,"note":"A"},"input":{"text":"B"}},"expect":{"state":"Held","ends":100,"note":"B"}},
+    {"name":"a note preserves the renewal","actor":"guest","author":"guest","given":{"ctx":{"now":101},"old":{"state":"Held","ends":120,"note":"A"},"input":{"text":"B"}},"expect":{"state":"Held","ends":120,"note":"B"}},
+    {"name":"a note cannot revive a hold","actor":"guest","author":"guest","given":{"ctx":{"now":100},"old":{"state":"Held","ends":100,"note":"A"},"input":{"text":"B"}},"expect":null},
+    {"name":"an edited hold still ends","actor":"guest","author":"guest","given":{"ctx":{"now":120},"old":{"state":"Held","ends":120,"note":"B"},"input":{"text":"C"}},"expect":null},
+    {"name":"a note sets no deadline","actor":"guest","author":"guest","given":{"ctx":{"now":999},"old":{"state":"Held","ends":null,"note":"A"},"input":{"text":"B"}},"expect":{"state":"Held","ends":null,"note":"B"}}
+  ]}
+]

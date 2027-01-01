@@ -138,6 +138,10 @@ The person has to be able to read each of these records. If one is missing or is
 
 `actor` is a reference to whoever acts, and `author` one to whoever created the record. They are no names, and the same person has another one in each record. So `ctx.actor == ctx.author` asks whether they are the same person, and an operation can compare `actor` with a reference that it stored in this record before. One that comes from another record is never equal, and nothing says so. To know who somebody is in the record around this one, ask for `role`, because a role there counts here too. Nobody finds out from a reference whose it is, but it does tell [which changes come from the same person](trust-and-known-limits.md#services).
 
+`now` and `created` are whole seconds since 1 January 1970 at midnight UTC. PostgreSQL gives `now` at the start of the first query that reads the records for an attempt. A retry takes a fresh reading. When an order is placed, `created` equals `now`. When the order changes, `created` keeps the original value.
+
+The service can wait before it stores the order. A check of `now` alone cannot guarantee that the order will be stored before a deadline.
+
 The function gives the new record, or a `Result` with it. The rule of the kind looks at the result as at every other change.
 
 We try it. `aivk dev shop` starts a shop with the key `main` for four people: its owner, an editor, a member, and `second_owner`, who has no role in it. The owner gives the shop its first value, the editor adds a product, and the customer orders two of them:
@@ -231,6 +235,8 @@ Act = Start(shop shop.Key) | Pick(key cart.Key, product product.Key, count Int) 
 ```
 
 A page shows a form only to somebody whose role allows the act. A button has all its values already, so the service can do more: it runs the operation with them and leaves the button out if the operation refuses. So a customer sees no button to send an order, and nobody sees one for an order that is already sent.
+
+For a button that asks for `now`, the preview uses the time when the page first read that record. Pressing the button runs the operation again with a fresh reading. An offer can expire while the page is open.
 
 The service never guesses. A form in which the person still has to write something stays, and so does a button whose operation needs another record, asks who acts or when the record was made. If the operation then refuses, the words of `refused` say why.
 

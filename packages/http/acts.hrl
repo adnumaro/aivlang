@@ -314,7 +314,7 @@ page_noted(Kind, #{<<"key">> := Key, <<"version">> := Version, <<"role">> := Rol
     Read = get(page_read),
     is_map_key({Kind, Key}, Read) orelse begin
         put(page_read, Read#{{Kind, Key} => #{version => Version, role => Role, open => Open, key => Key,
-                                              whole => maps:get(<<"whole">>, Raw, none)}}),
+                                              whole => maps:get(<<"whole">>, Raw, none), now => maps:get(<<"now">>, Raw, none)}}),
         page_names(Kind, Raw)
     end,
     ok.

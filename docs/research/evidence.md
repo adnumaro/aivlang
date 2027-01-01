@@ -1891,6 +1891,10 @@ A form costs about what the route in JSON costs. In three other runs, one of the
 
 A service can keep [several kinds of record](../guide/pages/several-kinds.md) since the work after 0.3.0-dev.40. An AI agent wrote it and this section on 27 December 2026. The [examples](../../examples/shop/src/domain.aivl) are a shop, a wiki and a blog, each with its pages.
 
+**A hold on a seat, after 0.3.1-dev.5.** The [rule](../../tools/cli/tests/fixtures/seat.aivl) gets the time as an argument. The [23 cases](../../tools/cli/tests/fixtures/rule_seat.json) cover confirmation, renewal, cancellation and editing a note. At the second a hold ends, confirmation and renewal must fail. An edit preserves the current end. A hold can also have no end. In [the test](../../tools/cli/tests/check_rule.rs), `aivk check-rule` reported K004 for each of two changes tried separately. One allowed confirmation at equality. The other kept the end after cancellation. These are decisions on supplied records. No timer runs and no database stores a deadline in this test.
+
+**The clock, after 0.3.1-dev.5.** In [the shop test](../../tools/cli/tests/people_postgres/kinds.rs), PostgreSQL clock readings before and after the first order bounded its creation second. A second copy of the service asked PostgreSQL for a fixed instant ending in three quarters of a second. The new order kept the whole seconds rounded down. The staff could see and use a button only at that second. Cancelling the first order checked that its creation time survived the change of service. This checks the source of the time at a read. It does not check the time after a lock wait.
+
 **What the tests do.** `tools/cli/tests/people_postgres/kinds.rs` deploys each example on a disposable PostgreSQL 19, starts it and asks it over HTTP, in JSON and with the forms that its pages show.
 
 - In the shop a visitor sees the products, a customer fills a cart and orders, and the staff sends the order. The total comes from the products, and a later price does not change it.

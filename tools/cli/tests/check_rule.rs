@@ -1295,3 +1295,99 @@ fn an_operation_that_reads_other_records_has_cases() {
     let report = check(root.path(), &cases.to_string(), Some(approved.path()), Some("K004"));
     assert!(report["message"].as_str().unwrap().contains("closed"), "{report}");
 }
+
+/// Only the supplied second and the previous seat enter each decision. No
+/// operation runs on a timer or writes an expired hold back to a store.
+#[test]
+#[cfg(feature = "server")]
+fn a_seat_hold_ends_at_its_deadline() {
+    const CASES: &str = include_str!("fixtures/rule_seat.json");
+    const SEAT: &str = include_str!("fixtures/seat.aivl");
+    fn shop() -> TempDir {
+        let dir = projects::example("shop");
+        let root = dir.path();
+        let domain = root.join("src/domain.aivl");
+        let mut types = fs::read_to_string(&domain).unwrap();
+        types.push_str(
+            "\nSeatState = Held | Available | Confirmed\n\
+             Seat(state SeatState, ends Result(Int, Nil), note String)\n\
+             Clock(now Int)\nRenewal(until Int)\nNote(text String)\n",
+        );
+        fs::write(domain, types).unwrap();
+        fs::write(root.join("src/seat.aivl"), SEAT).unwrap();
+        projects::fill(
+            root,
+            "modules/seat",
+            &[
+                "exports=main,confirm,renew,cancel,edit",
+                "imports=domain",
+                "calls=none",
+                "grants=none",
+                "advisories=strict",
+            ],
+        );
+        projects::fill(
+            root,
+            "access/seat",
+            &[
+                "publish.field=none",
+                "publish.minimum=none",
+                "sql.plaintext=none",
+                "share.by=none",
+                "within.field=none",
+                "name.field=none",
+                "write.by=owner",
+                "public.when=none",
+                "about.whom=owner",
+            ],
+        );
+        projects::fill(
+            root,
+            "web/seats",
+            &[
+                "record=seat",
+                "list=true",
+                "first=oldest",
+                "owned=none",
+                "create=none",
+                "update=confirm seat.confirm, renew seat.renew, cancel seat.cancel, edit seat.edit",
+            ],
+        );
+        dir
+    }
+
+    let (approved, candidate) = (shop(), shop());
+    let run = |code| check(candidate.path(), CASES, Some(approved.path()), code);
+    let report = run(None);
+    assert_eq!(report["authority"]["status"], "same_as_baseline", "{report}");
+    let operations = report["operations"].as_array().unwrap();
+    for (name, count) in [("seat.confirm", 8), ("seat.renew", 6), ("seat.cancel", 4), ("seat.edit", 5)] {
+        assert!(operations.iter().any(|op| op["operation"] == name && op["cases"] == count), "{report}");
+    }
+
+    // Test each fault independently against the same approved rule and cases.
+    for (from, to, operation, name, actual) in [
+        (
+            "ctx.now >= deadline",
+            "ctx.now > deadline",
+            "seat.confirm",
+            "exactly at expiry",
+            json!({"state":"Confirmed","ends":null,"note":"A"}),
+        ),
+        (
+            "Ok(Seat(..seat, state: Available, ends: Error(Nil)))",
+            "Ok(Seat(..seat, state: Available))",
+            "seat.cancel",
+            "cancel clears the deadline",
+            json!({"state":"Available","ends":100,"note":"A"}),
+        ),
+    ] {
+        projects::edit(candidate.path(), "src/seat.aivl", from, to);
+        let error = run(Some("K004"));
+        let wrong = error["details"]["mismatches"].as_array().unwrap();
+        assert!(wrong.iter().any(|row| row["operation"] == operation
+            && row["case"]["name"] == name
+            && row["actual"]["value"] == actual), "{error}");
+        fs::write(candidate.path().join("src/seat.aivl"), SEAT).unwrap();
+    }
+}

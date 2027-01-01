@@ -351,7 +351,7 @@ twice_apply(World, Person, Intent) ->
 twice_load(World, Person, Wanted) ->
     length(Wanted) =< ?PEOPLE_GIVEN orelse throw({aiv_many, length(Wanted)}),
     put(twice_loaded, get(twice_loaded) ++ Wanted),
-    {#{name => <<"walk">>, person => <<1:128>>, refers => <<1:128>>, opens => none, sealed => <<>>, token => <<>>},
+    {#{name => <<"walk">>, person => <<1:128>>, refers => <<1:128>>, opens => none, sealed => <<>>, token => <<>>, now => walk_time()},
      #{Name => Record#{grant := {<<>>, <<>>}, shown => people_shown(kind(Kind), map_get(value, Record))}
        || {Kind, Key} = Name <- Wanted, Record <- walk_record(World, Person, Kind, Key)}}.
 twice_store(World, #{name := Kind} = K) ->
