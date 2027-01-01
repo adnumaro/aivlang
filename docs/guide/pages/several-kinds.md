@@ -312,7 +312,7 @@ No command moves records from one type to another. What you leave stays in the d
 
 ## When the forms change
 
-Another `public.when` or `name.field` counts for the records that are there already. `aivk grants` reads the last version of each of them and corrects what the database says about it. Another answer to [whom something is about](access-and-roles.md#another-answer) needs a command of its own before that. No other change of the forms reads the records again.
+Another `public.when` or `name.field` counts for the records that are there already, also for those of a kind that you had left and that comes back. `aivk grants` reads the last version of each of them and corrects what the database says about it. Another answer to [whom something is about](access-and-roles.md#another-answer) needs a command of its own before that. No other change of the forms reads the records again.
 
 Without `--expect` the command changes nothing. It says what everybody would see, and which number to give:
 

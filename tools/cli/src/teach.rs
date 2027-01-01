@@ -1511,7 +1511,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "The list and the tables do not say the same about who is erased. If somebody is back, the tables come from an older backup. Stop the timer that ends erasures, because whoever was taken back after that backup is closed in it. Then run aivk people erase --from FILE, read who that is and begin with --expect, before the service starts. If the list lacks somebody, somebody has taken a line out or this is an older list: print it again with aivk people erased."
         }
         "P469" => {
-            "What somebody had is closed for everybody already, and a part of the work is left. Run the same command again, which goes on where the tables say. If somebody reads the database for long, as a backup does, wait until that has ended. A row that does not open is named: take it from a backup. If it is one of the table keys, whoever it belongs to is not erased yet."
+            "What somebody had is closed for everybody already, and a part of the work is left. Run the same command again, which goes on where the tables say. If somebody reads the database for long, as a backup does, wait until that has ended. If other forms are active, run it with the project that has those, or activate yours first. A row that does not open is named: take it from a backup. If it is one of the table keys, whoever it belongs to is not erased yet."
         }
         "P428" => {
             "Remove each private term at the named place, or rename the file. The number is a line of the operator's list. Never change the list to pass, and never publish what the search refused."
