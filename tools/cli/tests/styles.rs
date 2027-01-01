@@ -390,7 +390,9 @@ fn the_ferry_keeps_both_pages_when_only_the_brand_changes() {
         }
         assert!(rule("canvas").contains("background-color: #edf2ec; color: #19352d; padding: 1.25rem;"));
         assert!(rule("crossings").contains("display: flex; flex-wrap: wrap;"));
-        assert!(rule("columns").contains(&format!("minmax(min({width}rem, 100%), 1fr)")));
+        let columns = rule("columns");
+        assert!(columns.contains("display: grid;") && columns.contains("gap: 1.25rem;"), "{columns}");
+        assert!(columns.contains(&format!("repeat(auto-fit, minmax(min({width}rem, 100%), 1fr))")), "{columns}");
         let digest: String = Sha256::digest(css.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
         let link = format!(r#"<link rel="stylesheet" href="/look.css?v={}">"#, &digest[..12]);
         let pages = ["index.html", "times/index.html"].map(|file| {
