@@ -212,6 +212,13 @@ async page => {
   verify((await page.locator('#logA').innerText()).includes('Apply the fix.'), 'The agent must accept the suggested edit')
   await jump(11300)
   verify((await page.locator('#logB').innerText()).includes('Fix applied.'), 'Missing repair confirmation')
+  const inserted = page.locator('#lineA #resize-e')
+  const normalInk = await page.locator('#lineB .fn').first().evaluate(name => getComputedStyle(name).color)
+  await jump(12410)
+  verify(await inserted.evaluate(e => getComputedStyle(e).color) !== normalInk, 'Missing repair highlight')
+  await jump(12420)
+  verify(await inserted.evaluate((e, ink) => getComputedStyle(e).color === ink &&
+    getComputedStyle(e.parentElement).color === ink, normalInk), 'Inserted e stayed highlighted after greeting')
   await jump(14000)
   verify(await corrected(page), 'The corrected example must greet Ada')
 
