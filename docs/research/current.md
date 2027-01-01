@@ -2,7 +2,7 @@
 
 **0.3.1-dev.5 · 1 January 2027**
 
-**Unreleased work** · A site can copy a [theme written in Aiv](../guide/pages/a-base-theme.md) and change its colors and layout without editing the view. The navigation bar marks the open page with a word the application supplies. A table can display named rows or an empty message. `Scroll` lets a wide table move sideways inside its block. A status label gives the result in words.
+**Unreleased work** · A site can copy a [theme written in Aiv](../guide/pages/a-base-theme.md) and change its colors and layout without editing the view. The navigation bar marks the open page with a word the application supplies. A table can display named rows or an empty message. `Scroll` lets a wide table move sideways inside its block. A status label gives the result in words. The [ferry](../../bench/pages/ferry) changes brand without changing either view.
 
 **New in this build** · Each new PostgreSQL transaction namespace declares [Kit storage format 1](../guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format). This number describes the Kit's tables. The application defines the shape of its records separately. Run `aivk audit PROJECT --postgres NAME --format-only --json` with the service login to read the declaration without using the root key or opening any records.
 

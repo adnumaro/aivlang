@@ -1,0 +1,26 @@
+view page = case page
+  Home -> prices([#("Single", ["4"]), #("Return", ["7"])])
+  Times -> sailings(39, 40)
+
+frame page label body =
+  title = label <> " from Mill Quay to Gull Island"
+  heading = [html.look(Heading), html.text(title)] |> html.h1
+  content = [html.look(Canvas), body] |> html.div
+  before = navigation.bar("Ferry", page, "this page", Crossings, Destination, links)
+  Html(lang: "en", title, head: html.stylesheet("/look.css"), before, main: [heading, content], after: [])
+
+links = [navigation.item(Home, "Fares"), navigation.item(Times, "Times")]
+
+prices rows =
+  fares = table.view(ScrollArea, Heading, Panel, "Prices in euros", ["Ticket", "Price"], rows, "No fares available.")
+  frame(Home, "Ferry fares", fares)
+
+sailings first second =
+  hours = [html.look(Columns), crossing("9 am", first), crossing("10 am", second)] |> html.div
+  frame(Times, "Sailings", hours)
+
+crossing time booked = [html.look(Panel), html.h2(time), availability(booked)] |> html.article
+
+availability booked =
+  booked >= 40 -> status.show(Notice, "Sold out")
+  _ -> status.show(Plain, "Seats available")
