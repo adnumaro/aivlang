@@ -13,6 +13,8 @@ const PROOF: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 const FORMS: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 const OTHER: &str = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
 const SHAPE: &str = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
+/// What the host says of a kind that an operator gives up.
+const LEFT: &[u8] = &[9; 32];
 
 /// A kind of which each person owns some, one that lies in it and has no owner, and one that an
 /// operator starts.
@@ -112,7 +114,7 @@ impl Space {
         let plan = space.plan(&role, true);
         let mut db = space.deployer();
         policy::deploy(&mut db, &plan, keys().as_ref()).unwrap();
-        let forms = Forms { digest: FORMS, kinds: &kinds(share, owned) };
+        let forms = Forms { digest: FORMS, kinds: &kinds(share, owned), left: LEFT };
         assert_eq!(policy::activate_people(&mut db, &plan, 0, &forms, &row(), &[], nothing), Ok(1));
         space
     }
@@ -153,7 +155,7 @@ impl Space {
         // The functions refuse a connection without a limit for its statements.
         db.batch_execute("SET statement_timeout = '4s'").unwrap();
         let schema = format!("aiv_tx_{}", self.ns);
-        Service { db, own: Program { schema, proof: PROOF, share: self.share, owned: self.owned, lowest: 2 } }
+        Service { db, own: Program { schema, proof: PROOF, share: self.share, owned: self.owned, lowest: 2, left: false } }
     }
 
     /// Somebody by their name, with a row for `keys` if they are not there.
@@ -222,13 +224,18 @@ struct Program {
     share: &'static str,
     owned: i32,
     lowest: i16,
+    /// The rules in the table of a kind that an operator has given up, and not the ones of any forms.
+    left: bool,
 }
 
 impl Program {
     fn rules(&self, kind: i64) -> String {
         let all = kinds(self.share, self.owned);
         let own = all.iter().find(|own| own.kind == kind).unwrap();
-        format!("{} {} {} {}", own.parent, self.lowest, own.share, own.owned)
+        match self.left {
+            true => format!("{kind} 3 none 0"),
+            false => format!("{} {} {} {}", own.parent, self.lowest, own.share, own.owned),
+        }
     }
 }
 
@@ -594,7 +601,7 @@ fn only_the_form_and_the_own_role_say_who_may_share() {
 
     // With share.by=editor an editor gives and takes only the role below.
     let role = space.role();
-    let forms = Forms { digest: FORMS, kinds: &kinds("editor", 5) };
+    let forms = Forms { digest: FORMS, kinds: &kinds("editor", 5), left: LEFT };
     policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &forms, &row(), &[], nothing).unwrap();
     // The service names the rules of its forms, and other ones in the table stop it.
     assert!(!service.share("alice", "one", "bob", 2));
@@ -608,7 +615,7 @@ fn only_the_form_and_the_own_role_say_who_may_share() {
     assert!(!service.share("bob", "one", "alice", 0));
     assert!(!service.share("carol", "one", "dora", 0));
     // Without the permission of the form not even the owner shares.
-    let forms = Forms { digest: FORMS, kinds: &kinds("none", 5) };
+    let forms = Forms { digest: FORMS, kinds: &kinds("none", 5), left: LEFT };
     policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 2, &forms, &row(), &[], nothing).unwrap();
     service.own.share = "none";
     assert!(!service.share("alice", "one", "dora", 1));
@@ -906,7 +913,7 @@ fn a_change_of_the_forms_waits_for_the_writer_and_stops_the_next_one() {
             shape: SHAPE,
             proof: PROOF,
         };
-        let forms = Forms { digest: OTHER, kinds: &kinds("owner", 5) };
+        let forms = Forms { digest: OTHER, kinds: &kinds("owner", 5), left: LEFT };
         policy::activate_people(&mut deployer, &plan, 1, &forms, &row(), &[], nothing)
     });
     assert_eq!(epoch, Ok(2));
@@ -1360,7 +1367,7 @@ fn a_kind_with_records_does_not_go_without_a_word() {
     assert!(service.create("alice", "one"));
     let role = space.role();
     let rest: Vec<_> = kinds("owner", 5).into_iter().filter(|kind| kind.kind == STARTED).collect();
-    let forms = Forms { digest: FORMS, kinds: &rest };
+    let forms = Forms { digest: FORMS, kinds: &rest, left: LEFT };
     let activate = |space: &Space, leave: &[i64]| {
         policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &forms, &row(), leave, nothing)
     };
@@ -1368,7 +1375,7 @@ fn a_kind_with_records_does_not_go_without_a_word() {
     assert!(activate(&space, &[CHILD]).is_err());
     // Two kinds never become one, whatever the operator gives up.
     let same: Vec<_> = kinds("owner", 9).into_iter().map(|own| KindRow { kind: CHILD, ..own }).collect();
-    let same = Forms { digest: FORMS, kinds: &same };
+    let same = Forms { digest: FORMS, kinds: &same, left: LEFT };
     let answer = policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &same, &row(), &[OWN, STARTED], nothing);
     assert!(matches!(answer, Err(policy::Unchanged::Refused(why)) if why.contains("the same number")));
     assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.kinds"), 3);
@@ -1376,6 +1383,84 @@ fn a_kind_with_records_does_not_go_without_a_word() {
     assert_eq!(service.write("alice", "one", "late", 2), None);
     assert!(!service.create("alice", "two"));
     assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.records"), 1);
+}
+
+/// The row of a kind that is given up stays, and the database goes on refusing every change of its records:
+/// with the rules of before, and with the ones that whoever reads the table finds there. When forms
+/// have the kind again, all is as it was.
+#[test]
+fn nobody_changes_what_is_given_up() {
+    let mut space = Space::new("owner", 5);
+    for name in ["alice", "bob"] {
+        space.add(name, name);
+    }
+    let mut service = space.service();
+    assert!(service.create("alice", "one") && service.share("alice", "one", "bob", 2));
+    let role = space.role();
+    let activate = |space: &Space, epoch: i64, kinds: &[KindRow], leave: &[i64]| {
+        let forms = Forms { digest: FORMS, kinds, left: LEFT };
+        policy::activate_people(&mut space.deployer(), &space.plan(&role, true), epoch, &forms, &row(), leave, nothing)
+    };
+    let all = kinds("owner", 5);
+    let (own, rest): (Vec<_>, Vec<_>) = all.iter().cloned().partition(|kind| kind.kind == OWN);
+    let rest: Vec<_> = rest.into_iter().filter(|kind| kind.kind == STARTED).collect();
+    assert_eq!(activate(&space, 1, &rest, &[OWN]), Ok(2));
+    let there = "SELECT concat_ws(' ', parent, lowest, share, owned) FROM $S.kinds WHERE kind = 7";
+    assert_eq!(space.one::<String>(there), Program { left: true, ..service.own.clone() }.rules(OWN));
+    assert_eq!(space.one::<Vec<u8>>("SELECT said || sealed FROM $S.kinds WHERE kind = 7"), [LEFT, &own[0].sealed].concat());
+    let inside = New { kind: OWN, above: vec!["one"], grant: Some(("one", "alice")), ..New::default() };
+    let new = service.arrival("carol");
+    for left in [false, true] {
+        service.own.left = left;
+        assert_eq!(Write::new("bob", "one", "late", 2).on(&mut service.db, &service.own), 0);
+        assert_eq!(service.make("alice", "two", &New { kind: OWN, ..New::default() }), 0);
+        assert_eq!(service.make("alice", "two", &inside), 0);
+        assert_eq!(service.share_row(OWN, "alice", "one", ("carol", &number("carol")), 1, &hash("alice"), &new), Ok(0));
+    }
+    service.own.left = false;
+    assert_eq!(service.write("alice", "one", "late", 2), None);
+    // Once is enough, and a kind without records goes as before.
+    assert_eq!(activate(&space, 2, &rest, &[]), Ok(3));
+    assert_eq!(activate(&space, 3, &all, &[]), Ok(4));
+    assert_eq!(service.write("bob", "one", "late", 2), Some(2));
+    assert!(service.create("alice", "two"));
+}
+
+/// An operator gives no record of such a kind to anybody. Without its row nobody knows whom the records
+/// are about, so the kind does not become active again.
+#[test]
+fn an_operator_does_nothing_with_what_is_given_up() {
+    let mut space = Space::new("owner", 5);
+    space.add("alice", "alice");
+    let role = space.role();
+    let give = |space: &Space| {
+        let start = Start {
+            entity: &hash("main"),
+            kind: STARTED,
+            record: &seal("record"),
+            person: &space.person("alice"),
+            grant: &seal("main alice"),
+            history: &seal("history"),
+            at: at(),
+            role: 3,
+            stands: Default::default(),
+            seen: None,
+            passed: None,
+            keys: vec![],
+        };
+        policy::own_record(&mut space.deployer(), &space.plan(&role, true), &start)
+    };
+    assert_eq!(give(&space), Ok(true));
+    let all = kinds("owner", 5);
+    let activate = |space: &Space, epoch: i64, kinds: &[KindRow], leave: &[i64]| {
+        let forms = Forms { digest: FORMS, kinds, left: LEFT };
+        policy::activate_people(&mut space.deployer(), &space.plan(&role, true), epoch, &forms, &row(), leave, nothing)
+    };
+    assert_eq!(activate(&space, 1, &all[..2], &[STARTED]), Ok(2));
+    assert_eq!(give(&space), Err("The forms of this project are not active. Run aivk grants first.".into()));
+    space.run("DELETE FROM $S.kinds WHERE parent = kind");
+    assert!(matches!(activate(&space, 2, &all, &[]), Err(policy::Unchanged::Unknown(STARTED, 1))));
+    assert_eq!(space.one::<String>("SELECT concat_ws(' ', grant_epoch, (SELECT count(*) FROM $S.kinds)) FROM $S.contract"), "2 2");
 }
 
 /// What is about the owner of a record has the key of whoever owned it when the host looked. If that

@@ -2,6 +2,13 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- If you leave a kind with `aivk grants --leave`, the database now keeps its type and the answers to [whom its records are about](docs/guide/pages/access-and-roles.md#another-answer). If the kind comes back with another answer, `aivk grants` stops with `P460`, as for every other kind. Before, it activated the forms. An erasure then ended well and missed what had been stored before, and with the former answer everybody could have read it again.
+- If an earlier version left a kind, `aivk grants` refuses it with `P460` when it comes back, because nothing says any more whom its records are about. Give the kind another name.
+- Before you activate anything, `aivk grants` now also says how many records everybody sees again when a kind that you had left comes back, and with `--leave` how many nobody gets any more. Before, it said in both cases that nobody without a role sees another record than before.
+- `aivk audit --deep` names every version in which a field lies under another answer than the one of its kind. Run it if a kind that you had left is active again. To put such versions right, give the form another answer and run `aivk migrate --about`. Then give it the right one, run the command again and activate the forms.
+
 ## 0.3.1-dev.7
 
 - Fixed a regression in dev.5 that could stop `aivk grants --expect` from closing a service or activating forms during the [history walk of an erasure](docs/guide/pages/erasing-a-person.md#the-end). The short write batches still check the contract.
