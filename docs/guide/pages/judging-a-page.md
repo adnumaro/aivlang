@@ -136,7 +136,7 @@ Without drawing the pages, a check of a site with 500 simple pages took 11.5 sec
 aivk check examples/styled --browser
 ```
 
-The server Kit uses a local Chromium or Google Chrome. It opens the HTML that the judge has already written at 1280 × 800 pixels.
+The server Kit uses a local Chromium or Google Chrome. It opens the HTML that the judge has already written at 1280 × 800 pixels. The pictures used for contrast keep that window size, even for text further down the page. They cover at most the first 16,000 CSS pixels of the page height.
 
 The browser applies the [generated stylesheet](aiv-style.md#the-stylesheet) when the page loads `/look.css` directly or through `@import`. The same holds when you [compare an equation with a design](comparing-with-a-design.md#which-page).
 

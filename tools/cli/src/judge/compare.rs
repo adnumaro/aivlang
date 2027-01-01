@@ -437,11 +437,11 @@ fn darkens(app: &Checked) -> bool {
     app.statics.as_ref().is_some_and(|files| files.read_from().1.values().any(says))
 }
 
-/// Measures the texts that the styles alone leave open. The window is as high as the page, so the
-/// pictures have all of it and nothing moves between a question and a picture.
+/// Measures the texts that the styles alone leave open. Keep the same media queries as the first
+/// pass, even for text below the fold.
 fn letters([tab, judge]: &[Tab; 2], dark: bool, address: &str, question: Value, colors: &mut Value) -> Result<(), Failure> {
     let height = colors["height"].as_u64().unwrap_or_default().clamp(800, HIGHEST.into()) as u32;
-    tab.size(1280, height, 1)?;
+    tab.size(1280, 800, 1)?;
     tab.dark(dark)?;
     tab.open(address)?;
     let least = question["least"].clone();
@@ -463,7 +463,6 @@ fn letters([tab, judge]: &[Tab; 2], dark: bool, address: &str, question: Value, 
         .filter(|(_, pair)| !pair.is_null())
         .map(|(text, pair)| json!({"color":pair["color"], "background":pair["background"], "ratio":pair["ratio"], "place":text["place"], "text":text["text"]}))
         .collect();
-    // A rule for a high window can show more texts than the first one had.
     let skipped = colors["skipped"].as_u64().unwrap_or_default();
     colors["skipped"] = json!(skipped.saturating_sub(found.len() as u64));
     if let Some(measured) = colors["measured"].as_array_mut() {

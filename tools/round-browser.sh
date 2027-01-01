@@ -38,6 +38,7 @@ set -- \
     check_transparent_boxes_stop_at_an_uncertain_background \
     a_picture_gives_the_contrast_that_the_styles_leave_open \
     a_picture_has_the_color_of_each_text_right_behind_its_letters \
+    picture_contrast_keeps_the_viewport_even_below_the_fold \
     check_reads_the_colors_of_a_dark_theme \
     a_comparison_has_the_dark_side_that_either_of_them_has \
     check_compares_opaque_srgb_colors_without_rounding_to_bytes \
