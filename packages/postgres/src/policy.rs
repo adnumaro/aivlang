@@ -5,7 +5,7 @@ mod catalog;
 mod issuer;
 mod people;
 
-use postgres::{Client, IsolationLevel, Transaction};
+use postgres::{Client, GenericClient, IsolationLevel, Transaction};
 
 /// Bump this number when the Kit changes the layout of a PostgreSQL transaction
 /// namespace. Update the constraint and review the DDL digests below in the same
@@ -658,8 +658,8 @@ impl GrantState {
     }
 
     /// The kinds with records that these forms show to others or name in another way.
-    pub fn others(&self, forms: &Forms<'_>) -> Vec<i64> {
-        said_otherwise(self.rules.as_deref().unwrap_or_default(), forms)
+    pub fn others(&self, db: &mut Client, plan: &Plan<'_>, forms: &Forms<'_>) -> Result<Vec<i64>, String> {
+        said_otherwise(db, &plan.schema()?, self.rules.as_deref().unwrap_or_default(), forms)
     }
 
     pub fn matches(&self, fingerprint: &str) -> bool {
@@ -961,7 +961,7 @@ pub fn elsewhere(rows: bool) -> &'static str {
 /// Whether this namespace keeps its people as rows. The column says so also while
 /// all access is closed.
 pub fn namespace_people(
-    db: &mut impl postgres::GenericClient,
+    db: &mut impl GenericClient,
     namespace: &str,
 ) -> Result<bool, String> {
     db.query_one(
@@ -1108,7 +1108,7 @@ pub fn activate_people(
         )
         .map_err(failure)?
         .ok_or("Grant epoch changed. Audit before retrying.")?;
-    let others = said_otherwise(&before, forms);
+    let others = said_otherwise(&mut tx, &schema, &before, forms)?;
     if !others.is_empty() {
         say_again(&mut tx, &schema, &said(&others)?)?;
     }
@@ -1117,10 +1117,14 @@ pub fn activate_people(
     Ok(row.get(0))
 }
 
-/// Reading every record takes time, and most changes of the forms are about something else.
-fn said_otherwise(before: &[KindRow], forms: &Forms<'_>) -> Vec<i64> {
-    let other = |kind: &&KindRow| before.iter().any(|old| old.kind == kind.kind && old.said != kind.said);
-    forms.kinds.iter().filter(other).map(|kind| kind.kind).collect()
+/// Reading every record takes time, and most changes of the forms are about something else. A kind
+/// that was given up has no row any more. If it comes back, nobody knows what its records go by.
+fn said_otherwise(db: &mut impl GenericClient, schema: &str, before: &[KindRow], forms: &Forms<'_>) -> Result<Vec<i64>, String> {
+    let same = |kind: &KindRow| before.iter().any(|old| old.kind == kind.kind && old.said == kind.said);
+    let others: Vec<_> = forms.kinds.iter().filter(|kind| !same(kind)).map(|kind| kind.kind).collect();
+    // A new kind has no row either, and no records.
+    let sql = format!("SELECT x.kind FROM unnest($1::bigint[]) AS x(kind) WHERE EXISTS (SELECT FROM {schema}.records r WHERE r.kind = x.kind)");
+    Ok(db.query(&sql, &[&others]).map_err(failure)?.iter().map(|row| row.get(0)).collect())
 }
 
 /// How many records of each of these kinds everybody would see after a change that nobody could

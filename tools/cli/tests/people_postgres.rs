@@ -19,5 +19,6 @@ mod people_postgres {
     mod persons;
     mod rows;
     mod service;
+    mod shown;
     mod two;
 }
