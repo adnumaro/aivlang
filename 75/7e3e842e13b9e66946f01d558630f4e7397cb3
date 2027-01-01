@@ -1,0 +1,45 @@
+bench/pages/ferry/src/sitemap.aivl
+  s_1f216073481f8a::t_74622d720fc5f2 1
+bench/pages/ferry/src/main.aivl
+  s_1f216073481f8a::t_74622d720fc5f2 1-26
+CHANGELOG.md
+  s_1f216073481f8a::t_868293a2069e8c 11
+bench/pages/ferry/plum/brand.aivl
+  s_1f216073481f8a::t_74622d720fc5f2 1-13
+bench/pages/ferry/src/brand.aivl
+  s_1f216073481f8a::t_74622d720fc5f2 1-13
+bench/pages/ferry/src/looks.aivl
+  s_1f216073481f8a::t_74622d720fc5f2 1
+bench/pages/ferry/src/cases.aivl
+  s_1f216073481f8a::t_74622d720fc5f2 1-6
+bench/pages/ferry/aiv.toml
+  s_1f216073481f8a::t_74622d720fc5f2 1
+bench/pages/ferry/README.md
+  s_1f216073481f8a::t_74622d720fc5f2 1-116
+docs/guide/pages/a-base-theme.md
+  s_1f216073481f8a::t_13e0f573f1579f 338-339
+docs/research/current.md
+  s_1f216073481f8a::t_b8832df233d13c 5
+docs/research/roadmap.md
+  s_1f216073481f8a::t_5b56f010b0bf23 54,88
+docs/research/status.md
+  s_1f216073481f8a::t_b0b827eafdf920 15-16
+tools/cli/tests/styles.rs
+  s_1f216073481f8a::t_47d81a5c4413d0 342-432
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "757e3e842e13b9e66946f01d558630f4e7397cb3",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
