@@ -66,7 +66,7 @@ playwright-cli --session aiv-pages run-code --filename=../browser-check.js
 playwright-cli --session aiv-pages close
 ```
 
-Look for a result with an empty errors array. The check covers widths from 320 to 1280 CSS pixels, shared navigation, the repair sequence, four blinks independent of the nod, playback controls, reduced motion, the menu and every page of the documentation, topic wrapping, pagination, filters, keyboard expansion, old bookmarks, evidence links, retired downloads, pilot navigation and the home page and version notes without JavaScript. Building the site uses only Node standard modules. The browser check is optional tooling.
+Look for a result with an empty errors array. The check covers widths from 320 to 1280 CSS pixels, shared navigation, the repair sequence, the button and the answer of the Kit in the first screen at 1280×720, scrolling with Space, four blinks independent of the nod, playback controls, reduced motion, the menu and every page of the documentation, topic wrapping, pagination, filters, keyboard expansion, old bookmarks, evidence links, retired downloads, pilot navigation and the home page and version notes without JavaScript. Building the site uses only Node standard modules. The browser check is optional tooling.
 
 ## Add a version note
 

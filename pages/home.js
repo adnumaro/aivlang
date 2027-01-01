@@ -137,6 +137,7 @@
     const typo = parts.find(part => part.className === 'typo')
     const letter = span('e')
     letter.id = 'resize-e'
+    let natural = 0
     line.replaceChildren(...parts)
     let visible = -1
     return t => {
@@ -151,8 +152,12 @@
       }
       if (!typo) return
       if (t >= insertAt) {
-        if (!letter.parentNode) typo.replaceChildren('gre', letter, 'ting')
-        letter.style.width = fade(t, insertAt, fixedAt - insertAt) + 'ch'
+        if (!letter.parentNode) {
+          letter.style.width = ''
+          typo.replaceChildren('gre', letter, 'ting')
+          natural = letter.getBoundingClientRect().width
+        }
+        letter.style.width = t < fixedAt ? natural * fade(t, insertAt, fixedAt - insertAt) + 'px' : ''
         typo.className = t < 12420 ? 'fixedName' : 'fn'
       } else {
         if (letter.parentNode) typo.textContent = 'greting'
@@ -251,13 +256,6 @@
   toggle.addEventListener('click', () => play(!playing))
   restart.addEventListener('click', () => play(true, 0))
   seek.addEventListener('input', () => play(false, seek.valueAsNumber))
-  document.addEventListener('keydown', event => {
-    if (event.code !== 'Space' || event.target !== document.body || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-    const box = toggle.getBoundingClientRect()
-    if (box.bottom < 0 || box.top > innerHeight) return
-    event.preventDefault()
-    if (!event.repeat) play(!playing)
-  })
   document.addEventListener('visibilitychange', schedule)
   motion.addEventListener('change', () => {
     if (motion.matches) play(false, duration)
