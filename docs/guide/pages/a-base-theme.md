@@ -1,6 +1,6 @@
 # A base theme
 
-The walking guide in `examples/theme` gives us a starting point for a ferry site with two pages. We will change the theme of both pages without editing their views.
+The walking guide in `examples/theme` gives us a starting point for a ferry site with two pages. We will change the theme of both pages without editing their views, then add a fare table.
 
 Start in the root of the Aiv repository with `bin/aivk` built. Save its location and move to an empty directory.
 
@@ -221,6 +221,74 @@ aivk judge shop
 OK · 2 pages
 ```
 
+## Compare fares in a table
+
+We can put the same prices in a [table](aiv-html.md#table). Use `+=` to let `main` call `table.view` and keep its permission to build the row of links.
+
+```run
+aivk form modules/main --project shop imports+=base/table calls+=base/table.view
+aivk form modules/brand --project shop imports+=aiv/style
+```
+
+```output
+modules/main · 5 of 5 filled.
+modules/brand · 5 of 5 filled.
+```
+
+Four columns can already exceed a 320 pixel screen. The limit depends on the words and padding. Give the block around the table its own look in `shop/src/looks.aivl`. In `shop/src/brand.aivl`, use [Scroll](aiv-style.md#style-type) to let readers move the table sideways without moving the whole page.
+
+```aiv looks
+Look = Heading | Columns | Panel | Crossings | Destination | ScrollArea
+```
+
+```aiv brand
+plum = colors.pair("#682449", "#ffffff")
+site = Theme(..theme.base, accent: plum, column: 42.0, radius: 0.0)
+dress look = case look
+  Heading -> theme.cover(site)
+  Columns -> theme.grid(site)
+  Panel -> theme.panel(site)
+  Crossings -> theme.row(site)
+  Destination -> theme.action(site)
+  ScrollArea -> [Scroll]
+```
+
+Save these two lines in `fares.aivl` beside the `shop` folder. We use `Heading` for the column and row headers and `Panel` for the prices. Both keep the styles we chose in `dress`.
+
+```text fares.aivl
+rows = [#("Single", ["4"]), #("Return", ["7"])]
+fares = table.view(ScrollArea, Heading, Panel, "Prices in euros", ["Ticket", "Price"], rows, "No fares available.")
+```
+
+Replace the last two equations of `shop/src/main.aivl` with these lines. The **Times** page keeps its grid of sailing times.
+
+```run
+sed '/^fares =/,$d' shop/src/main.aivl > pages.aivl
+cat pages.aivl fares.aivl > shop/src/main.aivl
+aivk judge shop --tree
+```
+
+```output
+...
+  heading 1 Ferry fares
+  table Prices in euros
+   row
+    columnheader Ticket
+    columnheader Price
+   row
+    rowheader Single
+    cell 4
+   row
+    rowheader Return
+    cell 7
+...
+OK · 2 pages
+```
+
+Give the table a caption that names it. The Kit accepts an empty caption, which leaves it unnamed. Each [tuple](lists-and-tuples.md#tuples) gives the name of a row and a list of text cells. A link, a button or a status in a cell needs a view of your own. With `rows = []`, the page shows “No fares available.” in place of the table.
+
+To add a column, add a heading and one string to each list of cells. The [judge](judging-a-page.md) reports [`Y006`](diagnostics.md#y006) if the rows have different numbers of columns.
+
 You can run `aivk check shop --browser` to [check the pages in Chromium](judging-a-page.md#text-and-background-colors).
 
-In the next guide we [use typed styles with a stylesheet of our own](typed-styles.md).
+For sites that already have a stylesheet, see [typed styles](typed-styles.md).

@@ -8,6 +8,8 @@
 
 The [walking guide](../../examples/theme) now has four navigation links on each named page. Chromium reached the seven links on the home page and the four on each walk. The application supplies unique destinations. A missing address offers one link home.
 
+A [fare table](../guide/pages/a-base-theme.md#compare-fares-in-a-table) keeps row and column headers across two brands. An empty list produces a message. The judge reports `Y006` for a short row. The [Chromium test](../../tools/cli/tests/compare.rs) moves a six-column table to its last column in a 320 pixel viewport and checks that the page stays in place.
+
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 
 The page check reports [empty CSS rules](../guide/pages/html-pages.md#attributes) even when a comment names a declaration. It does not evaluate whether a selector matches. With Chromium the server Kit can [sample text over a solid background, including the page canvas](../guide/pages/judging-a-page.md#text-and-background-colors). A skipped element has no measured ratio. Use `--browser` for a fresh check and `--no-browser` to omit the browser. The default can reuse complete measurements.

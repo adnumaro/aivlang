@@ -69,6 +69,7 @@ enum Style {
     Round(f64),
     Row(f64),
     Grid(f64, f64),
+    Scroll,
 }
 
 /// Evaluate all the rows in one process with the time and memory limits of a view.
@@ -84,7 +85,8 @@ fn read(app: &Checked, design: &Design) -> Result<String, Diagnostic> {
                 #{{on => [F, T, Dark]}};
             ({{grid, Least, Gap}}) -> #{{grid => [Least, Gap]}};
             ({{Kind, Length}}) -> #{{Kind => Length}};
-            (bold) -> bold
+            (bold) -> bold;
+            (scroll) -> scroll
         end,
         json:encode([[Show(S) || S <- '{module}':{name}(Tag)] || Tag <- [{}]])
     end),
@@ -135,6 +137,7 @@ fn validate(design: &Design, rows: &[Vec<Style>]) -> Result<Vec<Pair>, Diagnosti
                     "On"
                 }
                 Style::Bold => "Bold",
+                Style::Scroll => "Scroll",
                 Style::Padding(n) => { length("Padding", *n, 0.0, 8.0)?; "Padding" }
                 Style::Round(n) => { length("Round", *n, 0.0, 4.0)?; "Round" }
                 Style::Row(gap) => { length("Row", *gap, 0.0, 8.0)?; "Row or Grid" }
@@ -209,6 +212,7 @@ fn sheet(design: &Design, rows: &[Vec<Style>]) -> String {
                     }
                 }
                 Style::Bold => text.push_str(" font-weight: bold;"),
+                Style::Scroll => text.push_str(" box-sizing: border-box; min-width: 0; max-width: 100%; overflow-x: auto;"),
                 Style::Padding(n) => write!(text, " padding: {n}rem;").unwrap(),
                 Style::Round(n) => write!(text, " border-radius: {n}rem;").unwrap(),
                 Style::Row(gap) => write!(text, " display: flex; flex-wrap: wrap; gap: {gap}rem;").unwrap(),
@@ -234,4 +238,32 @@ fn luminance(color: &str) -> Option<f64> {
         if n <= 0.04045 { n / 12.92 } else { ((n + 0.055) / 1.055).powf(2.4) }
     };
     Some(0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_look_with_scroll_contains_horizontal_overflow() {
+        let design = Design {
+            function: "brand.dress".into(),
+            names: vec!["Frame".into(), "Title".into()],
+            pairs: Vec::new(),
+        };
+        let mut rows: Vec<Vec<Style>> =
+            serde_json::from_str(r#"[[{"padding":1.0},"scroll"],["bold"]]"#).unwrap();
+        assert!(validate(&design, &rows).unwrap().is_empty());
+        let css = sheet(&design, &rows);
+        assert!(css.contains(concat!(
+            ".aiv-look-frame { padding: 1rem; box-sizing: border-box; ",
+            "min-width: 0; max-width: 100%; overflow-x: auto; }"
+        )), "{css}");
+        assert_eq!(css.matches("overflow").count(), 1);
+
+        rows[0].push(Style::Scroll);
+        let Err(error) = validate(&design, &rows) else { panic!("accepted duplicate Scroll") };
+        assert_eq!(error.code, "H015");
+        assert!(error.message.contains("Keep only one Scroll"));
+    }
 }

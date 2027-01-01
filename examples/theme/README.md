@@ -19,9 +19,11 @@ and `look.css`.
 
 ## Use the same theme elsewhere
 
-The [theme](src/base/theme.aivl), [settings](src/base/settings.aivl) and
-[navigation](src/base/navigation.aivl) belong to a source library in this
-repository. Copy `src/base` and `contracts/modules/base` into another site as shown in
+The walks use the [theme](src/base/theme.aivl), [settings](src/base/settings.aivl)
+and [navigation](src/base/navigation.aivl) of this source library. It also
+includes a [table](src/base/table.aivl) with named rows.
+
+Copy `src/base` and `contracts/modules/base` into another site as shown in
 [A base theme](../../docs/guide/pages/a-base-theme.md). The Kit supplies
 `aiv/style` and generates the stylesheet. The site names its own
 [looks](src/looks.aivl) and chooses a style for each in [dress](src/brand.aivl).
