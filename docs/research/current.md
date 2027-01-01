@@ -2,7 +2,7 @@
 
 **0.3.1-dev.5 · 1 January 2027**
 
-**Unreleased syntax change** · Write [effects](../guide/pages/effects.md) immediately after the function name, as in `greeting!Print name = print(f"Hello, $name!")`. Keep calls such as `greeting("Ada")` as they are.
+**Unreleased syntax change** · Write [effects](../guide/pages/effects.md) immediately after the function name, as in `greeting!Print name = print(f"Hello, $name!")`. Keep calls such as `greeting("Ada")` as they are. The Kit accepts the list in any other place of the header, and `aivk build` moves it to the name.
 
 **Unreleased work** · A site can copy a [theme written in Aiv](../guide/pages/a-base-theme.md) and change its colors and layout without editing the view. The navigation bar marks the open page with a word the application supplies. A table can display named rows or an empty message. `Scroll` lets a wide table move sideways inside its block. A status label gives the result in words. The [ferry](../../bench/pages/ferry) changes brand without changing either view.
 

@@ -107,27 +107,31 @@ struct Equation<'a> {
     end: u32,
 }
 
-/// Count the tokens of the effect list after a function name. A lowercase
-/// name starts the parameters unless it names the resource inside <...>.
-/// The type pass also sees lists that need commas, sorting or deduplication.
+/// Count the tokens of the effect list that starts here. A comma can only bring
+/// another effect. Without one, the name of an effect goes on with the list, and
+/// every other name belongs to a parameter.
 /// parse_effect checks each effect before it can enter the contract.
-fn effect_len<'a>(mut after: impl Iterator<Item = &'a Spanned>) -> usize {
+fn effect_len<'a>(tokens: impl IntoIterator<Item = &'a Spanned>) -> usize {
     use Token::*;
-    if !matches!(after.next(), Some((_, Bang, _))) {
-        return 0;
-    }
-    let mut resource = false;
-    let effects = after.take_while(|t| {
-        match t.1 {
+    let (mut len, mut open, mut resource) = (0, true, false);
+    for (i, token) in tokens.into_iter().enumerate() {
+        match &token.1 {
+            Bang if i == 0 => (),
+            _ if i == 0 => return 0,
             Less => resource = true,
             Greater => resource = false,
             Name { .. } if resource => (),
-            UpName { .. } | Comma | LeftBrace | RightBrace => (),
-            _ => return false,
+            UpName { name } if open || syntax::effect(name) => open = false,
+            Comma => {
+                open = true;
+                continue;
+            }
+            LeftBrace | RightBrace => (),
+            _ => break,
         }
-        true
-    });
-    1 + effects.count()
+        len = i + 1;
+    }
+    len
 }
 
 /// The first parameter, or the end of the header if there are none.
