@@ -129,15 +129,17 @@ fn alone(file: &Path) -> Result<bool, Diagnostic> {
     Ok(true)
 }
 
-/// Refuse a file that lies where an author of the project can write.
-pub fn apart(root: &Path, file: &Path, refuse: impl Fn(&str) -> Diagnostic) -> Result<(), Diagnostic> {
+/// Refuse a file that lies where an author of the project can write. `copied` takes a .git that names
+/// a missing folder for a copy without its repository. An author can write such a .git too, and then
+/// nobody hears of the other checkouts. So that is not for a file that says who may approve something.
+pub fn apart(root: &Path, file: &Path, copied: bool, refuse: impl Fn(&str) -> Diagnostic) -> Result<(), Diagnostic> {
     if file.starts_with(reach(root)?) {
         return Err(refuse(
             "It lies inside the project or its repository, where an author can write.",
         ));
     }
     // A worktree lies beside the main checkout, and the same author writes in both.
-    let homes = crate::terms::homes(root, &mut BTreeSet::new());
+    let homes = crate::terms::homes(root, &mut BTreeSet::new(), copied);
     let homes = homes.map_err(|_| refuse("Nobody can say which folders belong to the repository of the project. Repair its .git."))?;
     if homes.iter().any(|home| file.starts_with(home)) {
         return Err(refuse(
@@ -170,7 +172,7 @@ fn outside(root: &Path, file: &Path, forbidden: u32) -> Result<PathBuf, Diagnost
         }
     }
     let file = file.canonicalize()?;
-    apart(root, &file, refuse)?;
+    apart(root, &file, false, refuse)?;
     #[cfg(unix)]
     if !alone(&file)? {
         return Err(refuse(

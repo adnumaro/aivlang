@@ -37,8 +37,9 @@ pub(crate) fn new(file: &Path, namespace: &str) -> Result<(), Diagnostic> {
 
 /// Look at the file that AIV_KEY_FILE names, before a command of these projects hands its path to
 /// the host. What the host refuses is left to it, as a folder is, whose mode is no business of this
-/// command. `once` is for a command that takes the first line alone and has nobody else who says that
-/// there is a second one.
+/// command. A copy of a worktree or of a submodule can lie on a server without its repository, and the
+/// service starts there too. `once` is for a command that takes the first line alone and has nobody
+/// else who says that there is a second one.
 pub(crate) fn given(projects: &[&Path], once: bool) -> Result<(), Diagnostic> {
     let named = std::env::var_os(KEY_FILE).map(PathBuf::from).filter(|file| file.is_absolute());
     let Some((file, meta)) = named.and_then(|file| Some((file.canonicalize().ok()?, file.metadata().ok()?))).filter(|(_, meta)| meta.is_file()) else {
@@ -46,7 +47,7 @@ pub(crate) fn given(projects: &[&Path], once: bool) -> Result<(), Diagnostic> {
     };
     let shown = file.to_string_lossy();
     for project in projects {
-        trust::apart(project, &file, |why| {
+        trust::apart(project, &file, true, |why| {
             Diagnostic::project("P403", format!("{KEY_FILE} names {shown}. {why} Keep the root key in a folder outside, or it goes out with the source."))
         })?;
     }

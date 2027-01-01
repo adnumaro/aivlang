@@ -365,6 +365,55 @@ fn the_kit_looks_at_the_file_with_the_root_key_from_outside() {
     assert!(audit(&named).starts_with("P402 · "));
 }
 
+/// A server can have a copy of a worktree or of a submodule. Its `.git` names a folder that stayed where the
+/// copy comes from, and the service starts all the same. What is there keeps the key out as before.
+#[cfg(unix)]
+#[test]
+fn a_copy_without_its_repository_takes_the_root_key_from_outside() {
+    let (outer, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let app = outer.path().join("app");
+    projects::place("tasks", &app);
+    projects::fill(&app, "web/tasks", &["list=true", "owned=5"]);
+    let key = projects::RootKey::new("shop");
+    let run = |args: &[&str], file: &Path| {
+        let mut kit = Command::new(env!("CARGO_BIN_EXE_aivk"));
+        kit.args(args).args(["--postgres", "shop"]).current_dir(&app).env("AIV_KEY_FILE", file);
+        for name in ["AIV_DATABASE_URL", "AIV_ADMIN_DATABASE_URL"] {
+            kit.env_remove(name);
+        }
+        let out = kit.output().unwrap();
+        assert!(!out.status.success(), "{out:?}");
+        String::from_utf8(out.stderr).unwrap()
+    };
+    let [inside, linked] = [app.join("root.key"), other.path().join("root.key")];
+    for file in [&inside, &linked] {
+        fs::write(file, key.line()).unwrap();
+        fs::set_permissions(file, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+    }
+    for named in ["/nowhere/main/.git/worktrees/app", "../.git/modules/app"] {
+        fs::write(app.join(".git"), format!("gitdir: {named}\n")).unwrap();
+        // Each command gets as far as the address of the database, which is missing.
+        for (args, next) in [(&["audit"][..], "P402 · "), (&["serve", "--port", "0"], "I004 · Set AIV_DATABASE_URL")] {
+            let said = run(args, Path::new(&key.path()));
+            assert!(said.starts_with(next), "{named} {args:?} {said}");
+            let said = run(args, &inside);
+            assert!(said.starts_with("P403 · ") && said.contains("It lies inside the project or its repository"), "{said}");
+        }
+    }
+    // The repository around the copy is there, with a worktree beside it.
+    let linking = outer.path().join(".git/worktrees/other");
+    fs::create_dir_all(&linking).unwrap();
+    fs::write(linking.join("gitdir"), format!("{}\n", other.path().join(".git").display())).unwrap();
+    fs::write(other.path().join(".git"), format!("gitdir: {}\n", linking.display())).unwrap();
+    assert!(run(&["audit"], Path::new(&key.path())).starts_with("P402 · "));
+    let said = run(&["audit"], &linked);
+    assert!(said.starts_with("P403 · ") && said.contains("It lies in another checkout of the repository"), "{said}");
+    // What nobody can read is no copy.
+    fs::write(app.join(".git"), b"gitdir: \xff\n").unwrap();
+    let said = run(&["audit"], Path::new(&key.path()));
+    assert!(said.starts_with("P403 · ") && said.contains("Nobody can say which folders belong to the repository"), "{said}");
+}
+
 /// Every command of an erasure opens the tables, so each one looks at the file first.
 #[cfg(unix)]
 #[test]

@@ -3565,6 +3565,11 @@ fn a_refusal_leaves_nothing_to_ship_and_no_line_to_move() {
             "inside the project or its repository",
         );
     }
+    // Such a .git names no folder, and an author can write it. So no other checkout is ruled out.
+    held(
+        environment(&app, &["check"], Some(&trust)),
+        "Nobody can say which folders belong to the repository",
+    );
 }
 
 /// A module that answers yes in the place of OTP's own. The environment of the

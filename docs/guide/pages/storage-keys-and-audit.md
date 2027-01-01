@@ -71,6 +71,8 @@ The file normally has one line with the name of the [namespace](#different-login
 
 The Kit refuses a file in the project, its repository or another working tree of that repository. On Linux and macOS the host follows a link and checks that it opened a regular file.
 
+If you copy a working tree or a submodule to a server without its repository, the `.git` in it names a folder that is not there. Then the Kit refuses only a file in the copy or in a repository around it.
+
 Use mode `0600` or `0400`. The host refuses any access for the group or others, with one exception. A file owned by root may grant read access to its group, as with `0640` or `0440`.
 
 If the host refuses the file, it writes the reason to standard error and exits with status 79. The Kit reports that message as `P403`. For example, an extra line feed at the end gives `It has an empty line. Take it out.`
