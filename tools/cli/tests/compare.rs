@@ -193,6 +193,96 @@ fn tab_reaches_each_walk_in_the_theme_navigation() {
 
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
+fn the_last_column_of_the_theme_table_scrolls_into_view_without_moving_the_page() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    projects::write(root, "aiv.toml", "entry='main'\n");
+    for folder in ["src/base", "contracts/modules/base"] {
+        projects::copy(&Path::new("../../examples/theme").join(folder), &root.join(folder));
+    }
+    projects::write(root, "src/sitemap.aivl", "Page = Home\n");
+    projects::write(root, "src/looks.aivl", "Look = ScrollArea | Heading | Panel\n");
+    projects::write(root, "src/brand.aivl", r#"dress look = case look
+  ScrollArea -> [Scroll]
+  Heading -> theme.cover(theme.base)
+  Panel -> theme.panel(theme.base)
+"#);
+    projects::write(root, "src/main.aivl", r#"view page = case page
+  Home -> Html(lang: "en", title: "Ferry fares", head: html.stylesheet("/look.css"), before: [], main: [html.h1("Ferry fares"), fares], after: [])
+columns = ["Ticket", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+prices = [#("Single", ["11", "12", "13", "14", "15"])]
+fares = table.view(ScrollArea, Heading, Panel, "Prices in euros", columns, prices, "No fares.")
+"#);
+    projects::fill(root, "modules/sitemap", &["exports=none"]);
+    projects::fill(root, "modules/looks", &["exports=none"]);
+    projects::fill(root, "modules/brand", &[
+        "exports=dress", "imports=looks,aiv/style,base/theme",
+        "calls=base/theme.base,base/theme.cover,base/theme.panel",
+    ]);
+    projects::fill(root, "modules/main", &[
+        "exports=view", "imports=aiv/html,sitemap,looks,base/table", "calls=base/table.view",
+    ]);
+    projects::fill(root, "pages/sitemap", &["view=main.view", "Home.path=/"]);
+    projects::fill(root, "looks/looks", &["dress=brand.dress"]);
+
+    let check = || {
+        let out = Command::new(projects::KIT)
+            .args(["check", "--browser", "--json"]).current_dir(root).output().unwrap();
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
+        assert_eq!(report["ok"], out.status.success(), "{report:#}");
+        report
+    };
+    let good = check();
+    assert_eq!(good["ok"], true, "{good:#}");
+    let out = Command::new(projects::KIT).arg("build").current_dir(root).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let html = fs::read(root.join("build/main/index.html")).unwrap();
+    let css = fs::read(root.join("build/main/look.css")).unwrap();
+    let site = browser::Site::start(move |request| match request.path.split('?').next().unwrap() {
+        "/" => browser::html(html.clone()),
+        "/look.css" => browser::reply(200, "text/css", css.clone()),
+        _ => browser::reply(404, "text/plain", ""),
+    });
+    let browser = browser::Browser::start();
+    let tab = browser.tab("");
+    tab.call("Emulation.setDeviceMetricsOverride",
+        json!({"width":320, "height":800, "deviceScaleFactor":1, "mobile":false}));
+    tab.open(&site.at("/"));
+    // A clipped table can pass the page width check. Even overflow:hidden allows
+    // scrollLeft to change, so require a scrollbar the reader can use as well.
+    let measured = tab.js(r#"(() => {
+        const page = document.documentElement;
+        const table = document.querySelector("table");
+        const area = table.parentElement;
+        const last = [...table.querySelectorAll("tr > :nth-child(6):last-child")];
+        const before = [page.clientWidth, page.scrollWidth, scrollX, area.scrollLeft];
+        const outside = last.every(cell => cell.getBoundingClientRect().left >= innerWidth);
+        const scrollable = ["auto", "scroll"].includes(getComputedStyle(area).overflowX);
+        area.scrollLeft = area.scrollWidth;
+        const visible = last.filter(cell => {
+            const box = cell.getBoundingClientRect();
+            return box.left >= 0 && box.right <= innerWidth &&
+                document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === cell;
+        }).map(cell => cell.textContent);
+        return {before, outside, scrollable, moved: area.scrollLeft > 0, visible,
+            after: [page.scrollWidth, scrollX]};
+    })()"#);
+    assert_eq!(measured, json!({
+        "before": [320, 320, 0, 0], "outside": true, "scrollable": true,
+        "moved": true, "visible": ["Friday", "15"], "after": [320, 0]
+    }));
+
+    // Keep a valid style rule so that a missing rule cannot stand in for page overflow.
+    projects::edit(root, "src/brand.aivl", "[Scroll]", "[Padding(0.0)]");
+    let bad = check();
+    assert_eq!(bad["ok"], false, "{bad:#}");
+    assert!(bad["judged"]["findings"].as_array().unwrap().iter().any(|issue| {
+        issue["code"] == "Y026" && issue["message"].as_str().unwrap().contains("320 CSS pixels")
+    }), "{bad:#}");
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
 fn compare_draws_the_imported_generated_stylesheet_for_an_equation_and_an_address() {
     let dir = dressed();
     let root = dir.path().join("site");

@@ -1,9 +1,10 @@
-view heading cell caption columns rows empty = case rows
+view area heading cell caption columns rows empty = case rows
   [] -> html.p(empty)
   _ ->
     head = columns |> map(header(heading)) html.tr html.thead
     body = rows |> map(row(heading, cell)) html.tbody
-    [html.caption(caption), head, body] |> html.table
+    data = [html.caption(caption), head, body] |> html.table
+    [html.look(area), data] |> html.div
 
 row pair #(String, List(String)) heading cell =
   values = map(pair.1, value(cell))

@@ -8,4 +8,6 @@ pub type Style {
   Round(Float)
   Row(Float)
   Grid(least: Float, gap: Float)
+  /// Scroll horizontally when the contents are wider than this part.
+  Scroll
 }
