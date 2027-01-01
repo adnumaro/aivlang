@@ -4,7 +4,7 @@
 
 **Storage compatibility** · The Kit requires [storage format 1](../guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format) for PostgreSQL transaction namespaces. It leaves other formats and unnumbered namespaces intact, including those from 0.3.0 and 0.3.1-dev.4. Keep the matching Kit for each old database. There is no conversion or plaintext history import.
 
-**Unreleased syntax** · [Effects](../guide/pages/effects.md) precede the parameters in every definition that names them. A private function can still omit its effects. Exported functions still declare them, and each module still needs the corresponding grants.
+**Unreleased syntax** · [Effects](../guide/pages/effects.md) precede the parameters in every definition that names them. `aivk build` moves a list from any other place of the header and takes an effect out of a call. A call with several effects stays refused. A private function can still omit its effects. Exported functions still declare them, and each module still needs the corresponding grants.
 
 **Unreleased** · The [Aiv theme](../guide/pages/a-base-theme.md) is a source library in the repository. Changing the accent, corner radius and column width in the walks left five HTML files identical apart from the stylesheet digest. Each variant passed five cases. A separate recipe uses the same action style on buttons.
 

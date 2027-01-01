@@ -8,6 +8,8 @@ In the [shop](../../examples/shop/src/site.aivl), `one!Person,Read<cart> found p
 
 At `cf811090`, 302 definitions in 47 tracked `.aivl` files had both parameters and explicit effects. Moving only those lists from the end of the parameters to the function name changed the total for the complete files from 27,396 to 27,397 tokens with `o200k_base` and from 27,360 to 27,361 with `cl100k_base`. The counts use `tiktoken-rs` 0.12.1, `encode_ordinary` on each file with its original line feeds.
 
+The Kit accepts a list in any other place of the header and a single effect in a call, and `aivk build` rewrites both. [One test](../../tools/cli/tests/corrected.rs) moves the lists of two functions to four combinations of other places and compares the answers of nine commands with those for the right form. [Another](../../tools/cli/src/corrected.rs) checks that a build leaves the sources of this repository as they are.
+
 Of those 302 definitions, 247 named `Machine`. This comparison measures source length in that sample. No new author trial measured mistakes, repairs or total delivery cost.
 
 ## Checking the test runner

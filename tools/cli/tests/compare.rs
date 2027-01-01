@@ -296,6 +296,18 @@ fn compare_draws_the_imported_generated_stylesheet_for_an_equation_and_an_addres
         "static/.theme/base.css",
         "@import url('../l%6fok.css?v=1');\n",
     );
+    // A header of the same module that holds an effect and a parameter.
+    projects::fill(
+        &root,
+        "modules/site",
+        &["imports+=aiv/console", "grants=Print"],
+    );
+    let site = fs::read_to_string(root.join("src/site.aivl")).unwrap();
+    projects::write(
+        &root,
+        "src/site.aivl",
+        format!("{site}say text!Print = print(text)\n"),
+    );
     let design = html(
         "h1 { color: #17324d; background-color: #f6eecc; padding: 16px }",
         "<main><h1>Boats</h1><p>Kept.</p></main>",
