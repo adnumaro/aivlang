@@ -38,6 +38,22 @@ announce!Print ticket Ticket = print(ticket.id)
 A7
 ```
 
+The effect belongs to the name and stands there only. If we write it behind a parameter, or repeat it in a call, the Kit still knows what we mean. `aivk build` moves it or takes it out, and [says so](repairing-a-project.md#what-the-kit-corrects-itself):
+
+```aiv
+main!Print = announce!Print("Board now")
+announce text!Print = print(text)
+```
+
+```output
+Board now
+```
+
+```built
+main!Print = announce("Board now")
+announce!Print text = print(text)
+```
+
 ## Two permissions
 
 Naming the effect is not enough. The module also needs a grant in its [form](modules-and-permissions.md). Here is a project that may import the clock but has no grant for it:

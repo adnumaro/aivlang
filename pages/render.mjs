@@ -3,8 +3,8 @@ import { siteHeader, siteIcon, siteStyles } from './shell.mjs'
 
 // Review the home page whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.1-dev.5',
-  notesDigest: '7a8a2e5fd9601209b5c89557504169d9d263603a6f2ca181c9f68019701cfe1e'
+  version: '0.3.1-dev.6',
+  notesDigest: '2eb10b20079c790a56c145a2a8d2ebb3cacb14bc9c8fcacc9bbb3e0a4011afc4'
 }
 
 export const sourceBase = 'https://github.com/aiv-lang/aiv/blob/'
@@ -220,7 +220,7 @@ ${body()}
   <a href="index.html" class="brand" aria-label="Aiv home"><img src="aiv-wordmark.svg" width="80" height="46" alt="Aiv"></a>
   <a href="version-notes.html">Version notes</a>
   <a href="docs/trust-and-known-limits.html">Known limits</a>
-  ${page === 'home' ? '<a href="https://github.com/aiv-lang/aiv">GitHub ↗</a>' : `<a href="https://github.com/adnumaro/aivlang">Licence: Apache 2.0</a>
+  ${page === 'home' ? '<a href="https://github.com/aiv-lang/aiv">GitHub ↗</a>' : `<a href="https://github.com/aiv-lang/aiv">Licence: Apache 2.0</a>
   <a href="SHA256SUMS" download>SHA-256 checksums</a>`}
   <a href="#top">Back to top ↑</a>
 </div></footer>

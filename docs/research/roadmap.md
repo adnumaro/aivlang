@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.1-dev.5.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.1-dev.6.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit. Test whether [generating information on demand](principles.md#5-generate-information-on-demand) reduces total work without hiding a changed obligation.
 
@@ -52,9 +52,15 @@ The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Ki
 
 Each development build carries one checked piece and the small corrections that belong to the same code. Review the release separately, record an independent audit and ask the owner before publishing it.
 
-1. **0.3.1-dev.6, the root key.** Wait for the security review before designing the file that replaces the [environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys). Run the full database suite without competing builds for each change to what deployment accepts.
-2. **0.3.1-dev.7, the style library.** The [base theme](../guide/pages/a-base-theme.md) is available as Aiv source. The theme supplies navigation, tables and [status labels](../guide/pages/a-base-theme.md#show-a-result-in-words). The [ferry](../../bench/pages/ferry) uses all three. Independent acceptance of both brands remains open. An author without a supplied design must be able to build a second application and change its brand without editing the view or writing CSS. The Kit generates the stylesheet. The default for a dark theme, a minimum contrast and the conditions for custom CSS remain open.
+1. **0.3.1-dev.7, the root key.** Wait for the security review before designing the file that replaces the [environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys). Run the full database suite without competing builds for each change to what deployment accepts.
+2. **0.3.1-dev.8, the style library.** The [base theme](../guide/pages/a-base-theme.md) is available as Aiv source. The theme supplies navigation, tables and [status labels](../guide/pages/a-base-theme.md#show-a-result-in-words). The [ferry](../../bench/pages/ferry) uses all three. Independent acceptance of both brands remains open. An author without a supplied design must be able to build a second application and change its brand without editing the view or writing CSS. The Kit generates the stylesheet. The default for a dark theme, a minimum contrast and the conditions for custom CSS remain open.
 3. **0.3.1-rc.1, independent acceptance.** Run the [complete audit](#the-complete-audit) and independently check both applications against their requirements before the stable release.
+
+### Available in 0.3.1-dev.6
+
+A declared [effect list](../guide/pages/effects.md) stands right after the function name, as in `greeting!Print name`. The Kit accepts the list anywhere else in the header, and `aivk build` writes it at the name and reports the change. Every Aiv source in the repository has this form.
+
+The [base theme](../guide/pages/a-base-theme.md) is Aiv source that a site copies. It supplies a navigation bar, a table and [status labels](../guide/pages/a-base-theme.md#show-a-result-in-words), and the [ferry](../../bench/pages/ferry) uses all three. What remains of the style library is in the list above.
 
 ### Available in 0.3.1-dev.5
 

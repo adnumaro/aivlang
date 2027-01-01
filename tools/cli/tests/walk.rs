@@ -179,7 +179,7 @@ fn a_page_that_asks_too_often_is_a_finding() {
     let root = &dir.path().join("shop");
     let view = TASKS
         .replace("_ -> html.ul(map(items, row))", "_ -> html.ul([..map(items, asked), ..map(items, row), ..map(items, again)])")
-        .replace("row found task.Found", "asked!Read<task> found task.Found = counted(task.list(Ok(found.value.title)), \"First \" <> found.value.title)\nagain!Read<task> found task.Found = counted(task.list(Ok(\"x\" <> found.value.title)), \"Then \" <> found.value.title)\ncounted page task.Listed name = case page.items\n  [] -> html.li(name)\n  [_, ..] -> html.li(\"More than \" <> name)\nrow found task.Found");
+        .replace("row found task.Found", "asked!Read<task> found task.Found = counted(task.list(Ok(found.value.title)), \"First \" <> found.value.title)\nagain found task.Found!Read<task> = counted(task.list(Ok(\"x\" <> found.value.title)), \"Then \" <> found.value.title)\ncounted page task.Listed name = case page.items\n  [] -> html.li(name)\n  [_, ..] -> html.li(\"More than \" <> name)\nrow found task.Found");
     fs::write(root.join("src/site.aivl"), view).unwrap();
     let report = walked(root, &[]);
     let found = findings(&report);

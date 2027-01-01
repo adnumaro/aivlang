@@ -23,7 +23,7 @@ fn project(manifest: &str, files: &[(&str, &str)]) -> TempDir {
 }
 
 fn decision(rule: &str) -> TempDir {
-    let app = "main!Print = print(\"never started\")\n";
+    let app = "main!Print = say(\"never\", \"started\")\nsay a b!Print = print(f\"$a $b\")\n";
     project(RULE, &[("app", app), ("rule", rule), ("domain", PEOPLE)])
 }
 

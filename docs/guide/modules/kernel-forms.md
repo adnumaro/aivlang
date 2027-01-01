@@ -57,7 +57,7 @@ See the guide on [declaring types](declaring-types.md).
 
 ### Effects
 
-Write `!` immediately after the function name and list the effects in alphabetical order, separated by commas. The parameters come after the list.
+Write `!` immediately after the function name and list the effects in alphabetical order, separated by commas. The parameters come after the list. `aivk build` moves a list from another place of the header to the name.
 
 ```aiv
 main!Print = announce("Lima")
