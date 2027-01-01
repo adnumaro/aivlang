@@ -1,0 +1,79 @@
+docs/research/current.md
+  s_a9da08470758df::t_08bfe8051ab20f 5-6
+bench/browser-compiler/engine.js
+  s_a9da08470758df::t_334121e8cdcb65 1-32
+bench/browser-compiler/model.mjs
+  s_a9da08470758df::t_08bfe8051ab20f 1-38,45-54,57-62,64-75,77-79,81-118
+  s_a9da08470758df::t_f395c5cb1d6bca 39-44,55-56,63,76,80
+tools/cli/src/javascript.rs
+  s_a9da08470758df::t_334121e8cdcb65 15-107,129-131
+bench/browser-compiler/index.html
+  s_a9da08470758df::t_334121e8cdcb65 1-10,13-15,17,19-21,24-27,29-30,75-76,79-81,83-84,87-88,94,103-108,110-112,114-115,141-142,144,151-166,168-169
+  s_a9da08470758df::t_08bfe8051ab20f 11-12,16,18,22-23,28,31-74,77-78,82,85-86,89-93,95-102,109,113,116-140,143,145-150,167
+bench/browser-compiler/train.mjs
+  s_a9da08470758df::t_f395c5cb1d6bca 14,21-22,32,36,41-42,46,51,56,66-67,71-73,92
+  s_a9da08470758df::t_08bfe8051ab20f 1-13,15-20,23-31,33-35,37-40,43-45,47-50,52-55,57-65,68-70,74-91,93-103
+bench/browser-compiler/README.md
+  s_a9da08470758df::t_08bfe8051ab20f 3,12,19-20,22-24
+  s_a9da08470758df::t_334121e8cdcb65 1-2,4-11,13-16,18,25-32,34-38
+  s_a9da08470758df::t_73e17192b0b07e 17,21,33
+CHANGELOG.md
+  s_a9da08470758df::t_08bfe8051ab20f 7
+  s_a9da08470758df::t_334121e8cdcb65 8
+bench/browser-compiler/model.test.mjs
+  s_a9da08470758df::t_08bfe8051ab20f 1-42
+bench/browser-compiler/build.sh
+  s_a9da08470758df::t_334121e8cdcb65 1-18
+tools/cli/src/main.rs
+  s_a9da08470758df::t_334121e8cdcb65 1641-1645
+bench/browser-compiler/pack.mjs
+  s_a9da08470758df::t_08bfe8051ab20f 5,21-22,27
+  s_a9da08470758df::t_334121e8cdcb65 1-4,6-20,23-26,28-32
+tools/cli/src/project.rs
+  s_a9da08470758df::t_334121e8cdcb65 569-578
+bench/browser-compiler/controls.mjs
+  s_a9da08470758df::t_08bfe8051ab20f 1-142
+bench/browser-compiler/check.mjs
+  s_a9da08470758df::t_334121e8cdcb65 1-20,22-29,87-90,98-109,111-165,167-168,170-172,185-213,215-225
+  s_a9da08470758df::t_08bfe8051ab20f 30-86,91-97,110,169,173-184,214
+  s_a9da08470758df::t_05ea713cf4ec71 21,166
+docs/research/evidence.md
+  s_a9da08470758df::t_08bfe8051ab20f 9,12,14-21
+  s_a9da08470758df::t_334121e8cdcb65 5-8,10-11,22
+  s_a9da08470758df::t_80f127e92e69e0 13
+docs/guide/pages/browser-clients.md
+  s_a9da08470758df::t_334121e8cdcb65 123-132,134,136
+  s_a9da08470758df::t_08bfe8051ab20f 133,135,137-141
+docs/research/roadmap.md
+  s_a9da08470758df::t_08bfe8051ab20f 131
+  s_a9da08470758df::t_334121e8cdcb65 132
+bench/browser-compiler/worker.js
+  s_a9da08470758df::t_334121e8cdcb65 1-127
+docs/research/status.md
+  s_a9da08470758df::t_334121e8cdcb65 24
+  s_a9da08470758df::t_08bfe8051ab20f 23
+docs/research/workspace.md
+  s_a9da08470758df::t_334121e8cdcb65 47
+  s_a9da08470758df::t_08bfe8051ab20f 46
+tools/round-check.sh
+  s_a9da08470758df::t_08bfe8051ab20f 33
+  s_a9da08470758df::t_334121e8cdcb65 59
+bench/browser-compiler/prompts.json
+  s_a9da08470758df::t_9eb21cf6b9ee32 1-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "39c303a89f487a9af0143d535e631e7a952e28bf",
+  "prompts": {},
+  "sessions": {
+    "s_a9da08470758df": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d0f6-1184-7a82-8692-af96e6a94ea8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
