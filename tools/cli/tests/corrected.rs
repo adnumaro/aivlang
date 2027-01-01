@@ -1049,6 +1049,11 @@ fn what_the_author_has_to_settle_stays_a_refusal() {
             "main!Print = print(\"a\")\nf who!Print Person = print(who)\n",
             "P003 · Person can be an effect or the type of who. Separate effects with commas, as in f!Person,Print, or write the type after its parameter, as in who Person.\n",
         ),
+        // A parameter that nobody reads can have a type as well.
+        (
+            "main!Print = print(\"a\")\nf _who!Print Person = print(\"b\")\n",
+            "P003 · Person can be an effect or the type of _who. Separate effects with commas, as in f!Person,Print, or write the type after its parameter, as in _who Person.\n",
+        ),
         (
             "main!Print = print(\"a\")\nf xs List!Print(String) = print(\"b\")\n",
             "P003 · An effect cannot stand inside a type. Write it after the name, as in f!Print.\n",
