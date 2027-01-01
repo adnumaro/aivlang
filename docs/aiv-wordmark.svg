@@ -1,12 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="998" height="576" viewBox="627 147 998 576" aria-hidden="true">
-  <style>
-    /* Only the standalone image follows the README theme. The site header is always light. */
-    @media (prefers-color-scheme: dark) {
-      svg:root #aiv-integrated-wordmark, svg:root #aiv-integrated-perch, svg:root #aiv-droid-housing { fill: #FAF0E4 }
-      svg:root #aiv-droid-antenna, svg:root #aiv-droid-sensors { stroke: #FAF0E4 }
-      svg:root #aiv-droid-screen { fill: #1A1A1A }
-    }
-  </style>
   <defs>
     <path id="aiv-integrated-chevron" d="M0 0 H105 L412 166 105 332 H0 V272 L199 166 0 60 Z"/>
   </defs>

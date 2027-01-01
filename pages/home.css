@@ -1,5 +1,6 @@
 /* Scale the two-column layout and the drawing together, up to 1290px. */
 :root {
+  color-scheme: light;
   --ink: #191919;
   --paper: var(--aiv-paper);
   --red: #c55151;

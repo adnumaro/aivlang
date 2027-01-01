@@ -118,8 +118,19 @@ async page => {
   await page.emulateMedia({reducedMotion: 'reduce'})
   verify(await page.evaluate(() => !document.getAnimations().length), 'Home animation ignores reduced motion')
 
-  // Scrub the same timeline as a visitor, without a test clock or real-time waits.
+  // The footer stays light even when the visitor prefers a dark theme.
+  const wordmark = page.locator('footer .brand img')
+  await page.emulateMedia({colorScheme: 'light', reducedMotion: 'reduce'})
   await page.goto(home)
+  verify(await wordmark.evaluate(img => img.naturalWidth > 0 && img.src.endsWith('/aiv-wordmark.svg')),
+    'Missing footer wordmark')
+  const light = await wordmark.screenshot()
+  await page.emulateMedia({colorScheme: 'dark', reducedMotion: 'reduce'})
+  await page.reload()
+  verify(light.equals(await wordmark.screenshot()), 'Footer wordmark changed on a light background in dark mode')
+  await page.emulateMedia({colorScheme: null, reducedMotion: 'reduce'})
+
+  // Scrub the same timeline as a visitor, without a test clock or real-time waits.
   const seek = page.locator('#seek')
   const toggle = page.locator('#toggle')
   const corrected = async tab => (await tab.locator('#lineA').textContent()).trim() === 'main!Print = greeting("Ada")' &&
@@ -133,8 +144,6 @@ async page => {
   verify(await nav.locator('#aiv-integrated-chevron').getAttribute('d') === chevron &&
     await page.locator('#scene #aiv-sloth-chevron').getAttribute('d') === chevron,
     'Different greater-than signs in the logo and home illustration')
-  verify(await page.locator('footer .brand img').evaluate(img => img.naturalWidth > 0 && img.src.endsWith('/aiv-wordmark.svg')),
-    'Missing footer wordmark')
   const links = async selector => page.locator(selector).evaluateAll(nodes => nodes.map(a => a.getAttribute('href')).join(' '))
   verify(await links('.topics a') === ['functions', 'effects', 'modules-and-permissions', 'pattern-matching', 'access-and-roles', 'contracts']
     .map(name => 'docs/' + name + '.html').join(' '), 'Check the six language guide links')
