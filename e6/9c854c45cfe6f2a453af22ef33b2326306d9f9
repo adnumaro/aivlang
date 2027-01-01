@@ -1,0 +1,29 @@
+compiler/transition/src/manifest.rs
+  s_d2f5017c1b417b::t_f2965431568c85 93,104-108
+docs/guide/pages/aiv-toml.md
+  s_d2f5017c1b417b::t_eeffeae9675fcf 111
+tools/cli/src/project.rs
+  s_d2f5017c1b417b::t_85d4d1b227553a 1733,1758
+tools/cli/tests/compare.rs
+  s_d2f5017c1b417b::t_712e05d6346407 677,679-689
+tools/cli/tests/records_compiler.rs
+  s_d2f5017c1b417b::t_ae6d13a0600e5d 444-469
+tools/cli/tests/styles.rs
+  s_d2f5017c1b417b::t_2ac88c04342184 557
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e69c854c45cfe6f2a453af22ef33b2326306d9f9",
+  "prompts": {},
+  "sessions": {
+    "s_d2f5017c1b417b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dad58c6b-d54f-4e9c-ab40-305efa49c6ea",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
