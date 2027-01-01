@@ -1,0 +1,27 @@
+docs/SHA256SUMS
+  s_a842ae42910314::t_29ca90794c6c16 5,103
+docs/home.css
+  s_a842ae42910314::t_1d4c34950accc6 3
+pages/browser-check.js
+  s_a842ae42910314::t_706d015a201a25 121-123,125-133
+pages/build.mjs
+  s_a842ae42910314::t_a855dfb19a3405 118-120
+pages/home.css
+  s_a842ae42910314::t_ba77ddbca48a44 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "db3a579a2aa71f9d8275ed57e95bd4e473de5e0a",
+  "prompts": {},
+  "sessions": {
+    "s_a842ae42910314": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d0f1-29bb-77b3-a488-4418c5684393",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
