@@ -1,0 +1,33 @@
+pages/shell.mjs
+  s_d406ea63552078::t_8fe669be4d8137 21
+pages/browser-check.js
+  s_d406ea63552078::t_8fe669be4d8137 14,23,153,184-195,229-233
+pages/render.mjs
+  s_d406ea63552078::t_8fe669be4d8137 223
+pages/home.css
+  s_d406ea63552078::t_8fe669be4d8137 1-2,12,33-34
+pages/home.mjs
+  s_d406ea63552078::t_8fe669be4d8137 11
+pages/README.md
+  s_d406ea63552078::t_8fe669be4d8137 69
+pages/build.mjs
+  s_d406ea63552078::t_8fe669be4d8137 137,166,168-169
+pages/home.js
+  s_d406ea63552078::t_8fe669be4d8137 140,155-160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4b3c606af9a42c944ca45cafede24aff2e23bd8d",
+  "prompts": {},
+  "sessions": {
+    "s_d406ea63552078": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a0048e26-6964-4f9c-922b-426c59c1960d",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
