@@ -1,6 +1,6 @@
 # Outbound calls and unknown outcomes
 
-> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. Only the table [What is beyond each number](#what-is-beyond-each-number) stays current, because a test compares it with the code. For the current version read [Calling an outside service](../guide/pages/outside-services.md) and [Delivery and recovery](../guide/pages/delivery-and-recovery.md).
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes, except that its examples use the current syntax. Only the table [What is beyond each number](#what-is-beyond-each-number) stays current, because a test compares it with the code. For the current version read [Calling an outside service](../guide/pages/outside-services.md) and [Delivery and recovery](../guide/pages/delivery-and-recovery.md).
 
 An external service can time out, answer with an unexpected body or fail with a status that nobody foresaw. The request may still have worked. Aiv gives that situation a type. Every outbound call returns one of four outcomes, and the compiler accepts it only where `Unknown` stays visible.
 
@@ -97,11 +97,11 @@ An outcome has three uses. The compiler rejects every other one with T005.
 2. A call passes it to a parameter of the type `Outcome(reply, refusal)`.
 3. A function returns it.
 
-A `let` can give it a name first. The name must then reach one of the three uses **on every path**. This function is rejected, because the first row answers without looking.
+A row above can give it a name first. The name must then reach one of the three uses **on every path**. This function is rejected, because the first row answers without looking.
 
 ```aivl
-rush key units!Http<shop> =
-  let r = shop.place(key,"s",units)
+rush!Http<shop> key units =
+  r = shop.place(key, "s", units)
   units > 5 -> "failed"
   _ -> describe(r)
 ```
