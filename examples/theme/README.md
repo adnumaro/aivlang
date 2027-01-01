@@ -12,17 +12,25 @@ bin/aivk dev examples/theme
 ```
 
 Open the address printed by `dev`. Follow **Start River bend** to the
-footbridge directions and use **All walks** to return. The static build
-also has all four pages, the page for a missing address and `look.css`.
+footbridge directions. In the row at the top, **River bend (here)** marks
+the current page. Tab to another link and press Enter to follow it.
+The static build also has all four pages, the page for a missing address
+and `look.css`.
 
 ## Use the same theme elsewhere
 
-The [theme](src/base/theme.aivl) and its [settings](src/base/settings.aivl)
-belong to a source library in this repository. Copy `src/base` and
-`contracts/modules/base` into another site as shown in
+The [theme](src/base/theme.aivl), [settings](src/base/settings.aivl) and
+[navigation](src/base/navigation.aivl) belong to a source library in this
+repository. Copy `src/base` and `contracts/modules/base` into another site as shown in
 [A base theme](../../docs/guide/pages/a-base-theme.md). The Kit supplies
 `aiv/style` and generates the stylesheet. The site names its own
 [looks](src/looks.aivl) and chooses a style for each in [dress](src/brand.aivl).
+
+The [view](src/main.aivl) passes `navigation.bar` the name of the navigation,
+the current page, the word “here”, two looks and the destinations.
+`Links` gives the row room to wrap. `RouteLink`
+uses the accent colors. Each destination is a native link. The matching
+one has both the visible word and `aria-current="true"`.
 
 ## Change the colors and layout
 

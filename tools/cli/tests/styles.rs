@@ -102,12 +102,36 @@ fn build_theme(root: &Path, cases: usize) -> String {
     fs::read_to_string(root.join("build/main/look.css")).unwrap()
 }
 
+/// The visible marker and aria-current move together.
+fn walks_menu(html: &str, page: &str) {
+    if page == "404.html" {
+        assert!(!html.contains("<nav") && !html.contains("aria-current"), "{html}");
+        return;
+    }
+    let (_, start) = html.split_once(r#"<nav aria-label="Walks" class="aiv-look-links">"#).unwrap();
+    let (nav, _) = start.split_once("</nav>").unwrap();
+    let open = format!("/{}", page.strip_suffix("index.html").unwrap());
+    let mut expected = String::new();
+    for (to, name) in [
+        ("/", "All walks"), ("/river/", "River bend"),
+        ("/grove/", "Hazel grove"), ("/ridge/", "West ridge"),
+    ] {
+        let current = to == open;
+        let attribute = if current { r#" aria-current="true""# } else { "" };
+        let mark = if current { " (here)" } else { "" };
+        expected.push_str(&format!(
+            r#"<a href="{to}"{attribute} class="aiv-look-route-link">{name}{mark}</a>"#
+        ));
+    }
+    assert_eq!(nav, expected);
+}
+
 #[test]
 fn a_change_of_theme_keeps_every_walk_and_link() {
     let dir = projects::example("theme");
     let root = dir.path();
     let read = |file: &str| fs::read_to_string(root.join(file)).unwrap();
-    let sources = || ["main", "cases", "looks", "sitemap", "base/settings", "base/theme"]
+    let sources = || ["main", "cases", "looks", "sitemap", "base/settings", "base/theme", "base/navigation"]
         .map(|name| read(&format!("src/{name}.aivl")));
     let original = sources();
     let render = |accent: &str, width: &str, radius: &str| {
@@ -125,6 +149,7 @@ fn a_change_of_theme_keeps_every_walk_and_link() {
             .map(|path| {
                 let html = read(&format!("build/main/{path}"));
                 assert!(html.contains(&url) && html.contains("aiv-look-route-link"), "{html}");
+                walks_menu(&html, path);
                 html.replace(&url, "/look.css")
             })
     };
@@ -134,6 +159,20 @@ fn a_change_of_theme_keeps_every_walk_and_link() {
 site = Theme(..theme.base, accent: plum, column: 42.0, radius: 0.0)"##);
     assert_eq!(render("#682449", "42", "0"), first);
     assert_eq!(sources(), original);
+}
+
+#[test]
+fn navigation_with_no_matching_destination_keeps_the_other_links() {
+    let dir = projects::example("theme");
+    let root = dir.path();
+    projects::edit(root, "src/main.aivl", "destination(grove), ", "");
+    projects::edit(root, "src/cases.aivl",
+        r#"" link Hazel grove (here)", "  current", "  to /grove/""#,
+        r#"" link West ridge", "  to /ridge/", "no current""#);
+    build_theme(root, 5);
+    let html = fs::read_to_string(root.join("build/main/grove/index.html")).unwrap();
+    assert_eq!(html.matches("<a ").count(), 3);
+    assert!(!html.contains("aria-current") && !html.contains("(here)"), "{html}");
 }
 
 /// Take only the library. The recipe keeps its own Look, button labels and form.

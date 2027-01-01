@@ -5,6 +5,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 ## Unreleased
 
 - The [base theme](docs/guide/pages/a-base-theme.md) gives a site a starting palette, spacing, panels, a wrapping row, a grid and a style for actions. Copy two folders from [Walks from the mill](examples/theme). The site keeps its own `Look` and `dress`. Existing projects need no change.
+- The [navigation bar](docs/guide/pages/a-base-theme.md#a-row-of-links) marks the current link in words and with `aria-current`. The application supplies the labels and destinations.
 
 ## 0.3.1-dev.5
 

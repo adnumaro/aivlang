@@ -25,6 +25,7 @@ set -- \
     local::a_press_behind_a_page_that_differs_counts_as_missed \
     a_step_back_brings_no_text_of_a_local_form \
     check_measures_the_generated_stylesheet_in_chromium \
+    tab_reaches_each_walk_in_the_theme_navigation \
     check_reports_the_page_width_and_the_source_of_the_wide_box \
     check_names_the_page_when_generated_content_has_no_source_position \
     simulated_overflow_is_separate_from_a_defect_on_the_page \

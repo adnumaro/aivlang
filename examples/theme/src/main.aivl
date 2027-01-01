@@ -6,11 +6,18 @@ view page = case page
   Grove -> details(grove)
   Ridge -> details(ridge)
 
-missing = frame("Walk not found", "Choose another trail from the mill.", return_link)
+missing = frame([], "Walk not found", "Choose another trail from the mill.", return_link)
+
+menu page =
+  all = navigation.item(Home, "All walks")
+  entries = [all, destination(river), destination(grove), destination(ridge)]
+  links = navigation.bar("Walks", page, "here", Links, RouteLink, entries)
+  [html.look(Guide), links] |> html.header
+destination walk Walk = navigation.item(walk.page, walk.name)
 
 guide =
   cards = [html.look(Trails), card(river), card(grove), card(ridge)] |> html.div
-  "Walks from the mill", "Explore the valley on foot. Each route begins and ends at the mill gate.", [html.h2("Choose a trail"), cards] |> frame
+  menu(Home), "Walks from the mill", "Explore the valley on foot. Each route begins and ends at the mill gate.", [html.h2("Choose a trail"), cards] |> frame
 
 card walk Walk =
   link = walk.page, [html.look(RouteLink), html.text("Start " <> walk.name)] |> html.a
@@ -22,13 +29,13 @@ return_link =
   [html.look(Links), back] |> html.div
 
 details walk Walk =
-  notes = [html.look(Trail), html.p(walk.start), return_link] |> html.div
-  walk.name, walk.length, [html.h2("At the gate"), notes] |> frame
+  notes = [html.look(Trail), html.p(walk.start)] |> html.div
+  menu(walk.page), walk.name, walk.length, [html.h2("At the gate"), notes] |> frame
 
-frame title lead parts =
+frame before title lead parts =
   heading = [html.look(Title), html.h1(title), html.p(lead)] |> html.header
   body = [html.look(Guide), heading, ..parts] |> html.div
-  Html(lang: "en", title, head: html.stylesheet("/look.css"), before: [], main: body, after: [])
+  Html(lang: "en", title, head: html.stylesheet("/look.css"), before, main: body, after: [])
 
 river = Walk(page: River, name: "River bend", length: "1 km · 20 minutes", description: "Follow a flat path past the old weir.", start: "Turn left along the canal. Cross the footbridge at the weir and follow the other bank back to the mill.")
 grove = Walk(page: Grove, name: "Hazel grove", length: "3 km · 50 minutes", description: "Look for woodpeckers in the coppice.", start: "Go through the arch and follow the blue arrows. At the old oak, turn right onto the lane back to the mill.")
