@@ -1,0 +1,50 @@
+CHANGELOG.md
+  s_1f216073481f8a::t_01c11eeb44f0e0 9
+  s_1f216073481f8a::t_2bf4dc85e5c0e6 10
+tools/round-browser.sh
+  s_1f216073481f8a::t_01c11eeb44f0e0 29
+docs/guide/pages/a-base-theme.md
+  s_1f216073481f8a::t_01c11eeb44f0e0 97-98,130,230,235-253,260,288,365
+  s_1f216073481f8a::t_6c459c2c5a4dc7 294,309,312,324,329,339-341,349,357-358
+examples/theme/src/base/navigation.aivl
+  s_1f216073481f8a::t_01c11eeb44f0e0 10
+docs/guide/modules/aiv-style.md
+  s_1f216073481f8a::t_01c11eeb44f0e0 132,136-137
+docs/research/status.md
+  s_1f216073481f8a::t_01c11eeb44f0e0 11
+tools/cli/tests/compare.rs
+  s_1f216073481f8a::t_01c11eeb44f0e0 196-283
+  s_1f216073481f8a::t_53344ba1ea28ba 194-195
+examples/theme/src/base/table.aivl
+  s_1f216073481f8a::t_01c11eeb44f0e0 1,6-7
+packages/core/style.gleam
+  s_1f216073481f8a::t_01c11eeb44f0e0 11-12
+tools/cli/src/pages/style.rs
+  s_1f216073481f8a::t_01c11eeb44f0e0 72,88-89,140,215,242-268
+  s_1f216073481f8a::t_c949ed0b2fbc2a 269
+tools/cli/tests/styles.rs
+  s_1f216073481f8a::t_01c11eeb44f0e0 143-145,166-177,222,226,234-235,244,256,261,269
+  s_1f216073481f8a::t_6c459c2c5a4dc7 311,315-318,334,347-349
+examples/theme/src/base/status.aivl
+  s_1f216073481f8a::t_6c459c2c5a4dc7 1-4
+docs/research/current.md
+  s_1f216073481f8a::t_7ce81d6945882e 5
+docs/research/roadmap.md
+  s_1f216073481f8a::t_0775029f216528 54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d3a61cbd404cb51a86ff23f2fb73beb18b9b2412",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
