@@ -50,11 +50,6 @@ seal_answers(Name, Expect) ->
         end)
     end).
 
-seal_import(Name) ->
-    seal_admin(fun() ->
-        json:encode(#{rows => pg_migrate(pg_namespace(Name), import)})
-    end).
-
 %% Rows that do not open are an answer for the operator, and so is a key that is not the right one.
 %% Nothing has changed then.
 seal_rows(Fun) ->

@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.1-dev.4.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.1-dev.5.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit. Test whether [generating information on demand](principles.md#5-generate-information-on-demand) reduces total work without hiding a changed obligation.
 
@@ -13,7 +13,7 @@ The roadmap says what comes next. It does not limit a design. The [principles](p
 | Step | What it brings | What ends it |
 |---|---|---|
 | [0.3.0](#0-3-0-security-by-default-and-the-base-of-the-ui) | Security by default and the base of the UI | Released on 29 December 2026 |
-| [0.3.1](#0-3-1-interface-and-local-interaction) | Fidelity to a supplied design, typed styles and local interaction | Two applications, the storage format, a root key file and independent acceptance |
+| [0.3.1](#0-3-1-interface-and-local-interaction) | Fidelity to a supplied design, an Aiv style library and local interaction | Two applications, the storage format, a root key file and independent acceptance |
 | [The study again](#the-branching-stories-study-again) | Branching Stories on 0.3.1, with a functional test | Its result, and an announcement that follows it |
 | [0.4.0](#0-4-0-concurrency-and-recovery) | Concurrency and recovery | Every job explained after failures and under continuous load |
 | [Without a version](#later-0-x-work) | Types and lifetimes, adapters and deployment, a versioned specification | The exit test of each |
@@ -24,11 +24,13 @@ The [targets, the Kit and the storage](#regular-work-of-the-development-line) ge
 
 This version is released, on 29 December 2026. It has security by default, and a base on which the design of an application is written in Aiv. The whole repository is licensed under the [Apache License 2.0](../../LICENSE).
 
-It went out before the [complete audit](#the-complete-audit) of the language, and nobody repeated the [independent acceptance](#0-2-authority-and-acceptance) of 0.2.0 for it. Both belong to 0.3.1, with the parts that are missing below.
+It went out before the [complete audit](#the-complete-audit) of the language, and nobody repeated the [independent acceptance](#0-2-authority-and-acceptance) of 0.2.0 for it. Both belong to 0.3.1.
 
 ### Security by default
 
-These parts work: [images and stylesheets only from the own site](../guide/pages/serving-a-site.md#images-of-another-site) unless the contract lists another one for images, [two signatures](../guide/pages/contracts.md#signing) under an approval, a [key exchange](../guide/pages/deployment.md#the-connection-to-the-database) that the Kit names and can insist on, [who learns a field that they may not read](../guide/pages/walking-through-a-site.md#who-learns-a-field-that-they-may-not-read), [random keys of the service](../guide/pages/storage-keys-and-audit.md#the-key), a key for each person, [whom a record is about](../guide/pages/access-and-roles.md#whom-a-record-is-about), the [length of a session](../guide/pages/pages-of-a-service.md#signing-in-with-a-browser), a [number of a version that counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version) and the [erasure of a person](../guide/pages/erasing-a-person.md), with a notice when an act copies what is about somebody. Two parts are missing, and [0.3.1](#0-3-1-interface-and-local-interaction) brings them: the root key in a file and the last change of the stored format.
+These parts work: [images and stylesheets only from the own site](../guide/pages/serving-a-site.md#images-of-another-site) unless the contract lists another one for images, [two signatures](../guide/pages/contracts.md#signing) under an approval, a [key exchange](../guide/pages/deployment.md#the-connection-to-the-database) that the Kit names and can insist on, [who learns a field that they may not read](../guide/pages/walking-through-a-site.md#who-learns-a-field-that-they-may-not-read), [random keys of the service](../guide/pages/storage-keys-and-audit.md#the-key), a key for each person, [whom a record is about](../guide/pages/access-and-roles.md#whom-a-record-is-about), the [length of a session](../guide/pages/pages-of-a-service.md#signing-in-with-a-browser), a [number of a version that counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version) and the [erasure of a person](../guide/pages/erasing-a-person.md), with a notice when an act copies what is about somebody.
+
+Two changes remained for 0.3.1. [Dev.5](#available-in-031-dev5) gives the storage format a number. The root key file still awaits security review.
 
 ### The base of the UI
 
@@ -44,14 +46,23 @@ The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Ki
 
 **Still open.** [Ebb Press](../../bench/pages/ebb/README.md) documents the gaps. Recording a difference does not satisfy the exit test. The handoff cannot establish the designer's independence. The availability filter, the printable slips and the illustrations match the design and its later change in one Chromium at two widths. Nobody outside the project has verified it.
 
-### What 0.3.0 left open
+### Next development builds
 
-1. **The root key in a file.** The key of the operator [arrives in an environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys), which other programs of the same account can read on some systems. A file takes its place.
-2. **The last change of the stored format.** A namespace gets a number for its format, so a later version can tell which one it opens.
+Each development build carries one checked piece and the small corrections that belong to the same code. Review the release separately, record an independent audit and ask the owner before publishing it.
+
+1. **0.3.1-dev.6, the root key.** Wait for the security review before designing the file that replaces the [environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys). Run the full database suite without competing builds for each change to what deployment accepts.
+2. **0.3.1-dev.7, the style library.** The [base theme](../guide/pages/a-base-theme.md) is available on the style branch as Aiv source. Add navigation, tables and states in separate changes. An author without a supplied design must be able to build a second application and change its brand without editing the view or writing CSS. The Kit generates the stylesheet. A dark theme requires an explicit request.
+3. **0.3.1-rc.1, independent acceptance.** Run the [complete audit](#the-complete-audit) and independently check both applications against their requirements before the stable release.
+
+### Available in 0.3.1-dev.5
+
+New PostgreSQL transaction namespaces declare [Kit storage format 1](../guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format) separately from the application's record definitions. You can inspect the declaration without opening the data. A service checks every primary at startup. Deployment refuses other numbers and unnumbered namespaces without changing them.
+
+The [concurrency checks](../../tools/cli/tests/native_host.rs) cover two first deployments and two services sharing a namespace. In a [separate check](status.md#new-in-031-dev5) the dev.4 reader refused to open a format 1 namespace. The Kit offers no conversion of old data. Adding fields to stored records remains [later work](#after-031).
 
 ### Available in 0.3.1-dev.4
 
-A [local choice](../guide/modules/aiv-html.md#toggle) outside a form can select what a page shows. [Harbour search](../../bench/pages/harbour/README.md) hides summaries and [Ebb Press](../../bench/pages/ebb/README.md) filters out full workshops. A [comparison of three deliveries](../../bench/pages/state-delivery/README.md) favors a local checkbox for three public rows at one address. With 80 ms added latency the first change took 90.5 ms on demand, 8.6 ms after a successful hover and 0.5 ms locally. The local page cost 58 extra bytes on entry. In an [offline browser prototype](../../bench/pages/browser-function/README.md), a pure Aiv function received two validity flags and chose the three messages of a printable slip. Keep page integration for dev.5. Review the event binding, public code and data flows with the security team before enabling it by default.
+A [local choice](../guide/modules/aiv-html.md#toggle) outside a form can select what a page shows. [Harbour search](../../bench/pages/harbour/README.md) hides summaries and [Ebb Press](../../bench/pages/ebb/README.md) filters out full workshops. A [comparison of three deliveries](../../bench/pages/state-delivery/README.md) favors a local checkbox for three public rows at one address. With 80 ms added latency the first change took 90.5 ms on demand, 8.6 ms after a successful hover and 0.5 ms locally. The local page cost 58 extra bytes on entry. In an [offline browser prototype](../../bench/pages/browser-function/README.md), a pure Aiv function received two validity flags and chose the three messages of a printable slip. Page integration remains a prototype outside the release plan. Review the event binding, public code and data flows with the security team before enabling it by default.
 
 A page takes [a drawing from a file](../guide/modules/aiv-html.md#inline) and has [a form that stays in the browser](../guide/pages/what-stays-in-the-browser.md). The [comparison](../guide/pages/comparing-with-a-design.md) takes its total from the design. It fills in, sends, prints and clears a form of the design. [Ebb Press](../../bench/pages/ebb/README.md) matched 132 of 132 pictures in each of four Chromium comparisons. The [earlier filter-only candidate](../../bench/pages/ebb/README.md#the-way-there) missed the original nine pictures and the extra desktop filter state in each delivery. None of it runs Aiv in the browser, so it needs no compiled function.
 
@@ -74,7 +85,7 @@ A complete audit of the language covers security by default and the base of the 
 
 ### Planned interface work
 
-A visitor of the [external design](../../bench/pages/ebb/README.md) filters the programme and completes, clears and prints a slip without a service. It has no act, no search and nothing that computes while somebody types, so it says nothing about those. The [second application](../../examples/looks) changes layout and color in its dress with the same view equations.
+A visitor of the [external design](../../bench/pages/ebb/README.md) filters the programme and completes, clears and prints a slip without a service. It has no act, no search and nothing that computes while somebody types, so it says nothing about those. The [looks example](../../examples/looks) changes layout and color in its dress with the same view equations. Repeat that test with the reusable theme in the second application.
 
 ## After 0.3.1
 
@@ -86,10 +97,6 @@ Record evolution, removal, paginated searches and atomic operations belong to th
 - **One change of several records.** Taking a piece from the stock and storing the order together. All of them go to the rule of their kind, and all or none is stored.
 - **A queue** for one of the kinds of a service that has several.
 - **Lists that people edit item by item, documents, rooms, approvals and several databases** in a service with several kinds. They work with one kind and its people in a file.
-
-### Next development builds
-
-Each development build carries one checked piece and the small corrections that belong to the same code. A correction does not wait for a piece that is late. It goes out alone, and the piece takes the next number.
 
 ## The Branching Stories study again
 

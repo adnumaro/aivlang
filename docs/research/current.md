@@ -1,10 +1,14 @@
 # Aiv today
 
-**0.3.1-dev.4 · 31 December 2026**
+**0.3.1-dev.5 · 1 January 2027**
 
 **Unreleased work** · A site can copy a [theme written in Aiv](../guide/pages/a-base-theme.md) and change its colors and layout without editing the view.
 
-**New in this build** · A page takes [a drawing from a file](../guide/pages/icons-and-states.md#a-drawing-from-a-file) as its design has it, after the Kit has checked the file. A [form can stay in the browser](../guide/pages/what-stays-in-the-browser.md), with the words of each mistake at its field, and the page proves that it has no address. A part of the page can have [the name of its heading](../guide/modules/aiv-html.md#named-by). A [comparison](../guide/pages/comparing-with-a-design.md) counts every picture that the design has, fills in its forms and prints them. [Ebb Press](../../bench/pages/ebb/README.md) matched 132 of 132 pictures in each of four Chromium comparisons without application JavaScript.
+**New in this build** · Each new PostgreSQL transaction namespace declares [Kit storage format 1](../guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format). This number describes the Kit's tables. The application defines the shape of its records separately. Run `aivk audit PROJECT --postgres NAME --format-only --json` with the service login to read the declaration without using the root key or opening any records.
+
+**Before upgrading** · The Kit refuses unnumbered namespaces, including those from 0.3.0 and 0.3.1-dev.4, and other format numbers. It leaves them intact. There is no conversion or plaintext history import. Keep the old database, backups and matching Kit together. Use a fresh namespace for new data and [review the changes to the JSON reports](../../CHANGELOG.md#031-dev5).
+
+**In dev.4** · A page takes [a drawing from a file](../guide/pages/icons-and-states.md#a-drawing-from-a-file) as its design has it, after the Kit has checked the file. A [form can stay in the browser](../guide/pages/what-stays-in-the-browser.md), with the words of each mistake at its field, and the page proves that it has no address. A part of the page can have [the name of its heading](../guide/modules/aiv-html.md#named-by). A [comparison](../guide/pages/comparing-with-a-design.md) counts every picture that the design has, fills in its forms and prints them. [Ebb Press](../../bench/pages/ebb/README.md) matched 132 of 132 pictures in each of four Chromium comparisons without application JavaScript.
 
 **Documentation and filters** · [Docs](../guide/pages/introduction.md) is the sole documentation build. Run `just guide` locally and `just docs-check` to verify it. A [local checkbox](../guide/modules/aiv-html.md#toggle) outside a form can hide a summary or filter a list. A stylesheet responds to the checked state. The server Kit tries both states in Chromium. Use `--browser` to require the visits. A [comparison with a design](../guide/pages/comparing-with-a-design.md) needs a control on both sides.
 

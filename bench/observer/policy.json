@@ -29,6 +29,7 @@
     "domain": {"calls": [], "exports": [], "grants": [], "imports": []}
   },
   "ok": true,
+  "required_storage_format": 1,
   "storage": {
     "encryption": {
       "cipher": "aes-256-gcm",

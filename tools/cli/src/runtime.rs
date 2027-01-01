@@ -292,11 +292,12 @@ fn local_storage_shape(app: &Checked) -> String {
 #[cfg(feature = "server")]
 pub(crate) fn contract_shape(app: &Checked) -> String {
     let shape = storage_shape(app);
-    if app.gate.is_some() {
+    let binding = if app.gate.is_some() {
         shape_id(&format!("aiv/access grants v1 {shape}"))
     } else {
         shape
-    }
+    };
+    shape_id(&format!("aiv/storage {} {binding}", crate::db_policy::STORAGE_FORMAT))
 }
 
 #[cfg(feature = "server")]
@@ -311,11 +312,9 @@ pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
         rows,
         crate::web::sessions(app),
     )?;
-    if rows {
-        policy.push_str("\npg_policy_query(Ns) -> pg_people_query(Ns).\npg_import_sql(_) -> error(no_import).\n");
-    }
     policy.push_str(&format!(
-        "\naiv_contract_shape() -> <<\"{}\">>.\n",
+        "\naiv_storage_format() -> {}.\naiv_contract_shape() -> <<\"{}\">>.\n",
+        crate::db_policy::STORAGE_FORMAT,
         contract_shape(app)
     ));
     if let Some(gate) = &app.gate
@@ -502,7 +501,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             let modes = if app.rows.is_some() {
                 let start = head.split_once("main(").expect("worker entry").0;
                 format!(
-                    "{start}{PAST}main([\"--people-check\",Name|People]) -> people_check(Name,People);\nmain([\"--people-kinds\",Name]) -> people_kinds(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\nmain([\"--people-name\",Name,Old,New]) -> people_renamed(Name,Old,New);\nmain([\"--people-start\",Name,Person,Kind,Key,Role]) -> people_start(Name,Person,Kind,Key,Role);\nmain([\"--people-list\",Name]) -> people_list(Name);\nmain([\"--people-told\",Name,Kinds]) -> people_corrected(Name,Kinds);\nmain([\"--people-answers\",Name,Expect]) -> seal_answers(Name,Expect);\n\
+                    "{start}{PAST}main([\"--people-check\",Name|People]) -> people_check(Name,People);\nmain([\"--people-kinds\",Name]) -> people_kinds(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\nmain([\"--people-name\",Name,Old,New]) -> people_renamed(Name,Old,New);\nmain([\"--people-start\",Name,Person,Kind,Key,Role]) -> people_start(Name,Person,Kind,Key,Role);\nmain([\"--people-list\",Name]) -> people_list(Name);\nmain([\"--people-told\",Name,Kinds]) -> people_corrected(Name,Kinds,preview);\nmain([\"--people-told\",Name,Kinds,Pid]) -> people_corrected(Name,Kinds,list_to_integer(Pid));\nmain([\"--people-answers\",Name,Expect]) -> seal_answers(Name,Expect);\n\
                      main([\"--people-look\",Name,Whom,Days,Backups]) -> erase_look(Name,Whom,Days,Backups);\n\
                      main([\"--people-close\",Name,Whom,Number,Days]) -> erase_close(Name,Whom,Number,Days);\n\
                      main([\"--people-undo\",Name,Whom,Called,How]) -> erase_undo(Name,Whom,Called,How);\n\
@@ -522,10 +521,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                     "{start}{PAST}{record_grants}main([\"--grant-check\",Name]) -> gate_check(Name);\n"
                 )
             } else {
-                format!(
-                    "{head}main([\"--ledger\" | Args]) -> ledger(files, Args);\n\
-                         main([\"--import-v1\",Name]) -> seal_import(Name);\n"
-                )
+                format!("{head}main([\"--ledger\" | Args]) -> ledger(files, Args);\n")
             };
             format!(
                 "{modes}{maintenance}main([\"--postgres\" | Args]) -> ledger(postgres, Args);\n\
@@ -1086,7 +1082,7 @@ fn replace(mut cmd: std::process::Command) -> Result<(), Diagnostic> {
 
 #[cfg(all(test, feature = "server"))]
 #[test]
-fn postgres_hosts_embed_the_client_without_browser_code() {
+fn postgres_hosts_embed_the_client_without_browser_code_or_plaintext_imports() {
     use crate::project;
     for name in [
         "booking",
@@ -1109,7 +1105,9 @@ fn postgres_hosts_embed_the_client_without_browser_code() {
         ] {
             assert_eq!(storage.matches(fragment).count(), 1, "{name}");
         }
-        for fragment in ["AIV_SSR", "__Host-aiv-session", "ssr_html("] {
+        for fragment in [
+            "AIV_SSR", "__Host-aiv-session", "ssr_html(", "--import-v1", "seal_import(",
+        ] {
             assert!(!host.contains(fragment), "{name}");
         }
     }

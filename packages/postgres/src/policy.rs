@@ -7,6 +7,12 @@ mod people;
 
 use postgres::{Client, IsolationLevel, Transaction};
 
+/// Version of the Kit's PostgreSQL layout, independent of application types.
+pub const STORAGE_FORMAT: i32 = 1;
+// The activation helper cannot lock the contract a second time. Its caller
+// checks both this constraint and the row before starting the helper.
+pub(crate) const FORMAT_CHECK: &str = "contract_storage_format_1_check";
+
 #[derive(Clone, Copy)]
 pub struct Plan<'a> {
     pub namespace: &'a str,
@@ -78,6 +84,7 @@ impl Plan<'_> {
 type Column = (&'static str, &'static str, &'static str);
 const CONTRACT: &[Column] = &[
     ("singleton", "boolean", "singleton"),
+    ("storage_format", "integer", "(storage_format = 1)"),
     (
         "shape",
         "text",
@@ -261,6 +268,9 @@ fn create(schema: &str, role: &str, people: bool, table: &str, columns: &[Column
     let name = format!("{schema}.{table}");
     let fields = columns.iter().map(|&(column, ty, check)| {
         let collation = if ty == "text" { r#" COLLATE "C""# } else { "" };
+        if column == "storage_format" {
+            return format!("{column} {ty} NOT NULL CONSTRAINT {FORMAT_CHECK} CHECK ({check})");
+        }
         format!("{column} {ty}{collation} NOT NULL CHECK ({check})")
     });
     let keys = keys(people, true, true)
@@ -322,7 +332,7 @@ fn insert(schema: &str, guarded: bool, people: bool) -> String {
         ("", "")
     };
     format!(
-        "INSERT INTO {schema}.contract (singleton, shape, proof{columns}) VALUES (true, $1, $2{values})"
+        "INSERT INTO {schema}.contract (singleton, storage_format, shape, proof{columns}) VALUES (true, {STORAGE_FORMAT}, $1, $2{values})"
     )
 }
 
@@ -357,10 +367,10 @@ pub fn sql(plan: &Plan<'_>) -> Result<String, String> {
     ))
 }
 
-/// The legacy importer owns the transaction and locks. The Aiv driver prepares
+/// Repartition owns the transaction and locks. The Aiv driver prepares
 /// each statement separately and checks the result of the last but two. Then it binds
 /// the contract and the wrapped keys as a new deployment does.
-pub fn import_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
+pub fn create_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
     let schema = plan.schema()?;
     let mut statements: Vec<_> = SETUP.iter().map(|s| s.to_string()).collect();
     statements.extend(ddl(
@@ -401,6 +411,50 @@ fn configure(tx: &mut Transaction<'_>) -> Result<(), String> {
     tx.batch_execute(&SETUP.join("; ")).map_err(failure)
 }
 
+/// Read the declaration alone. Do not select from a relation whose policies,
+/// columns and ownership have not yet passed the full audit.
+pub fn declared_format(db: &mut Client, namespace: &str, role: &str) -> Result<Option<i32>, String> {
+    let schema = checked_schema(namespace, role)?;
+    let mut tx = db.build_transaction().read_only(true).start().map_err(failure)?;
+    configure(&mut tx)?;
+    let number = format_declaration(&mut tx, &schema)?;
+    tx.commit().map_err(failure)?;
+    Ok(number)
+}
+
+fn format_declaration(tx: &mut Transaction<'_>, schema: &str) -> Result<Option<i32>, String> {
+    let rows = tx.query(
+        "SELECT a.attnum, pg_get_expr(k.conbin, k.conrelid)
+         FROM pg_namespace n JOIN pg_class c ON c.relnamespace=n.oid
+         LEFT JOIN pg_attribute a ON a.attrelid=c.oid AND a.attname='storage_format'
+             AND a.attnum>0 AND NOT a.attisdropped
+         LEFT JOIN pg_constraint k ON k.conrelid=c.oid AND k.contype='c'
+             AND k.convalidated AND k.conkey=ARRAY[a.attnum]
+             AND a.atttypid='integer'::regtype AND a.attnotnull AND a.attgenerated=''
+         WHERE n.nspname=$1 AND c.relname='contract' AND c.relkind='r'",
+        &[&schema],
+    ).map_err(failure)?;
+    let invalid = "Missing contract table or ambiguous storage format declaration.";
+    let [row] = rows.as_slice() else { return Err(invalid.into()) };
+    if row.get::<_, Option<i16>>(0).is_none() {
+        return Ok(None);
+    }
+    row.get::<_, Option<&str>>(1)
+        .and_then(|check| check.strip_prefix("(storage_format = ")?.strip_suffix(')')?.parse().ok())
+        .map(Some)
+        .ok_or_else(|| invalid.into())
+}
+
+fn require_format(tx: &mut Transaction<'_>, schema: &str) -> Result<(), String> {
+    match format_declaration(tx, schema)? {
+        Some(STORAGE_FORMAT) => Ok(()),
+        found => {
+            let label = found.map_or_else(|| "unnumbered".to_owned(), |n| n.to_string());
+            Err(format!("Unsupported storage format ({label}). This Kit requires format {STORAGE_FORMAT}. Use a new namespace. There is no automatic conversion."))
+        }
+    }
+}
+
 /// Only whether something has the name of the table. The audit says whether it is the table.
 fn has(tx: &mut Transaction<'_>, schema: &str, table: &str) -> Result<bool, String> {
     tx.query_one(
@@ -414,6 +468,9 @@ fn has(tx: &mut Transaction<'_>, schema: &str, table: &str) -> Result<bool, Stri
 
 /// What the tables are, without a look at what is in them.
 fn drift(tx: &mut Transaction<'_>, plan: &Plan<'_>, schema: &str) -> Result<Vec<String>, String> {
+    if let Err(why) = require_format(tx, schema) {
+        return Ok(vec![why]);
+    }
     if plan.sessions && !has(tx, schema, SESSIONS)? {
         return Ok(vec!["This service has pages now, and its namespace has no table for their sessions. Run aivk deploy once more, which adds it.".into()]);
     }
@@ -469,6 +526,10 @@ fn kept(db: &mut Client, plan: &Plan<'_>, column: &str, value: &[u8]) -> Result<
     let schema = plan.schema()?;
     let mut tx = db.build_transaction().read_only(true).start().map_err(failure)?;
     configure(&mut tx)?;
+    if !has(&mut tx, &schema, "contract")? {
+        return Ok(None);
+    }
+    require_format(&mut tx, &schema)?;
     if !installed(&mut tx, plan, &schema)?.is_empty() {
         return Ok(None);
     }
@@ -476,6 +537,14 @@ fn kept(db: &mut Client, plan: &Plan<'_>, column: &str, value: &[u8]) -> Result<
     let row = row.map_err(failure)?;
     tx.commit().map_err(failure)?;
     Ok(row.map(|row| Kept { holder: row.get(0), keys: Wrapped { mark: row.get(1), sealed: row.get(2) } }))
+}
+
+fn require_service_row(tx: &mut Transaction<'_>, schema: &str) -> Result<(), String> {
+    let held = tx.query_opt(&format!("SELECT FROM {schema}.{KEPT} WHERE holder=$1"), &[&SERVICE]);
+    if held.map_err(failure)?.is_none() {
+        return Err("The keys of the service are gone, and without them nobody opens a record. Take the table keys from a backup.".into());
+    }
+    Ok(())
 }
 
 fn findings(
@@ -493,15 +562,14 @@ fn findings(
             ""
         };
         let sql = format!(
-            "SELECT singleton AND shape=$1 AND proof=$2{grants} FROM {schema}.contract"
+            "SELECT singleton AND storage_format={STORAGE_FORMAT} AND shape=$1 AND proof=$2{grants} FROM {schema}.contract"
         );
         let rows = tx.query(&sql, &plan.contract()).map_err(failure)?;
         if rows.len() != 1 || !rows[0].get::<_, bool>(0) {
             issues.push("Missing or incompatible contract, shape, key confirmation or grant epoch.".into());
         }
-        let held = tx.query_opt(&format!("SELECT FROM {schema}.{KEPT} WHERE holder=$1"), &[&SERVICE]);
-        if held.map_err(failure)?.is_none() {
-            issues.push("The keys of the service are gone, and without them nobody opens a record. Take the table keys from a backup.".into());
+        if let Err(why) = require_service_row(tx, schema) {
+            issues.push(why);
         }
     }
     Ok(issues)
@@ -707,7 +775,7 @@ pub fn activate_directory(
 }
 
 fn legacy(tx: &mut Transaction<'_>, namespace: &str) -> Result<bool, String> {
-    // Serialize with the dev.12 bootstrap as well as an explicit v1 import.
+    // Older Kits use this lock when creating or retiring a plaintext namespace.
     tx.query_one("SELECT pg_advisory_xact_lock(1095325200, 0)", &[])
         .map_err(failure)?;
     for table in ["public.aiv_contract_v1", "public.aiv_ledger_v1"] {
@@ -773,11 +841,26 @@ pub fn deploy_with_issuer(
         )
         .map_err(failure)?
         .get(0);
-    let installed = exists
+    // The optimistic lookup of wrapped keys happened before the deployment
+    // lock. Recheck the declaration before any DDL, even for an upgrade.
+    if exists {
+        require_format(&mut tx, &schema)?;
+    }
+    let installed_people = exists
         .then(|| namespace_people(&mut tx, plan.namespace))
         .transpose()?;
-    if installed.is_some_and(|people| people != plan.people) {
+    if installed_people.is_some_and(|people| people != plan.people) {
         return Err(elsewhere(plan.people).into());
+    }
+    if exists && keys.is_some() {
+        // A failed catalog check also suppresses the initial key lookup.
+        // Report the underlying mismatch instead of suggesting a futile retry.
+        let issues = installed(&mut tx, plan, &schema)?;
+        if !issues.is_empty() {
+            return Err(issues.join(" "));
+        }
+        require_service_row(&mut tx, &schema)?;
+        return Err("The namespace already exists. Retry deployment to read its installed contract and keys.".into());
     }
     if exists && plan.people {
         tx.batch_execute(&people::months(&schema))
@@ -791,7 +874,7 @@ pub fn deploy_with_issuer(
     if !exists {
         if legacy(&mut tx, plan.namespace)? {
             return Err(
-                "Existing v1 namespace. Import its history before deploying a sealed ledger."
+                "This namespace has a plaintext history that this Kit cannot open. Choose a new namespace."
                     .into(),
             );
         }

@@ -665,6 +665,9 @@ enum Action {
     Audit {
         #[command(flatten)]
         db: database::Target,
+        /// Read only the storage format declaration on one database. Does not verify the data.
+        #[arg(long, conflicts_with_all = ["deep", "active", "erased"])]
+        format_only: bool,
         /// Authenticate every stored frame and check revision continuity.
         #[arg(long)]
         deep: bool,
@@ -702,11 +705,7 @@ enum Action {
         #[command(flatten)]
         db: database::Target,
         /// The aiv.toml from before, which names the variable of the old key. Both keys have to be there.
-        #[arg(
-            long,
-            required_unless_present_any = ["import_v1", "about"],
-            conflicts_with_all = ["import_v1", "about"]
-        )]
+        #[arg(long, required_unless_present = "about", conflicts_with = "about")]
         from: Option<PathBuf>,
         /// One hand may have the old key and the row of the table keys from before, or somebody was
         /// inside the service. Seal every record again with new keys. No request is answered
@@ -716,15 +715,12 @@ enum Action {
         /// The forms say that something is about somebody else than the active ones did. Seal the
         /// versions that are there again for those people. No request is answered meanwhile, and the
         /// service is closed until aivk grants activates the forms.
-        #[arg(long, conflicts_with_all = ["import_v1", "leaked"])]
+        #[arg(long, conflicts_with = "leaked")]
         about: bool,
         /// How many values may go with that, because they would be about somebody who is closed or
         /// erased. The command says the number, and changes nothing without it.
         #[arg(long, value_name = "VALUES", requires = "about")]
         expect: Option<u32>,
-        /// Import and retire the selected dev.12 plaintext ledger after stopping its processes.
-        #[arg(long)]
-        import_v1: bool,
     },
     /// Serve the pages of a site, generated reads or a typed transaction. Defaults to loopback HTTP.
     Serve {
@@ -1253,17 +1249,22 @@ fn execute(
             false => db.grants(&app, *expect, *disable, leave)?,
         },
         #[cfg(feature = "server")]
+        Audit { db, format_only: true, json, .. } => db.declared_format(&app, *json)?,
+        #[cfg(feature = "server")]
         Audit {
             db,
             deep,
             active,
             erased,
             json,
+            ..
         } => db.audit(&app, *deep, *active, *json, erased.as_deref())?,
         #[cfg(feature = "server")]
         Migrate { db, about: true, expect, .. } => db.answers(&app, *expect)?,
         #[cfg(feature = "server")]
-        Migrate { db, from, leaked, .. } => db.migrate(&app, from.as_deref(), *leaked)?,
+        Migrate { db, from, leaked, .. } => {
+            db.migrate(&app, from.as_deref().expect("required --from"), *leaked)?
+        }
         Discover {
             operation,
             query,
@@ -1456,6 +1457,10 @@ fn execute(
                 info["transaction"] = json!({"namespace_shape": runtime::storage_shape(&app), "entry":"typed", "writes":if app.web.as_ref().is_some_and(|web|web.records.is_some()) {"parent_vote_and_record_operations"} else {"exact_value"}, "storage":"postgres"});
             }
             if let Some(storage) = database::storage_report(&app) {
+                #[cfg(feature = "server")]
+                if matches!(&app.storage, Some(database::Storage::Transaction(..))) {
+                    info["required_storage_format"] = json!(db_policy::STORAGE_FORMAT);
+                }
                 info["storage"] = storage;
             }
             if !bundle.files.is_empty() {

@@ -1557,13 +1557,13 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Resolve key_env from a secret manager. Supply 32 random bytes as 64 hex digits. Never print key material."
         }
         "P404" => {
-            "Stop serving on drift. Review the installed role, grants, RLS and history against the approved contract. Never auto-grant or silently rewrite data."
+            "Stop serving on drift. Check the storage format with audit --format-only. Review the installed role, grants, RLS and history against the approved contract. Never auto-grant or silently rewrite data."
         }
         "P405" | "P406" => {
             "Verify which key binding is active. Preserve both keys and the backup until a deep audit passes. Never retry a migration blindly."
         }
         "P407" => {
-            "Check deployment permissions and the approved login. Existing plaintext needs an explicit offline import."
+            "Check deployment permissions and the approved login. Keep incompatible storage intact and choose a new namespace. The Kit does not convert it."
         }
         "P001" => "Check delimiters and commas. Use #(a,b) for tuples and f(x) for calls.",
         "P006" => {

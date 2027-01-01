@@ -6,6 +6,22 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - The [base theme](docs/guide/pages/a-base-theme.md) gives a site a starting palette, spacing, panels, a wrapping row, a grid and a style for actions. Copy two folders from [Walks from the mill](examples/theme). The site keeps its own `Look` and `dress`. Existing projects need no change.
 
+## 0.3.1-dev.5
+
+**Breaking storage change.** New PostgreSQL transaction namespaces use Kit storage format 1. This number describes the Kit's tables. The application defines the shape of its records separately. The Kit refuses other numbers and unnumbered namespaces, including those from 0.3.0 and 0.3.1-dev.4, without changing them.
+
+**Before upgrading**, keep each old database, its backups and the Kit that wrote it. There is no migration to format 1. Choose a fresh namespace for new data and rebuild services with the matching Kit.
+
+In a PostgreSQL test, the 0.3.1-dev.4 reader refused to open a format 1 namespace while the new service was running. The stored rows were unchanged.
+
+- Read the [declared storage format](docs/guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format) with `aivk audit PROJECT --postgres NAME --format-only --json`. It reads the PostgreSQL catalog with the service login, without the root key. `declared_storage_format` is the declared number or `null` for an unnumbered table. A successful read says nothing about compatibility or the contents of the rows.
+- With several primaries, run the command once per primary. It refuses a standby replica in this configuration. `requested_shard` repeats your choice of `AIV_SHARD`. Use a full audit to verify which primary answered.
+- Update scripts that compare complete JSON reports. The server Kit adds `required_storage_format` to `inspect --json` for transaction services. A successful deployment and a full `audit --json` report `storage_format`.
+- Each service checks the format on every primary at startup. Each request compares a binding that includes the expected number. A running service does not reread the declaration for each request. When two first deployments both see the same name free, one creates the namespace and the other must retry against the installed tables and keys.
+- With people in the database, keep the same PostgreSQL session for the deployment connection throughout `aivk grants --expect` when activating forms that change the names or visibility of stored records.
+- Schedule `aivk grants --expect` separately from [long erasures](docs/guide/pages/erasing-a-person.md#the-end). An activation waiting for the erasure to release the contract table can also delay new requests.
+- The Kit no longer imports experimental plaintext history with `aivk migrate --import-v1`. A name in that history still blocks deployment. The options `--from` and `--about` retain their existing purpose.
+
 ## 0.3.1-dev.4
 
 A page can filter a list, display an inline SVG and let a visitor fill in, reset and print a local form without application JavaScript. **Before upgrading from dev.3**, run `aivk check --browser` and repeat any `aivk compare` checks. A comparison that previously passed may now report missing states or differences in a form.

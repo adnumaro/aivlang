@@ -1,6 +1,8 @@
 # Delivery status
 
-**Aiv 0.3.1-dev.4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.1-dev.5.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+
+**Storage compatibility** · The Kit requires [storage format 1](../guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format) for PostgreSQL transaction namespaces. It leaves other formats and unnumbered namespaces intact, including those from 0.3.0 and 0.3.1-dev.4. Keep the matching Kit for each old database. There is no conversion or plaintext history import.
 
 **Unreleased** · The [Aiv theme](../guide/pages/a-base-theme.md) is a source library in the repository. The walks use links and a copy of the recipe uses buttons. Both keep their page cases. Changing the accent, corner radius and column width in the walks left five HTML files identical apart from the stylesheet digest. Each variant passed five cases. One Chromium drew ten views and measured 66 texts per variant, with none skipped. These checks cover one browser and do not assess design quality.
 
@@ -110,7 +112,17 @@ A page has [icons, states and values](../guide/pages/icons-and-states.md): `html
 
 The number of a version [counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version), in JSON, in lists, on pages, in forms and in receipts. A change of something hidden moves nobody else's number and is no reason to refuse another change. Where a form asks for approvals, editors have the number of the owner. Somebody whose token was removed, and whose browser still has the cookie, gets the pages of a visitor and 401 for every form. `just two-check` runs two services whose databases differ in one hidden datum and compares every answer.
 
-## New in 0.3.1-dev.4
+## New in 0.3.1-dev.5
+
+The server Kit reports `required_storage_format` for a transaction service in `inspect --json`. A successful deployment and a full `audit --json` report `storage_format`. Matching numbers alone say nothing about the shape of an application's records.
+
+The [catalog check](../../tools/cli/tests/native_host.rs) reads the declaration without the root key. It reports `null` for an unnumbered table and can report a number the Kit refuses to open. With [several primaries](../../tools/cli/tests/shards.rs), `requested_shard` records the operator's choice. Only a full audit checks that choice against the database.
+
+The [PostgreSQL tests](../../tools/cli/tests/native_host.rs) cover two deployments that both see a free name and two running services writing to the same namespace. The first case requires one deployment to retry. The second checks competing writes and a repeated request after a lost reply.
+
+In a separate check on disposable PostgreSQL, the Kit from 0.3.1-dev.4 tried to open a format 1 namespace while the new service was running. It refused, and the rows matched before and after the attempt. This check covers one earlier reader.
+
+## In 0.3.1-dev.4
 
 The [local checkbox](../guide/modules/aiv-html.md#toggle) changes what a page shows at the same address. Pages also support inline drawings and local forms. [Ebb Press](../../bench/pages/ebb/README.md) matched both designs in four Chromium comparisons, each with 132 pictures. [Measurements](../../bench/pages/state-delivery/README.md) cover a public list with two states. A [pure compiled function](../../bench/pages/browser-function/README.md) passed four cases offline. It is an experiment outside the page renderer.
 

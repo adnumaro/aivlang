@@ -1,4 +1,4 @@
-//! One read-only query shared by deployment, live audit and v1 import.
+//! One read-only query shared by deployment and live audit.
 //! Return only fixed findings. Database object names and definitions may
 //! themselves contain untrusted or private data.
 use super::{KEPT, OWNER, people, service, session_index};
@@ -36,9 +36,11 @@ pub(super) fn issues(
                 "('{table}', {}, '{column}', '{ty}', '{collation}')",
                 i + 1
             ));
-            constraints.push(format!(
-                "('{table}', '{table}_{column}_check', $$CHECK ({check})$$)"
-            ));
+            let name = match *column {
+                "storage_format" => super::FORMAT_CHECK.to_string(),
+                _ => format!("{table}_{column}_check"),
+            };
+            constraints.push(format!("('{table}', '{name}', $$CHECK ({check})$$)"));
         }
     }
     for &(table, name, key) in super::keys(rows, guarded, sessions) {

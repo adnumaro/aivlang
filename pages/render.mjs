@@ -2,9 +2,9 @@ import { siteHeader, siteIcon, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.1-dev.4',
+  version: '0.3.1-dev.5',
   status: 'Development build',
-  notesDigest: '38f383c37ffbfa09b0ec061fb50b78cd4a78c6eeeaa9792c8a3fc60fa9ed77d0'
+  notesDigest: '7a8a2e5fd9601209b5c89557504169d9d263603a6f2ca181c9f68019701cfe1e'
 }
 
 export const sourceBase = 'https://github.com/aiv-lang/aiv/blob/'
@@ -183,8 +183,9 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>Local forms, filters and drawings</h3>
-        <p>Filter a list, draw an SVG inline or let visitors fill in and print a local form. The Kit compares the page with a supplied design, including what happens when someone fills in, resets or prints a form.</p>
+        <h3>A number for the storage format</h3>
+        <p>New PostgreSQL transaction namespaces use format 1. You can <a href="docs/storage-keys-and-audit.html#inspecting-the-storage-format">inspect the format</a> without using the root key or opening any records.</p>
+        <p>This Kit cannot open or convert earlier namespaces. Keep the old database and its Kit. Use a fresh namespace for new data.</p>
       </div>
       <div>
         <h3>Limits</h3>
