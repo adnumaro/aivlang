@@ -512,6 +512,14 @@ impl Tab<'_> {
         Ok(shot["data"].as_str().unwrap_or_default().to_owned())
     }
 
+    /// The picture of what the window shows. Unlike a strip it never changes the size of the window,
+    /// which a page can see.
+    pub fn window(&self, width: u32, height: u32, scale: f64) -> Result<String, Failure> {
+        let clip = json!({"x":0, "y":0, "width":width, "height":height, "scale":scale});
+        let shot = self.call("Page.captureScreenshot", json!({"format":"png", "optimizeForSpeed":true, "clip":clip}))?;
+        Ok(shot["data"].as_str().unwrap_or_default().to_owned())
+    }
+
     /// Moves the mouse. Nothing here presses it: a press of the browser gives a page more rights
     /// than `click()` does.
     pub fn mouse(&self, x: f64, y: f64) -> Result<(), Failure> {

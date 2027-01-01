@@ -148,7 +148,9 @@ Black on white gives `21.00:1`. A text with less than `4.5:1` fails the check wi
 
 The check measures visible HTML elements with text directly inside them. Through transparent boxes it looks for the nearest solid background behind the text, including the page background. On a plain light canvas the default is white. It uses the [relative luminance](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance) of the two sRGB colors. Other states, other window sizes and the pages that only a service request produces stay outside the measurement.
 
-The check counts elements it skips. Gradients, translucent fills, shadows, transforms and some positioned elements can prevent a measurement. It also skips an element if any rectangle that Chromium reports for its text extends outside the element's box. A small `line-height` can cause this even when both colors are identical. Overlapping content can change what a reader sees. Inspect the skipped count before relying on the result.
+Styles alone do not always say what is behind a text, as in a box with a shadow, over a gradient or in a translucent part. Then the check takes pictures of the page: without its letters, and with the color of each text all over its box. Where somebody sees a letter, it compares the two. So it also finds a text in the color of what is behind it. Where that changes from letter to letter, the check takes nearly the worst place.
+
+The check counts the elements that it skips. No picture shows some texts, because another part covers them or somebody has to scroll inside a box first. Letters outside their own box and letters with an outline are skipped too, and a pale text behind a translucent part, such as the page behind a window. The check leaves out the values and the examples in the fields of a form, and the count does not have them. Inspect the skipped count before relying on the result.
 
 For a local checkbox the Kit first compares the page with its disclosures as they open on arrival. It also checks the expanded content, where a press could hide the checkbox itself. A filter may hide just the closed parts.
 

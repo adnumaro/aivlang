@@ -506,7 +506,7 @@ fn check_reads_the_colors_of_the_text_that_the_browser_gets() {
     let result: Value = serde_json::from_slice(&fixed.stdout).unwrap();
     assert!(fixed.status.success() && result["ok"] == true, "{result:#}");
     assert!(result["judged"]["browser"]["checked"].as_u64().unwrap() > 0);
-    assert!(result["judged"]["browser"]["skipped"].as_u64().unwrap() > 0);
+    assert_eq!(result["judged"]["browser"]["skipped"], 0);
 }
 
 #[test]
@@ -561,7 +561,7 @@ fn check_inherited_backgrounds_include_the_page_canvas() {
 fn text_over_a_border_does_not_take_the_color_of_the_background_behind_it() {
     let site = plain();
     let root = site.path().join("site");
-    for (fill, skipped, ok) in [("white", 1, true), ("transparent", 1, true), ("white; border: 0", 0, false)] {
+    for (fill, ok) in [("white", true), ("transparent", true), ("white; border: 0", false)] {
         projects::write(&root, "static/site.css", format!(
             "main {{ border-top: 60px solid black; background: {fill} }}
              h1 {{ display:none }} p {{ margin:-48px 0 0; color:white; line-height:24px }}"
@@ -569,8 +569,11 @@ fn text_over_a_border_does_not_take_the_color_of_the_background_behind_it() {
         let out = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(&root).output().unwrap();
         let result: Value = serde_json::from_slice(&out.stdout).unwrap();
         assert_eq!(out.status.success(), ok, "{result:#}");
-        assert_eq!(result["judged"]["browser"]["skipped"], skipped, "{result:#}");
-        if !ok {
+        assert_eq!(result["judged"]["browser"]["skipped"], 0, "{result:#}");
+        if ok {
+            let pair = &result["judged"]["browser"]["pairs"][0];
+            assert_eq!((&pair["color"], &pair["background"]), (&json!("#ffffff"), &json!("#000000")), "{result:#}");
+        } else {
             assert_eq!(result["judged"]["findings"][0]["code"], "Y025", "{result:#}");
         }
     }
@@ -594,15 +597,55 @@ fn check_transparent_boxes_stop_at_an_uncertain_background() {
     any_contrast(&site);
     let out = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(site.path().join("site")).output().unwrap();
     let result: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
-    assert!(out.status.success(), "{result:#}");
+    // No style says what is behind six of them. The pictures do, and three have their own color there.
+    let findings = result["judged"]["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 3, "{result:#}");
+    for (issue, words) in findings.iter().zip(["\"Bow\"", "\"Deck\"", "\"Pier\""]) {
+        assert!(issue["code"] == "Y025" && issue["file"] == "src/site.aivl" && issue["message"].as_str().unwrap().contains(words), "{issue}");
+    }
     let report = &result["judged"]["browser"];
-    assert_eq!(report["checked"], 2, "{report:#}");
-    assert_eq!(report["skipped"], 6, "{report:#}");
+    assert_eq!(report["checked"], 8, "{report:#}");
+    assert_eq!(report["skipped"], 0, "{report:#}");
     let pairs = report["pairs"].as_array().unwrap();
     assert!(pairs.iter().any(|p| p["color"] == "#ff0000" && p["background"] == "#0000ff"
         && p["locations"].get("src/site.aivl:2:56").is_some()), "{report:#}");
     assert!(pairs.iter().any(|p| p["color"] == "#000000"
         && p["locations"].get("src/site.aivl:2:22").is_some()), "{report:#}");
+}
+
+/// A shadow on a box was enough for an unreadable text to pass. A text that no picture shows is
+/// still counted and not judged.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_picture_gives_the_contrast_that_the_styles_leave_open() {
+    let site = folder(
+        "view page = case page\n  Home(..) -> frame([html.h1(\"Boats\"), html.p(\"Wake\"), html.p(\"Sail\"), html.p(\"Port\"), html.p(\"Bow\"), html.p(\"Deck\"), html.p(\"Pier\"), html.p(\"Hull\"), html.p(\"Starboard\"), html.p(\"Mast\")])\n",
+        "p { position: relative; line-height: 2 }
+        p:nth-of-type(1) { color: #fdfdfd; background: white; box-shadow: 0 0 1px white }
+        p:nth-of-type(2) { color: rgb(255 255 255 / .99); background: white }
+        p:nth-of-type(3) { color: white; background: linear-gradient(black, #333) }
+        p:nth-of-type(4) { opacity: .3 }
+        p:nth-of-type(5) { filter: brightness(1) }
+        p:nth-of-type(6) { color: white; background: linear-gradient(white, white) }
+        p:nth-of-type(6)::after { content: ''; position: absolute; inset: 0; background: black }
+        p:nth-of-type(7) { height: 1em; overflow: hidden; padding-top: 3em; box-sizing: border-box; box-shadow: 0 0 1px black; color: white }
+        p:nth-of-type(8) { color: white; background: linear-gradient(90deg, black, white 5em) }
+        p:nth-of-type(9) { color: red; background: red; opacity: .5 }",
+    );
+    let out = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(site.path().join("site")).output().unwrap();
+    let result: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
+    let report = &result["judged"];
+    let findings = report["findings"].as_array().unwrap();
+    // Starboard begins white on black and ends white on white. Mast is red on red in a pale box.
+    let words = ["\"Wake\" is #fdfdfd on #ffffff", "\"Sail\" and its background are both #ffffff", "\"Bow\" is #b", "\"Starboard\" is #ffffff on #", "\"Mast\" and its background are both #ff"];
+    assert_eq!(findings.len(), words.len(), "{report:#}");
+    for (issue, words) in findings.iter().zip(words) {
+        assert!(issue["code"] == "Y025" && issue["message"].as_str().unwrap().contains(words), "{issue}");
+    }
+    // The other part covers Pier, and Hull has no room for its letters.
+    assert_eq!(report["browser"]["skipped"], 2, "{report:#}");
+    let pairs = report["browser"]["pairs"].as_array().unwrap();
+    assert!(pairs.iter().any(|pair| pair["color"] == "#ffffff" && pair["ratio"].as_f64().unwrap() > 12.0), "{pairs:?}");
 }
 
 #[test]
@@ -628,11 +671,12 @@ fn check_compares_opaque_srgb_colors_without_rounding_to_bytes() {
     let result: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
     let report = &result["judged"];
     assert!(!out.status.success(), "{result:#}");
-    assert_eq!(report["browser"]["checked"], 4, "{report:#}");
-    assert_eq!(report["browser"]["skipped"], 4, "{report:#}");
+    // Four of them are translucent or outside sRGB, and the browser draws what becomes of them.
+    assert_eq!(report["browser"]["checked"], 8, "{report:#}");
+    assert_eq!(report["browser"]["skipped"], 0, "{report:#}");
     let findings = report["findings"].as_array().unwrap();
-    assert_eq!(findings.len(), 3, "{report:#}");
-    for (issue, words) in findings.iter().zip(["Boats", "Wake", "Sail"]) {
+    assert_eq!(findings.len(), 4, "{report:#}");
+    for (issue, words) in findings.iter().zip(["Boats", "Wake", "Sail", "Bow"]) {
         assert_eq!(issue["code"], "Y025");
         assert!(issue["message"].as_str().unwrap().contains(words), "{issue}");
     }
@@ -726,9 +770,15 @@ fn a_rule_alone_does_not_prove_that_text_has_the_color_of_its_background() {
     );
     let checked = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(site.path().join("site")).output().unwrap();
     let result: Value = serde_json::from_slice(&checked.stdout).unwrap();
-    assert!(checked.status.success(), "{result:#}");
-    assert_eq!(result["judged"]["browser"]["checked"], 1, "{result:#}");
-    assert_eq!(result["judged"]["browser"]["skipped"], 7, "{result:#}");
+    // The rules name the same red for all of them, and the pictures say which ones somebody can read.
+    let findings = result["judged"]["findings"].as_array().unwrap();
+    for (issue, words) in findings.iter().zip(["\"Wake\"", "\"Sail\" is #ff0000 on #", "\"Deck\" is #", "\"Mast\" and its background are both #ff"]) {
+        assert!(issue["code"] == "Y025" && issue["message"].as_str().unwrap().contains(words), "{issue}");
+    }
+    assert_eq!(findings.len(), 4, "{result:#}");
+    let report = &result["judged"]["browser"];
+    assert!(report["pairs"].as_array().unwrap().iter().any(|pair| pair["color"] == "#000000" && pair["background"] == "#ff0000"), "{report:#}");
+    assert_eq!((&report["checked"], &report["skipped"]), (&json!(6), &json!(2)), "{report:#}");
 }
 
 fn html(style: &str, body: &str) -> String {
