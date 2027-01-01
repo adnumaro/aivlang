@@ -1,0 +1,91 @@
+tools/cli/tests/page_script/browser.rs
+  s_1f216073481f8a::t_5f68ff25395b9a 50-52,101-102,116-120,130
+  s_1f216073481f8a::t_81baee7abfade8 30-42
+tools/cli/src/pages/css.rs
+  s_1f216073481f8a::t_8ab90f98dccb5a 31,33-34,57-62,82-83,89-91,272
+  s_1f216073481f8a::t_0ed50097c540f2 3-4,813-860
+  s_1f216073481f8a::t_0680f3d31c8a34 198,203-204,352
+  s_1f216073481f8a::t_b2ef04326bb1f4 578,599,610-611,617,623-629,633,644,676,682,698-700,711-713,733-734,761,764
+  s_1f216073481f8a::t_4995b60df93c91 77-81,199-202,324-326,364-369,387-389,394-398,525-530,532-541,618-622,677-681,701-710,728-732,746-750
+  s_1f216073481f8a::t_3a7d009c4c889f 29-30,248,250-252,727
+  s_1f216073481f8a::t_cecda63626e468 16,386,422-427,433-439,498-524,531,542-559,930,998,1016
+  s_1f216073481f8a::t_eb22a2cf5cdf41 861
+tools/cli/tests/pages/local.rs
+  s_1f216073481f8a::t_181f4521107fc1 50-105
+docs/guide/modules/aiv-html.md
+  s_1f216073481f8a::t_45e0212c530d79 593,613
+tools/cli/src/pages/reach.rs
+  s_1f216073481f8a::t_3401fbc7880fea 101-125
+tools/cli/tests/compare/local.rs
+  s_1f216073481f8a::t_f45f3d7ddfc3d4 190-199
+  s_1f216073481f8a::t_b3ad4a57462df1 186-189,200,356,361,364-367
+tools/cli/tests/serve_site.rs
+  s_1f216073481f8a::t_c9201acec76fab 3-7,290-311
+  s_1f216073481f8a::t_29532a2d4099e6 312-313
+tools/cli/tests/compare.rs
+  s_1f216073481f8a::t_81baee7abfade8 1778
+tools/cli/tests/serve_site/local.rs
+  s_1f216073481f8a::t_e5d78bd1353a12 140-143,153-161
+  s_1f216073481f8a::t_81baee7abfade8 46,129,133,139
+  s_1f216073481f8a::t_31978a07075288 1-8,10-13,15-37,43-45,47,55-58,70-77,81-96,100-104,108,113-128,130-131,135-138,144-152,162,167,169-170,177-182,184-201,207,216-217
+  s_1f216073481f8a::t_2f9681da3f0b93 9,14,78-80,168,183,202-206,208-210
+  s_1f216073481f8a::t_416c74f330dc55 38-42,48-54,59-69,97-99,105-107,109-112,132,134,163-166,171-176,211-215
+tools/cli/src/pages/css/local.rs
+  s_1f216073481f8a::t_4995b60df93c91 212-215
+  s_1f216073481f8a::t_a1a17f766b5425 169,216,283,349,351,365
+  s_1f216073481f8a::t_8a94af555d3aa2 399-417
+  s_1f216073481f8a::t_2a69942510dfb4 1-17,19-23,25-49,54-69,74-81,83-90,97-115,122-127,131-134,141-146,148-168,170-184,186,190-191,193-201,203,208-210,217,219-222,430-431
+  s_1f216073481f8a::t_f722f83c83b4e8 18,24,82,147,185,187-189,192,202,211,218
+  s_1f216073481f8a::t_254e636a4be4a5 50-53,70-73,91-96,116-121,128-130,135-140,204-207,223-282,284-348,350,352-364,366-398,418-429
+docs/guide/pages/what-stays-in-the-browser.md
+  s_1f216073481f8a::t_45e0212c530d79 84,86,88,90-92
+  s_1f216073481f8a::t_0041702fe8b1c9 44
+tools/cli/src/pages/host.rs
+  s_1f216073481f8a::t_d3c35a6b85f845 4
+CHANGELOG.md
+  s_1f216073481f8a::t_f935b53c16e8e3 7-8
+packages/core/html.gleam
+  s_1f216073481f8a::t_08536b7fe041ff 1353,1368-1371,1374-1376
+packages/core/pages.erl
+  s_1f216073481f8a::t_f1522d8febd7d7 3,49-91
+packages/http/page.mjs
+  s_1f216073481f8a::t_04ee223a1cd354 424-427
+packages/http/pages.hrl
+  s_1f216073481f8a::t_dd75fcdac04401 280,422,435-439,444
+tools/cli/src/judge.rs
+  s_1f216073481f8a::t_1abf6e05ee3136 270-278,289,351,368,419,425-426,541-544,598-599,602-607,627
+tools/cli/src/judge/compare.rs
+  s_1f216073481f8a::t_39fa18fb197747 5
+tools/cli/src/judge/compare/local.rs
+  s_1f216073481f8a::t_ee8db82369d111 31
+tools/cli/src/judge/compare/server.rs
+  s_1f216073481f8a::t_5cf49099c06039 130-137
+tools/cli/src/judge/walk.rs
+  s_1f216073481f8a::t_25475952b31ec5 546,970-972,1192,1228
+tools/cli/src/pages.rs
+  s_1f216073481f8a::t_ca0fd8dadb9b3c 32,44,1161-1170
+tools/cli/src/pages/texts.rs
+  s_1f216073481f8a::t_ae1e4721f953ad 600-631
+tools/cli/src/project.rs
+  s_1f216073481f8a::t_5cd71d04e1861d 519
+tools/round-browser.sh
+  s_1f216073481f8a::t_4002d1ab72bd04 27,47
+tools/round-check.sh
+  s_1f216073481f8a::t_659824089e19a9 81-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ed80d3f4c82530a1dfd363ddc4aa19fa28b8dc6e",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
