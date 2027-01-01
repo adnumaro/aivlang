@@ -1,12 +1,12 @@
 # Delivery status
 
-**Aiv 0.3.1-dev.5.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.1-dev.6.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 **Storage compatibility** · The Kit requires [storage format 1](../guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format) for PostgreSQL transaction namespaces. It leaves other formats and unnumbered namespaces intact, including those from 0.3.0 and 0.3.1-dev.4. Keep the matching Kit for each old database. There is no conversion or plaintext history import.
 
-**Unreleased syntax** · [Effects](../guide/pages/effects.md) precede the parameters in every definition that names them. `aivk build` moves a list from any other place of the header and takes an effect out of a call. A call with several effects stays refused. A private function can still omit its effects. Exported functions still declare them, and each module still needs the corresponding grants.
+**Syntax** · [Effects](../guide/pages/effects.md) precede the parameters in every definition that names them. `aivk build` moves a list from any other place of the header and takes an effect out of a call. A call with several effects stays refused. A private function can still omit its effects. Exported functions still declare them, and each module still needs the corresponding grants.
 
-**Unreleased** · The [Aiv theme](../guide/pages/a-base-theme.md) is a source library in the repository. Changing the accent, corner radius and column width in the walks left five HTML files identical apart from the stylesheet digest. Each variant passed five cases. A separate recipe uses the same action style on buttons.
+**Theme** · The [Aiv theme](../guide/pages/a-base-theme.md) is a source library in the repository. Changing the accent, corner radius and column width in the walks left five HTML files identical apart from the stylesheet digest. Each variant passed five cases. A separate recipe uses the same action style on buttons.
 
 The [walking guide](../../examples/theme) now has four navigation links on each named page. Chromium reached the seven links on the home page and the four on each walk. The application supplies unique destinations. A missing address offers one link home.
 
@@ -122,7 +122,13 @@ A page has [icons, states and values](../guide/pages/icons-and-states.md): `html
 
 The number of a version [counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version), in JSON, in lists, on pages, in forms and in receipts. A change of something hidden moves nobody else's number and is no reason to refuse another change. Where a form asks for approvals, editors have the number of the owner. Somebody whose token was removed, and whose browser still has the cookie, gets the pages of a visitor and 401 for every form. `just two-check` runs two services whose databases differ in one hidden datum and compares every answer.
 
-## New in 0.3.1-dev.5
+## New in 0.3.1-dev.6
+
+A declared [effect list](../guide/pages/effects.md) stands right after the function name. The [corrections check](../../tools/cli/tests/corrected.rs) gives the Kit a list between two parameters, after the last parameter, behind a space and split over several lists. `aivk check` accepts each header without a message. `aivk build` writes the list at the name and reports the change, and a second build changes nothing.
+
+The [base theme](../guide/pages/a-base-theme.md) supplies a navigation bar, a table and status labels as Aiv source. The [ferry](../../bench/pages/ferry) combines the three, and changing only its brand module changes the generated stylesheet.
+
+## In 0.3.1-dev.5
 
 The server Kit reports `required_storage_format` for a transaction service in `inspect --json`. A successful deployment and a full `audit --json` report `storage_format`. Matching numbers alone say nothing about the shape of an application's records.
 

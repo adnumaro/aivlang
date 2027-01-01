@@ -1,4 +1,5 @@
-/* Scale the two-column layout and the drawing together, up to 1290px. */
+/* Scale the two-column layout and the drawing together, up to 1212px. The button and the
+   answer of the Kit then fit in the first 720px of a laptop window. */
 :root {
   color-scheme: light;
   --ink: #191919;
@@ -8,7 +9,7 @@
   --rose: #ff8880;
   --title: Georgia, "Times New Roman", serif;
   --text: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
-  font-size: min(100vw / 90.9, 14.19px);
+  font-size: min(100vw / 90.9, 13.33px);
   scroll-padding-top: calc(var(--aiv-site-height) + 12px);
 }
 * { box-sizing: border-box }
@@ -29,8 +30,8 @@ a:hover { text-decoration: underline; text-underline-offset: .5rem }
   .aiv-site-brand > svg { width: clamp(70px, 7.9rem, 96px) }
 }
 
-.hero { display: grid; grid-template-columns: 39rem 42.2rem; gap: 2.6rem; padding: 7.4rem 2.7rem 6.2rem 4.4rem }
-.copy { padding-top: 5.9rem }
+.hero { display: grid; grid-template-columns: 39rem 42.2rem; gap: 2.6rem; padding: 2rem 2.7rem 5.2rem 4.4rem }
+.copy { padding-top: 4.7rem }
 .release-id { display: flex; width: fit-content; gap: 0.9rem; align-items: center; font: 550 1.6rem/1.4 var(--text); letter-spacing: -0.045rem; color: #b53839 }
 .release-id::before { content: ""; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: #c85757 }
 h1 { font: normal 6.7rem/.99 var(--title); margin: 2.3rem 0 2.9rem; letter-spacing: -0.425rem; white-space: nowrap }
