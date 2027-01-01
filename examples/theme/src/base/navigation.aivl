@@ -1,0 +1,13 @@
+Entry(to Url, label String)
+item to label = Entry(to, label)
+
+bar name current marker row action entries =
+  links = map(entries, link(current, marker, action))
+  name, [html.look(row), ..links] |> html.nav
+
+link one Entry current marker action =
+  here = one.to == current
+  words = case here && marker != ""
+    True -> one.label <> " (" <> marker <> ")"
+    False -> one.label
+  one.to, [html.current(here), html.look(action), html.text(words)] |> html.a

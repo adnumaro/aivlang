@@ -1,6 +1,6 @@
 # A base theme
 
-If you have no design for a site, you can start with the colors, spacing and layout of `examples/theme`. We will use the same theme for a list of walks and a list of ferry fares, then change the fares page without editing its view.
+The walking guide in `examples/theme` gives us a starting point for a ferry site with two pages. We will change the theme of both pages without editing their views.
 
 Start in the root of the Aiv repository with `bin/aivk` built. Save its location and move to an empty directory.
 
@@ -18,11 +18,11 @@ aivk judge "$AIV/examples/theme"
 OK · 5 pages · 5 cases
 ```
 
-Run `aivk dev "$AIV/examples/theme"` to see the walks. Each walk has a link to its directions. On the next page, **All walks** takes you back. The two links have the same look, `RouteLink`.
+Run `aivk dev "$AIV/examples/theme"` to see the walks. Follow **Start River bend**. In the row at the top, **River bend (here)** tells you which page is open. **All walks** takes you back.
 
 ## Copy the library
 
-The Kit includes [aiv/style](aiv-style.md). The theme is a source library in the Aiv repository. It consists of two Aiv modules and their [contracts](modules-and-permissions.md).
+The Kit includes [aiv/style](aiv-style.md). The theme is a source library in the Aiv repository. The two `base` folders hold the Aiv modules and their [contracts](modules-and-permissions.md).
 
 For a new project called `shop`, start with these files.
 
@@ -42,14 +42,14 @@ You can now use the theme without the walks or their views. To update it later, 
 
 ## Give the parts names
 
-Our site has one page. Its heading, the group of fares and each fare have a look of their own.
+Our site has two pages. It has a look for the row of links, another for each link and three for the rest of the page.
 
 ```run
 aivk form modules/sitemap --project shop exports=none
 aivk form modules/looks --project shop exports=none
-aivk form modules/main --project shop exports=view imports=aiv/html,sitemap,looks
-aivk form modules/brand --project shop exports=dress imports=looks,base/theme calls=base/theme.base,base/theme.cover,base/theme.grid,base/theme.panel
-aivk form pages/sitemap --project shop view=main.view Home.path=/
+aivk form modules/main --project shop exports=view imports=aiv/html,sitemap,looks,base/navigation calls=base/navigation.bar,base/navigation.item
+aivk form modules/brand --project shop exports=dress imports=looks,base/theme calls=base/theme.base,base/theme.cover,base/theme.grid,base/theme.panel,base/theme.row,base/theme.action
+aivk form pages/sitemap --project shop view=main.view Home.path=/ Times.path=/times/
 aivk form looks/looks --project shop dress=brand.dress
 ```
 
@@ -58,40 +58,56 @@ modules/sitemap · 5 of 5 filled.
 modules/looks · 5 of 5 filled.
 modules/main · 5 of 5 filled.
 modules/brand · 5 of 5 filled.
-pages/sitemap · 9 of 9 filled.
+pages/sitemap · 11 of 11 filled.
 looks/looks · 1 of 1 filled.
 ```
 
 Save the next two lines in `shop/src/sitemap.aivl` and `shop/src/looks.aivl`, respectively.
 
 ```aiv sitemap
-Page = Home
+Page = Home | Times
 ```
 
 ```aiv looks
-Look = Heading | Fares | Fare
+Look = Heading | Columns | Panel | Crossings | Destination
 ```
 
-In `shop/src/main.aivl`, use [html.look](aiv-html.md#look) for each part. Load the stylesheet at `/look.css`. The Kit writes it when it builds the site.
+## A row of links
+
+In `shop/src/main.aivl`, put the links before the main part of both pages. Each `navigation.item` takes a destination and the words for its link. Both pages load `/look.css`, the stylesheet that the Kit writes.
 
 ```aiv main
 view page = case page
-  Home -> Html(lang: "en", title: "Ferry fares", head: html.stylesheet("/look.css"), before: [], main: [heading, fares], after: [])
-heading = [html.look(Heading), html.text("Ferry fares")] |> html.h1
-fares = [html.look(Fares), fare("Single", "4 euros"), fare("Return", "7 euros")] |> html.div
-fare name price = [html.look(Fare), html.h2(name), html.p(price)] |> html.article
+  Home -> frame(Home, "Ferry fares", fares)
+  Times -> frame(Times, "Sailings", hours)
+frame page title body =
+  heading = [html.look(Heading), html.text(title)] |> html.h1
+  before = navigation.bar("Ferry", page, "this page", Crossings, Destination, links)
+  Html(lang: "en", title, head: html.stylesheet("/look.css"), before, main: [heading, body], after: [])
+links = [navigation.item(Home, "Fares"), navigation.item(Times, "Times")]
+hours = [html.look(Columns), html.p("9 am"), html.p("10 am")] |> html.div
+fares = [html.look(Columns), fare("Single", "4 euros"), fare("Return", "7 euros")] |> html.div
+fare name price = [html.look(Panel), html.h2(name), html.p(price)] |> html.article
 ```
+
+The first three arguments of `navigation.bar` name the [navigation](aiv-html.md#nav), give the page that is open and supply the words to add to its link. The last three give the [looks](aiv-html.md#look) of the row and its links, then the list of items in order.
+
+Use each destination once. The bar compares addresses and marks every match. If the list omits the open page, no link is current.
+
+Give the marker a word that readers can see. The links share one look. An empty marker leaves only `aria-current` to distinguish the open page.
 
 ## Choose a style for each look
 
-In `shop/src/brand.aivl`, the function `dress` takes one look and gives a list of styles. All three rows use the same settings, `theme.base`.
+In `shop/src/brand.aivl`, the function `dress` takes one look and gives a list of styles. Each row uses the same settings, `theme.base`.
 
 ```aiv brand
 site = theme.base
 dress look = case look
   Heading -> theme.cover(site)
-  Fares -> theme.grid(site)
-  Fare -> theme.panel(site)
+  Columns -> theme.grid(site)
+  Panel -> theme.panel(site)
+  Crossings -> theme.row(site)
+  Destination -> theme.action(site)
 ```
 
 ```run
@@ -101,14 +117,29 @@ aivk check shop --no-browser | grep '^Contrast'
 ```
 
 ```output
-Built · shop/build/main · 1 page · 1 other file
+Built · shop/build/main · 2 pages · 1 other file
 ...
 min(20rem, 100%)
 Contrast · Heading · #ffffff on #174c40 · 9.79:1
-Contrast · Fare · #19352d on #ffffff · 13.22:1
+Contrast · Panel · #19352d on #ffffff · 13.22:1
+Contrast · Destination · #ffffff on #174c40 · 9.79:1
 ```
 
-The two fares fit side by side when there is room for two columns of 20 rem and the gap between them. On a screen narrower than one column, the column takes the available width. The ratios describe the [pairs of colors](aiv-colors.md) in the two rows that have them.
+Both pages use `Columns` to lay out the fares and sailing times. Each pair fits side by side when there is room for two columns of 20 rem and the gap between them. On a screen narrower than one column, the column takes the available width.
+
+The ratios describe the [pairs of colors](aiv-colors.md) in the rows that have them. The Kit rejects equal colors. Two nearly identical colors can pass, so check the ratios when you change the brand.
+
+See how [html.current](aiv-html.md#current) and the visible words move together. Each link keeps its address, including the link to the page that is open.
+
+```run
+grep -o '<a [^>]*aria-current="true"[^>]*>[^<]*</a>' shop/build/main/index.html
+grep -o '<a [^>]*aria-current="true"[^>]*>[^<]*</a>' shop/build/main/times/index.html
+```
+
+```output
+<a href="/" aria-current="true" class="aiv-look-destination">Fares (this page)</a>
+<a href="/times/" aria-current="true" class="aiv-look-destination">Times (this page)</a>
+```
 
 Each function below takes a `Theme`. Add the functions you choose to the `calls` of the module that defines `dress`, as in `base/theme.cover`.
 
@@ -142,8 +173,10 @@ plum = colors.pair("#682449", "#ffffff")
 site = Theme(..theme.base, accent: plum, column: 42.0, radius: 0.0)
 dress look = case look
   Heading -> theme.cover(site)
-  Fares -> theme.grid(site)
-  Fare -> theme.panel(site)
+  Columns -> theme.grid(site)
+  Panel -> theme.panel(site)
+  Crossings -> theme.row(site)
+  Destination -> theme.action(site)
 ```
 
 ```run
@@ -153,14 +186,17 @@ aivk check shop --no-browser | grep '^Contrast'
 ```
 
 ```output
-Built · shop/build/main · 1 page · 1 other file
+Built · shop/build/main · 2 pages · 1 other file
 ...
 min(42rem, 100%)
 Contrast · Heading · #ffffff on #682449 · 10.84:1
-Contrast · Fare · #19352d on #ffffff · 13.22:1
+Contrast · Panel · #19352d on #ffffff · 13.22:1
+Contrast · Destination · #ffffff on #682449 · 10.84:1
 ```
 
-The heading now has a plum background. The fares need wider columns, have square corners and keep their original colors. The other fields you can set are `canvas`, `paper` and `space`. Each color field takes a pair. The base theme has one pair per field. For a second pair use [colors.dark](aiv-colors.md#dark).
+The heading and the links now have a plum background. Both pages need wider columns. The fare panels have square corners and keep their original colors.
+
+The other fields you can set are `canvas`, `paper` and `space`. The base theme has one pair per color field. For a second pair use [colors.dark](aiv-colors.md#dark).
 
 The [limits on styles](aiv-style.md#style-type) apply to the theme too. Try a column of 7 rem in the copy.
 
@@ -171,7 +207,7 @@ aivk check shop --no-browser
 ```
 
 ```output
-H015 · brand.dress · Fares · Give Grid least a length from 8 to 90 rem.
+H015 · brand.dress · Columns · Give Grid least a length from 8 to 90 rem.
 ```
 
 Restore the width to 42 rem.
@@ -182,7 +218,7 @@ aivk judge shop
 ```
 
 ```output
-OK · 1 page
+OK · 2 pages
 ```
 
 You can run `aivk check shop --browser` to [check the pages in Chromium](judging-a-page.md#text-and-background-colors).

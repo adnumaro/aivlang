@@ -51,7 +51,7 @@ The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Ki
 Each development build carries one checked piece and the small corrections that belong to the same code. Review the release separately, record an independent audit and ask the owner before publishing it.
 
 1. **0.3.1-dev.6, the root key.** Wait for the security review before designing the file that replaces the [environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys). Run the full database suite without competing builds for each change to what deployment accepts.
-2. **0.3.1-dev.7, the style library.** The [base theme](../guide/pages/a-base-theme.md) is available on the style branch as Aiv source. Add navigation, tables and states in separate changes. An author without a supplied design must be able to build a second application and change its brand without editing the view or writing CSS. The Kit generates the stylesheet. A dark theme requires an explicit request.
+2. **0.3.1-dev.7, the style library.** The [base theme](../guide/pages/a-base-theme.md) is available on the style branch as Aiv source. The [navigation bar](../guide/pages/a-base-theme.md#a-row-of-links) marks the open page. Tables and states come next. An author without a supplied design must be able to build a second application and change its brand without editing the view or writing CSS. The Kit generates the stylesheet. A dark theme requires an explicit request.
 3. **0.3.1-rc.1, independent acceptance.** Run the [complete audit](#the-complete-audit) and independently check both applications against their requirements before the stable release.
 
 ### Available in 0.3.1-dev.5

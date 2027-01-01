@@ -169,6 +169,30 @@ fn check_measures_the_generated_stylesheet_in_chromium() {
 
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
+fn tab_reaches_each_walk_in_the_theme_navigation() {
+    let site = projects::example("theme");
+    let out = Command::new(projects::KIT)
+        .args(["check", "--browser", "--json"])
+        .arg(site.path())
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let browser = &report["judged"]["browser"];
+    assert_eq!(browser["widths"], json!([320, 390, 768, 1440]));
+    assert_eq!(browser["simulated_overflow"], json!([]));
+    // The list also has three cards. On a walk the four links are the whole sample.
+    for (page, links) in [("/", 7), ("/river/", 4), ("/grove/", 4), ("/ridge/", 4)] {
+        let keys = &browser["keyboard"][page];
+        assert_eq!(keys["controls"], links, "{page} {keys}");
+        assert_eq!(keys["reached"], links, "{page} {keys}");
+        assert_eq!(keys["boxes"], links, "{page} {keys}");
+        assert_eq!(keys["partial"], false, "{page} {keys}");
+    }
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
 fn compare_draws_the_imported_generated_stylesheet_for_an_equation_and_an_address() {
     let dir = dressed();
     let root = dir.path().join("site");
