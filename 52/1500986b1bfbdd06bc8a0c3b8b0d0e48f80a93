@@ -1,0 +1,51 @@
+docs/research/roadmap.md
+  s_5785c6e862759b::t_fc91efc2c53a0e 109-110
+docs/research/current.md
+  s_5785c6e862759b::t_fc91efc2c53a0e 7-8
+CHANGELOG.md
+  s_5785c6e862759b::t_fc91efc2c53a0e 7
+runtime/beam/walk.hrl
+  s_5785c6e862759b::t_7ab158439eaf95 296
+docs/research/evidence.md
+  s_5785c6e862759b::t_f50a1f519633e9 1896-1897
+  s_5785c6e862759b::t_ed873f3c287a82 1894-1895
+runtime/beam/twice.hrl
+  s_5785c6e862759b::t_7ab158439eaf95 354
+tools/cli/tests/check_rule.rs
+  s_5785c6e862759b::t_0c5ef63bea42c1 1298-1393
+tools/cli/tests/people_postgres/kinds.rs
+  s_5785c6e862759b::t_538cadf813871c 1052-1084,1088-1098
+  s_5785c6e862759b::t_78ad6e236a1d26 1085-1087
+packages/http/acts.hrl
+  s_5785c6e862759b::t_7ab158439eaf95 317
+tools/cli/tests/fixtures/seat.aivl
+  s_5785c6e862759b::t_6c752131cd4e2b 1-26
+docs/guide/pages/several-kinds.md
+  s_5785c6e862759b::t_fc91efc2c53a0e 141-144,239
+  s_5785c6e862759b::t_e4efae397abf63 240
+tools/cli/tests/fixtures/rule_seat.json
+  s_5785c6e862759b::t_962843640375b0 1-33
+docs/research/status.md
+  s_5785c6e862759b::t_fc91efc2c53a0e 99-100
+tools/cli/tests/people_postgres/service.rs
+  s_5785c6e862759b::t_538cadf813871c 215-218
+packages/server/people.hrl
+  s_5785c6e862759b::t_7ab158439eaf95 509,512,514-515,519-520,588,595,758-760,762,1065,1323,1326,1409
+  s_5785c6e862759b::t_31977cb052fa61 524,533-535
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "521500986b1bfbdd06bc8a0c3b8b0d0e48f80a93",
+  "prompts": {},
+  "sessions": {
+    "s_5785c6e862759b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d0ec-ca1d-7652-9ce5-34302be8df78",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
