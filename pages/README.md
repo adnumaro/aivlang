@@ -1,6 +1,6 @@
 # Aiv on GitHub Pages
 
-The public site lives at [aiv-lang.github.io/aiv/](https://aiv-lang.github.io/aiv/). The home page leads to the [documentation](https://aiv-lang.github.io/aiv/docs/introduction.html), highlights the latest version and links to its [changelog](https://aiv-lang.github.io/aiv/docs/changelog.html). The shared navigation connects the home page, the documentation and the [research](https://aiv-lang.github.io/aiv/research.html). The [version notes](https://aiv-lang.github.io/aiv/version-notes.html) hold what each version asked and measured. The home page links to them beside the changelog, and so do the changelog of the documentation and the research page. All local links are relative, including those from the pilot.
+The public site lives at [aiv-lang.github.io/aiv/](https://aiv-lang.github.io/aiv/). The home page leads to the [documentation](https://aiv-lang.github.io/aiv/docs/introduction.html), highlights the latest version and links to its [changelog](https://aiv-lang.github.io/aiv/docs/changelog.html). The shared navigation connects the home page, the documentation and the [research](https://aiv-lang.github.io/aiv/research.html). The [version notes](https://aiv-lang.github.io/aiv/version-notes.html) hold what each version asked and measured. The footer, the changelog and the research page all link to the version notes. All local links are relative, including those from the pilot.
 
 The public documents use the reviewed **development checkout** with a site header and shared styling. `shell.mjs` defines the palette. The builder appends `guide-theme.css` to the public guide stylesheet and applies the same palette to the research pages. Offline editions and their individual checksums stay outside the site.
 
@@ -21,8 +21,9 @@ The only publishable directory is `pages/build/aivlang/`. The existing repositor
 The following files make up the complete public inventory.
 
 - `index.html`, `research.html`, `version-notes.html`, `site.css`, `archive.js`
+- `home.css` and `home.js` style and animate the home page. The agent writes a program with a typo. The compiler reports T001 and the Kit proposes a repair. Once the agent accepts it, the program prints `Hello, Ada!`. The 16.5-second loop has pause, replay and seek controls. With reduced motion it starts paused at the result. Without JavaScript the completed example remains readable.
 - `aiv-droid.svg` is the tab icon. The sloth avatar remains available at `aiv-sloth.svg`. The shared header embeds `aiv-integrated.svg` so it also works in a standalone document. The footer serves the same artwork at `aiv-wordmark.svg`.
-- `aiv-hero.svg` shows the sloth on the greater-than sign. In the six-second loop the droid types on a laptop and signals the sloth, who looks over and nods. With reduced motion the scene stays still.
+- `aiv-hero.svg` shows the sloth on the greater-than sign. The home page embeds the marked parts of the drawing and animates them with the terminal. In the standalone six-second loop the droid types on a laptop and signals the sloth, who looks over and nods. With reduced motion the scene stays still.
 - `docs/PAGE.html` for each page in `docs/guide/menu.json`, `docs/guide.css` and `docs/guide.js`
 - `branching-stories/index.html`, `branching-stories/meter.csv`, `branching-stories/prompt.txt`
 - `design-research/index.html`, `security-research/index.html`, `ui-research/index.html`
@@ -32,9 +33,9 @@ The normal build requires all three approved pilot inputs and verifies the froze
 
 ## Update the latest version
 
-The first numbered heading in `CHANGELOG.md` determines the home version. Keep its snapshot date in `versions.json`. Review the two highlights in `home()` and the `homeRelease` object in `render.mjs` together. Set the exact version, edition and build status. Keep the hero, the featured research and the links to `docs/changelog.html` and `version-notes.html`. The refused program on the home page comes from the introduction of the documentation. The build stops if that program changes its error, so that somebody reviews the text beside it.
+The first numbered heading in `CHANGELOG.md` determines the home version. Keep its snapshot date in `versions.json`. Review the home page in `home.mjs`, the animation in `home.js` and the `homeRelease` object in `render.mjs` together. Keep the version linked to `docs/changelog.html` and the footer linked to `version-notes.html`. The builder runs the example in a temporary project and checks the diagnostic, the proposed edit, its application and the output with the local Kit.
 
-The normal and preview builds stop if either the reviewed version or its changelog section changes. After reviewing the summary, set `homeRelease.notesDigest` to the SHA-256 printed by this command from the full checkout. It includes the version and the entire trimmed section without the opening heading marker.
+The normal and preview builds stop if either the reviewed version or its changelog section changes. After reviewing the page, set `homeRelease.notesDigest` to the SHA-256 printed by this command from the full checkout. It includes the version and the entire trimmed section without the opening heading marker.
 
 ```sh
 node -e 'const text = require("node:fs").readFileSync("CHANGELOG.md", "utf8").split(/^## /m).find(s => /^\d/.test(s)).trim(); console.log(require("node:crypto").createHash("sha256").update(text).digest("hex"))'
@@ -65,7 +66,7 @@ playwright-cli --session aiv-pages run-code --filename=../browser-check.js
 playwright-cli --session aiv-pages close
 ```
 
-Look for a result with an empty errors array. The check covers widths from 320 to 1280 CSS pixels, shared navigation, the menu and every page of the documentation, topic wrapping, pagination, filters, keyboard expansion, old bookmarks, evidence links, retired downloads, pilot navigation and the version notes without JavaScript. Building the site uses only Node standard modules. The browser check is optional tooling.
+Look for a result with an empty errors array. The check covers widths from 320 to 1280 CSS pixels, shared navigation, the repair sequence, four blinks independent of the nod, playback controls, reduced motion, the menu and every page of the documentation, topic wrapping, pagination, filters, keyboard expansion, old bookmarks, evidence links, retired downloads, pilot navigation and the home page and version notes without JavaScript. Building the site uses only Node standard modules. The browser check is optional tooling.
 
 ## Add a version note
 
@@ -97,5 +98,5 @@ A shortened example uses the existing parentheses comparison.
 The publishing coordinator maintains a separate branch named `codex/github-pages`. GitHub Pages serves **only `/docs` on that branch**. Run the generator in the full checkout, with the guide and changelog. Never replace the project's documentation tree there.
 
 1. Prepare the separate publishing checkout. Put the **contents** of the verified `pages/build/aivlang/` directly in its `/docs`, including `.nojekyll`. Do not add a nested `aivlang` folder. Compare with `diff -r pages/build/aivlang "$PUBLISH_CHECKOUT/docs"` from the full checkout and run `(cd "$PUBLISH_CHECKOUT/docs" && shasum -a 256 -c SHA256SUMS)`. Review all differences, including stale files.
-2. Keep the sources under `/pages` on that branch outside the served tree. Copy only `.gitattributes`, `README.md`, `build.mjs`, `render.mjs`, `shell.mjs`, `interiors.mjs`, `serve.mjs`, `browser-check.js`, `archive.js`, `site.css`, `guide-theme.css`, `aiv-integrated.svg`, `aiv-hero.svg`, `aiv-droid.svg`, `aiv-sloth.svg`, `versions.json`, `current.json`, `services.json`, `experiments.json`, `history.json` and the three listed pilot inputs. Leave build output, screenshots, browser settings and development files out of the source copy.
+2. Keep the sources under `/pages` on that branch outside the served tree. Copy only `.gitattributes`, `README.md`, `build.mjs`, `terms.mjs`, `render.mjs`, `home.mjs`, `home.js`, `home.css`, `shell.mjs`, `interiors.mjs`, `serve.mjs`, `browser-check.js`, `archive.js`, `site.css`, `guide-theme.css`, `aiv-integrated.svg`, `aiv-hero.svg`, `aiv-droid.svg`, `aiv-sloth.svg`, `versions.json`, `current.json`, `services.json`, `experiments.json`, `history.json` and the three listed pilot inputs. Leave build output, screenshots, browser settings and development files out of the source copy.
 3. Review the branch diff before publication. After deployment verify the public home page, the documentation, the version notes and their evidence links, an old `research.html#study-ID` link, pilot return links and the manifest against the reviewed package. Confirm that `Aiv.html`, `Aiv-tour.html` and their two `.sha256` files return 404. The coordinator manages remote access and deployment separately.
