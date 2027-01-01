@@ -1,0 +1,44 @@
+tools/cli/tests/lessons.rs
+  s_1f216073481f8a::t_dcb416cb895aa5 35-36
+packages/server/postgres.hrl
+  s_1f216073481f8a::t_72a9a5a7986af0 394-396,400,402-408,414,427-429,449,677,707
+  s_1f216073481f8a::t_ea01f3915a519c 401,409-413,416-418,424-426
+  s_1f216073481f8a::t_ecec5acc5f9031 415,419-423
+tools/cli/tests/people_postgres/persons.rs
+  s_1f216073481f8a::t_d8d6e3dcdb9ea2 49-55,60-68
+  s_1f216073481f8a::t_5ad14c604c2c40 56-59
+CHANGELOG.md
+  s_1f216073481f8a::t_dcb416cb895aa5 7-8
+tools/cli/src/database/live.rs
+  s_1f216073481f8a::t_91cddcc56b2e04 1968-1969
+  s_1f216073481f8a::t_fa1fbd2bdd135e 83-86,89,114
+  s_1f216073481f8a::t_ea01f3915a519c 1967,1970
+tools/cli/tests/native_host.rs
+  s_1f216073481f8a::t_da700e23a22754 848-863,1073-1074
+  s_1f216073481f8a::t_d8d6e3dcdb9ea2 826-827,838-844,846-847
+  s_1f216073481f8a::t_5b824821671158 809-815,823,845
+packages/server/ledger.hrl
+  s_1f216073481f8a::t_ea01f3915a519c 50-52
+tools/cli/src/teach.rs
+  s_1f216073481f8a::t_ea01f3915a519c 1566
+docs/guide/pages/storage-keys-and-audit.md
+  s_1f216073481f8a::t_dcb416cb895aa5 148-149
+packages/postgres/src/policy.rs
+  s_1f216073481f8a::t_e411ee3378edf8 465-475,477
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0aece5c513de308cd93a6e2a10e983a330f4f227",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
