@@ -50,7 +50,7 @@ shown(Html, Page, {Offers, Adds, Refused, Said}) ->
 %% Select the variant only for the response that actually shows the form.
 local_document(Text) ->
     [Head, Body] = binary:split(Text, <<"</head>">>),
-    Policy = local_policy(Body),
+    Policy = local_policy(Text),
     Meta = <<"<meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"", Policy/binary, "\">">>,
     First = binary:replace(Head, <<"<meta charset=\"utf-8\">">>, Meta),
     Link = <<"<link rel=\"stylesheet\" href=\"">>,
@@ -68,11 +68,12 @@ local_link(Rest) ->
 
 %% Only trusted contract origins can enter either the HTML or HTTP policy.
 %% An external image is fetched eagerly and cannot enable other image hosts.
+%% The icon stands in the head, and a browser asks for it under the same rule.
 local_policy(Text) ->
     case binary:match(Text, <<"<form method=\"dialog\"">>) of
         nomatch -> none;
         _ ->
-            Images = case re:run(Text, <<"<img src=\"([^\"]*)\"">>, [global, {capture, [1], binary}]) of
+            Images = case re:run(Text, <<"<(?:img src|link rel=\"icon\" href)=\"([^\"]*)\"">>, [global, {capture, [1], binary}]) of
                 nomatch -> [];
                 {match, All} -> [image_source(Url) || [Url] <- All]
             end,

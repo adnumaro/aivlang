@@ -2,11 +2,16 @@
 use super::{TempDir, browser, fs, projects};
 use browser::Browser;
 use serde_json::json;
-use std::path::PathBuf;
+use std::{
+    path::PathBuf,
+    thread,
+    time::{Duration, Instant},
+};
 
 const VIEW: &str = r#"view page = case page
   Home -> frame([slip])
   Picture -> frame([slip, boat, html.form(Ordinary, asking)])
+  Icon -> Html(lang: "en", title: "Boats", head: [html.stylesheet("/site.css"), html.icon("/tab.svg")], before: [], main: [html.h1("Boats"), slip], after: [])
   Ordinary -> frame([html.details(html.summary("Show"), panel), boat])
 frame parts = Html(lang: "en", title: "Boats", head: html.stylesheet("/site.css"), before: [], main: [html.h1("Boats"), ..parts], after: [])
 boat = html.img("/boat.svg", Decoration, [html.size(18, 12), html.lazy])
@@ -38,13 +43,13 @@ pub(super) fn project() -> TempDir {
     projects::write(
         root,
         "src/sitemap.aivl",
-        "Page = Home | Picture | Ordinary\n",
+        "Page = Home | Picture | Icon | Ordinary\n",
     );
     projects::write(root, "src/site.aivl", VIEW);
     projects::write(root, "static/site.css", STYLE);
     projects::write(root, "static/letters/face.css", LETTERS);
     fs::copy(browser::serif_font(), root.join("static/boat.ttf")).unwrap();
-    for (name, width) in [("boat", 18), ("flag", 9)] {
+    for (name, width) in [("boat", 18), ("flag", 9), ("tab", 12)] {
         projects::write(
             root,
             &format!("static/{name}.svg"),
@@ -64,6 +69,7 @@ pub(super) fn project() -> TempDir {
             "view=site.view",
             "Home.path=/",
             "Picture.path=/picture/",
+            "Icon.path=/icon/",
             "Ordinary.path=/ordinary/",
             "img=https://unused.example",
         ],
@@ -123,7 +129,10 @@ pub(super) fn policy(text: &str, picture: bool) {
 }
 
 pub(super) fn visit(browser: &Browser, origin: &str) {
-    let tab = browser.tab("");
+    // The request log also has what the policy stops, so each page keeps its own list of that.
+    let tab = browser.tab(
+        "window.stopped = []; addEventListener('securitypolicyviolation', event => stopped.push(event.blockedURI))",
+    );
     tab.call("Network.enable", json!({}));
     tab.call("Network.setCacheDisabled", json!({"cacheDisabled":true}));
     let icon = format!("{origin}/favicon.ico");
@@ -148,7 +157,7 @@ pub(super) fn visit(browser: &Browser, origin: &str) {
     tab.wait("performance.getEntriesByType('resource').some(e => e.name.endsWith('/flag.svg'))");
     assert!(requests().contains(&format!("{origin}/flag.svg")));
 
-    for (path, picture) in [("/", false), ("/picture/", true)] {
+    for (path, picture) in [("/", false), ("/icon/", true), ("/picture/", true)] {
         tab.open(&format!("{origin}{path}"));
         let content = tab.js(&format!(
             "document.head.querySelector('{meta}, link[rel=stylesheet]').content"
@@ -164,8 +173,23 @@ pub(super) fn visit(browser: &Browser, origin: &str) {
             own != "/site.css" && own.as_str().unwrap().ends_with(".css"),
             "{own}"
         );
-        if picture {
+        if path == "/picture/" {
             assert_eq!(tab.js("document.images[0].loading !== 'lazy' && document.images[0].naturalWidth === 18"), true);
+        }
+        if path == "/icon/" {
+            // The icon can come after the page is complete.
+            let own = format!("{origin}/tab.svg");
+            let start = Instant::now();
+            while !browser
+                .requests
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|url| url.starts_with(&own))
+            {
+                assert!(start.elapsed() < Duration::from_secs(15), "No {own}");
+                thread::sleep(Duration::from_millis(5));
+            }
         }
         let first = requests();
         assert!(
@@ -204,6 +228,7 @@ pub(super) fn visit(browser: &Browser, origin: &str) {
         tab.js("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))");
         let late = requests();
         assert!(late.is_empty(), "{origin}{path}: {late:?}");
+        assert_eq!(tab.js("stopped"), json!([]), "{origin}{path}");
     }
     // The second form has an address. Its own submit button still goes there.
     tab.click("form[action] button");

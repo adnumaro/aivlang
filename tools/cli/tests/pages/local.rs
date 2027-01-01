@@ -85,6 +85,25 @@ fn a_local_form_has_its_own_stylesheet_and_only_its_own_image_origins() {
     assert!(said.starts_with(r#"H008 · "static/images/paint.css" · line 2 · No file is at "a%20b.svg""#), "{said}");
 }
 
+/// The icon stands in the head, and the page needs no picture of its own for the browser to load it.
+#[test]
+fn a_local_form_allows_the_icon_of_its_page_and_nothing_more() {
+    let dir = site(SLIP, FILLING);
+    let root = dir.path();
+    projects::fill(root, "pages/sitemap", &["img=https://unused.example, https://pictures.example"]);
+    let sheet = r#"head: html.stylesheet("/site.css")"#;
+    let mut head = sheet.to_owned();
+    for (icon, sources) in [("/images/a b.svg", "data: 'self'"), ("https://Pictures.example:443/boat.svg", "data: https://pictures.example")] {
+        let more = format!(r#"head: [html.stylesheet("/site.css"), html.icon("{icon}")]"#);
+        projects::edit(root, "src/site.aivl", &head, &more);
+        head = more;
+        accepted(&["build"], root);
+        let page = fs::read_to_string(root.join("build/site/index.html")).unwrap();
+        assert!(page.contains(r#"<link rel="icon" href=""#) && !page.contains("<img"), "{page}");
+        assert!(page.contains(&format!(r#"content="font-src data:; img-src {sources}""#)), "{icon}\n{page}");
+    }
+}
+
 /// A separate sheet that only an ordinary page loads may still name part of a drawing.
 #[test]
 fn a_shape_in_an_import_names_its_own_line_when_a_local_form_would_lose_it() {

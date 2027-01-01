@@ -85,7 +85,7 @@ A stylesheet can ask for a picture only when a box is ticked. It can also hide a
 
 On a page with a local form, the Kit puts those pictures and fonts into the stylesheets as `data:` URLs, including files named by imported stylesheets. The page links to its own copies when the files change. Other pages can still use the original sheets. `aivk check` reports the size in KB for each local page it judges, including imports. The files travel with the styles even if nobody opens the panel.
 
-The browser gets the resource policy before the first stylesheet. The service sends it in the response too. Fonts must come from the sheet itself. An image from `html.img` loads with the page, even with `html.lazy`. The policy allows the origins of those images. A picture from another site still needs [permission](a-site.md) and that site sees its initial request.
+The browser gets the resource policy before the first stylesheet. The service sends it in the response too. Fonts must come from the sheet itself. An image from `html.img` loads with the page, even with `html.lazy`. The policy allows the origins of those images and of the [icon](aiv-html.md#icon) of the page. A picture from another site still needs [permission](a-site.md) and that site sees its initial request.
 
 A `filter`, `mask` or `clip-path` that names part of a file, as in `url(art.svg#frame)`, can lose its shape when embedded. The Kit reports the file and line with `H008`. Put the shape in an inline drawing or remove the rule.
 
