@@ -1,0 +1,38 @@
+CHANGELOG.md
+  s_d2f5017c1b417b::t_dcabb095059b4a 14
+tools/cli/src/judge/compare.rs
+  s_d2f5017c1b417b::t_4e7e005fa57a34 35-37,434-465,531,537,544-551
+  s_d2f5017c1b417b::t_e200c5a5c723bc 552-554
+tools/round-browser.sh
+  s_d2f5017c1b417b::t_dcf1c67fb636c4 39
+tools/cli/src/judge/compare/page.mjs
+  s_d2f5017c1b417b::t_a619f62af05c94 109,129-149
+  s_d2f5017c1b417b::t_8957f1a62fd600 156-189
+tools/cli/src/judge/compare/browser.rs
+  s_d2f5017c1b417b::t_eeb8e0c5a40d2a 515-522
+docs/research/roadmap.md
+  s_d2f5017c1b417b::t_3a3676ee224ae6 56
+tools/cli/tests/compare.rs
+  s_d2f5017c1b417b::t_489a5a9f65e81d 509,564,572-576,600-605,607-608,616-647,649-650,676,776
+  s_d2f5017c1b417b::t_42be59f66730b2 648,674-675,678-679,773-775,777-781
+docs/guide/pages/judging-a-page.md
+  s_d2f5017c1b417b::t_fef1c3ce94b586 151-153
+tools/cli/src/judge/compare/letters.mjs
+  s_d2f5017c1b417b::t_d31ad57d20e2d9 1-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8dd8a0bccc342b89668b10da79ac4429cb65556f",
+  "prompts": {},
+  "sessions": {
+    "s_d2f5017c1b417b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dad58c6b-d54f-4e9c-ab40-305efa49c6ea",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
