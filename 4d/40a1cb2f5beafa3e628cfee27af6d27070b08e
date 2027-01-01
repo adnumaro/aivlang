@@ -1,0 +1,65 @@
+CHANGELOG.md
+  s_964f4816cfb0ab::t_8ede07a708989b 9-13
+docs/guide/modules/kernel-forms.md
+  s_d2f5017c1b417b::t_5084445065db77 60
+docs/guide/pages/effects.md
+  s_d2f5017c1b417b::t_e5d04925044b42 41-56
+docs/guide/pages/repairing-a-project.md
+  s_d2f5017c1b417b::t_6d26171374f913 40,62-63
+docs/research/current.md
+  s_d2f5017c1b417b::t_2295ea984f8b59 5
+docs/research/evidence.md
+  s_d2f5017c1b417b::t_ddc0cd2bbe7c04 11-12
+docs/research/innovation.md
+  s_d2f5017c1b417b::t_67188a4574b6b1 119,123,148
+docs/research/outbound.md
+  s_d2f5017c1b417b::t_c7cbd845d327ce 3,100,103-104
+docs/research/status.md
+  s_d2f5017c1b417b::t_1defb933f4d4a7 7
+tools/cli/src/equations.rs
+  s_d2f5017c1b417b::t_bd5a053fdbda41 110-112,114,116-120,124-130,132-134
+tools/cli/src/equations/types.rs
+  s_d2f5017c1b417b::t_3b19fb20fc5431 11-14,16,21-23,562-567,569-576,578-603,605,745-746,758,779,812-814,816-828,844,847-883,898-903,1040-1043
+tools/cli/src/syntax.rs
+  s_d2f5017c1b417b::t_4021a465a7ceb8 5-9,26
+tools/cli/tests/check_rule.rs
+  s_d2f5017c1b417b::t_3a864be8e71143 26
+tools/cli/tests/compare.rs
+  s_d2f5017c1b417b::t_c4d3583c340cdc 306-317
+tools/cli/tests/contract_review.rs
+  s_d2f5017c1b417b::t_e50a383b6a52e8 692-704
+tools/cli/tests/corrected.rs
+  s_d2f5017c1b417b::t_5e84e9e55e1434 137-174,1047-1068,1290-1392
+tools/cli/tests/lists.rs
+  s_d2f5017c1b417b::t_b8e6f4d3f5a219 204-225,227
+tools/cli/tests/single.rs
+  s_d2f5017c1b417b::t_b1a057217d49ff 117-123
+tools/cli/tests/walk.rs
+  s_d2f5017c1b417b::t_4b0e1c3b334b71 182
+tools/cli/tests/witness.rs
+  s_d2f5017c1b417b::t_1578002d376666 60,174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4d40a1cb2f5beafa3e628cfee27af6d27070b08e",
+  "prompts": {},
+  "sessions": {
+    "s_964f4816cfb0ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f5cecfa0-c201-49cb-856a-11feeb660b36",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_d2f5017c1b417b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dad58c6b-d54f-4e9c-ab40-305efa49c6ea",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
