@@ -339,6 +339,97 @@ over_capacity = html.expect(main.view(Home), ["item Evening", " status", "  text
     render(paper, "0.5", "0");
 }
 
+/// A second site copies the library once. Only its brand changes between builds.
+#[test]
+fn the_ferry_keeps_both_pages_when_only_the_brand_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let ferry = Path::new("../../bench/pages/ferry");
+    let theme = Path::new("../../examples/theme");
+    fs::copy(ferry.join("aiv.toml"), root.join("aiv.toml")).unwrap();
+    for folder in ["src", "contracts"] {
+        projects::copy(&ferry.join(folder), &root.join(folder));
+    }
+    for folder in ["src/base", "contracts/modules/base"] {
+        assert!(!root.join(folder).exists(), "the ferry should use the shared {folder}");
+        projects::copy(&theme.join(folder), &root.join(folder));
+    }
+
+    let inputs = || [
+        "aiv.toml", "src/main.aivl", "src/cases.aivl", "src/looks.aivl", "src/sitemap.aivl",
+        "contracts/modules/main.aivf", "contracts/modules/cases.aivf", "contracts/modules/brand.aivf",
+        "contracts/modules/looks.aivf", "contracts/modules/sitemap.aivf",
+        "contracts/looks/looks.aivf", "contracts/pages/sitemap.aivf",
+        "src/base/settings.aivl", "src/base/theme.aivl", "src/base/navigation.aivl",
+        "src/base/table.aivl", "src/base/status.aivl",
+        "contracts/modules/base/settings.aivf", "contracts/modules/base/theme.aivf",
+        "contracts/modules/base/navigation.aivf", "contracts/modules/base/table.aivf",
+        "contracts/modules/base/status.aivf",
+    ].map(|file| fs::read(root.join(file)).unwrap());
+    let original = inputs();
+
+    let render = |accent: &str, width: &str, radius: &str| {
+        let brand = root.join("src/brand.aivl");
+        let supplied = fs::read(&brand).unwrap();
+        let css = build_theme(root, 6);
+        assert_eq!(fs::read(&brand).unwrap(), supplied);
+        assert_eq!(inputs(), original);
+        assert!(!css.contains("prefers-color-scheme"));
+        let rule = |name: &str| {
+            let prefix = format!(".aiv-look-{name} {{");
+            css.lines().find(|line| line.starts_with(&prefix)).unwrap_or_else(|| panic!("missing {prefix}"))
+        };
+        for name in ["heading", "destination", "notice", "panel", "plain"] {
+            let line = rule(name);
+            let (fill, ink) = match name {
+                "panel" | "plain" => ("#ffffff", "#19352d"),
+                _ => (accent, "#ffffff"),
+            };
+            assert!(line.contains(&format!("background-color: {fill}; color: {ink};")), "{line}");
+            assert!(line.contains(&format!("border-radius: {radius}rem;")), "{line}");
+        }
+        assert!(rule("canvas").contains("background-color: #edf2ec; color: #19352d; padding: 1.25rem;"));
+        assert!(rule("crossings").contains("display: flex; flex-wrap: wrap;"));
+        assert!(rule("columns").contains(&format!("minmax(min({width}rem, 100%), 1fr)")));
+        let digest: String = Sha256::digest(css.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+        let link = format!(r#"<link rel="stylesheet" href="/look.css?v={}">"#, &digest[..12]);
+        let pages = ["index.html", "times/index.html"].map(|file| {
+            let html = fs::read_to_string(root.join("build/main").join(file)).unwrap();
+            assert_eq!(html.matches(r#"rel="stylesheet""#).count(), 1, "{file}");
+            assert!(html.contains(&link), "{file} needs {link}");
+            assert!(!html.contains("<style") && !html.contains(" style="), "{file}");
+            assert_eq!(html.matches("aria-current=").count(), 1, "{file}");
+            assert_eq!(html.matches(r#"class="aiv-look-destination""#).count(), 2, "{file}");
+            html.replacen(&link, r#"<link rel="stylesheet" href="/look.css">"#, 1)
+        });
+        let [home, times] = &pages;
+        assert!(home.contains(r#"<a href="/" aria-current="true" class="aiv-look-destination">Fares (this page)</a>"#));
+        assert!(times.contains(r#"<a href="/times/" aria-current="true" class="aiv-look-destination">Times (this page)</a>"#));
+        assert!(home.contains(concat!(
+            r#"<h1 class="aiv-look-heading">Ferry fares from Mill Quay to Gull Island</h1>"#,
+            r#"<div class="aiv-look-canvas"><table><caption>Prices in euros</caption>"#,
+        )), "{home}");
+        assert_eq!(home.matches(r#"<th scope="col" class="aiv-look-heading">"#).count(), 2);
+        assert_eq!(home.matches(r#"<th scope="row" class="aiv-look-heading">"#).count(), 2);
+        assert_eq!(home.matches(r#"<td class="aiv-look-panel">"#).count(), 2);
+        assert!(times.contains(concat!(
+            r#"<h1 class="aiv-look-heading">Sailings from Mill Quay to Gull Island</h1>"#,
+            r#"<div class="aiv-look-canvas"><div class="aiv-look-columns">"#,
+            r#"<article class="aiv-look-panel"><h2>9 am</h2>"#,
+            r#"<output class="aiv-look-plain">Seats available</output></article>"#,
+            r#"<article class="aiv-look-panel"><h2>10 am</h2>"#,
+            r#"<output class="aiv-look-notice">Sold out</output></article></div></div>"#,
+        )), "{times}");
+        (link, pages)
+    };
+
+    let (green, initial) = render("#174c40", "20", "0.75");
+    fs::copy(ferry.join("plum/brand.aivl"), root.join("src/brand.aivl")).unwrap();
+    let (plum, changed) = render("#682449", "42", "0");
+    assert_ne!(green, plum);
+    assert_eq!(initial, changed);
+}
+
 /// Keep the pages and stylesheets of a site with no looks contract.
 fn site(looks: &str, brand: &str) -> tempfile::TempDir {
     let dir = projects::example("styled");

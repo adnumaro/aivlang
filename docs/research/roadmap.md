@@ -51,7 +51,7 @@ The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Ki
 Each development build carries one checked piece and the small corrections that belong to the same code. Review the release separately, record an independent audit and ask the owner before publishing it.
 
 1. **0.3.1-dev.6, the root key.** Wait for the security review before designing the file that replaces the [environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys). Run the full database suite without competing builds for each change to what deployment accepts.
-2. **0.3.1-dev.7, the style library.** The [base theme](../guide/pages/a-base-theme.md) is available on the style branch as Aiv source. The theme supplies navigation, tables and [status messages](../guide/pages/a-base-theme.md#show-a-result-in-words). Check them together in a second application. An author without a supplied design must be able to build a second application and change its brand without editing the view or writing CSS. The Kit generates the stylesheet. A dark theme requires an explicit request.
+2. **0.3.1-dev.7, the style library.** The [base theme](../guide/pages/a-base-theme.md) is available on the style branch as Aiv source. The [ferry](../../bench/pages/ferry) uses navigation, tables and status messages together. Independent acceptance of the two brands remains open. An author without a supplied design must be able to build a second application and change its brand without editing the view or writing CSS. The Kit generates the stylesheet. A dark theme requires an explicit request.
 3. **0.3.1-rc.1, independent acceptance.** Run the [complete audit](#the-complete-audit) and independently check both applications against their requirements before the stable release.
 
 ### Available in 0.3.1-dev.5
@@ -85,7 +85,7 @@ A complete audit of the language covers security by default and the base of the 
 
 ### Planned interface work
 
-A visitor of the [external design](../../bench/pages/ebb/README.md) filters the programme and completes, clears and prints a slip without a service. It has no act, no search and nothing that computes while somebody types, so it says nothing about those. The [looks example](../../examples/looks) changes layout and color in its dress with the same view equations. Repeat that test with the reusable theme in the second application.
+A visitor of the [external design](../../bench/pages/ebb/README.md) filters the programme and completes, clears and prints a slip without a service. It has no act, no search and nothing that computes while somebody types, so it says nothing about those. The [looks example](../../examples/looks) changes layout and color in its dress with the same view equations. The [ferry](../../bench/pages/ferry) repeats that test with the reusable theme. Independent acceptance remains open.
 
 ## After 0.3.1
 

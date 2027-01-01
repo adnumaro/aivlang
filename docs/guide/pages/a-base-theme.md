@@ -335,6 +335,8 @@ Built · shop/build/main · 2 pages · 1 other file
 
 Try `t.paper` for both looks. The words still tell us which crossing has seats.
 
+The repository has a complete example in `bench/pages/ferry`. Its two brands use the same views and six page cases. Follow its README to compare both versions.
+
 You can run `aivk check shop --browser` to [check the pages in Chromium](judging-a-page.md#text-and-background-colors).
 
 In the next guide we [use typed styles with a stylesheet of our own](typed-styles.md).

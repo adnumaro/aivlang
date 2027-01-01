@@ -8,6 +8,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - The [navigation bar](docs/guide/pages/a-base-theme.md#a-row-of-links) marks the current link in words and with `aria-current`. The application supplies the labels and destinations.
 - The [table](docs/guide/pages/a-base-theme.md#compare-fares-in-a-table) takes a caption, column headings, named rows and a message to show when there are no rows.
 - A [status message](docs/guide/pages/a-base-theme.md#show-a-result-in-words) uses `html.output`. The application decides the result and supplies the words, look and colors.
+- A [ferry site](bench/pages/ferry) combines the navigation bar, table and status messages. Replacing only the brand module changes the generated stylesheet and the layout at 768 CSS pixels.
 
 ## 0.3.1-dev.5
 
