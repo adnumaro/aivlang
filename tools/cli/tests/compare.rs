@@ -789,6 +789,7 @@ fn measured_ratios_are_grouped_and_a_low_one_needs_the_word_of_the_project() {
     let said = String::from_utf8_lossy(&refused.stderr);
     let printed = said.split("\"Wake\" is ").nth(1).and_then(|rest| rest.split(" in Chromium").next()).unwrap();
     assert!(printed.starts_with("color(srgb ") && printed.ends_with(") on #ffffff"), "{said}");
+    assert!(said.contains("Write #767676,"), "{said}");
     fs::write(root.join("aiv.toml"), format!("{config}\n[design]\nlow_contrast = [\"{printed}\"]\n")).unwrap();
     let checked = check();
     assert!(checked.status.success(), "{checked:?}");
