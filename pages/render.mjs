@@ -1,9 +1,9 @@
+import { home } from './home.mjs'
 import { siteHeader, siteIcon, siteStyles } from './shell.mjs'
 
-// Review the highlights in home() whenever this version or its changelog entry changes.
+// Review the home page whenever this version or its changelog entry changes.
 export const homeRelease = {
   version: '0.3.1-dev.5',
-  status: 'Development build',
   notesDigest: '8ddba8f64c0c47ffc0f0af7e42636ea9c5d77dc36ee5bb745cbd0a4112b9ca98'
 }
 
@@ -16,7 +16,6 @@ const edition = version => 'v-' + version.replaceAll('.', '-')
 const icon = (path, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`
 const arrow = icon('<path d="M4 12h16m-7-7 7 7-7 7"/>')
 const out = icon('<path d="M5 19 19 5M6 5h13v13"/>',15)
-const book = icon('<path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/>')
 const search = icon('<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',20)
 const info = icon('<circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v-.1"/>')
 const chevron = icon('<path d="m6 9 6 6 6-6"/>')
@@ -106,105 +105,6 @@ function section(version, date, entries) {
   </section>`
 }
 
-function home(version, date, pilot, example) {
-  if (version !== homeRelease.version) throw Error('Review the home page summary for ' + version)
-  return `<section class="hero wrap" aria-labelledby="headline">
-  <div>
-    <p class="label">${version}</p>
-    <h1 id="headline">A language for<br><em>coding agents.</em></h1>
-    <p class="description">Aiv is an experimental programming language. It tests whether an agent can turn a requirement into a verified change with less work.</p>
-    <div class="buttons">
-      <a class="primary" href="docs/introduction.html">${book} Read the documentation</a>
-      <a class="secondary" href="docs/introduction.html#installation">Install Aiv ${arrow}</a>
-    </div>
-  </div>
-  <img class="figure" src="aiv-hero.svg" width="900" height="596" alt="">
-</section>
-
-<section class="latest" aria-labelledby="example-title">
-  <div class="wrap sample">
-    <div>
-      <h2 id="example-title">A function says what it does</h2>
-      <p>Printing is an effect, and a function names its effects after a <code>!</code>. In the first program <code>main</code> and <code>greeting</code> both say <code>Print</code>, and it runs.</p>
-      <p>The second program is the same without those two words. Aiv refuses it before it runs, and the message shows the way from <code>main</code> to the call that prints.</p>
-      <p>The same check follows every call. An agent cannot hide a write to the database inside a helper, and nobody has to read all the code to find it.</p>
-      <a href="docs/effects.html">How effects work ${arrow}</a>
-    </div>
-    ${example}
-  </div>
-</section>
-
-<section class="wrap start" aria-labelledby="start-title">
-  <div class="intro">
-    <h2 id="start-title">Documentation</h2>
-    <a href="docs/introduction.html">Start with the introduction ${arrow}</a>
-  </div>
-  <div class="release">
-    <div>
-      <h3><a href="docs/basic-types.html">The language</a></h3>
-      <p>Types, functions, chains, decisions and effects, one idea at a time, with programs that you can run.</p>
-    </div>
-    <div>
-      <h3><a href="docs/introduction-to-the-kit.html">The Kit</a></h3>
-      <p>The command that checks, runs and repairs a program. It also teaches the language to the agent that writes it.</p>
-    </div>
-    <div>
-      <h3><a href="docs/first-web-service.html">Services on PostgreSQL</a></h3>
-      <p>From a rule in Aiv to a web service that encrypts its records and knows who may read each field.</p>
-    </div>
-    <div>
-      <h3><a href="docs/kernel.html">Modules</a></h3>
-      <p>Everything that a program can call, with its types and its effects.</p>
-    </div>
-    <div>
-      <h3><a href="docs/trust-and-known-limits.html">Known limits</a></h3>
-      <p>What Aiv does not check for you. Nobody has audited its security.</p>
-    </div>
-    <div>
-      <h3><a href="docs/what-counts-as-an-assumption.html">Assumptions</a></h3>
-      <p>What we think and have not shown yet, kept apart from the guides.</p>
-    </div>
-  </div>
-</section>
-
-<section class="latest" aria-labelledby="latest-title">
-  <div class="wrap">
-    <div class="intro">
-      <h2 id="latest-title">What’s new in Aiv</h2>
-      <div class="links">
-        <a href="docs/changelog.html">Changelog ${arrow}</a>
-        <a href="version-notes.html">Version notes ${arrow}</a>
-      </div>
-    </div>
-    <div class="release">
-      <div class="release-id">
-        <h3>${version}</h3>
-        <span>${escape(homeRelease.status)}</span>
-        <time datetime="${date}">${day(date)}</time>
-      </div>
-      <div>
-        <h3>A number for the storage format</h3>
-        <p>New PostgreSQL transaction namespaces use format 1. You can <a href="docs/storage-keys-and-audit.html#inspecting-the-storage-format">inspect the format</a> without using the root key or opening any records.</p>
-        <p>This Kit cannot open or convert earlier namespaces. Keep the old database and its Kit. Use a fresh namespace for new data.</p>
-      </div>
-      <div>
-        <h3>Limits</h3>
-        <p>Aiv has had no security audit, and nobody outside the project has reviewed this version. Use it only with data that you can afford to lose.</p>
-        <p>A program cannot yet find records by a field or page through a large list, remove a record, or add a field that the records of before need. The version after this one may not open what this one stores.</p>
-        <p><a href="docs/trust-and-known-limits.html">All known limits ${arrow}</a></p>
-      </div>
-    </div>
-  </div>
-</section>
-<section class="wrap home-research" id="research" aria-labelledby="featured-title">
-  <div class="intro">
-    <h2 id="featured-title">Research</h2>
-    <a href="research.html">About the research ${arrow}</a>
-  </div>
-  ${pilot ? feature('featured-study') : ''}
-</section>`
-}
-
 function pagination(label) {
   return `<nav class="pagination" aria-label="${label}" hidden>
     <button type="button" class="previous" aria-label="Previous page"><span aria-hidden="true">←</span> Previous</button>
@@ -283,7 +183,7 @@ export function render(page, data) {
     home: {
       title: 'Aiv · A language for coding agents',
       description: 'Explore Aiv, an experimental language for coding agents. Read the documentation, the latest changes and the research behind them.',
-      body: () => home(version, data.versions[version], data.pilot, data.example)
+      body: () => home(version, data.art)
     },
     research: {
       title: 'Research · Aiv',
@@ -304,8 +204,10 @@ export function render(page, data) {
   <meta name="description" content="${description}">
   <title>${title}</title>
   ${siteIcon(page)}
-  <link rel="stylesheet" href="site.css">
-  ${siteStyles()}
+  ${page === 'home' ? `${siteStyles()}
+  <link rel="stylesheet" href="home.css">
+  <script defer src="home.js"></script>` : `<link rel="stylesheet" href="site.css">
+  ${siteStyles()}`}
   <script defer src="archive.js"></script>
 </head>
 <body id="top" data-page="${page}">
@@ -318,8 +220,8 @@ ${body()}
   <a href="index.html" class="brand" aria-label="Aiv home"><img src="aiv-wordmark.svg" width="80" height="46" alt="Aiv"></a>
   <a href="version-notes.html">Version notes</a>
   <a href="docs/trust-and-known-limits.html">Known limits</a>
-  <a href="https://github.com/adnumaro/aivlang">Licence: Apache 2.0</a>
-  <a href="SHA256SUMS" download>SHA-256 checksums</a>
+  ${page === 'home' ? '<a href="https://github.com/aiv-lang/aiv">GitHub ↗</a>' : `<a href="https://github.com/adnumaro/aivlang">Licence: Apache 2.0</a>
+  <a href="SHA256SUMS" download>SHA-256 checksums</a>`}
   <a href="#top">Back to top ↑</a>
 </div></footer>
 </body></html>\n`
