@@ -1,0 +1,45 @@
+CHANGELOG.md
+  s_d2f5017c1b417b::t_b7fe1deb4a5b46 7-12
+docs/guide/pages/erasing-a-person.md
+  s_d2f5017c1b417b::t_5ef0a5dd5096dd 81-85,132
+docs/guide/pages/several-kinds.md
+  s_d2f5017c1b417b::t_ffd23f27bad640 315
+docs/research/current.md
+  s_d2f5017c1b417b::t_25b72cdbc98ecb 5,7
+packages/postgres/src/policy.rs
+  s_d2f5017c1b417b::t_2a3d4e3dd8eaaf 8,661-662,964,1111,1120-1127
+packages/server/erase.hrl
+  s_d2f5017c1b417b::t_9e08e6ebfef9a7 424-425,432-433,443,454-455,466,473-474,482-483,486-487,489,494-496,511-523
+packages/server/people.hrl
+  s_d2f5017c1b417b::t_dcb60565d6c22c 1563-1566,1703-1707
+tools/cli/src/database/live.rs
+  s_d2f5017c1b417b::t_31ab68744951ed 1476
+tools/cli/src/database/live/erase.rs
+  s_d2f5017c1b417b::t_d52bb50c070815 535-540
+tools/cli/src/teach.rs
+  s_d2f5017c1b417b::t_02f4d21b17fbf9 1514
+tools/cli/tests/people_postgres.rs
+  s_d2f5017c1b417b::t_34b7727950277d 22
+tools/cli/tests/people_postgres/about.rs
+  s_d2f5017c1b417b::t_b30a683233bd5b 343-344,358-360
+tools/cli/tests/people_postgres/erase.rs
+  s_d2f5017c1b417b::t_3e2d4988e1e334 75,772-822,1174-1282
+tools/cli/tests/people_postgres/shown.rs
+  s_d2f5017c1b417b::t_3df8ab466e7b5f 1-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3b45cdc3d73c33f8dc09716067872ac18f774c45",
+  "prompts": {},
+  "sessions": {
+    "s_d2f5017c1b417b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dad58c6b-d54f-4e9c-ab40-305efa49c6ea",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
