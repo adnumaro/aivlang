@@ -1,0 +1,29 @@
+tools/round-browser.sh
+  s_1f216073481f8a::t_2d4a38ae822ab0 41
+tools/cli/tests/compare.rs
+  s_1f216073481f8a::t_2d4a38ae822ab0 651
+  s_1f216073481f8a::t_ac459374d10305 654-674
+  s_1f216073481f8a::t_49e2b02749f069 652-653
+tools/cli/src/judge/compare.rs
+  s_1f216073481f8a::t_2d4a38ae822ab0 434,437
+tools/cli/src/judge/compare/browser.rs
+  s_1f216073481f8a::t_2d4a38ae822ab0 515,518
+docs/guide/pages/judging-a-page.md
+  s_1f216073481f8a::t_595b822bbb24e6 139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3a158f2c1043bb1862ee1ade862b1263d0bd8b97",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
