@@ -1,0 +1,19 @@
+tools/cli/tests/styles.rs
+  s_1f216073481f8a::t_bf7673bfae9b9d 393-395
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d445343feb01b9b35308a8879e383b78c53bd12e",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
