@@ -1,0 +1,62 @@
+bench/pages/ferry/src/brand.aivl
+  s_1f216073481f8a::t_1ee32b65efe3f0 8
+docs/guide/modules/aiv-style.md
+  s_1f216073481f8a::t_72483070971af5 132,136-137
+tools/cli/src/pages/style.rs
+  s_1f216073481f8a::t_72483070971af5 72,88-89,140,215,242-268
+  s_1f216073481f8a::t_b7b60d97ffd3cd 269
+bench/pages/ferry/README.md
+  s_1f216073481f8a::t_1ee32b65efe3f0 8-10,28-30,67-69,89-90,96-97,114-121
+  s_1f216073481f8a::t_e0c2397fe7c698 104-113
+bench/pages/ferry/src/cases.aivl
+  s_1f216073481f8a::t_1ee32b65efe3f0 5-6
+examples/theme/src/base/status.aivl
+  s_1f216073481f8a::t_72483070971af5 1-4
+packages/core/style.gleam
+  s_1f216073481f8a::t_72483070971af5 11-12
+tools/round-browser.sh
+  s_1f216073481f8a::t_72483070971af5 29
+tools/cli/tests/styles.rs
+  s_1f216073481f8a::t_1ee32b65efe3f0 408,410,430-437,446,448
+  s_1f216073481f8a::t_72483070971af5 143-145,166-177,222,226,234-235,244,256,261,269,311,315-318,334,347-349
+examples/theme/src/base/navigation.aivl
+  s_1f216073481f8a::t_72483070971af5 10
+examples/theme/src/base/table.aivl
+  s_1f216073481f8a::t_72483070971af5 1,6-7
+bench/pages/ferry/plum/brand.aivl
+  s_1f216073481f8a::t_1ee32b65efe3f0 8
+CHANGELOG.md
+  s_1f216073481f8a::t_72483070971af5 9-10
+  s_1f216073481f8a::t_c4e9d49c14d8e8 11
+docs/research/status.md
+  s_1f216073481f8a::t_72483070971af5 11
+bench/pages/ferry/src/looks.aivl
+  s_1f216073481f8a::t_1ee32b65efe3f0 1
+bench/pages/ferry/src/main.aivl
+  s_1f216073481f8a::t_1ee32b65efe3f0 15
+tools/cli/tests/compare.rs
+  s_1f216073481f8a::t_72483070971af5 196-283
+  s_1f216073481f8a::t_1a76844208bb58 194-195
+docs/guide/pages/a-base-theme.md
+  s_1f216073481f8a::t_72483070971af5 97-98,130,230,235-253,260,288,294,309,312,324,329,339-341,349,357-358,367
+docs/research/current.md
+  s_1f216073481f8a::t_ad9e3034f70720 5
+docs/research/roadmap.md
+  s_1f216073481f8a::t_30d6582e09926f 54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6a6f9a630c073c678ac8ad97b8a03755a5562af5",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
