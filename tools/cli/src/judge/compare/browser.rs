@@ -13,7 +13,7 @@ use std::{
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc::{self, RecvTimeoutError, SyncSender},
     },
     thread,
@@ -384,14 +384,14 @@ impl Browser {
             browser: self,
             id: session["sessionId"].as_str().unwrap_or_default().to_owned(),
             context,
+            dark: AtomicBool::new(false),
         };
         for domain in ["Page.enable", "Network.enable", "Runtime.enable"] {
             tab.call(domain, json!({}))?;
         }
         let focus = json!({"enabled":true});
         tab.call("Emulation.setFocusEmulationEnabled", focus)?;
-        let calm = json!({"features":[{"name":"prefers-reduced-motion", "value":"reduce"}]});
-        tab.call("Emulation.setEmulatedMedia", calm)?;
+        tab.paper(false)?;
         Ok(tab)
     }
 }
@@ -400,6 +400,7 @@ pub struct Tab<'a> {
     browser: &'a Browser,
     id: String,
     context: Value,
+    dark: AtomicBool,
 }
 
 impl Drop for Tab<'_> {
@@ -438,9 +439,16 @@ impl Tab<'_> {
 
     /// Whether the page is drawn for paper or for the screen.
     pub fn paper(&self, on: bool) -> Result<(), Failure> {
-        let media = json!({"media":if on { "print" } else { "" }, "features":[{"name":"prefers-reduced-motion", "value":"reduce"}]});
-        self.call("Emulation.setEmulatedMedia", media)?;
+        let scheme = if self.dark.load(Ordering::Relaxed) { "dark" } else { "light" };
+        let features = json!([{"name":"prefers-reduced-motion", "value":"reduce"}, {"name":"prefers-color-scheme", "value":scheme}]);
+        self.call("Emulation.setEmulatedMedia", json!({"media":if on { "print" } else { "" }, "features":features}))?;
         Ok(())
+    }
+
+    /// Whether the page is drawn for somebody who asks for a dark theme. It stays so on paper.
+    pub fn dark(&self, on: bool) -> Result<(), Failure> {
+        self.dark.store(on, Ordering::Relaxed);
+        self.paper(false)
     }
 
     pub fn still(&self) -> Result<(), Failure> {

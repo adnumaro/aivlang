@@ -138,6 +138,8 @@ For a [local checkbox](aiv-html.md#toggle), include a visible checkbox with the 
 
 If one part of the design has several pages in a command, a later one presses only what is new there.
 
+A design can have a dark side, for somebody whose browser asks for a dark theme. If the design or the page changes then, the command goes through all of it again. Those pictures have `(dark)` in their name, and a dark side that only one of them has is a finding. Otherwise it draws nothing twice.
+
 After the findings it lists what it could not compare, with the reason:
 
 - A control that changes nothing in the design. A drawing often has such buttons, and it does not say what they do.

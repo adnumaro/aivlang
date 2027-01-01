@@ -17,7 +17,7 @@ main!Print =
 #ffffff with #17324d
 ```
 
-The two colors are strings. The type checker accepts them as strings. When a site's [dress](aiv-style.md#measure-every-pair) uses them in `On`, the Kit checks their spelling, rejects identical colors and reports the contrast of every other pair.
+The two colors are strings. The type checker accepts them as strings. When a site's [dress](aiv-style.md#measure-every-pair) uses them in `On`, the Kit checks their spelling and asks for enough [contrast](aiv-toml.md#the-contrast-of-a-text). If one look has a pair for a dark theme, every look with colors needs one.
 
 ## Types
 

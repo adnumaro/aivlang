@@ -156,6 +156,14 @@ fn validate(design: &Design, limits: &DesignLimits, rows: &[Vec<Style>]) -> Resu
             }
         }
     }
+    // Half of a dark side is a page with light holes in it, or a light page with dark ones.
+    let dark = |look: &str| pairs.iter().any(|pair: &Pair| pair.dark && pair.look == look);
+    if let (Some(with), Some(without)) = (pairs.iter().find(|pair| pair.dark), pairs.iter().find(|pair| !dark(&pair.look))) {
+        return Err(Diagnostic::project("H015", format!(
+            "{} · {} · It has no pair for a dark theme, and {} has one. Add it with colors.dark, also if it is the same pair, or take the dark pairs out.",
+            design.function, without.look, with.look
+        )));
+    }
     Ok(pairs)
 }
 

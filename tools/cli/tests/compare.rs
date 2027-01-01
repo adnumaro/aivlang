@@ -613,6 +613,33 @@ fn check_transparent_boxes_stop_at_an_uncertain_background() {
         && p["locations"].get("src/site.aivl:2:22").is_some()), "{report:#}");
 }
 
+/// Somebody who asks for a dark theme gets other colors, and until now nobody looked at them.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn check_reads_the_colors_of_a_dark_theme() {
+    let site = plain();
+    let root = site.path().join("site");
+    let check = |night: &str| {
+        projects::write(&root, "static/site.css", format!("{CSS}body {{ color: #123; background: white }} @media (prefers-color-scheme: dark) {{ {night} }}"));
+        let out = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(&root).output().unwrap();
+        let result: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
+        (out.status.success(), result["judged"].clone())
+    };
+    let (ok, report) = check("body { color: #151515; background: #101010 }");
+    let findings = report["findings"].as_array().unwrap();
+    assert!(!ok && findings.len() == 2, "{report:#}");
+    for issue in findings {
+        assert!(issue["code"] == "Y025" && issue["pages"] == json!(["/ [dark]"]) && issue["file"] == "src/site.aivl", "{issue}");
+        assert!(issue["message"].as_str().unwrap().contains("is #151515 on #101010"), "{issue}");
+    }
+    assert_eq!(report["browser"]["checked"], 4, "{report:#}");
+    // A shadow needs the pictures, and those have to be dark too.
+    let (ok, report) = check("body { color: #151515; background: #101010 } h1, p { box-shadow: 0 0 1px black }");
+    assert!(!ok && report["findings"].as_array().unwrap().len() == 2 && report["browser"]["skipped"] == 0, "{report:#}");
+    let (ok, report) = check("body { color: #eee; background: #101010 }");
+    assert!(ok, "{report:#}");
+}
+
 /// A shadow on a box was enough for an unreadable text to pass. A text that no picture shows is
 /// still counted and not judged.
 #[test]
@@ -2042,4 +2069,32 @@ sample =
             assert!(out.status.success(), "{report:#}");
         }
     }
+}
+
+/// The dark side of a design belongs to it, and a page without it is another page.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_comparison_has_the_dark_side_that_either_of_them_has() {
+    let dir = plain();
+    let night = "@media (prefers-color-scheme: dark) { body { color: #eee; background: #101010 } }";
+    let day = "body { color: #123; background: white }";
+    let body = "<main><h1>Boats</h1><p>Kept.</p></main>";
+    let compare = |design: &str, page: &str| {
+        projects::write(dir.path(), "design/Main.html", html(design, body));
+        projects::write(&dir.path().join("site"), "static/site.css", format!("{CSS}{page}"));
+        compared(dir.path(), &["Main=/"])
+    };
+    let both = format!("{day} {night}");
+    let (report, out) = compare(&both, &both);
+    assert!(out.status.success(), "{report:#}");
+    assert_eq!((&report["same"], &report["states"]), (&json!(2), &json!(2)), "{report:#}");
+    for (design, page) in [(both.as_str(), day), (day, both.as_str())] {
+        let (report, out) = compare(design, page);
+        assert!(!out.status.success(), "{report:#}");
+        assert_eq!((&report["same"], &report["states"]), (&json!(1), &json!(2)), "{report:#}");
+        assert!(report["findings"].as_array().unwrap().iter().all(|one| one["code"] == "Y021"), "{report:#}");
+    }
+    // Without a dark side there is nothing more to draw.
+    let (report, out) = compare(day, day);
+    assert!(out.status.success() && report["states"] == 1, "{report:#}");
 }

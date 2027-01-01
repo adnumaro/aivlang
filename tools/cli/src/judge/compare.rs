@@ -431,11 +431,18 @@ fn previous(key: &str, expected: usize) -> Option<(Vec<Shown>, Value)> {
     Some((lines.iter().map(Shown::parts).collect(), detail))
 }
 
+/// Whether a stylesheet of the site says anything for a dark theme. Then the check draws it as well.
+fn darkens(app: &Checked) -> bool {
+    let says = |text: &String| ["prefers-color-scheme", "color-scheme:", "light-dark("].iter().any(|word| text.contains(word));
+    app.statics.as_ref().is_some_and(|files| files.read_from().1.values().any(says))
+}
+
 /// Measures the texts that the styles alone leave open. The window is as high as the page, so the
 /// pictures have all of it and nothing moves between a question and a picture.
-fn letters([tab, judge]: &[Tab; 2], address: &str, question: Value, colors: &mut Value) -> Result<(), Failure> {
+fn letters([tab, judge]: &[Tab; 2], dark: bool, address: &str, question: Value, colors: &mut Value) -> Result<(), Failure> {
     let height = colors["height"].as_u64().unwrap_or_default().clamp(800, HIGHEST.into()) as u32;
     tab.size(1280, height, 1)?;
+    tab.dark(dark)?;
     tab.open(address)?;
     let least = question["least"].clone();
     let mut told = ask(tab, question)?;
@@ -531,6 +538,7 @@ pub(super) fn contrast(
         let initial = looked.names.iter().enumerate().map(|(at, name)| (at, name, false));
         let changed = looked.toggled.iter().map(|(at, name)| (*at, name, true));
         let mut pictures: Option<[Tab; 2]> = None;
+        let dark = darkens(app);
         for (at, name, toggle) in initial.chain(changed) {
             if !required && looked.styled.binary_search(&at).is_err() {
                 continue;
@@ -542,24 +550,30 @@ pub(super) fn contrast(
                 let address = format!("http://127.0.0.1:{}/", server.port);
                 let pressed = if toggle { Some(ticked(&tab, &address)?) } else { None };
                 tab.size(1280, 800, 1)?;
-                tab.open(&address)?;
-                let question = json!({"do":"contrast", "toggle":toggle, "least":app.design.contrast});
-                let mut colors = ask(&tab, question.clone())?;
-                if colors["skipped"] != 0 {
-                    // All pages share these two tabs. Most sites never need them.
-                    if pictures.is_none() {
-                        let tabs = [browser.tab()?, browser.tab()?];
-                        tabs[0].still()?;
-                        pictures = Some(tabs);
+                // The light side comes last, because the other checks go on from there.
+                let mut sides = Vec::new();
+                for dark in [true, false].into_iter().filter(|side| dark || !side) {
+                    tab.dark(dark)?;
+                    tab.open(&address)?;
+                    let question = json!({"do":"contrast", "toggle":toggle, "least":app.design.contrast});
+                    let mut colors = ask(&tab, question.clone())?;
+                    if colors["skipped"] != 0 {
+                        // All pages share these two tabs. Most sites never need them.
+                        if pictures.is_none() {
+                            let tabs = [browser.tab()?, browser.tab()?];
+                            tabs[0].still()?;
+                            pictures = Some(tabs);
+                        }
+                        letters(pictures.as_ref().expect("the tabs above"), dark, &address, question, &mut colors)?;
                     }
-                    letters(pictures.as_ref().expect("the tabs above"), &address, question, &mut colors)?;
+                    sides.push((colors, if dark { " [dark]" } else { "" }));
                 }
                 let actual = layout::overflow(&tab)?;
                 let stress = reflow::simulated(&tab, &actual)?;
                 let focus = keyboard::sample(&tab)?;
-                Ok((colors, actual, stress, focus, pressed))
+                Ok((sides, actual, stress, focus, pressed))
             };
-            let (answer, actual, stress, focus, pressed) = draw().map_err(|why| fail(shown![
+            let (sides, actual, stress, focus, pressed) = draw().map_err(|why| fail(shown![
                 "Chromium could not check ", Name(name), ". ", Foreign(&why.why())
             ]))?;
             if let Some((does, place)) = pressed {
@@ -616,49 +630,52 @@ pub(super) fn contrast(
                 });
                 looked.found[index].pages.insert(name.clone());
             }
-            let Some(measured) = answer["measured"].as_array() else {
-                return Err(fail("Chromium gave no contrast report."));
-            };
             drawn.push(name.clone());
-            checked += measured.len();
-            skipped += answer["skipped"].as_u64().unwrap_or_default() as usize;
-            for item in measured {
-                let place = wanted_place(&item["place"]);
-                let location = place.as_ref().and_then(|place| location(app, &sources, place))
-                    .unwrap_or_else(|| "page".into());
-                let color = item["color"].as_str().unwrap_or_default();
-                let background = item["background"].as_str().unwrap_or_default();
-                let pair = measurements.entry((color.to_owned(), background.to_owned())).or_insert_with(Measurement::default);
-                pair.ratio = item["ratio"].as_f64().ok_or_else(|| fail("Chromium gave no contrast ratio."))?;
-                pair.count += 1;
-                pair.locations.entry(location).or_default().insert(name.clone());
-                // Rounding a low ratio, or two colors with the same luminance, proves nothing.
-                if app.design.allow(color, background, pair.ratio) {
-                    continue;
-                }
-                let text = cut(item["text"].as_str().unwrap_or_default());
-                let index = *known.entry((place.clone(), text.clone(), color.to_owned(), background.to_owned())).or_insert_with(|| {
-                    looked.found.push(Defect {
-                        code: "Y025",
-                        rule: if color == background { "same-color" } else { "low-contrast" },
-                        place,
-                        message: if color == background {
-                            shown![
-                                "The text ", Foreign(&text), " and its background are both ", Name(color),
-                                " in Chromium (contrast 1:1). Change the text or background color."
-                            ]
-                        } else {
-                            shown![
-                                "The text ", Foreign(&text), " is ", Name(color), " on ", Name(background),
-                                " in Chromium. That is a contrast of ", Name(&style::cut(pair.ratio)), ":1, and a text needs ",
-                                Name(&app.design.contrast.to_string()), ":1. ", Name(&style::repair(color, background, app.design.contrast))
-                            ]
-                        }.into(),
-                        pages: BTreeSet::new(),
+            for (answer, side) in &sides {
+                let name = format!("{name}{side}");
+                let Some(measured) = answer["measured"].as_array() else {
+                    return Err(fail("Chromium gave no contrast report."));
+                };
+                checked += measured.len();
+                skipped += answer["skipped"].as_u64().unwrap_or_default() as usize;
+                for item in measured {
+                    let place = wanted_place(&item["place"]);
+                    let location = place.as_ref().and_then(|place| location(app, &sources, place))
+                        .unwrap_or_else(|| "page".into());
+                    let color = item["color"].as_str().unwrap_or_default();
+                    let background = item["background"].as_str().unwrap_or_default();
+                    let pair = measurements.entry((color.to_owned(), background.to_owned())).or_insert_with(Measurement::default);
+                    pair.ratio = item["ratio"].as_f64().ok_or_else(|| fail("Chromium gave no contrast ratio."))?;
+                    pair.count += 1;
+                    pair.locations.entry(location).or_default().insert(name.clone());
+                    // Rounding a low ratio, or two colors with the same luminance, proves nothing.
+                    if app.design.allow(color, background, pair.ratio) {
+                        continue;
+                    }
+                    let text = cut(item["text"].as_str().unwrap_or_default());
+                    let index = *known.entry((place.clone(), text.clone(), color.to_owned(), background.to_owned())).or_insert_with(|| {
+                        looked.found.push(Defect {
+                            code: "Y025",
+                            rule: if color == background { "same-color" } else { "low-contrast" },
+                            place,
+                            message: if color == background {
+                                shown![
+                                    "The text ", Foreign(&text), " and its background are both ", Name(color),
+                                    " in Chromium (contrast 1:1). Change the text or background color."
+                                ]
+                            } else {
+                                shown![
+                                    "The text ", Foreign(&text), " is ", Name(color), " on ", Name(background),
+                                    " in Chromium. That is a contrast of ", Name(&style::cut(pair.ratio)), ":1, and a text needs ",
+                                    Name(&app.design.contrast.to_string()), ":1. ", Name(&style::repair(color, background, app.design.contrast))
+                                ]
+                            }.into(),
+                            pages: BTreeSet::new(),
+                        });
+                        looked.found.len() - 1
                     });
-                    looked.found.len() - 1
-                });
-                looked.found[index].pages.insert(name.clone());
+                    looked.found[index].pages.insert(name.clone());
+                }
             }
         }
         // One call builds the box of several pages, and a list with nothing to hide proves nothing.
@@ -704,6 +721,10 @@ pub(super) fn contrast(
         "Contrast · Chromium drew ", drawn.len(), " of ", expected,
         " views · ", checked, " text elements checked · ", skipped, " skipped"
     ]];
+    let dark = darkens(app);
+    if dark {
+        line.push(" · also for a dark theme".into());
+    }
     if let Some(reason) = &reason {
         line.push(shown![" · Incomplete. ", reason]);
     }
@@ -753,7 +774,7 @@ pub(super) fn contrast(
     if let Some(looked) = rendered {
         looked.found.sort_by(|a, b| a.place.cmp(&b.place));
     }
-    let detail = json!({"keyboard":keys,"simulated_overflow":simulations,"widths":layout::WIDTHS,"pages":drawn, "expected":expected, "checked":checked, "skipped":skipped,
+    let detail = json!({"keyboard":keys,"simulated_overflow":simulations,"widths":layout::WIDTHS,"pages":drawn, "expected":expected, "dark":dark, "checked":checked, "skipped":skipped,
         "reason":reason, "walked_excluded":judged.walked, "width":1280, "height":800, "pairs":pairs});
     if let (Some(key), Some(version)) = (key, version)
         && reason.is_none() && drawn.len() == expected && expected == judged.styled + judged.toggled + judged.local
@@ -1284,6 +1305,8 @@ fn location(app: &Checked, sources: &BTreeMap<String, String>, place: &(String, 
 
 /// Where one artboard is drawn, and what comes before its first picture.
 struct Scene {
+    /// Both sides for somebody who asks for a dark theme.
+    dark: bool,
     design: String,
     page: String,
     width: u32,
@@ -1598,7 +1621,11 @@ impl Bench<'_> {
         };
         let why = match pair.board.kind {
             Kind::Picture => self.picture(pair, &name, &mut own)?,
-            _ => self.walk(pair, &name, &mut own)?,
+            _ => match self.walk(pair, &name, false, &mut own)? {
+                // A dark side that only one of them has is a difference too.
+                None if self.darkens(pair)? => self.walk(pair, &format!("{name} (dark)"), true, &mut own)?,
+                why => why,
+            },
         };
         report.met = std::mem::take(&mut own.met);
         // Several artboards can have a button with the same words.
@@ -1637,6 +1664,7 @@ impl Bench<'_> {
         &mut self,
         pair: &Pair,
         name: &str,
+        dark: bool,
         report: &mut Report,
     ) -> Result<Option<String>, Diagnostic> {
         let board = pair.board;
@@ -1646,14 +1674,7 @@ impl Bench<'_> {
                 Foreign(&cut(&board.file))
             )));
         }
-        let encoded = pages::encoded(&board.file);
-        let mut scene = Scene {
-            design: format!("{DESIGN}/{encoded}"),
-            page: format!("{}{}", self.origin, pair.address()),
-            width: pair.width.or(board.width).unwrap_or(1280),
-            height: board.height.unwrap_or(800),
-            lent: Vec::new(),
-        };
+        let mut scene = self.scene(pair, dark);
         self.design()?;
         let result = self.states(pair, name, &mut scene, report);
         match result {
@@ -1664,6 +1685,39 @@ impl Bench<'_> {
                 Ok(Some(failure.why()))
             }
         }
+    }
+
+    fn scene(&self, pair: &Pair, dark: bool) -> Scene {
+        Scene {
+            dark,
+            design: format!("{DESIGN}/{}", pages::encoded(&pair.board.file)),
+            page: format!("{}{}", self.origin, pair.address()),
+            width: pair.width.or(pair.board.width).unwrap_or(1280),
+            height: pair.board.height.unwrap_or(800),
+            lent: Vec::new(),
+        }
+    }
+
+    /// Whether the first picture of the design or of the page is another one for somebody who asks
+    /// for a dark theme.
+    fn darkens(&self, pair: &Pair) -> Result<bool, Diagnostic> {
+        let scene = self.scene(pair, false);
+        let look = || -> Result<bool, Failure> {
+            let desk = self.desk(&scene)?;
+            for (tab, design) in [(&desk.design, true), (&desk.page, false)] {
+                let mut pictures = [false, true].into_iter().map(|dark| {
+                    tab.dark(dark)?;
+                    if design { self.draw(tab, &scene, pair.board.kind)? } else { tab.open(&scene.page)? }
+                    settled(tab, scene.width, scene.height, None, Duration::from_millis(100))
+                });
+                let (light, dark) = (pictures.next().expect("light")?, pictures.next().expect("dark")?);
+                if light.picture != dark.picture {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        };
+        look().map_err(|failure| fail(failure.why()))
     }
 
     fn states(
@@ -1678,7 +1732,7 @@ impl Bench<'_> {
         self.fonts(&desks[0].design, scene, report, name)?;
         let scene = &*scene;
         let mut layer = vec![Visit::default()];
-        let own = format!("{} {}", pair.board.file, scene.width);
+        let own = format!("{} {} {}", pair.board.file, scene.width, scene.dark);
         let [mut known, mut touched] = report.met.remove(&own).unwrap_or_default();
         let mut count = 0;
         // All states that one press more leads to, several at once. Their order is that of the
@@ -1753,6 +1807,7 @@ impl Bench<'_> {
         let page = self.page.tab()?;
         page.size(scene.width, scene.height, 1)?;
         page.still()?;
+        page.dark(scene.dark)?;
         Ok(Desk {
             design: self.fresh(scene)?,
             page,
@@ -1764,6 +1819,7 @@ impl Bench<'_> {
         let tab = self.design.as_ref().expect("a browser").tab()?;
         tab.size(scene.width, scene.height, 1)?;
         tab.still()?;
+        tab.dark(scene.dark)?;
         Ok(tab)
     }
 
