@@ -85,7 +85,7 @@ delivery_round(State,Pool,S,Workers,Limit,Sources,Before) ->
     %% A sender that died after its mark leaves an expired lease. Nobody can
     %% tell whether the request arrived.
     pg_query(Pool, <<"UPDATE ",S/binary,".jobs SET state='unknown',expires=NULL "
-                     "WHERE state='sending' AND expires<=clock_timestamp()">>,[]),
+                     "WHERE state='sending' AND expires<=statement_timestamp()">>,[]),
     Recalled = lists:foldl(fun(Tickets,Next) ->
         delivery_recover(State,Pool,S,Sources,Tickets,{<<>>,<<>>},Next)
     end,[],Pages),
@@ -302,7 +302,7 @@ delivery_send(State,Pool,S,Sources,Workers,Budget,Tickets,{Next,Report} = Done) 
 delivery_requests(State,Pool,S,Sources,Count,Tickets) ->
     #{rows := Rows} = pg_query(Pool, <<
         "SELECT ticket FROM ",S/binary,".jobs WHERE ticket=ANY($1) AND attempt<3 AND "
-        "(state='pending' OR (state='active' AND expires<=clock_timestamp())) ORDER BY ticket LIMIT $2"
+        "(state='pending' OR (state='active' AND expires<=statement_timestamp())) ORDER BY ticket LIMIT $2"
     >>,[Tickets,Count]),
     Asked = [begin
         Source = maps:get(Ticket,Sources),

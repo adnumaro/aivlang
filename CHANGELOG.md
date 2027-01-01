@@ -9,6 +9,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - The [table](docs/guide/pages/a-base-theme.md#compare-fares-in-a-table) takes a caption, column headings, named rows and a message to show when there are no rows. Use the new `Scroll` style on its surrounding block so a wide table can scroll inside a narrow page. If you match every `Style` value, add a case for `Scroll`.
 - A [status label](docs/guide/pages/a-base-theme.md#show-a-result-in-words) shows a static result in words. The application supplies the text, look and colors. Empty text draws no label.
 - A [ferry site](bench/pages/ferry) combines the navigation bar, scrollable table and static labels. Changing only the brand module changes the generated stylesheet and the layout at 768 CSS pixels.
+- [Dispatch](docs/guide/pages/delivery-and-recovery.md#how-long-a-run-takes) checks for expired leases at the start of each SQL statement. A lease that expires during a wait can be picked up by the next search. New leases still start at the time of the grant. Existing queues need no migration.
 
 ## 0.3.1-dev.5
 

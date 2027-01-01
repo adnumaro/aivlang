@@ -370,6 +370,8 @@ main([Mode,Namespace]) ->
 run("before",Pool,S) ->
     [_] = claim(Pool,S,1),
     wait_for_kill();
+run("claim",Pool,S) ->
+    [_] = claim(Pool,S,1);
 run("after",Pool,S) ->
     [{Ticket,Fresh}] = claim(Pool,S,1),
     #{rows:=[[Old]]} = pg_query(Pool,<<"SELECT owner FROM ",S/binary,
@@ -470,6 +472,35 @@ fn interrupt(f: &Fixture, mode: &str) {
 #[ignore = "bounded load and process kills, requires disposable PostgreSQL and OTP"]
 fn dispatch_sustained_recovery() {
     recovery::run();
+}
+
+#[test]
+fn a_waiting_sweep_keeps_its_cutoff_and_the_next_claim_has_a_full_lease() {
+    let f = Fixture::new();
+    f.install();
+    let mut db = f.owner();
+    db.batch_execute(
+        "INSERT INTO jobs(ticket,state,attempt,owner,expires)
+         SELECT repeat(n::text,32)::bytea,'active',n,repeat(n::text,16)::bytea,'-infinity'
+         FROM (VALUES (1),(3)) attempts(n);
+         INSERT INTO ownership(ticket,attempt,owner)
+         SELECT ticket,n,repeat(n::text,16)::bytea FROM jobs, generate_series(1,attempt) n",
+    ).unwrap();
+    let mut tx = db.transaction().unwrap();
+    tx.query("SELECT ticket FROM jobs FOR UPDATE", &[]).unwrap();
+    let actor = scheduler(&f, "claim").stderr(Stdio::piped()).spawn().unwrap();
+    followers::blocked(&mut tx, "locktype='transactionid' AND pg_backend_pid()=ANY(pg_blocking_pids(pid))");
+    // Both leases now end after the sweep started but before the selection starts.
+    tx.batch_execute("UPDATE jobs SET expires=statement_timestamp()").unwrap();
+    tx.commit().unwrap();
+    f.checked_output(actor.wait_with_output().unwrap(), true, false);
+    // Rechecking the locked row with a moving clock would already mark it dead.
+    // A transaction timestamp would miss the retry or shorten its two seconds.
+    assert_eq!(f.count(
+        "SELECT count(*) FROM jobs a, jobs b
+         WHERE a.attempt=3 AND a.state='active' AND b.attempt=2 AND b.state='active'
+         AND b.expires>=a.expires+interval '2 seconds'"
+    ), 1);
 }
 
 #[test]

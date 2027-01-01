@@ -594,7 +594,7 @@ close(_,Pool,S,Ticket) ->
         #{num_rows := Here} = pg_query(Queue, <<
             "WITH one AS (UPDATE ",S/binary,".jobs SET state='cancelled',expires=NULL "
             "WHERE ticket=$1 AND (state IN ",(among(states(closes)))/binary," "
-            "OR (state IN ",(among(states(later)))/binary," AND expires<=clock_timestamp())) "
+            "OR (state IN ",(among(states(later)))/binary," AND expires<=statement_timestamp())) "
             "RETURNING ticket,root,commit,source,revision) "
             "INSERT INTO ",S/binary,".closed(ticket,root,commit,source,revision) SELECT * FROM one "
             "UNION ALL SELECT ticket,root,commit,source,revision FROM ",S/binary,".jobs "

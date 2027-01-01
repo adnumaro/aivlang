@@ -34,15 +34,17 @@ supervise(Pool,S,Workers,Budget,Report) ->
 claim(Pool,S,Count) -> claim(Pool,S,Count,<<>>,[],2).
 
 %% An external delivery narrows the selection and holds a longer lease.
+%% Each statement sees one expiry cutoff. A wait before the grant must
+%% neither move that cutoff nor take time off the new lease.
 claim(Pool,S,Count,Filter,Params,Lease) ->
     tx(Pool,fun(Conn) ->
         pg_query(Conn, <<
             "UPDATE ",S/binary,".jobs SET state='dead',expires=NULL "
-            "WHERE state='active' AND attempt=3 AND expires<=clock_timestamp()"
+            "WHERE state='active' AND attempt=3 AND expires<=statement_timestamp()"
         >>,[]),
         #{rows := Rows} = pg_query(Conn, <<
             "SELECT ticket FROM ",S/binary,".jobs WHERE ",Filter/binary,"attempt<3 AND "
-            "(state='pending' OR (state='active' AND expires<=clock_timestamp())) "
+            "(state='pending' OR (state='active' AND expires<=statement_timestamp())) "
             "ORDER BY ticket LIMIT $1 FOR UPDATE SKIP LOCKED"
         >>,[Count|Params]),
         [begin

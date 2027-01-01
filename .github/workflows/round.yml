@@ -2,7 +2,7 @@ name: Aiv rounds
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, concurrency]
     types: [opened, synchronize, reopened, ready_for_review, closed]
   merge_group:
   workflow_dispatch:
@@ -38,7 +38,7 @@ jobs:
 
   count:
     name: Development release count
-    if: github.event.action == 'closed' && github.event.pull_request.merged
+    if: github.event.action == 'closed' && github.event.pull_request.merged && github.base_ref == 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

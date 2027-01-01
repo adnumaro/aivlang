@@ -2059,6 +2059,7 @@ For the 30 programs above, seven examples and the two large programs, both Kits 
 | A risk can be reported before code exists | [Product review and derivation](../../tools/cli/tests/advice.rs) | Declared choices and a limited decision model |
 | Access can survive retries and deny stale requests | [Authenticated service](../../tools/cli/tests/access_postgres.rs) | Trusted issuer and local requests |
 | Local work can recover after interruption | [Dispatch](../../tools/cli/tests/dispatch.rs) | Marker delivery within one database |
+| An expiry search keeps its cutoff while it waits | [A sweep blocked on a row](../../tools/cli/tests/dispatch.rs) moves two expiry times between the sweep and the next claim | One PostgreSQL queue, with no request to a provider |
 | Some double use can be rejected without running the program | [Protocol](../../tools/cli/tests/protocol.rs) | Conservative analysis of local lifetimes |
 | An agent sometimes benefits from a targeted lesson | [Ten submissions](../../bench/cold/README.md) | One session per condition, no monetary usage record |
 | A small change can narrow review | [Impact](impact.md) | Full verification still required |
