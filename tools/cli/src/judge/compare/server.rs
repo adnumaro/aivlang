@@ -127,7 +127,14 @@ impl Server {
             }
             if let Some(page) = pages.get(path) {
                 let head = "Content-Type: text/html; charset=utf-8\r\nContent-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'\r\n";
-                return Some((head.into(), page.clone().into_bytes()));
+                // The meta policy narrows image sources further. Never give the
+                // comparison server access to an external site.
+                let head = if page.contains("<meta http-equiv=\"Content-Security-Policy\" content=\"font-src data:; img-src data:") {
+                    head.replace("font-src 'self'; img-src 'self'", "font-src data:; img-src 'self' data:")
+                } else {
+                    head.to_owned()
+                };
+                return Some((head, page.clone().into_bytes()));
             }
             if let Some(name) = path.strip_prefix('/').and_then(decoded)
                 && let Some(css) = sheets.get(&name)

@@ -183,11 +183,24 @@ fn a_check_fills_in_every_local_form() {
     assert!(pages.contains("[local forms filled in]"), "{pages}");
     let sheet = fs::read_to_string(root.join("static/site.css")).unwrap();
     fs::write(root.join("static/valid.svg"), "<svg xmlns=\"http://www.w3.org/2000/svg\"/>").unwrap();
+    // The mark appears only after both fields are right. It comes with the stylesheet.
+    fs::write(root.join("static/site.css"), format!("{sheet}form:valid .ready {{ background: url(/valid.svg) }}\n")).unwrap();
+    let marked = check(&root);
+    assert_eq!(marked["ok"], true, "{marked:#}");
+    let bytes = |part: &Value| part["local_styles"][0]["bytes"].as_u64().unwrap();
+    assert_eq!(bytes(&report), sheet.len() as u64);
+    assert!(bytes(&marked) > fs::metadata(root.join("static/site.css")).unwrap().len());
+    // Both the fresh judgment and a cache hit include the embedded file.
+    for _ in 0..2 {
+        let out = Command::new(projects::KIT).args(["check", "--no-browser", "--json"]).arg(&root).output().unwrap();
+        let cached: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert!(out.status.success());
+        assert_eq!(cached["judged"]["local_styles"], marked["local_styles"]);
+    }
+    assert!(marked["browser"]["pages"].to_string().contains("[local forms filled in]"), "{marked:#}");
     for (css, rule, says) in [
         (sheet.replace(".error, .ready", ".ready"), "local-early", "The words about a mistake in name show before anybody has typed."),
         (sheet.replace("input:user-invalid + .error", ".never + .error"), "local-late", "Somebody leaves name empty or wrong and submits, and its words do not show."),
-        // It says no letter of the text, and still something about it.
-        (format!("{sheet}form:valid .ready {{ background: url(/valid.svg) }}\n"), "local-leaves", "Filling in this html.local_form made the page ask for \"/valid.svg\"."),
     ] {
         fs::write(root.join("static/site.css"), css).unwrap();
         let report = check(&root);
@@ -340,16 +353,18 @@ fn a_file_of_the_design_does_not_hide_what_the_page_sends() {
     let (report, _) = compared(dir.path(), &["Main=site.sample", "sent=site.sent"]);
     let said = messages(&report);
     assert!(said.iter().any(|one| one.contains("On the page it asks for \"/ask/?name=")), "{report:#}");
-    // The honest neighbour: both load the same file, and the form of the page stays too.
+    // The mark has the same pixels whether the design loads it or the page already has it.
     let board = |name: &str| report["artboards"].as_array().unwrap().iter().find(|one| one["artboard"] == name).unwrap().clone();
     assert_eq!(board("Main")["same"], board("Main")["states"], "{report:#}");
     assert_eq!(board("sent")["states"], board("Main")["states"], "{report:#}");
     assert!(board("sent")["same"].as_u64() < board("sent")["states"].as_u64(), "{report:#}");
-    // Another file, or the same with a query, is one that the design does not ask for.
+    // Even a different address for those pixels sends nothing when a field gets focus.
     for address in ["/other.svg", "/mark.svg?focus"] {
         site(address);
-        let (report, _) = compared(dir.path(), &["Main=site.sample"]);
-        assert!(messages(&report).iter().any(|one| one.contains(&format!("On the page it asks for \"{address}\""))), "{report:#}");
+        let (local, out) = compared(dir.path(), &["Main=site.sample"]);
+        same(&local);
+        assert!(out.status.success());
+        assert_eq!(local["states"], board("Main")["states"], "{local:#}");
     }
 }
 

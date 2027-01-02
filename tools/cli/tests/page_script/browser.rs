@@ -27,6 +27,19 @@ const PATIENCE: Duration = Duration::from_secs(15);
 #[path = "../../src/chromium.rs"]
 mod chromium;
 
+/// An installed font for the pages that Chromium draws in comparison and service tests.
+#[allow(dead_code)]
+pub fn serif_font() -> &'static Path {
+    [
+        "/System/Library/Fonts/Supplemental/Georgia.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
+    ]
+    .into_iter()
+    .map(Path::new)
+    .find(|font| font.is_file())
+    .expect("Name a serif font of this machine here")
+}
+
 pub struct Browser {
     process: Child,
     input: Mutex<ChildStdin>,
@@ -34,6 +47,9 @@ pub struct Browser {
     last: AtomicU64,
     /// Why the browser did not take a page from its memory on a step back.
     pub forgotten: Arc<Mutex<Vec<Value>>>,
+    /// HTTP requests in tabs that enabled Network, including ones still in flight.
+    #[allow(dead_code)]
+    pub requests: Arc<Mutex<Vec<String>>>,
     _profile: tempfile::TempDir,
 }
 
@@ -82,6 +98,8 @@ impl Browser {
         let answers = waiting.clone();
         let forgotten: Arc<Mutex<Vec<Value>>> = Arc::default();
         let reasons = forgotten.clone();
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let seen = requests.clone();
         thread::spawn(move || {
             for packet in reader.split(0).map_while(Result::ok) {
                 let Ok(reply) = serde_json::from_slice::<Value>(&packet) else {
@@ -95,6 +113,11 @@ impl Browser {
                     let mut reasons = reasons.lock().unwrap();
                     let list = reply["params"]["notRestoredExplanations"].as_array();
                     reasons.extend(list.unwrap().iter().map(|one| one["reason"].clone()));
+                } else if reply["method"] == "Network.requestWillBeSent"
+                    && let Some(url) = reply["params"]["request"]["url"].as_str()
+                    && (url.starts_with("http://") || url.starts_with("https://"))
+                {
+                    seen.lock().unwrap().push(url.to_owned());
                 }
             }
         });
@@ -104,6 +127,7 @@ impl Browser {
             waiting,
             last: AtomicU64::new(0),
             forgotten,
+            requests,
             _profile: profile,
         }
     }

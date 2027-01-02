@@ -20,6 +20,8 @@ Installing the Kit alone does not recalculate existing records. If an earlier Ki
 
 ## 0.3.1-dev.6
 
+- On a page with a [local form](docs/guide/pages/what-stays-in-the-browser.md#what-the-site-can-still-learn), the Kit embeds stylesheet images and fonts, including those in imported sheets. Pictures load with the page even with `html.lazy`. Check the size in `aivk check`. Replace fragment references in `filter`, `mask` and `clip-path` with an inline drawing or remove the rule. Other pages keep their original sheets.
+
 - The service and `aivk migrate` now name an unsupported [storage format](docs/guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format). A migration refused for that reason before any write reports `P404`. An unconfirmed commit still reports `P405`.
 
 - **Changed syntax.** A declared [effect list](docs/guide/pages/effects.md) stands right after the function name, before the parameters: `greeting!Print name`, no longer `greeting name!Print`. **To upgrade**, run `aivk build` on each project. It moves every list to the name and [says what it rewrote](docs/guide/pages/repairing-a-project.md#what-the-kit-corrects-itself). Definitions without parameters such as `main!Print` and module grants stay as they are. A file that somebody signed stays as it was signed and still builds. It needs a new signature only after somebody changes it.

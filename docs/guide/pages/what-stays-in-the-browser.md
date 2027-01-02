@@ -41,7 +41,7 @@ filling name =
 ```
 
 ```output
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Slip</title><link rel="stylesheet" href="/site.css?v=b30944c0b9f6"></head><body><main><h1>Slip</h1><form method="dialog" autocomplete="off" id="slip"><label for="slip-name">Name</label><input type="text" id="slip-name" name="name" required="" aria-describedby="slip-name-error" value="" pattern=".*\S.*"><span class="error" id="slip-name-error">Enter your name.</span><button>Check</button><button type="reset">Clear</button></form></main></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="font-src data:; img-src data:"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Slip</title><link rel="stylesheet" href="/site.css?v=b30944c0b9f6"></head><body><main><h1>Slip</h1><form method="dialog" autocomplete="off" id="slip"><label for="slip-name">Name</label><input type="text" id="slip-name" name="name" required="" aria-describedby="slip-name-error" value="" pattern=".*\S.*"><span class="error" id="slip-name-error">Enter your name.</span><button>Check</button><button type="reset">Clear</button></form></main></body></html>
 ```
 
 The first value has a type of the program, and each of its fields gets a control, as in [a form with an act](forms-and-acts.md#a-form-and-a-button). `_` stands for what the person gives. The function gets the fields in their order. A value such as `Slip("Ana")` fills in the name at the start. Reset restores that value. Even an optional field needs a control.
@@ -81,16 +81,15 @@ Y029 · The browser refuses a wrong name, and this form does not say why. Write 
 
 Submitting a local form sends nothing. `Y029` proves that without a browser: the form has no address and no button that names one, and `method="dialog"` tells the browser to stay.
 
-The stylesheet can still tell the site something. A browser asks for the file in `form:valid { background: url(/ready.png) }` when all fields are right, so whoever runs the site learns that. Other rules can tell which choice somebody made, or that a name has a certain letter in it. Only the site itself can learn it, because a stylesheet of Aiv names only [files of the site](diagnostics.md#h008).
+A stylesheet can ask for a picture only when a box is ticked. It can also hide a panel that uses a picture, or load a font when a visitor types a particular letter. Each request can tell the site what changed.
 
-`aivk check --browser` refuses such a rule if it asks for a file in one of the four states. It does not find every rule of this kind. It types the same texts each time, takes the first option and the first choice where one is needed, and ticks no box. So it says nothing about a rule for:
+On a page with a local form, the Kit puts those pictures and fonts into the stylesheets as `data:` URLs, including files named by imported stylesheets. The page links to its own copies when the files change. Other pages can still use the original sheets. `aivk check` reports the size in KB for each local page it judges, including imports. The files travel with the styles even if nobody opens the panel.
 
-- paper, a narrow screen or the mouse,
-- a ticked box, or another option or choice,
-- one wrong field among right ones,
-- a letter that it does not type, as with a font that has a `unicode-range`.
+The browser gets the resource policy before the first stylesheet. The service sends it in the response too. Fonts must come from the sheet itself. An image from `html.img` loads with the page, even with `html.lazy`. The policy allows the origins of those images and of the [icon](aiv-html.md#icon) of the page. A picture from another site still needs [permission](a-site.md) and that site sees its initial request.
 
-Before you write "Nothing is sent" on a page, look for `url(` in its stylesheets. Take it out of every rule that depends on a field, and out of a font with a `unicode-range` that a field uses.
+A `filter`, `mask` or `clip-path` that names part of a file, as in `url(art.svg#frame)`, can lose its shape when embedded. The Kit reports the file and line with `H008`. Put the shape in an inline drawing or remove the rule.
+
+An ordinary `html.form` on the same page still sends its own fields when submitted. Following a link still opens its destination.
 
 ## What it does not do
 

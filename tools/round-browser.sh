@@ -24,6 +24,7 @@ set -- \
     local::a_file_of_the_design_does_not_hide_what_the_page_sends \
     local::a_press_behind_a_page_that_differs_counts_as_missed \
     a_step_back_brings_no_text_of_a_local_form \
+    local_forms_use_their_own_files_in_chromium \
     check_measures_the_generated_stylesheet_in_chromium \
     tab_reaches_each_walk_in_the_theme_navigation \
     the_last_column_of_the_theme_table_scrolls_into_view_without_moving_the_page \
@@ -43,7 +44,7 @@ set -- \
     the_focus_follows_the_message_inside_the_disclosure_that_opens \
     the_focus_follows_the_message_inside_the_menu_that_sent_the_form
 output=$("${CARGO:-cargo}" test -p aivlang --locked --features javascript \
-    --bin aivk --test compare --test page_script -- \
+    --bin aivk --test compare --test page_script --test serve_site -- \
     --exact --include-ignored --format pretty --test-threads=2 "$@") ||
     { printf '%s\n' "$output"; exit 1; }
 printf '%s\n' "$output"

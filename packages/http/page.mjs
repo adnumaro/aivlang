@@ -421,6 +421,10 @@ async function ask(to, { form, data, body, headers, signal, cache }) {
     // Another version of this file, or none: the service changed, or this is not its page.
     if (![...page.scripts].some(script => script.src === import.meta.url)) throw stop;
     signal?.throwIfAborted();
+    // Updating the DOM cannot replace the response's policy. Navigate to a
+    // fresh document before loading resources under a different policy.
+    const resources = doc => doc.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content;
+    if (resources(page) !== resources(document)) throw stop;
     // New style sheets first, so that nobody sees the page without them.
     const have = new Set([...document.styleSheets].map(sheet => sheet.href));
     await Promise.all([...page.querySelectorAll("link[rel~=stylesheet]")].filter(link => !have.has(link.href))

@@ -1350,7 +1350,7 @@ fn document(
   }
   let main = Element("main", both(first, placed(page.main)))
   let body = both(placed(page.before), [main, ..placed(page.after)])
-  numbered(join([
+  let text = numbered(join([
     "<!doctype html><html lang=\"",
     escaped(page.lang),
     "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>",
@@ -1365,7 +1365,14 @@ fn document(
       ])
     )
   ]))
+  case cut(text, ["<form method=\"dialog\""], []) {
+    [_, _] -> local_document(text)
+    _ -> text
+  }
 }
+
+@external(erlang, "aiv@pages", "local_document")
+fn local_document(text: String) -> String
 
 /// The page with a number for each drawing of a file, in the place of the marks that it has in
 /// its ids. So the same drawing can stand in a page twice. No other text holds a U+0000.

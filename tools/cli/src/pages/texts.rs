@@ -597,6 +597,38 @@ pub(crate) fn addresses(
     Ok(found)
 }
 
+/// Only sheets reachable from a local form need a separate version. For a
+/// computed choice prepare every candidate. The renderer selects the actual one.
+pub(crate) fn local_styles(app: &Checked, files: &mut Files) -> Result<(), Diagnostic> {
+    if !uses_html(app) || files.read_from().1.is_empty() {
+        return Ok(());
+    }
+    let flow = Flow::new(app);
+    if flow.calls(&format!("{HTML}.local_form")).is_empty() {
+        return Ok(());
+    }
+    let local = app.pages.as_ref().map(|site| super::reach::local_sheets(app, site));
+    let sheets = files.read_from().1;
+    let mut names = BTreeSet::new();
+    for call in flow.calls(&format!("{HTML}.stylesheet")) {
+        if local.as_ref().is_some_and(|at| !at.contains(&(call.module.to_owned(), call.at.start))) {
+            continue;
+        }
+        let Ok(texts) = flow.texts(call.module, call.owner, call.arguments[0], &mut BTreeSet::new()) else {
+            names.extend(sheets.keys().cloned());
+            break;
+        };
+        for text in texts {
+            if let Some((name, _)) = app.addresses.get(&text.text)
+                && sheets.contains_key(name)
+            {
+                names.insert(name.clone());
+            }
+        }
+    }
+    files.prepare_local(&names)
+}
+
 /// The files that stand in a page itself. The Kit reads each of them here, so the source has to
 /// name it.
 pub(crate) fn drawings(app: &Checked, files: &mut Files) -> Result<(), Diagnostic> {

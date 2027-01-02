@@ -1,5 +1,10 @@
 #![cfg(all(unix, feature = "server"))]
 //! The host of pages over loopback. It needs OTP and no database, and `just site-check` runs it.
+#[allow(dead_code)]
+#[path = "page_script/browser.rs"]
+mod browser;
+#[path = "serve_site/local.rs"]
+mod local;
 mod projects;
 #[path = "fixtures/startup.rs"]
 mod startup;
@@ -280,6 +285,30 @@ fn the_headers_follow_from_the_page() {
     let site = Site::start(dir.path(), &[]);
     let head = again(&site);
     assert_eq!((status(&head), header(&head, "Content-Security-Policy")), ("200", &*strict.replace("img-src 'self'", "img-src 'self' https://a.example https://pictures.example:8443")));
+}
+
+/// The same browser visits the files of a build and the answers of the OTP host.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn local_forms_use_their_own_files_in_chromium() {
+    let dir = local::project();
+    let root = dir.path();
+    let built = Command::new(projects::KIT).arg("build").arg(root).output().unwrap();
+    assert!(built.status.success(), "{built:?}");
+    let browser = browser::Browser::start();
+    let files = local::files(root.join("build/site"));
+    local::visit(&browser, &files.origin);
+
+    let site = Site::start(root, &[]);
+    let ordinary = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' https://unused.example; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+    let (head, _) = site.get("/ordinary/");
+    assert_eq!(header(&head, "Content-Security-Policy"), ordinary);
+    for (path, picture) in [("/", false), ("/picture/", true)] {
+        let (head, _) = site.get(path);
+        assert_eq!(status(&head), "200", "{head}");
+        local::policy(header(&head, "Content-Security-Policy"), picture);
+    }
+    local::visit(&browser, &site.url);
 }
 
 fn add_look(root: &Path) {

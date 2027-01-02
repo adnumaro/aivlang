@@ -98,6 +98,31 @@ pub(crate) fn said(app: &Checked, function: &str, constructor: &str) -> Vec<Said
     reach.calls
 }
 
+/// Read each constructor separately. A shared helper may supply either the
+/// form or its sheet without taking the page as an argument.
+pub(super) fn local_sheets(app: &Checked, site: &super::Site) -> BTreeSet<(String, u32)> {
+    let mut sheets = BTreeSet::new();
+    let mut inspect = |view: &str, name: &str, at| {
+        let mut reach = Reach::new(app, name);
+        reach.enter(view, at);
+        for helper in reach.whole.clone() {
+            reach.enter(&helper, usize::MAX);
+        }
+        if reach.calls.iter().any(|call| call.name == "local_form") {
+            sheets.extend(reach.calls.into_iter()
+                .filter(|call| call.name == "stylesheet")
+                .map(|call| (call.module, call.at)));
+        }
+    };
+    for page in &site.pages {
+        inspect(&site.view, &page.name, 0);
+    }
+    for view in [&site.missing, &site.failed, &site.sign_in].into_iter().flatten() {
+        inspect(view, "", usize::MAX);
+    }
+    sheets
+}
+
 /// The functions behind one page: those that get it, and everything that they use for it.
 #[cfg(feature = "server")]
 pub(crate) fn behind(app: &Checked, view: &str, page: &str) -> BTreeSet<String> {
