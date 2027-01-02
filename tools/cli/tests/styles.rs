@@ -618,6 +618,8 @@ fn the_kit_checks_both_pairs_and_the_lengths_in_each_row() {
         (r#"Css("gap")"#, "\"gap\" is no declaration. Write a name, a colon and a value"),
         (r#"Css("color: red } p { color: blue")"#, "Css takes declarations alone"),
         (r#"Css("gap: 1px"), Css("margin: 0")"#, "Keep only one Css"),
+        (r##"On(colors.pair("#ffffff", "#000000")), Css("gap: 1px; all: unset")"##, "On gives this look its colors, and the Kit measures them. Take all out of Css"),
+        (r##"On(colors.pair("#ffffff", "#000000")), Css("-webkit-text-fill-color: #eee")"##, "On gives this look its colors, and the Kit measures them. Take -webkit-text-fill-color out of Css"),
         (r##"Css("Color: red"), On(colors.pair("#ffffff", "#000000"))"##, "On gives this look its colors, and the Kit measures them. Take Color out of Css"),
     ] {
         let dir = site("Card", &format!("dress look = case look\n  Card -> [{choices}]\n"));

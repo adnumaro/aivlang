@@ -171,7 +171,7 @@ fn validate(design: &Design, limits: &DesignLimits, rows: &[Vec<Style>]) -> Resu
                 Style::Css(text) => {
                     let own = declarations(text).map_err(fail)?;
                     // The measured pair has to be the one that shows.
-                    let paint = |name: &String| ["color", "background", "background-color"].iter().any(|own| name.eq_ignore_ascii_case(own));
+                    let paint = |name: &String| ["all", "color", "background", "background-color", "-webkit-text-fill-color"].iter().any(|own| name.eq_ignore_ascii_case(own));
                     if let Some((name, _)) = own.iter().find(|(name, _)| paint(name))
                         && row.iter().any(|choice| matches!(choice, Style::On(..)))
                     {
