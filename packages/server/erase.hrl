@@ -513,14 +513,19 @@ erase_again(Conn, Schema, Seal, Requests) ->
 %% The ones of these records about whose kind the active forms say something else than the forms of this
 %% program: who sees such a record, which field is its name, or that there is no such kind. An operator can
 %% activate other forms between two batches, and can run this with forms that nobody has activated. The
-%% caller has the table `contract`, so no other ones become active before its transaction ends.
+%% caller has the table `contract`, so no other ones become active before its transaction ends. A kind
+%% that an operator has given up is in no forms, and has the mark of that or no row.
 erase_others(Conn, Schema, Seal, Entities) ->
     Own = #{people_number(Seal, Tag) => people_says(Seal, K) || Name <- kinds(), #{tag := Tag} = K <- [kind(Name)]},
     #{rows := Rows} = pg_query(Conn, <<
         "SELECT r.entity_key, r.kind, c.said FROM ", Schema/binary, ".records AS r LEFT JOIN ", Schema/binary, ".kinds AS c ON c.kind=r.kind "
         "WHERE r.entity_key=ANY($1::bytea[])"
     >>, [Entities]),
-    #{Entity => true || [Entity, Number, Said] <- Rows, maps:get(Number, Own, nil) =/= Said}.
+    Left = people_left(Seal),
+    #{Entity => true || [Entity, Number, Said] <- Rows, case Own of
+        #{Number := Says} -> Says =/= Said;
+        _ -> Said =/= nil andalso Said =/= Left
+    end}.
 
 %% Their number goes from every other table. In the history of the roles a mark that everybody shares
 %% takes its place, because what happened stays.

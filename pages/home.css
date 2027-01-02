@@ -1,5 +1,6 @@
-/* Scale the two-column layout and the drawing together, up to 1212px. The button and the
-   answer of the Kit then fit in the first 720px of a laptop window. */
+/* Scale the two-column layout and the drawing together, up to 909px. The menu and the title
+   are then about as large as on the other pages, and the button and the answer of the Kit fit
+   in the first 720px of a laptop window. */
 :root {
   color-scheme: light;
   --ink: #191919;
@@ -9,7 +10,7 @@
   --rose: #ff8880;
   --title: Georgia, "Times New Roman", serif;
   --text: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
-  font-size: min(100vw / 90.9, 13.33px);
+  font-size: min(100vw / 90.9, 10px);
   scroll-padding-top: calc(var(--aiv-site-height) + 12px);
 }
 * { box-sizing: border-box }

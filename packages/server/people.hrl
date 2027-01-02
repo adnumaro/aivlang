@@ -102,6 +102,7 @@ people_check(Name, People) ->
     seal_admin(fun() ->
         {Told, Seal} = pg_given(pg_namespace(Name)),
         json:encode(Told#{kinds => [people_kind(Seal, kind(Own)) || Seal =/= none, Own <- kinds()],
+                          left => case Seal of none -> <<>>; _ -> binary:encode_hex(people_left(Seal)) end,
                           names => [binary:encode_hex(people_index(Seal, list_to_binary(One))) || Seal =/= none, One <- People]})
     end).
 
@@ -121,6 +122,10 @@ people_says(_, #{key := none, says := When}) when map_size(When) =:= 0 -> <<>>;
 people_says(Seal, #{key := Field, says := When}) ->
     seal_index(Seal, <<"said">>, seal_form({Field, When})).
 
+%% The same place for a kind that an operator has given up. No forms say this. The row stays, because
+%% nothing else knows under which answers the versions of its records lie.
+people_left(Seal) -> seal_index(Seal, <<"said">>, <<"left">>).
+
 people_upper(_, #{within := none}) -> 0;
 people_upper(Seal, #{within := {_, Above}}) -> people_number(Seal, maps:get(tag, kind(Above))).
 
@@ -130,8 +135,9 @@ people_number(Seal, Tag) ->
     case Number of 0 -> 1; _ -> Number end.
 
 %% What the database has of the kinds that these forms do not have as they are: those without a
-%% form, and of the others what a value can no longer say. `gone` has the values that other answers
-%% would take from everybody (people_emptied/4). If a version does not open, nobody can count them.
+%% form that nobody has given up, and of the others what a value can no longer say. `gone` has the
+%% values that other answers would take from everybody (people_emptied/4). If a version does not open,
+%% nobody can count them.
 people_kinds(Name) ->
     seal_admin(fun() ->
         Ns = pg_namespace(Name),
@@ -143,7 +149,7 @@ people_kinds(Name) ->
             {_, Seal} = pg_storage(Conn, Ns),
             _ = pg_contract(Conn, Schema, Seal, <<"repeatable read">>),
             #{rows := Rows} = pg_query(Conn, <<
-                "SELECT c.kind, c.sealed, (SELECT pg_catalog.count(*) FROM ", Schema/binary,
+                "SELECT c.kind, c.sealed, c.said, (SELECT pg_catalog.count(*) FROM ", Schema/binary,
                 ".records AS r WHERE r.kind=c.kind) FROM ", Schema/binary, ".kinds AS c ORDER BY c.kind"
             >>, []),
             Own = #{people_number(Seal, Tag) => people_typed(K) || Name0 <- kinds(), #{tag := Tag} = K <- [kind(Name0)]},
@@ -154,7 +160,7 @@ people_kinds(Name) ->
         json:encode(Result)
     end).
 
-people_differs(Seal, Own, [Number, Sealed, Records]) ->
+people_differs(Seal, Own, [Number, Sealed, Said, Records]) ->
     {Tag, Text} = people_unseal(Seal, <<"kind">>, [<<Number:64>>], Sealed),
     [Name | _] = binary:split(Tag, <<" ">>),
     case Own of
@@ -162,7 +168,11 @@ people_differs(Seal, Own, [Number, Sealed, Records]) ->
         #{Number := Now} ->
             [[Type, Was], [Next, Is]] = [[people_lines(Part) || Part <- binary:split(Whole, <<"\n\n">>)] || Whole <- [Text, Now]],
             #{kind => Number, name => Name, records => Records, lost => Type -- Next, new => Next -- Type, about => people_answered(Was, Is)};
-        _ -> #{kind => Number, name => Name, records => Records}
+        _ ->
+            case people_left(Seal) of
+                Said -> same;
+                _ -> #{kind => Number, name => Name, records => Records}
+            end
     end.
 
 people_lines(Text) -> binary:split(Text, <<"\n">>, [global]).
@@ -1538,6 +1548,32 @@ people_verify(Conn, {Schema, Seal}) ->
                     || Is =/= Wanted, people_line(Seal, Row) =/= invalid]
         end, []).
 
+%% What the audit says about a version in which a field does not lie under the answer that the row of its
+%% kind has. An erasure goes by the holders alone, so it would miss such a field or take it with somebody
+%% else. The holder is nobody, a person or a record that stands for one, and no more shows here: one
+%% person in the place of another looks right. A field that says nothing can lie anywhere, and so can one
+%% of somebody who is erased.
+people_astray(Conn, Schema, Seal) ->
+    #{rows := Rows} = pg_query(Conn, <<"SELECT kind, sealed FROM ", Schema/binary, ".kinds">>, []),
+    Kinds = #{Tag => #{Field => people_sort(Answer) || Line <- people_lines(Answers), [Field, Answer] <- [binary:split(Line, <<" ">>)]}
+        || [Number, Sealed] <- Rows, {Tag, Text} <- [people_unseal(Seal, <<"kind">>, [<<Number:64>>], Sealed)], [_, Answers] <- [binary:split(Text, <<"\n\n">>)]},
+    fun
+        (Request, #{<<"kind">> := Tag, <<"value">> := Value}, [_ | Parts], Bad) when is_map_key(Tag, Kinds), length(Bad) < ?PEOPLE_NAMED ->
+            Lies = #{Field => Sort || {[<<Sort, _/binary>>], Names, _} <- Parts, Field <- Names},
+            case [Field || Field := Sort <- map_get(Tag, Kinds), maps:get(Field, Value, null) =/= null, maps:get(Field, Lies, 1) =/= Sort] of
+                [] -> Bad;
+                _ -> Bad ++ [<<(people_where(<<"ledger">>, [Request]))/binary, " · A field lies under another answer than the one of its kind, so an erasure can miss it or take too much."/utf8>>]
+            end;
+        (_, _, _, Bad) -> Bad
+    end.
+
+%% The first byte of whoever holds a field with this answer (about.rs). The service has 1.
+people_sort(<<"nobody">>) -> 1;
+people_sort(<<"owner">>) -> 2;
+people_sort(<<"above ", _/binary>>) -> 2;
+people_sort(<<"itself">>) -> 3;
+people_sort(<<"field ", _/binary>>) -> 3.
+
 %% What PostgreSQL knows about a record from its value: whether everybody may see it, and the
 %% digest of its name. The last version says both again. Only some kinds have either. `Only` has the
 %% numbers of some kinds, or is {records, Entities}.
@@ -1939,14 +1975,16 @@ people_rekind(Conn, Schema, Old, New) ->
     Opened = [{Row, people_open(<<"kinds">>, Old, lists:droplast(Row))} || Row <- Rows],
     Numbers = #{Number => people_number(New, Tag) || {[Number | _], {Tag, _}} <- Opened},
     %% What these forms say, as it was and as it is now. Whatever an operator has not activated
-    %% gets a digest that no forms have, so the next activation reads those records again.
+    %% gets a digest that no forms have, so the next activation reads those records again. A kind that
+    %% somebody has given up stays so.
     Says = #{{Tag, people_says(Old, K)} => people_says(New, K) || Kind <- kinds(), #{tag := Tag} = K <- [kind(Kind)]},
-    Other = seal_index(New, <<"said">>, <<"other forms">>),
+    {Was, Left, Other} = {people_left(Old), people_left(New), seal_index(New, <<"said">>, <<"other forms">>)},
     [begin
         Next = maps:get(Number, Numbers),
         #{num_rows := 1} = pg_query(Conn, <<
             "UPDATE ", Schema/binary, ".kinds SET kind=$2, parent=$3, sealed=$4, said=$5 WHERE kind=$1"
-        >>, [Number, Next, maps:get(Parent, Numbers, Parent), people_seal(New, <<"kind">>, [<<Next:64>>], Tag, Type), maps:get({Tag, Said}, Says, Other)])
+        >>, [Number, Next, maps:get(Parent, Numbers, Parent), people_seal(New, <<"kind">>, [<<Next:64>>], Tag, Type),
+            case Said of Was -> Left; _ -> maps:get({Tag, Said}, Says, Other) end])
     end || {[Number, Parent, _, Said], {Tag, Type}} <- Opened],
     [people_where(<<"kinds">>, Row) || {Row, invalid} <- Opened].
 
@@ -2049,6 +2087,7 @@ people_told(#{people := Own}, [Holder, Sealed, Owned, Tokens]) ->
 -else.
 pg_requests(Pool, _) -> Pool.
 people_verify(_, _) -> [].
+people_astray(_, _, _) -> fun(_, _, _, Bad) -> Bad end.
 people_records(_, _, _, [], Walk) -> Walk();
 people_records(_, _, _, Bad, _) -> throw({aiv_unreadable, Bad}).
 people_tables(_) -> [].

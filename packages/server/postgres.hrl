@@ -512,10 +512,11 @@ pg_verify(Ns) ->
         {Schema, Seal} = Storage = pg_begin(Conn, Ns),
         Bad = people_verify(Conn, Storage),
         Batch = people_batch(Conn, Schema, Seal),
-        N = people_records(Conn, Schema, [Batch], Bad, fun() ->
+        {N, Astray} = people_records(Conn, Schema, [Batch], Bad, fun() ->
             pg_cursor(Conn, Schema),
-            pg_walk(Conn, Batch, fun(_, _, _) -> ok end)
+            pg_walk(Conn, Batch, people_astray(Conn, Schema, Seal), [])
         end),
+        Astray =:= [] orelse throw({aiv_unreadable, Astray}),
         pg_count(Conn, Schema, N)
     end, [{timeout, infinity}]),
     Count.
@@ -870,24 +871,28 @@ pg_forward(Conn, Cursor, Many) ->
     Rows.
 
 pg_walk(Conn, Old, Visit) ->
-    Count = pg_batch(Conn, Old, Visit, {none, 0, 0}),
-    pg_query(Conn, <<"CLOSE aiv_history">>, []),
+    {Count, ok} = pg_walk(Conn, Old, fun(Id, Command, Texts, ok) -> Visit(Id, Command, Texts) end, ok),
     Count.
+
+%% How many versions there are, and what `Visit` has made of them.
+pg_walk(Conn, Old, Visit, Acc) ->
+    {_, _, Count, Made} = pg_batch(Conn, Old, Visit, {none, 0, 0, Acc}),
+    pg_query(Conn, <<"CLOSE aiv_history">>, []),
+    {Count, Made}.
 
 %% The seal for some versions. With the people in the database it depends on whom they are about.
 pg_seal(Seal, Rows) when is_function(Seal) -> Seal(Rows);
 pg_seal(Seal, _) -> Seal.
 
-pg_batch(Conn, Old, Visit, {_, _, Count} = State) ->
+pg_batch(Conn, Old, Visit, State) ->
     case pg_query(Conn, <<"FETCH FORWARD 16 FROM aiv_history">>, []) of
-        #{rows := []} -> Count;
+        #{rows := []} -> State;
         #{rows := Rows} ->
             Own = pg_seal(Old, Rows),
-            Next = lists:foldl(fun([Id, Key, V | _] = Row, {LastKey, LastV, N}) ->
+            Next = lists:foldl(fun([Id, Key, V | _] = Row, {LastKey, LastV, N, Acc}) ->
                 V = case Key of LastKey -> LastV + 1; _ -> 1 end,
                 {Command, Texts} = pg_original(Own, Row),
-                ok = Visit(Id, Command, Texts),
-                {Key, V, N + 1}
+                {Key, V, N + 1, Visit(Id, Command, Texts, Acc)}
             end, State, Rows),
             pg_batch(Conn, Old, Visit, Next)
     end.
