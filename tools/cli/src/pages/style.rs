@@ -206,7 +206,7 @@ fn judge(look: &str, limits: &DesignLimits, row: &[Style], place: &Place, pairs:
             }
             Style::Css(text) => {
                 // The measured pair has to be the one that shows.
-                let paint = |name: &String| ["color", "background", "background-color"].iter().any(|own| name.eq_ignore_ascii_case(own));
+                let paint = |name: &String| ["all", "color", "background", "background-color", "-webkit-text-fill-color"].iter().any(|own| name.eq_ignore_ascii_case(own));
                 if let Some((name, _)) = declarations(text)?.iter().find(|(name, _)| painted && paint(name)) {
                     return Err(format!("On gives this look its colors, and the Kit measures them. Take {name} out of Css and say both colors in an On here, or take On out of the look."));
                 }

@@ -624,6 +624,8 @@ fn the_kit_checks_both_pairs_and_the_lengths_in_each_row() {
         (r#"When("@media print", [When(":hover", [Padding(9.0)])])"#, "When(\"@media print\") · When(\":hover\") · Give Padding a length"),
         (r##"When(":hover", [On(colors.pair("#ffffff", "#777777"))])"##, "When(\":hover\") · The text #777777 on #ffffff has a contrast of 4.47:1"),
         (r##"On(colors.pair("#ffffff", "#000000")), When(":hover", [Css("color: red")])"##, "When(\":hover\") · On gives this look its colors"),
+        (r##"On(colors.pair("#ffffff", "#000000")), Css("gap: 1px; all: unset")"##, "On gives this look its colors, and the Kit measures them. Take all out of Css"),
+        (r##"On(colors.pair("#ffffff", "#000000")), Css("-webkit-text-fill-color: #eee")"##, "On gives this look its colors, and the Kit measures them. Take -webkit-text-fill-color out of Css"),
         (r##"Css("Color: red"), On(colors.pair("#ffffff", "#000000"))"##, "On gives this look its colors, and the Kit measures them. Take Color out of Css"),
     ] {
         let dir = site("Card", &format!("dress look = case look\n  Card -> [{choices}]\n"));

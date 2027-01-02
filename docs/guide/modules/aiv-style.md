@@ -159,7 +159,8 @@ Built · shop/build/main · 1 page · 1 other file
 The declarations stand behind those of the other styles in the same rule, so `Css("padding: 0 24px")` wins over `Padding(1.0)` in any order. Write a text inside them with single quotation marks, as in `Css("font-family: 'Fira Sans', sans-serif")`. An address names a file of `static/`, as in any other stylesheet.
 
 - `Css` takes nothing but declarations. A `{`, a `}`, an `@`, a comment, a bracket or a text without its end gives `H015`. So a look cannot change another one.
-- A row with `On` keeps `color` and `background` out of `Css`, because the Kit measures the pair of `On`. In a row without `On` they are allowed, and then only the [browser check](judging-a-page.md#text-and-background-colors) measures them.
+- A row with `On` keeps out of `Css` what would put another color in the place of its pair: `color`, `background`, `background-color`, `-webkit-text-fill-color` and `all`. The Kit measures that pair. In a row without `On` they are allowed.
+- Only the [browser check](judging-a-page.md#text-and-background-colors) measures a color in `Css`, and what a gradient, a shadow, an `opacity` or a `filter` there makes of a pair.
 - A browser leaves out a declaration that it does not understand, such as `gpa: 12px`. If Chromium draws the pages, `aivk check` names it with [`Y030`](diagnostics.md#y030). A value with `var()` passes whatever it holds, and so does a declaration for another browser, such as `-moz-osx-font-smoothing`. Without Chromium nobody notices the slip.
 
 ## States and screens
