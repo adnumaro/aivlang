@@ -21,7 +21,7 @@ With [the people in the database](access-and-roles.md#people-in-the-database), t
 
 | Table | What it tells |
 |---|---|
-| `kinds` | how many kinds of record there are, which kind lies in which other one, the values of `write.by` and `share.by`, how many records each person may have, whether it has a `public.when` or a `name.field` and when one of them changed, and about how long the description of the type is |
+| `kinds` | how many kinds of record there are, which kind lies in which other one, the values of `write.by` and `share.by`, how many records each person may have, whether it has a `public.when` or a `name.field` and when one of them changed, which kinds you have [left](several-kinds.md#when-a-type-changes), and about how long the description of the type is |
 | `records` | of which kind each record is, in which records it lies, in what order all of them were created, and whether everybody may see it now. If the kind has a `name.field`, which records have a name, and that a record has again a name that it or another one in the same place had before |
 | `people` | how many records of each kind a person owns |
 | `keys` | how many people the service knows, and how many records [stand for a person](access-and-roles.md#whom-a-record-is-about). Two copies also show whose row is another one in between. It got another name, or somebody was closed, taken back or [erased](erasing-a-person.md), and the table does not say which. They show too that somebody has a name that another person had before |
@@ -175,6 +175,8 @@ The field `requested_shard` repeats the name you supplied in `AIV_SHARD`. It can
 aivk audit shop --postgres shop --deep
 ```
 
+It also names every version in which a field lies under another answer to [whom it is about](access-and-roles.md#another-answer) than the one of its kind. An erasure would miss such a field, or take one that has to stay. To put these versions right, give the form another answer and run `aivk migrate --about`. Then give it the right one, run the command again and activate the forms. The audit sees whether a field lies under nobody, under a person or under a record that stands for one. If it lies under the owner of the record instead of the owner of the one around it, the audit says nothing, because both are people.
+
 The audit also says [which key exchange](deployment.md#the-connection-to-the-database) its own connection to the database has.
 
 The service itself refuses to work if the tables do not have the rules that it expects.
@@ -215,7 +217,7 @@ They can still take things away and bring old ones back:
 | remove a row of `grant_history`, or put it there twice | the history says less or the same again | nobody |
 | change or remove a row of `activations` | the history of [the forms](access-and-roles.md#since-when-somebody-could-read-a-field) lacks what it said | `aivk grants --history`, which names the row, also one that is gone. A row that does not open stops `aivk migrate --leaked` too |
 | put back older tables together with their `keys` | the service does not start with a key that you have made since. With the key of that day it goes on from that day, after a leak with the leaked keys. So if it asks for a key, never give one from before your last change | the service at its next start, if your key is another one by now. Otherwise nobody |
-| put back an older row of `kinds` | nothing in a running service, which never takes a value from it. The next `aivk grants` compares the forms with the older type | nobody |
+| put back an older row of `kinds` | nothing in a running service, which never takes a value from it. The next `aivk grants` compares the forms with the older type and its answers | the audit, if a field lies under another answer than that row has |
 
 The audit does not read `grant_history` or `activations`, because its login cannot. What else it does not notice, it cannot: every seal fits, and nothing says that a newer row was there. Give the deployment login to few people, and keep a copy of the database where they cannot write.
 

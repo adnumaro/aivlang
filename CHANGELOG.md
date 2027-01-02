@@ -4,6 +4,10 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- If you leave a kind with `aivk grants --leave`, the database now keeps its type and the answers to [whom its records are about](docs/guide/pages/access-and-roles.md#another-answer). If the kind comes back with another answer, `aivk grants` stops with `P460`, as for every other kind. Before, it activated the forms. An erasure then ended well and missed what had been stored before, and with the former answer everybody could have read it again.
+- If an earlier version left a kind, `aivk grants` refuses it with `P460` when it comes back, because nothing says any more whom its records are about. Give the kind another name.
+- Before you activate anything, `aivk grants` now also says how many records everybody sees again when a kind that you had left comes back, and with `--leave` how many nobody gets any more. Before, it said in both cases that nobody without a role sees another record than before.
+- `aivk audit --deep` names every version in which a field lies under another answer than the one of its kind. Run it if a kind that you had left is active again. To put such versions right, give the form another answer and run `aivk migrate --about`. Then give it the right one, run the command again and activate the forms.
 - **A site that passed can now fail.** A text needs a [contrast of 4.5:1](docs/guide/pages/aiv-toml.md#the-contrast-of-a-text) with the color behind it. A declared pair with less gives `H015`, also for a dark theme and in `aivk build`. A text that Chromium measures with less gives `Y025`. Before, only equal colors failed. Write the shade that the message names. If a design that was made elsewhere has such a pair, whoever owns it can name the pair in `low_contrast` under `[design]` in `aiv.toml`, or ask for another number with `contrast`. `aivk check` prints what `aiv.toml` accepts. The check still [skips some texts](docs/guide/pages/judging-a-page.md#text-and-background-colors), such as one in a box with a shadow, and says how many.
 
 ## 0.3.1-dev.7
