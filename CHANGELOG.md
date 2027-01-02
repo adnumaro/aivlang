@@ -4,13 +4,23 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- **A site that passed can now fail.** A text needs a [contrast of 4.5:1](docs/guide/pages/aiv-toml.md#the-contrast-of-a-text) with the color behind it. A declared pair with less gives `H015`, also for a dark theme and in `aivk build`. A text that Chromium measures with less gives `Y025`. Before, only equal colors failed. Write the shade that the message names. If a design that was made elsewhere has such a pair, whoever owns it can name the pair in `low_contrast` under `[design]` in `aiv.toml`, or ask for another number with `contrast`. `aivk check` prints what `aiv.toml` accepts. The check still [skips some texts](docs/guide/pages/judging-a-page.md#text-and-background-colors), such as one in a box with a shadow, and says how many.
+
+## 0.3.1-dev.7
+
 - Fixed a regression in dev.5 that could stop `aivk grants --expect` from closing a service or activating forms during the [history walk of an erasure](docs/guide/pages/erasing-a-person.md#the-end). The short write batches still check the contract.
 - `aivk people erase` now follows the active forms when it encrypts old versions again. From a project whose forms were not active, it could show everybody what lies in a record that the active forms hide. Now it leaves the versions of such a record and reports `P469`. Run it again with [the project whose forms are active](docs/guide/pages/erasing-a-person.md#the-end), and give your timer that project whenever you activate other forms.
 - `aivk grants` with stricter forms now also hides what lies in a record if the erasure of somebody with a part in it has not ended. Before, that waited for the end of the erasure.
 - `aivk grants` now also corrects the records of a kind that you had [left](docs/guide/pages/several-kinds.md#when-a-type-changes) and that comes back. Before, a stricter `public.when` did not count for the records that were there, so everybody could still see what lies in one that it hides.
 - `aivk migrate --about` works out who may see the records with the forms of its project, and now it notes that. Before, if you activated other forms afterwards, the records kept what those of the migration said, and everybody could see what lies in a record that the active forms hide.
-- `aivk audit --deep` names each row of `records` that an earlier version left with the wrong visibility or name. To correct all of them, activate another `public.when` for their kind and then yours again. Start no service with the forms in between.
-- **A site that passed can now fail.** A text needs a [contrast of 4.5:1](docs/guide/pages/aiv-toml.md#the-contrast-of-a-text) with the color behind it. A declared pair with less gives `H015`, also for a dark theme and in `aivk build`. A text that Chromium measures with less gives `Y025`. Before, only equal colors failed. Write the shade that the message names. If a design that was made elsewhere has such a pair, whoever owns it can name the pair in `low_contrast` under `[design]` in `aiv.toml`, or ask for another number with `contrast`. `aivk check` prints what `aiv.toml` accepts. The check still [skips some texts](docs/guide/pages/judging-a-page.md#text-and-background-colors), such as one in a box with a shadow, and says how many.
+
+### Upgrading an existing service
+
+Installing the Kit alone does not recalculate existing records. If an earlier Kit erased data, ran `migrate --about` with different forms or brought back a kind after `--leave`, keep the affected service stopped while you check its records.
+
+1. Use the project with the active forms. Finish pending erasures and run `aivk audit PROJECT --postgres NAME --deep --active`. The comparison of names and visibility skips kinds with both `name.field=none` and `public.when=none`, and can skip records during erasure. Review previously returned kinds even if the audit reports no problem.
+2. Check names and visibility against the intended rules on an isolated copy. A [change to a valid rule](docs/guide/pages/several-kinds.md#when-the-forms-change) makes activation recalculate the records. Preview each change with `aivk grants` before using its `--expect` number. Where the kind permits it, activate a different `public.when` or `name.field` and then restore and activate the intended forms. Some kinds have no suitable state or name field. Keep the service stopped if you cannot verify a correction.
+3. Keep all service instances stopped between activations. Repeat the audit with the intended forms and check the affected names and visibility before restarting.
 
 ## 0.3.1-dev.6
 
