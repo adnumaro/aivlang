@@ -39,6 +39,8 @@ async page => {
       await resize(width)
       const bounds = await logo.boundingBox()
       verify(bounds && bounds.width >= 70 && bounds.height <= 56, 'Check logo size at ' + width)
+      const size = await nav.locator('a').nth(HOME).evaluate(a => parseFloat(getComputedStyle(a).fontSize))
+      verify(size < 17, 'The menu is larger than on the other pages at ' + width)
       const ok = await nav.evaluate(bar => document.documentElement.scrollWidth <= innerWidth &&
         bar.scrollWidth <= bar.clientWidth && [...bar.querySelectorAll('a')].every(a => {
           if (a.classList.contains('aiv-site-github') && innerWidth <= 400) return true
