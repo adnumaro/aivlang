@@ -1,0 +1,63 @@
+CHANGELOG.md
+  s_d2f5017c1b417b::t_f2423991385ff0 7-11
+docs/guide/pages/aiv-toml.md
+  s_d2f5017c1b417b::t_6e769e03d91594 58
+docs/guide/pages/icons-and-states.md
+  s_d2f5017c1b417b::t_f5de02977de389 130
+docs/guide/pages/judging-a-page.md
+  s_d2f5017c1b417b::t_ee697d69bb455a 149,151-153
+docs/guide/pages/several-kinds.md
+  s_d2f5017c1b417b::t_461671d889453e 311-313
+docs/guide/pages/storage-keys-and-audit.md
+  s_d2f5017c1b417b::t_8b1de6d040836b 24,178-179,220
+docs/research/current.md
+  s_d2f5017c1b417b::t_f052447448b3d8 5
+packages/postgres/src/policy.rs
+  s_d2f5017c1b417b::t_2c8988ac305ba4 661-662,989-990,1020-1021,1040-1041,1052-1056,1080-1081,1083-1094,1099-1100,1106-1108,1131,1140-1162,1166-1168,1175-1176,1180,1286-1287
+packages/server/erase.hrl
+  s_d2f5017c1b417b::t_e7b39e202d6dcf 516-517,524-528
+packages/server/people.hrl
+  s_d2f5017c1b417b::t_af20cb71f9276a 105,125-128,138-140,152,163,171-175,1551-1576,1978-1979,1981,1986-1987,2090
+packages/server/postgres.hrl
+  s_d2f5017c1b417b::t_a83421a724854b 515,517,519,874,877-882,887,889,892,895
+pages/browser-check.js
+  s_d2f5017c1b417b::t_e47b466c04d416 42-43
+pages/home.css
+  s_d2f5017c1b417b::t_c6e197e43cb600 1-3,13
+tools/cli/src/database/live.rs
+  s_d2f5017c1b417b::t_c1b038ea5fc2d8 307-310,355-360,363,389-392,431,477-487,490,493,1415,1489-1492,1496-1500,1505-1506,1509,1519-1528,1543-1544,1561-1562,1568,1575
+tools/cli/src/judge/compare/page.mjs
+  s_d2f5017c1b417b::t_ea32fd9a5950e2 115-116
+tools/cli/src/teach.rs
+  s_d2f5017c1b417b::t_4e9199b3e42a77 216,1493
+tools/cli/tests/compare.rs
+  s_d2f5017c1b417b::t_68c64002bc4b49 866-894
+tools/cli/tests/people_postgres.rs
+  s_d2f5017c1b417b::t_4167e3314f2286 17
+tools/cli/tests/people_postgres/erase.rs
+  s_d2f5017c1b417b::t_a452e803799c4b 139
+tools/cli/tests/people_postgres/left.rs
+  s_d2f5017c1b417b::t_80f2cc29362441 1-342
+tools/cli/tests/people_postgres/rows.rs
+  s_d2f5017c1b417b::t_c01aea988abdaf 16-17,117,158,227-228,235-238,604,618,916,1370,1378,1388-1465
+tools/cli/tests/people_postgres/shown.rs
+  s_d2f5017c1b417b::t_0dc0afba8661cd 50,62-66,68-69,73-79
+tools/round-browser.sh
+  s_d2f5017c1b417b::t_76f81bb2ab03e3 51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8aa30db4b4674aeed8f487b398f4560bee806b32",
+  "prompts": {},
+  "sessions": {
+    "s_d2f5017c1b417b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dad58c6b-d54f-4e9c-ab40-305efa49c6ea",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
