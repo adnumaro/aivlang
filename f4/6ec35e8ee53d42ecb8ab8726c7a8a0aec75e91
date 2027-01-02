@@ -1,0 +1,21 @@
+pages/browser-check.js
+  s_2f457a199e33c3::t_b697d9f99ce9fb 42-43
+pages/home.css
+  s_2f457a199e33c3::t_d55d9eb9582ad7 1-3,13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f46ec35e8ee53d42ecb8ab8726c7a8a0aec75e91",
+  "prompts": {},
+  "sessions": {
+    "s_2f457a199e33c3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "99a41ec3-57ab-4d86-911e-3853b1e1956a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
