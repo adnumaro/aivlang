@@ -1,0 +1,41 @@
+CHANGELOG.md
+  s_d2f5017c1b417b::t_deecb09539d597 11
+docs/guide/pages/aiv-toml.md
+  s_d2f5017c1b417b::t_71ba31ab5e9c89 58
+docs/guide/pages/icons-and-states.md
+  s_d2f5017c1b417b::t_64a42d68bddf2e 130
+docs/guide/pages/judging-a-page.md
+  s_d2f5017c1b417b::t_17fca6800116be 149-150
+docs/research/current.md
+  s_d2f5017c1b417b::t_1a531ef32f3c55 5
+tools/cli/src/judge/compare/page.mjs
+  s_d2f5017c1b417b::t_5276288d361eaf 113-114
+tools/cli/tests/compare.rs
+  s_987f3e00666585::t_08cd2cada6e6f5 714-742
+tools/round-browser.sh
+  s_987f3e00666585::t_f0f55f0c3b8f87 43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5c65316471d7493f5e01a806c5a6b61b668cd2e9",
+  "prompts": {},
+  "sessions": {
+    "s_987f3e00666585": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a241cdea-d438-46f9-986e-dc6d18142e2b",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_d2f5017c1b417b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dad58c6b-d54f-4e9c-ab40-305efa49c6ea",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
