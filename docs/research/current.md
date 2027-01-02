@@ -2,6 +2,8 @@
 
 **0.3.1-dev.7 · 2 January 2027**
 
+**Unreleased work** · A kind of record that an operator [leaves](../guide/pages/several-kinds.md#when-a-type-changes) keeps whom its records are about, and `aivk audit --deep` names every version that lies under another answer.
+
 **New in this build** · `aivk people erase` checks each batch against the active forms. `aivk grants` recalculates visibility after a migration with `--about` or when a kind of record [comes back](../guide/pages/several-kinds.md#when-the-forms-change) with different rules. Follow the [upgrade checks](../../CHANGELOG.md#upgrading-an-existing-service) for existing records, including kinds the audit skips. During the long part of an [erasure](../guide/pages/erasing-a-person.md#the-end) an operator can close the service or activate other forms.
 
 **Syntax in dev.6** · Write [effects](../guide/pages/effects.md) immediately after the function name, as in `greeting!Print name = print(f"Hello, $name!")`. Keep calls such as `greeting("Ada")` as they are. The Kit accepts the list in any other place of the header, and `aivk build` moves it to the name.

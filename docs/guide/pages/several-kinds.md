@@ -308,7 +308,9 @@ For every other change, `aivk grants` stops and says how many records the servic
 aivk grants shop --postgres shop --expect 1 --leave cart
 ```
 
-No command moves records from one type to another. What you leave stays in the database, encrypted, and nobody gets it.
+No command moves records from one type to another. What you leave stays in the database, encrypted, and nobody gets it. An [erasure](erasing-a-person.md) takes what is about somebody out of that too. You leave a kind once, and no later activation asks for it again.
+
+If the forms have that kind again, with the type that it had, its records are back. What its form said about whom they are still counts. So [another answer](access-and-roles.md#another-answer) needs a command of its own first, as for every kind. Earlier versions of Aiv did not keep that answer. If one of them left the kind, `aivk grants` refuses it, and it needs another name.
 
 ## When the forms change
 
