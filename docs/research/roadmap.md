@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.1-dev.7.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.1-dev.8.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit. Test whether [generating information on demand](principles.md#5-generate-information-on-demand) reduces total work without hiding a changed obligation.
 
@@ -55,6 +55,10 @@ Each development build carries one checked piece and the small corrections that 
 1. **The root key.** Finish the independent review of the file that replaces the [environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys). Run the full database suite without competing builds for each change to what deployment accepts.
 2. **The style library.** The [base theme](../guide/pages/a-base-theme.md) is available as Aiv source. The theme supplies navigation, tables and [status labels](../guide/pages/a-base-theme.md#show-a-result-in-words). The [ferry](../../bench/pages/ferry) uses all three. Independent acceptance of both brands remains open. An author without a supplied design must be able to build a second application and change its brand without editing the view or writing CSS. The Kit generates the stylesheet. The default for a dark theme, a minimum contrast and the conditions for custom CSS remain open.
 3. **0.3.1-rc.1, independent acceptance.** Run the [complete audit](#the-complete-audit) and independently check both applications against their requirements before the stable release.
+
+### Available in 0.3.1-dev.8
+
+`aivk grants` says [before an activation](../guide/pages/several-kinds.md#when-the-forms-change) which fields, lists and records it would open to everybody or close. A kind of record that an operator [leaves](../guide/pages/several-kinds.md#when-a-type-changes) keeps whom its records are about, so an erasure still finds them if the kind comes back. The [upgrade steps](../../CHANGELOG.md#031-dev8) cover a kind that an earlier Kit left.
 
 ### Available in 0.3.1-dev.7
 

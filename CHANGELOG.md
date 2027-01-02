@@ -2,7 +2,7 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.1-dev.8
 
 - If you leave a kind with `aivk grants --leave`, the database now keeps its type and the answers to [whom its records are about](docs/guide/pages/access-and-roles.md#another-answer). If the kind comes back with another answer, `aivk grants` stops with `P460`, as for every other kind. Before, it activated the forms. An erasure then ended well and missed what had been stored before, and with the former answer everybody could have read it again.
 - If an earlier version left a kind, `aivk grants` refuses it with `P460` when it comes back, because nothing says any more whom its records are about. Give the kind another name.
@@ -11,6 +11,16 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - If the people are in the database, `aivk grants` without `--expect` now says [which fields everybody would read](docs/guide/pages/several-kinds.md#when-the-forms-change) or no longer read and of which kinds they could list the records, and it counts the records that the forms open or close. Before, it only compared `public.when`. So when a form gave everybody a whole kind, one more field or a list, it said that nobody without a role sees another record than before. That was false, in every version since 0.3.0. It could also be false after `aivk migrate --about`, which closes the service. If you activated forms after you had read it, look at what they opened with `aivk grants --history`.
 - For every service it prints each line of the forms that changes, in the words of `--history`, and with the people in a file whether that is another one. If somebody has changed or removed the row of the last activation, it says that nobody can know what changes.
 - The Kit now asks for a decision with `P003` when an effect list after an unread parameter leaves two possible meanings. For `f _who!Print Person`, write `f!Print _who Person` for a parameter of type `Person` or `f!Person,Print _who` for two effects. In dev.6 and dev.7 a build could drop the name `Person`.
+
+### Upgrading to dev.8
+
+Rebuild the Kit. The storage format and the root key stay the same.
+
+1. If a kind that you had left is active again, run `aivk audit PROJECT --postgres NAME --deep` with this Kit. It names each version that lies under another answer. An erasure could miss it, so put it right before the next one.
+2. If an earlier Kit left a kind that you want back, give it another name. The old records stay in the database, encrypted, and nobody gets them.
+3. If you activated forms after you had read the preview of an earlier Kit, run `aivk grants PROJECT --postgres NAME --history` and check what each activation opened.
+4. If a script reads what `aivk grants` prints without `--expect`, prepare it for the new lines.
+5. If `P003` stops a header such as `f _who!Print Person`, write which of the two meanings you want. In dev.6 and dev.7 `aivk check` accepted it and `aivk build` removed `Person`. If you built such a source there, compare the header with an earlier copy.
 
 ## 0.3.1-dev.7
 
