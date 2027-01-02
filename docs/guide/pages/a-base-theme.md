@@ -127,7 +127,7 @@ Contrast · Destination · #ffffff on #174c40 · 9.79:1
 
 Both pages use `Columns` to lay out the fares and sailing times. Each pair fits side by side when there is room for two columns of 20 rem and the gap between them. On a screen narrower than one column, the column takes the available width.
 
-The ratios describe the [pairs of colors](aiv-colors.md) in the rows that have them. The Kit rejects equal colors. Two nearly identical colors can pass, so check the ratios when you change the brand.
+The ratios describe the [pairs of colors](aiv-colors.md) in the rows that have them. The Kit refuses a pair with less than 4.5:1 and names the nearest shade that has it, so a new brand can be read too.
 
 See how [html.current](aiv-html.md#current) and the visible words move together. Each link keeps its address, including the link to the page that is open.
 

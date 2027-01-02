@@ -1075,7 +1075,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Run aivk prepare PROJECT --plan. Check the trusted Kit directory and required build tools. Repair an invalid installation separately before retrying."
         }
         "A000" => {
-            "aiv.toml holds entry, [encryption] and [postgres], and nothing else. Write entry = \"main\" for a program that starts in src/main.aivl. A service with a form in contracts/access/ has none. Put each text in quotes. A contract is a form in contracts/, and aivk form lists and fills them. See aivk teach --service --encryption for a service."
+            "aiv.toml holds entry, [design], [encryption] and [postgres], and nothing else. Write entry = \"main\" for a program that starts in src/main.aivl. A service with a form in contracts/access/ has none. Put each text in quotes. A contract is a form in contracts/, and aivk form lists and fills them. See aivk teach --service --encryption for a service."
         }
         "A001" | "A004" | "A005" => {
             "Check the names of the sources and their forms in contracts/modules/. Aiv uses .aivl and checked Gleam uses .gleam."
@@ -1351,7 +1351,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "The document is wider than the screen in Chromium. Check large images, long text and fixed widths. A table can scroll inside a container without widening the page."
         }
         "Y025" => {
-            "Chromium gives the text and its solid background the same opaque color. The contrast is 1:1. Change the text or background color and run aivk check --browser again. A different color can still be hard to read."
+            "Chromium draws this text too close in color to the background behind it. A text needs a contrast of 4.5:1, or what contrast says under [design] in aiv.toml. Write the color that the message names, or change the background, and run aivk check --browser again. Leave aiv.toml as it is: who owns the design decides about it."
         }
         "Y040" => {
             "A browser asks for the pictures and the icon of a page by itself, and the contract lists this site in img. So the site gets the field as soon as somebody opens the page. A map of an address means that. Then do nothing: the program is accepted, and the walk writes it into contracts/learns/ for whoever signs the contracts or runs aivk grants. If it is not meant, take the field out of the address, or put the file into static/."
@@ -1627,7 +1627,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "html.inline takes an SVG file of static/ whose address stands in the source. The Kit writes the drawing anew from shapes, gradients, patterns, masks and filters, and refuses everything else, because in a page it could load a file, run code or lead somewhere. Take out what the message names, export the file as plain SVG, or show it with html.img, where a browser gives it no rights."
         }
         "H015" => {
-            "Give Look a constructor without fields for each look. Put at most one html.look on each element. The dress of the site is a function Look -> List(Style) without effects. Give each pair two distinct colors, each written as # and six hexadecimal digits. See aivk teach --library=colors,style."
+            "Give Look a constructor without fields for each look. Put at most one html.look on each element. The dress of the site is a function Look -> List(Style) without effects. Write each color as # and six hexadecimal digits. The text of a pair needs a contrast of 4.5:1, or what contrast says under [design] in aiv.toml, which belongs to whoever owns the design. See aivk teach --library=colors,style."
         }
         "H014" => {
             "Each kind of record has a form in contracts/access/ and its rule in main of the module with its name. within.field names a field with the key of the record around it. An operation in contracts/web/ takes the context, the input, the old record and the records whose keys these have, and gives the record or a Result. Whoever nobody can let in, nobody can create: a kind has owned, within.field or an owner whom the operator names. See aivk teach --kinds."

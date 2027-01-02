@@ -96,7 +96,7 @@ fn automatic_measurements_follow_the_browser_and_static_files() {
     projects::write(
         &root,
         "static/site.css",
-        "body { margin: 0 } h1 { color: #777; background: white; line-height: 2 }",
+        "body { margin: 0 } h1 { color: #767676; background: white; line-height: 2 }",
     );
     let sail = |width: usize| {
         projects::write(
@@ -133,7 +133,7 @@ fn automatic_measurements_follow_the_browser_and_static_files() {
         "{text:?} {fresh:?}"
     );
     assert_eq!(text.stdout, fresh.stdout);
-    assert!(String::from_utf8_lossy(&text.stdout).contains("4.48:1"));
+    assert!(String::from_utf8_lossy(&text.stdout).contains("4.54:1"));
     let refreshed = saved(cache);
     assert_eq!(refreshed.len(), files.len());
     if files.len() == 2 {

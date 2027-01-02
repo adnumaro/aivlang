@@ -17,7 +17,7 @@ main!Print =
 #ffffff with #17324d
 ```
 
-The two colors are strings. The type checker accepts them as strings. When a site's [dress](aiv-style.md#measure-every-pair) uses them in `On`, the Kit checks their spelling, rejects identical colors and reports the contrast of every other pair.
+The two colors are strings. When a site's [dress](aiv-style.md#measure-every-pair) uses them in `On`, the Kit checks their spelling and measures their contrast. The minimum is 4.5:1 unless [the project sets another limit or names an exception](aiv-toml.md#the-contrast-of-a-text). Identical colors always fail.
 
 ## Types
 

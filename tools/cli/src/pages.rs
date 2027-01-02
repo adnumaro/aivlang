@@ -8,7 +8,7 @@ mod drawing;
 #[cfg(feature = "server")]
 mod host;
 mod reach;
-mod style;
+pub(crate) mod style;
 #[cfg(test)]
 mod tests;
 mod texts;

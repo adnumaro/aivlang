@@ -441,3 +441,29 @@ fn only_emitted_alias_guards_change_the_source_based_rule_version() {
         );
     }
 }
+
+/// Whoever runs a service activates its rules. What its pages look like is none of them.
+#[test]
+fn the_look_of_the_pages_changes_no_rule_of_the_service() {
+    let dir = projects::example("records");
+    let root = dir.path();
+    projects::write(root, "src/sitemap.aivl", "Page = Home\n");
+    projects::write(root, "src/site.aivl", "view page = case page\n  Home -> Html(lang: \"en\", title: \"Tasks\", head: [], before: [], main: html.h1(\"Tasks\"), after: [])\n");
+    projects::fill(root, "modules/sitemap", &["exports=none"]);
+    projects::fill(root, "modules/site", &["exports=view", "imports=aiv/html,sitemap"]);
+    projects::fill(root, "pages/sitemap", &["view=site.view", "Home.path=/"]);
+    let rules = || {
+        let out = Command::new(projects::KIT).args(["inspect", "--json"]).arg(root).output().unwrap();
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
+        [report["access"]["policy"].clone(), report["web"]["records"]["tasks"]["rule"].clone()]
+    };
+    let before = rules();
+    assert!(before.iter().all(Value::is_string), "{before:?}");
+    let file = root.join("aiv.toml");
+    let config = fs::read_to_string(&file).unwrap();
+    fs::write(&file, format!("{config}\n[design]\ncontrast = 5\nlow_contrast = [\"#777777 on #ffffff\"]\n")).unwrap();
+    assert_eq!(rules(), before);
+    // Another setting of the same file is a decision, as before.
+    fs::write(&file, config.replace("key_id = \"v1\"", "key_id = \"v2\"")).unwrap();
+    assert_ne!(rules(), before);
+}

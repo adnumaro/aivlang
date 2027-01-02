@@ -2,7 +2,7 @@
 //! same things in both, and says where the pictures differ. A design runs its own script, so
 //! `compare/browser.rs` and `compare/server.rs` give it its own folder and the page's fonts.
 use super::{Defect, functions, gives_page, pages as judged, tell_named};
-use crate::{Diagnostic, dev, pages, project::Checked, runtime};
+use crate::{Diagnostic, dev, pages::{self, style}, project::Checked, runtime};
 use aiv_transition::show::{self, Foreign, Message, Name, Shown};
 use aiv_transition::shown;
 use serde_json::{Value, json};
@@ -32,6 +32,9 @@ use server::{DESIGN, PROJECT, RUNTIME, Server};
 
 const PAGE: &str = include_str!("compare/page.mjs");
 const PIXELS: &str = include_str!("compare/pixels.mjs");
+const LETTERS: &str = include_str!("compare/letters.mjs");
+/// The pictures of letters have a quarter of the pixels. The color behind a text needs no more.
+const SMALL: f64 = 0.5;
 /// How far a color may be off inside a drawing or an image, of 255. In 72 pictures of one design
 /// the edges of its drawings were off by 6 at most, and nothing else was.
 const SOFT: u32 = 8;
@@ -428,6 +431,38 @@ fn previous(key: &str, expected: usize) -> Option<(Vec<Shown>, Value)> {
     Some((lines.iter().map(Shown::parts).collect(), detail))
 }
 
+/// Keep the same media queries as the first pass, even for text below the fold.
+fn letters([tab, judge]: &[Tab; 2], address: &str, question: Value, colors: &mut Value) -> Result<(), Failure> {
+    let height = colors["height"].as_u64().unwrap_or_default().clamp(800, HIGHEST.into()) as u32;
+    tab.size(1280, 800, 1)?;
+    tab.open(address)?;
+    let least = question["least"].clone();
+    let mut told = ask(tab, question)?;
+    let mut texts = told["unsure"].take();
+    if texts.as_array().is_none_or(Vec::is_empty) {
+        return Ok(());
+    }
+    let mut question = json!({"texts":texts, "scale":SMALL, "least":least});
+    // Only a text with a shadow needs the page without shadows too.
+    let shadow = told["shadow"] == true;
+    for step in ["bare", "plain", "inked", "marked"].into_iter().filter(|step| shadow || *step != "plain") {
+        ask(tab, json!({"do":step}))?;
+        question[step] = json!(tab.window(1280, height, SMALL)?);
+    }
+    let answer = judge.ask(LETTERS, question)?;
+    let found: Vec<_> = texts.as_array_mut().expect("the texts above").iter_mut()
+        .zip(answer.as_array().into_iter().flatten())
+        .filter(|(_, pair)| !pair.is_null())
+        .map(|(text, pair)| json!({"color":pair["color"], "background":pair["background"], "ratio":pair["ratio"], "place":text["place"], "text":text["text"]}))
+        .collect();
+    let skipped = colors["skipped"].as_u64().unwrap_or_default();
+    colors["skipped"] = json!(skipped.saturating_sub(found.len() as u64));
+    if let Some(measured) = colors["measured"].as_array_mut() {
+        measured.extend(found);
+    }
+    Ok(())
+}
+
 /// Draw the HTML that the judge already wrote, one page at a time. The server serves only
 /// that document and its local files. No design, live service or application script runs.
 pub(super) fn contrast(
@@ -493,19 +528,30 @@ pub(super) fn contrast(
         };
         let initial = looked.names.iter().enumerate().map(|(at, name)| (at, name, false));
         let changed = looked.toggled.iter().map(|(at, name)| (*at, name, true));
+        let mut pictures: Option<[Tab; 2]> = None;
         for (at, name, toggle) in initial.chain(changed) {
             if !required && looked.styled.binary_search(&at).is_err() {
                 continue;
             }
             let server = serve(at, &looked.judged)?;
-            let draw = || -> Result<_, Failure> {
+            let mut draw = || -> Result<_, Failure> {
                 let tab = browser.tab()?;
                 tab.still()?;
                 let address = format!("http://127.0.0.1:{}/", server.port);
                 let pressed = if toggle { Some(ticked(&tab, &address)?) } else { None };
                 tab.size(1280, 800, 1)?;
                 tab.open(&address)?;
-                let colors = ask(&tab, json!({"do":"contrast", "toggle":toggle}))?;
+                let question = json!({"do":"contrast", "toggle":toggle, "least":app.design.contrast});
+                let mut colors = ask(&tab, question.clone())?;
+                if colors["skipped"] != 0 {
+                    // All pages share these two tabs. Most sites never need them.
+                    if pictures.is_none() {
+                        let tabs = [browser.tab()?, browser.tab()?];
+                        tabs[0].still()?;
+                        pictures = Some(tabs);
+                    }
+                    letters(pictures.as_ref().expect("the tabs above"), &address, question, &mut colors)?;
+                }
                 let actual = layout::overflow(&tab)?;
                 let stress = reflow::simulated(&tab, &actual)?;
                 let focus = keyboard::sample(&tab)?;
@@ -585,19 +631,27 @@ pub(super) fn contrast(
                 pair.count += 1;
                 pair.locations.entry(location).or_default().insert(name.clone());
                 // Rounding a low ratio, or two colors with the same luminance, proves nothing.
-                if color != background {
+                if app.design.allow(color, background, pair.ratio) {
                     continue;
                 }
                 let text = cut(item["text"].as_str().unwrap_or_default());
-                let index = *known.entry((place.clone(), text.clone(), color.to_owned())).or_insert_with(|| {
+                let index = *known.entry((place.clone(), text.clone(), color.to_owned(), background.to_owned())).or_insert_with(|| {
                     looked.found.push(Defect {
                         code: "Y025",
-                        rule: "same-color",
+                        rule: if color == background { "same-color" } else { "low-contrast" },
                         place,
-                        message: shown![
-                            "The text ", Foreign(&text), " and its background are both ", Name(color),
-                            " in Chromium (contrast 1:1). Change the text or background color."
-                        ].into(),
+                        message: if color == background {
+                            shown![
+                                "The text ", Foreign(&text), " and its background are both ", Name(color),
+                                " in Chromium (contrast 1:1). Change the text or background color."
+                            ]
+                        } else {
+                            shown![
+                                "The text ", Foreign(&text), " is ", Name(color), " on ", Name(background),
+                                " in Chromium. That is a contrast of ", Name(&style::cut(pair.ratio)), ":1, and a text needs ",
+                                Name(&app.design.contrast.to_string()), ":1. ", Name(&style::repair(color, background, app.design.contrast))
+                            ]
+                        }.into(),
                         pages: BTreeSet::new(),
                     });
                     looked.found.len() - 1
