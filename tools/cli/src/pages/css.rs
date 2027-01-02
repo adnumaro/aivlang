@@ -722,6 +722,41 @@ pub(super) fn declarations(text: &str) -> Result<Vec<(String, String)>, String> 
     Ok(found)
 }
 
+/// What this condition of a When says outside its brackets, or why it is none. It speaks of the
+/// element itself or of the screen, so a look reaches no other element.
+pub(super) fn condition(text: &str) -> Result<String, String> {
+    let wrong = || format!("{} is no condition of When. Write a state or a part of the element itself, as \":hover\" or \"::before\", or a screen, as \"@media (max-width: 40rem)\".", quote(text));
+    let query = text.strip_prefix("@media ");
+    let own = query.unwrap_or(text);
+    let hides = |c: char| c.is_control() || "{};@\\".contains(c);
+    if query.is_none() && !own.starts_with([':', '[']) || own.contains(hides) || own.contains("/*")
+        || own.to_ascii_lowercase().contains("url(")
+    {
+        return Err(wrong());
+    }
+    let (mut outside, mut open, mut string) = (String::new(), Vec::new(), None);
+    for c in own.chars() {
+        match c {
+            _ if string == Some(c) => string = None,
+            _ if string.is_some() => {}
+            '"' | '\'' => string = Some(c),
+            '(' => open.push(')'),
+            '[' => open.push(']'),
+            ')' | ']' if open.pop() != Some(c) => return Err(wrong()),
+            _ if open.is_empty() && !matches!(c, ')' | ']') => outside.push(c),
+            _ => {}
+        }
+    }
+    let known = match query {
+        Some(_) => outside.split([' ', ',']).all(|word| ["", "and", "or", "not", "only", "all", "screen", "print"].contains(&word)),
+        None => outside.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'-' | b'_')),
+    };
+    if !known || !open.is_empty() || string.is_some() || own.trim().is_empty() {
+        return Err(wrong());
+    }
+    Ok(outside)
+}
+
 /// The text of a string and its end. As in a browser, a line break ends it too.
 fn string(text: &str, start: usize) -> (String, usize) {
     let quote = char::from(text.as_bytes()[start]);
@@ -877,6 +912,25 @@ mod tests {
         ] {
             let said = read(text).expect_err(text);
             assert!(said.contains(why), "{text:?}: {said}");
+        }
+    }
+
+    #[test]
+    fn a_condition_speaks_of_the_element_itself_or_of_the_screen() {
+        for (text, outside) in [
+            (":hover", ":hover"), (":hover::before", ":hover::before"), ("[aria-current=\"a) b\"]:focus-visible", ":focus-visible"),
+            (":not(:disabled)", ":not"), (":is(.card:hover > *, [open])", ":is"),
+            ("@media (max-width: 40rem)", ""), ("@media print", "print"),
+            ("@media not all and (400px <= width < 70em), print", "not all and , print"),
+        ] {
+            assert_eq!(condition(text).as_deref(), Ok(outside), "{text}");
+        }
+        for text in [
+            "", "hover", "&:hover", ".card", ":hover a", ":hover, p", ":hover > p", ":hover + p", ":hover.card", ":hover#x", ":hover*",
+            ":is(a", ":is(a]", ":is a)", "[a='b]", ":is(a) b", ":hover { } p", ":hover;", r":hover\2c p", ":is(/* a */)",
+            "@media", "@media ", "@media prnt", "@media (a", "@media (a) { p", "@media (url(a\"b)) { } (\")", "@supports (a: b)", "@media a @media b", "@media (a)\n",
+        ] {
+            assert!(condition(text).is_err(), "{text:?}");
         }
     }
 

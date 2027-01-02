@@ -1,10 +1,10 @@
 //! A project names each look. The Kit asks its dress for every one, even one no page uses.
-use super::css::{SHEET, declarations};
+use super::css::{SHEET, condition, declarations};
 use crate::{Diagnostic, backend, project::Checked, runtime, web::exported};
 use aiv_core::{erlang::escape_erlang_existing_name, strings::to_snake_case, type_::collapse_links};
-use aiv_transition::{CONTRAST, DesignLimits, Looks, form, show::{Name, Shown}, shown};
+use aiv_transition::{CONTRAST, DesignLimits, Looks, form::{self, quote}, show::{Name, Shown}, shown};
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeSet, fs};
+use std::{collections::BTreeSet, fmt::Write, fs};
 
 #[derive(Clone)]
 pub(crate) struct Design {
@@ -14,7 +14,8 @@ pub(crate) struct Design {
     /// The module of the dress and its place there, for a finding about one of its rows.
     #[cfg_attr(not(feature = "server"), allow(dead_code))]
     pub(crate) place: (String, u32),
-    /// The declarations of every Css, each with its look, its name and its value.
+    /// The declarations of every Css, each with its look, its name and its value, and the condition
+    /// of every When, which has no value.
     #[cfg_attr(not(feature = "server"), allow(dead_code))]
     pub(crate) own: Vec<(String, String, String)>,
 }
@@ -22,6 +23,9 @@ pub(crate) struct Design {
 #[derive(Clone, Serialize)]
 pub(crate) struct Pair {
     look: String,
+    /// The condition of each When around the pair, with a space between two.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    when: String,
     dark: bool,
     fill: String,
     text: String,
@@ -31,8 +35,9 @@ pub(crate) struct Pair {
 impl Pair {
     pub(crate) fn line(&self) -> Shown {
         let variant = if self.dark { " (dark)" } else { "" };
+        let when = if self.when.is_empty() { "".into() } else { shown![" ", quote(&self.when)] };
         let ratio = if self.ratio < 1.005 { self.ratio.to_string() } else { format!("{:.2}", self.ratio) };
-        shown!["Contrast · ", Name(&self.look), variant, " · ", Name(&self.text), " on ", Name(&self.fill), " · ", Name(&format!("{ratio}:1"))]
+        shown!["Contrast · ", Name(&self.look), when, variant, " · ", Name(&self.text), " on ", Name(&self.fill), " · ", Name(&format!("{ratio}:1"))]
     }
 }
 
@@ -78,9 +83,22 @@ enum Style {
     Grid(f64, f64),
     Scroll,
     Css(String),
+    When(String, Vec<Style>),
 }
 
 impl Style {
+    fn when(&self) -> Option<(&str, &[Style])> {
+        match self {
+            Style::When(when, then) => Some((when, then)),
+            _ => None,
+        }
+    }
+
+    /// Whether this sets a pair, also under a condition.
+    fn paints(&self) -> bool {
+        matches!(self, Style::On(..)) || self.when().is_some_and(|(_, then)| then.iter().any(Style::paints))
+    }
+
     /// What a Css says, once the row has passed.
     fn own(&self) -> Vec<(String, String)> {
         match self {
@@ -98,13 +116,14 @@ fn read(app: &Checked, design: &Design) -> Result<String, Diagnostic> {
     let tags: Vec<_> = design.names.iter().map(|one| format!("'{}'", to_snake_case(one))).collect();
     let body = format!(r#"Result = judged(fun() ->
         Show = fun
-            ({{on, {{colors, F, T, Night}}}}) ->
+            Each({{on, {{colors, F, T, Night}}}}) ->
                 Dark = case Night of one_pair -> null; {{dark, A, B}} -> [A, B] end,
                 #{{on => [F, T, Dark]}};
-            ({{grid, Least, Gap}}) -> #{{grid => [Least, Gap]}};
-            ({{Kind, Length}}) -> #{{Kind => Length}};
-            (bold) -> bold;
-            (scroll) -> scroll
+            Each({{grid, Least, Gap}}) -> #{{grid => [Least, Gap]}};
+            Each({{'when', When, Row}}) -> #{{'when' => [When, [Each(S) || S <- Row]]}};
+            Each({{Kind, Value}}) -> #{{Kind => Value}};
+            Each(bold) -> bold;
+            Each(scroll) -> scroll
         end,
         json:encode([[Show(S) || S <- '{module}':{name}(Tag)] || Tag <- [{}]])
     end),
@@ -120,6 +139,16 @@ fn read(app: &Checked, design: &Design) -> Result<String, Diagnostic> {
     Ok(fs::read_to_string(dir.path().join("looks.json"))?)
 }
 
+/// Where a row holds. Each When around it says more.
+#[derive(Clone, Default)]
+struct Place {
+    when: String,
+    /// An On shows here, from this row or from one around it.
+    painted: bool,
+    /// Only on a button that is out of use, whose text needs no contrast.
+    unused: bool,
+}
+
 /// Check the values, including those for a dark theme, before using any of them.
 fn validate(design: &Design, limits: &DesignLimits, rows: &[Vec<Style>]) -> Result<Vec<Pair>, Diagnostic> {
     if design.names.len() != rows.len() {
@@ -127,65 +156,88 @@ fn validate(design: &Design, limits: &DesignLimits, rows: &[Vec<Style>]) -> Resu
     }
     let mut pairs = Vec::new();
     for (look, row) in design.names.iter().zip(rows) {
-        let fail = |why: String| Diagnostic::project("H015", format!("{} · {look} · {why}", design.function));
-        let length = |field: &str, value, min, max| {
-            if (min..=max).contains(&value) { return Ok(()) }
-            Err(fail(format!("Give {field} a length from {min} to {max} rem.")))
-        };
-        let pair = |dark, fill: &str, text: &str| {
-            let side = if dark { "dark " } else { "" };
-            let light = |field, color: &str| luminance(color).ok_or_else(|| {
-                fail(format!("Write the {side}{field} as # and six hexadecimal digits, as in \"#17324d\"."))
-            });
-            let (a, b) = (light("fill", fill)?, light("text", text)?);
-            if fill.eq_ignore_ascii_case(text) {
-                return Err(fail(format!("The {side}text and fill are both {fill} (contrast 1:1). Change the text or fill color.")));
-            }
-            let ratio = (a.max(b) + 0.05) / (a.min(b) + 0.05);
-            if !limits.allow(text, fill, ratio) {
-                let repair = repair(text, fill, limits.contrast);
-                return Err(fail(format!("The {side}text {text} on {fill} has a contrast of {}:1, and a text needs {}:1. {repair}", cut(ratio), limits.contrast)));
-            }
-            Ok::<_, Diagnostic>(Pair { look: look.clone(), dark, fill: fill.to_owned(), text: text.to_owned(), ratio })
-        };
-        let mut seen = BTreeSet::new();
-        for choice in row {
-            let field = match choice {
-                Style::On(fill, text, night) => {
-                    pairs.push(pair(false, fill, text)?);
-                    if let Some((fill, text)) = night {
-                        pairs.push(pair(true, fill, text)?);
-                    }
-                    "On"
-                }
-                Style::Bold => "Bold",
-                Style::Scroll => "Scroll",
-                Style::Padding(n) => { length("Padding", *n, 0.0, 8.0)?; "Padding" }
-                Style::Round(n) => { length("Round", *n, 0.0, 4.0)?; "Round" }
-                Style::Row(gap) => { length("Row", *gap, 0.0, 8.0)?; "Row or Grid" }
-                Style::Grid(least, gap) => {
-                    length("Grid least", *least, 8.0, 90.0)?;
-                    length("Grid gap", *gap, 0.0, 8.0)?;
-                    "Row or Grid"
-                }
-                Style::Css(text) => {
-                    let own = declarations(text).map_err(fail)?;
-                    // The measured pair has to be the one that shows.
-                    let paint = |name: &String| ["color", "background", "background-color"].iter().any(|own| name.eq_ignore_ascii_case(own));
-                    if let Some((name, _)) = own.iter().find(|(name, _)| paint(name))
-                        && row.iter().any(|choice| matches!(choice, Style::On(..)))
-                    {
-                        return Err(fail(format!("On gives this look its colors, and the Kit measures them. Take {name} out of Css, or take On out of the row.")));
-                    }
-                    "Css"
-                }
-            };
-            if !seen.insert(field) {
-                return Err(fail(format!("Keep only one {field} in this row.")));
-            }
-        }
+        judge(look, limits, row, &Place::default(), &mut pairs)
+            .map_err(|why| Diagnostic::project("H015", format!("{} · {look} · {why}", design.function)))?;
     }
     Ok(pairs)
+}
+
+fn judge(look: &str, limits: &DesignLimits, row: &[Style], place: &Place, pairs: &mut Vec<Pair>) -> Result<(), String> {
+    let length = |field: &str, value, min, max| {
+        if (min..=max).contains(&value) { return Ok(()) }
+        Err(format!("Give {field} a length from {min} to {max} rem."))
+    };
+    let pair = |dark, fill: &str, text: &str| {
+        let side = if dark { "dark " } else { "" };
+        let light = |field, color: &str| luminance(color).ok_or_else(|| {
+            format!("Write the {side}{field} as # and six hexadecimal digits, as in \"#17324d\".")
+        });
+        let (a, b) = (light("fill", fill)?, light("text", text)?);
+        let ratio = (a.max(b) + 0.05) / (a.min(b) + 0.05);
+        if !place.unused && fill.eq_ignore_ascii_case(text) {
+            return Err(format!("The {side}text and fill are both {fill} (contrast 1:1). Change the text or fill color."));
+        }
+        if !place.unused && !limits.allow(text, fill, ratio) {
+            let repair = repair(text, fill, limits.contrast);
+            return Err(format!("The {side}text {text} on {fill} has a contrast of {}:1, and a text needs {}:1. {repair}", cut(ratio), limits.contrast));
+        }
+        Ok(Pair { look: look.to_owned(), when: place.when.clone(), dark, fill: fill.to_owned(), text: text.to_owned(), ratio })
+    };
+    let painted = place.painted || row.iter().any(|choice| matches!(choice, Style::On(..)));
+    let mut seen = BTreeSet::new();
+    for choice in row {
+        let field = match choice {
+            Style::On(fill, text, night) => {
+                pairs.push(pair(false, fill, text)?);
+                if let Some((fill, text)) = night {
+                    pairs.push(pair(true, fill, text)?);
+                }
+                "On"
+            }
+            Style::Bold => "Bold",
+            Style::Scroll => "Scroll",
+            Style::Padding(n) => { length("Padding", *n, 0.0, 8.0)?; "Padding" }
+            Style::Round(n) => { length("Round", *n, 0.0, 4.0)?; "Round" }
+            Style::Row(gap) => { length("Row", *gap, 0.0, 8.0)?; "Row or Grid" }
+            Style::Grid(least, gap) => {
+                length("Grid least", *least, 8.0, 90.0)?;
+                length("Grid gap", *gap, 0.0, 8.0)?;
+                "Row or Grid"
+            }
+            Style::Css(text) => {
+                // The measured pair has to be the one that shows.
+                let paint = |name: &String| ["color", "background", "background-color"].iter().any(|own| name.eq_ignore_ascii_case(own));
+                if let Some((name, _)) = declarations(text)?.iter().find(|(name, _)| painted && paint(name)) {
+                    return Err(format!("On gives this look its colors, and the Kit measures them. Take {name} out of Css and say both colors in an On here, or take On out of the look."));
+                }
+                "Css"
+            }
+            // They follow the rest of the row.
+            Style::When(..) => continue,
+        };
+        if !seen.insert(field) {
+            return Err(format!("Keep only one {field} in this row."));
+        }
+    }
+    let mut conditions = BTreeSet::new();
+    for (when, then) in row.iter().filter_map(Style::when) {
+        let outside = condition(when)?;
+        let shown = quote(when);
+        if then.is_empty() {
+            return Err(format!("When({shown}) has no style. Give it one, or take it out."));
+        }
+        if !conditions.insert(when) {
+            return Err(format!("Keep only one When({shown}) in this row."));
+        }
+        let inner = Place {
+            when: format!("{} {when}", place.when).trim_start().to_owned(),
+            // What ::before draws has colors of its own.
+            painted: painted && !outside.contains("::"),
+            unused: place.unused || outside.contains(":disabled"),
+        };
+        judge(look, limits, then, &inner, pairs).map_err(|why| format!("When({shown}) · {why}"))?;
+    }
+    Ok(())
 }
 
 /// The same checked rows give both the measurements and the file served by the site.
@@ -213,13 +265,23 @@ pub(crate) fn prepare_styles(app: &mut Checked, files: &mut super::Files, reuse:
     let pairs = validate(design, &app.design, &rows)?;
     let mut own = Vec::new();
     for (look, row) in design.names.iter().zip(&rows) {
-        for choice in row {
-            if let Style::Css(text) = choice
-                && let Some((_, why)) = files.refused(SHEET, text)
-            {
-                return Err(Diagnostic::project("H008", shown![Name(&design.function), " · ", Name(look), " · ", why]));
+        let mut open = vec![(String::new(), &row[..])];
+        while let Some((part, row)) = open.pop() {
+            for choice in row {
+                if let Style::Css(text) = choice
+                    && let Some((_, why)) = files.refused(SHEET, text)
+                {
+                    return Err(Diagnostic::project("H008", shown![Name(&design.function), " · ", Name(look), " · ", why]));
+                }
+                own.extend(choice.own().into_iter().map(|(name, value)| (look.clone(), name, value)));
+                if let Some((when, then)) = choice.when() {
+                    // A browser takes a state only with the part before it.
+                    let screen = when.starts_with("@media ");
+                    let whole = if screen { when.to_owned() } else { format!("{part}{when}") };
+                    own.push((look.clone(), whole.clone(), String::new()));
+                    open.push((if screen { part.clone() } else { whole }, then));
+                }
             }
-            own.extend(choice.own().into_iter().map(|(name, value)| (look.clone(), name, value)));
         }
     }
     files.stylesheet(sheet(design, &rows))?;
@@ -232,10 +294,9 @@ pub(crate) fn prepare_styles(app: &mut Checked, files: &mut super::Files, reuse:
     Ok(())
 }
 
-/// Keep all declarations scoped to their look. Only an explicit second pair needs a media query.
+/// Keep all declarations scoped to their look.
 fn sheet(design: &Design, rows: &[Vec<Style>]) -> String {
-    use std::fmt::Write;
-    let (mut text, mut dark) = (String::new(), String::new());
+    let mut text = String::new();
     for (name, row) in design.names.iter().zip(rows) {
         if row.is_empty() {
             continue;
@@ -244,37 +305,57 @@ fn sheet(design: &Design, rows: &[Vec<Style>]) -> String {
         // Let Bold and the site's own rules take precedence over the inherited font.
         writeln!(text, ":where(button, input, select, textarea):where({selector}) {{ font: inherit; }}").unwrap();
         // Override the browser's link colors without outranking a link's own look or the site's CSS.
-        if row.iter().any(|choice| matches!(choice, Style::On(..))) {
+        if row.iter().any(Style::paints) {
             writeln!(text, ":where({selector} a) {{ color: inherit; }}").unwrap();
         }
-        write!(text, "{selector} {{").unwrap();
-        for choice in row {
-            match choice {
-                Style::On(fill, ink, night) => {
-                    write!(text, " background-color: {fill}; color: {ink};").unwrap();
-                    if let Some((fill, ink)) = night {
-                        writeln!(dark, "  {selector} {{ background-color: {fill}; color: {ink}; }}").unwrap();
-                    }
-                }
-                Style::Bold => text.push_str(" font-weight: bold;"),
-                Style::Scroll => text.push_str(" box-sizing: border-box; min-width: 0; max-width: 100%; overflow-x: auto;"),
-                Style::Padding(n) => write!(text, " padding: {n}rem;").unwrap(),
-                Style::Round(n) => write!(text, " border-radius: {n}rem;").unwrap(),
-                Style::Row(gap) => write!(text, " display: flex; flex-wrap: wrap; gap: {gap}rem;").unwrap(),
-                Style::Grid(least, gap) => write!(text, " display: grid; grid-template-columns: repeat(auto-fit, minmax(min({least}rem, 100%), 1fr)); gap: {gap}rem;").unwrap(),
-                Style::Css(_) => {}
-            }
-        }
-        // What the author writes wins over what the Kit does, wherever it stands in the row.
-        for (name, value) in row.iter().flat_map(Style::own) {
-            write!(text, " {name}: {value};").unwrap();
-        }
-        text.push_str(" }\n");
-    }
-    if !dark.is_empty() {
-        writeln!(text, "@media (prefers-color-scheme: dark) {{\n{dark}}}").unwrap();
+        rules(&mut text, &selector, &[], row);
     }
     text
+}
+
+/// The rule of this row, the one for its second pair and those of each When, in this order. So a
+/// condition wins over what it narrows, also in a dark theme.
+fn rules(text: &mut String, selector: &str, screens: &[&str], row: &[Style]) {
+    let mut block = |screens: &[&str], own: &str| {
+        for screen in screens {
+            writeln!(text, "@media {screen} {{").unwrap();
+        }
+        let indent = if screens.is_empty() { "" } else { "  " };
+        writeln!(text, "{indent}{selector} {{{own} }}").unwrap();
+        text.extend(screens.iter().map(|_| "}\n"));
+    };
+    let (mut own, mut dark) = (String::new(), None);
+    for choice in row {
+        match choice {
+            Style::On(fill, ink, night) => {
+                write!(own, " background-color: {fill}; color: {ink};").unwrap();
+                dark = night.as_ref();
+            }
+            Style::Bold => own.push_str(" font-weight: bold;"),
+            Style::Scroll => own.push_str(" box-sizing: border-box; min-width: 0; max-width: 100%; overflow-x: auto;"),
+            Style::Padding(n) => write!(own, " padding: {n}rem;").unwrap(),
+            Style::Round(n) => write!(own, " border-radius: {n}rem;").unwrap(),
+            Style::Row(gap) => write!(own, " display: flex; flex-wrap: wrap; gap: {gap}rem;").unwrap(),
+            Style::Grid(least, gap) => write!(own, " display: grid; grid-template-columns: repeat(auto-fit, minmax(min({least}rem, 100%), 1fr)); gap: {gap}rem;").unwrap(),
+            Style::Css(_) | Style::When(..) => {}
+        }
+    }
+    // What the author writes wins over what the Kit does, wherever it stands in the row.
+    for (name, value) in row.iter().flat_map(Style::own) {
+        write!(own, " {name}: {value};").unwrap();
+    }
+    if !own.is_empty() {
+        block(screens, &own);
+    }
+    if let Some((fill, ink)) = dark {
+        block(&[screens, &["(prefers-color-scheme: dark)"]].concat(), &format!(" background-color: {fill}; color: {ink};"));
+    }
+    for (when, then) in row.iter().filter_map(Style::when) {
+        match when.strip_prefix("@media ") {
+            Some(screen) => rules(text, selector, &[screens, &[screen]].concat(), then),
+            None => rules(text, &format!("{selector}{when}"), screens, then),
+        }
+    }
 }
 
 /// A ratio that is too low never looks like enough, as 4.499 would with rounding.

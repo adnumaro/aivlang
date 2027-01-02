@@ -129,7 +129,7 @@ In a site with a form in `contracts/looks/`, leave the name `look.css` free at t
 
 A page that uses `html.look` must load the generated sheet, even if a rule in another sheet uses the same class name. Both `aivk check` and `aivk build` report `H009` for a missing sheet on a page they render.
 
-Inside a part with `On`, links inherit the surrounding text color. A link can set its own color through a look or a custom stylesheet. The generated colors apply to the part. They leave the rest of the page, including its background, alone.
+Inside a part with `On`, links inherit the surrounding text color. A link can set its own color through a look or a custom stylesheet. The generated colors apply to the part. They leave the rest of the page alone. A look can also be the one of [the whole page](#the-color-of-the-page).
 
 A button with `html.look(Cover)` inherits the surrounding font just like a link with the same look. Then `Bold` sets the weight. The font rule applies only to a `button`, `input`, `select` or `textarea` whose look has at least one style.
 
@@ -162,7 +162,67 @@ The declarations stand behind those of the other styles in the same rule, so `Cs
 - A row with `On` keeps `color` and `background` out of `Css`, because the Kit measures the pair of `On`. In a row without `On` they are allowed, and then only the [browser check](judging-a-page.md#text-and-background-colors) measures them.
 - A browser leaves out a declaration that it does not understand, such as `gpa: 12px`. If Chromium draws the pages, `aivk check` names it with [`Y030`](diagnostics.md#y030). A value with `var()` passes whatever it holds, and so does a declaration for another browser, such as `-moz-osx-font-smoothing`. Without Chromium nobody notices the slip.
 
-`Css` says nothing about a state such as `:hover`, about a narrow screen or about the parts inside. That still takes a stylesheet of the site.
+## States and screens
+
+`When` gives a look more styles while a condition holds. The condition is a state or a drawn part of the element itself, such as `":hover"`, `":focus-visible"`, `"[aria-current]"` or `"::before"`, or a screen, such as `"@media (max-width: 40rem)"` or `"@media print"`:
+
+```aiv brand
+paper = colors.pair("#ffffff", "#767676")
+ink = "#000000", "#ffffff" |> colors.pair colors.dark("#111111", "#ffffff")
+dress look = case look
+  Cover -> [On(ink), Bold]
+  Card -> [On(paper), Padding(1.5), over, narrow]
+over = When(":hover", [On(ink)])
+narrow = When("@media (max-width: 40rem)", [Padding(0.5)])
+```
+
+```run
+aivk check shop | grep -E '^Contrast · Card '
+aivk build shop
+grep -A 3 '^.aiv-look-card {' shop/build/main/look.css
+```
+
+```output
+Contrast · Card · #767676 on #ffffff · 4.54:1
+Contrast · Card ":hover" · #ffffff on #000000 · 21.00:1
+Contrast · Card ":hover" (dark) · #ffffff on #111111 · 18.88:1
+Built · shop/build/main · 1 page · 1 other file
+...
+.aiv-look-card { background-color: #ffffff; color: #767676; padding: 1.5rem; }
+.aiv-look-card:hover { background-color: #000000; color: #ffffff; }
+@media (prefers-color-scheme: dark) {
+  .aiv-look-card:hover { background-color: #111111; color: #ffffff; }
+```
+
+Each `When` stands behind the rest of its row and behind the second pair of `On`, so it wins over both. Of two that hold at once a state wins over a screen, as in any stylesheet, and of two states or two screens the later one wins. A `When` inside another holds while both do.
+
+- The Kit measures a pair in a `When` as any other. No picture of the browser check shows `:hover`, so write its colors with `On` and not with `Css`. Where the look has an `On`, a `When` cannot change one half of the pair with `Css`.
+- A pair in `When(":disabled", [...])` needs no contrast, because a button that is [out of use](icons-and-states.md#chosen-on-and-out-of-use) needs none.
+- A condition with a space, a comma or a `>` outside its brackets gives `H015`, because a look says nothing about other elements. Give a part inside its own look.
+- If Chromium draws the pages, `aivk check` names a condition that it does not understand, such as `":hovr"` or `"@media (max-widht: 40rem)"`, with [`Y030`](diagnostics.md#y030).
+
+An animation with `@keyframes` and a font with `@font-face` still take a stylesheet of the site.
+
+## The color of the page
+
+What stands in `before` of [`Html`](aiv-html.md#html-type) belongs to the `body`. So a look there is the one of the whole page, and its color reaches every edge of the screen:
+
+```aiv main
+view page = case page
+  Home -> Html(lang: "en", title: "Workshops", head: html.stylesheet("/look.css"), before: html.look(Card), main: title, after: [])
+title = [html.look(Cover), html.text("Workshops")] |> html.h1
+```
+
+```run
+aivk build shop
+grep -o '<body[^>]*>' shop/build/main/index.html
+```
+
+```output
+Built · shop/build/main · 1 page · 1 other file
+...
+<body class="aiv-look-card">
+```
 
 ## Types
 
@@ -180,6 +240,7 @@ One choice for a part of a page. All lengths are in rem, except in `Css`.
 | `Scroll` | Allow a block to scroll sideways when its contents are wider than the space available |
 | `Grid(least: 12.0, gap: 1.0)` | A grid with a minimum column width and a gap between cells |
 | `Css("margin: 0 auto")` | [Any other declarations](#any-other-declaration) of CSS |
+| `When(":hover", [Bold])` | More styles [in a state or on a screen](#states-and-screens) |
 
 In the dress of a site each choice can appear once in a row. A row can have `Row` or `Grid`. Padding and gaps range from 0 to 8 rem, the radius from 0 to 4 rem and the column width from 8 to 90 rem.
 

@@ -205,9 +205,8 @@ fn the_recipe_can_use_the_same_theme_for_its_buttons() {
     projects::edit(root, brand, "[On(leaf), Bold, Padding(1.5), Round(1.0)]", "theme.action(theme.base)");
     let css = build_theme(root, 7);
     assert!(css.contains(".aiv-look-portion { background-color: #174c40; color: #ffffff; font-weight: bold;"));
-    let (_, dark) = css.split_once("@media (prefers-color-scheme: dark)").unwrap();
-    assert!(dark.contains(".aiv-look-counter { background-color: #162e29; color: #fff9e9; }"), "{dark}");
-    assert!(!dark.contains(".aiv-look-portion "), "{dark}");
+    let dark = |rule: &str| css.contains(&format!("@media (prefers-color-scheme: dark) {{\n  {rule}"));
+    assert!(dark(".aiv-look-counter { background-color: #162e29; color: #fff9e9; }") && !dark(".aiv-look-portion "), "{css}");
     assert!(css.contains(".aiv-look-sizes { display: grid;") && css.contains("min(20rem, 100%)"));
     let html = fs::read_to_string(root.join("build/main/index.html")).unwrap();
     assert!(html.contains(r#"<button name="size" value="four" class="aiv-look-portion">4 glasses</button>"#));
@@ -618,6 +617,13 @@ fn the_kit_checks_both_pairs_and_the_lengths_in_each_row() {
         (r#"Css("gap")"#, "\"gap\" is no declaration. Write a name, a colon and a value"),
         (r#"Css("color: red } p { color: blue")"#, "Css takes declarations alone"),
         (r#"Css("gap: 1px"), Css("margin: 0")"#, "Keep only one Css"),
+        (r#"When("hover", [Bold])"#, "\"hover\" is no condition of When. Write a state"),
+        (r#"When(":hover a", [Bold])"#, "\":hover a\" is no condition of When"),
+        (r#"When(":hover", [])"#, "When(\":hover\") has no style"),
+        (r#"When(":hover", [Bold]), When(":hover", [Round(1.0)])"#, "Keep only one When(\":hover\")"),
+        (r#"When("@media print", [When(":hover", [Padding(9.0)])])"#, "When(\"@media print\") · When(\":hover\") · Give Padding a length"),
+        (r##"When(":hover", [On(colors.pair("#ffffff", "#777777"))])"##, "When(\":hover\") · The text #777777 on #ffffff has a contrast of 4.47:1"),
+        (r##"On(colors.pair("#ffffff", "#000000")), When(":hover", [Css("color: red")])"##, "When(\":hover\") · On gives this look its colors"),
         (r##"Css("Color: red"), On(colors.pair("#ffffff", "#000000"))"##, "On gives this look its colors, and the Kit measures them. Take Color out of Css"),
     ] {
         let dir = site("Card", &format!("dress look = case look\n  Card -> [{choices}]\n"));
@@ -644,6 +650,44 @@ quiet much = "opacity: " <> much
     let css = fs::read_to_string(root.join("build/main/look.css")).unwrap();
     assert!(css.contains("\n.aiv-look-card { font-weight: bold; padding: 1rem; padding: 0 24px; background: url('/boat.svg'); transition: opacity .2s; }\n"), "{css}");
     assert!(css.ends_with("\n.aiv-look-aside { opacity: 0.8; }\n"), "{css}");
+}
+
+/// Each condition has a rule behind the one that it narrows, and its pair is measured like any other.
+#[test]
+fn when_gives_a_look_more_styles_under_a_condition() {
+    let dir = site("Action", r##"dress look = case look
+  Action -> [When(":hover", [On(deep)]), On(leaf), Css("cursor: pointer"), off, narrow, mark]
+leaf = colors.dark(colors.pair("#174c40", "#ffffff"), "#9fd8c6", "#10241f")
+deep = colors.pair("#0c2b24", "#ffffff")
+off = When(":disabled", [On(colors.pair("#eeeeee", "#999999"))])
+narrow = When("@media (max-width: 40rem)", [Padding(0.5), When(":hover", [Bold])])
+mark = When("::before", [Css("content: '→'; color: #9fd8c6")])
+"##);
+    let root = dir.path();
+    let info: serde_json::Value = serde_json::from_str(&check(root, true, true)).unwrap();
+    let pairs: Vec<_> = info["contrast"].as_array().unwrap().iter()
+        .map(|pair| (pair["when"].as_str().unwrap_or_default(), pair["dark"] == true, pair["text"].as_str().unwrap())).collect();
+    assert_eq!(pairs, [("", false, "#ffffff"), ("", true, "#10241f"), (":hover", false, "#ffffff"), (":disabled", false, "#999999")]);
+    assert!(check(root, false, true).contains(r##"Contrast · Action ":disabled" · #999999 on #eeeeee · 2.46:1"##));
+    let out = Command::new(projects::KIT).arg("build").current_dir(root).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(fs::read_to_string(root.join("build/main/look.css")).unwrap(), "\
+:where(button, input, select, textarea):where(.aiv-look-action) { font: inherit; }
+:where(.aiv-look-action a) { color: inherit; }
+.aiv-look-action { background-color: #174c40; color: #ffffff; cursor: pointer; }
+@media (prefers-color-scheme: dark) {
+  .aiv-look-action { background-color: #9fd8c6; color: #10241f; }
+}
+.aiv-look-action:hover { background-color: #0c2b24; color: #ffffff; }
+.aiv-look-action:disabled { background-color: #eeeeee; color: #999999; }
+@media (max-width: 40rem) {
+  .aiv-look-action { padding: 0.5rem; }
+}
+@media (max-width: 40rem) {
+  .aiv-look-action:hover { font-weight: bold; }
+}
+.aiv-look-action::before { content: '→'; color: #9fd8c6; }
+");
 }
 
 #[test]
@@ -685,7 +729,8 @@ paper = colors.pair("#ffffff", "#17324d")
     ));
     projects::edit(root, "src/brand.aivl", "On(paper)", r##"On(colors.dark(paper, "#17324d", "#ffffff"))"##);
     let (both, second) = build();
-    assert_eq!(both, day + "@media (prefers-color-scheme: dark) {\n  .aiv-look-cover { background-color: #17324d; color: #ffffff; }\n}\n");
+    let night = "gap: 0.5rem; }\n@media (prefers-color-scheme: dark) {\n  .aiv-look-cover { background-color: #17324d; color: #ffffff; }\n}\n";
+    assert_eq!(both, day.replace("gap: 0.5rem; }\n", night));
     assert_eq!(first, second);
     projects::edit(root, "src/main.aivl", "html.look(Cover)", "html.look(Unstyled)");
     let issue = check(root, false, false);

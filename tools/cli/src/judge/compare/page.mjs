@@ -32,9 +32,19 @@ async (ask) => {
   // A browser leaves out a declaration that it does not understand, and says nothing. One for
   // another browser begins with the word of that browser.
   if (ask.do === "unknown") {
-    const other = /^-(moz|ms|o)-/i;
+    const other = /^(.*:)?-(moz|ms|o)-/i;
+    // What a browser does not know about the screen is neither true nor false for it.
+    const sees = (query) => matchMedia(query).matches || matchMedia("not " + query).matches;
+    const holds = (when) => {
+      if (!when.startsWith("@media ")) return CSS.supports(`selector(a${when})`);
+      let open = 0, from = 0;
+      return [...when].every((letter, at) => {
+        if (letter === "(" && !open++) from = at;
+        return letter !== ")" || --open || sees([...when].slice(from, at + 1).join(""));
+      });
+    };
     return ask.own.flatMap(([, name, value], at) => other.test(name) || other.test(value)
-      || CSS.supports(name, value.replace(/\s*!\s*important$/i, "")) ? [] : [at]);
+      || (value ? CSS.supports(name, value.replace(/\s*!\s*important$/i, "")) : holds(name)) ? [] : [at]);
   }
 
   // Follow transparent boxes to the first solid fill. Do not guess at composited colors

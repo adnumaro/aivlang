@@ -174,6 +174,25 @@ fn check_measures_the_generated_stylesheet_in_chromium() {
     assert!(!root.join("static/look.css").exists());
 }
 
+/// What a look has under a condition wins over its own second pair.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_condition_of_a_look_wins_over_its_dark_side() {
+    let dir = dressed();
+    let root = dir.path().join("site");
+    projects::edit(&root, "src/site.aivl", "/site.css", "/look.css");
+    projects::write(&root, "src/brand.aivl", r##"dress look = case look
+  Cover -> [On(colors.dark(colors.pair("#f6eecc", "#17324d"), "#17324d", "#f6eecc")), wide]
+wide = When("@media (min-width: 60rem)", [On(colors.pair("#ffffff", "#333333"))])
+"##);
+    let out = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(&root).output().unwrap();
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
+    let browser = &report["judged"]["browser"];
+    assert!(out.status.success() && browser["dark"] == true, "{report:#}");
+    let own: Vec<_> = browser["pairs"].as_array().unwrap().iter().filter(|pair| pair["color"] == "#333333").collect();
+    assert!(own.len() == 1 && own[0]["background"] == "#ffffff" && own[0]["count"] == 2, "{browser:#}");
+}
+
 /// A slip in a declaration changes nothing in a browser, and only a browser knows all of them.
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
@@ -188,6 +207,8 @@ fn check_names_a_declaration_that_chromium_leaves_out() {
         let report: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
         (out.status.success(), report["judged"]["findings"].clone())
     };
+    let when = "When(\":hover\", [When(\"::before\", [Css(\"content: 'a'\")])]), When(\"::-moz-range-thumb\", [Bold]), When(\"@media not all and (400px <= width < 40rem)\", [Bold])";
+    projects::edit(&root, "src/brand.aivl", "Padding(1.0),", &format!("Padding(1.0), {when},"));
     assert_eq!(check("--browser"), (true, json!([])));
     projects::edit(&root, "src/brand.aivl", "letter-spacing: 0.02em", "leter-spacing: 0.02em; gap: 2pz");
     assert_eq!(check("--no-browser"), (true, json!([])));
@@ -197,6 +218,14 @@ fn check_names_a_declaration_that_chromium_leaves_out() {
         assert_eq!((&one["code"], &one["file"], &one["line"]), (&json!("Y030"), &json!("src/brand.aivl"), &json!(1)), "{one:#}");
         assert_eq!(one["message"], format!("Chromium does not understand \"{slip}\" in Css of the look Cover and leaves it out. Correct the name or the value."));
     }
+    projects::edit(&root, "src/brand.aivl", "leter-spacing: 0.02em; gap: 2pz", "gap: 2px");
+    projects::edit(&root, "src/brand.aivl", "::before", "::befor");
+    projects::edit(&root, "src/brand.aivl", "(400px <= width < 40rem)", "(max-widht: 40rem)");
+    let (_, found) = check("--browser");
+    let mut said: Vec<_> = found.as_array().unwrap().iter().map(|one| one["message"].as_str().unwrap()).collect();
+    said.sort();
+    let wrong = |when: &str| format!("Chromium does not understand \"{when}\" in When of the look Cover and leaves its styles out. Correct the condition.");
+    assert_eq!(said, [wrong(":hover::befor"), wrong("@media not all and (max-widht: 40rem)")]);
 }
 
 /// One look changes with the browser preference. Its neighbour keeps its only pair in both drawings.

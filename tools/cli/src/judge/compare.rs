@@ -3,6 +3,7 @@
 //! `compare/browser.rs` and `compare/server.rs` give it its own folder and the page's fonts.
 use super::{Defect, functions, gives_page, pages as judged, tell_named};
 use crate::{Diagnostic, dev, pages::{self, style}, project::Checked, runtime};
+use aiv_transition::form::quote;
 use aiv_transition::show::{self, Foreign, Message, Name, Shown};
 use aiv_transition::shown;
 use serde_json::{Value, json};
@@ -680,10 +681,11 @@ pub(super) fn contrast(
                     code: "Y030",
                     rule: "unknown-style",
                     place: Some(design.place.clone()),
-                    message: shown![
-                        "Chromium does not understand ", aiv_transition::form::quote(&format!("{name}: {value}")), " in Css of the look ", Name(look),
-                        " and leaves it out. Correct the name or the value."
-                    ].into(),
+                    message: if value.is_empty() {
+                        shown!["Chromium does not understand ", quote(name), " in When of the look ", Name(look), " and leaves its styles out. Correct the condition."]
+                    } else {
+                        shown!["Chromium does not understand ", quote(&format!("{name}: {value}")), " in Css of the look ", Name(look), " and leaves it out. Correct the name or the value."]
+                    }.into(),
                     pages: BTreeSet::new(),
                 });
             }

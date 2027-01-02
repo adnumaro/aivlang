@@ -42,6 +42,7 @@ set -- \
     check_reads_the_colors_of_a_dark_theme \
     check_draws_a_mixed_theme_with_the_same_card_on_both_sides \
     check_names_a_declaration_that_chromium_leaves_out \
+    a_condition_of_a_look_wins_over_its_dark_side \
     a_comparison_has_the_dark_side_that_either_of_them_has \
     a_comparison_finds_a_dark_side_that_only_a_press_shows \
     a_font_that_nobody_has_is_a_finding \

@@ -196,7 +196,7 @@ Contrast · Destination · #ffffff on #682449 · 10.84:1
 
 The heading and the links now have a plum background. Both pages need wider columns. The fare panels have square corners and keep their original colors.
 
-The other fields you can set are `canvas`, `paper` and `space`. The base theme has one pair per color field, so a site looks the same for somebody who asks for a dark theme. Use [colors.dark](aiv-colors.md#dark) on the fields you want to change. For example, give `accent` a second pair and keep `canvas` and `paper` the same in both themes. The page around them keeps the color of the browser.
+The other fields you can set are `canvas`, `paper` and `space`. The base theme has one pair per color field, so a site looks the same for somebody who asks for a dark theme. Use [colors.dark](aiv-colors.md#dark) on the fields you want to change. For example, give `accent` a second pair and keep `canvas` and `paper` the same in both themes. The page around them keeps the color of the browser until you give it [a look too](aiv-style.md#the-color-of-the-page).
 
 The [limits on styles](aiv-style.md#style-type) apply to the theme too. Try a column of 7 rem in the copy.
 
