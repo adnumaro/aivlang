@@ -1163,21 +1163,26 @@ pub fn unknown_kind(db: &mut Client, plan: &Plan<'_>, forms: &Forms<'_>) -> Resu
 }
 
 /// How many records of each of these kinds everybody would see after a change that nobody could
-/// see before, and how many no longer. What lies in a record that comes or goes is among them. Nobody
-/// sees a record as long as its own kind is given up. One around it that is given up hides nothing.
-pub fn seen(db: &mut Client, plan: &Plan<'_>, forms: &Forms<'_>, said: &[Said], open: &[i64]) -> Result<Vec<(i64, i64, i64)>, String> {
+/// see before, and how many no longer. With each kind stands whether everybody reads a part of it before
+/// the change and after it. What lies in a record that comes or goes is among them. Nobody sees a record
+/// as long as its own kind is given up. One around it that is given up hides nothing.
+pub fn seen(db: &mut Client, plan: &Plan<'_>, forms: &Forms<'_>, said: &[Said], open: &[(i64, bool, bool)]) -> Result<Vec<(i64, i64, i64)>, String> {
     let schema = plan.schema()?;
     let entities: Vec<_> = said.iter().map(|one| one.entity.clone()).collect();
     let shown: Vec<_> = said.iter().map(|one| one.shown).collect();
+    let kinds: Vec<_> = open.iter().map(|(kind, ..)| *kind).collect();
+    let (before, after): (Vec<_>, Vec<_>) = open.iter().map(|(_, before, after)| (*before, *after)).unzip();
     let sql = format!(
         "WITH s AS (SELECT r.entity_key, r.shown AS was, coalesce(x.shown, r.shown) AS now FROM {schema}.records r
            LEFT JOIN unnest($1::bytea[], $2::boolean[]) AS x(entity, shown) ON x.entity = r.entity_key),
-         p AS (SELECT r.kind, bool_and(s.was AND c.said <> $4) AS was, bool_and(s.now) AS now FROM {schema}.records r
-           JOIN {schema}.kinds c ON c.kind = r.kind CROSS JOIN unnest(r.above || r.entity_key) AS e(entity) JOIN s ON s.entity_key = e.entity
-           WHERE r.kind = ANY ($3::bigint[]) GROUP BY r.entity_key, r.kind)
+         o AS (SELECT o.kind, o.was AND c.said <> $4 AS was, o.now FROM unnest($3::bigint[], $5::boolean[], $6::boolean[]) AS o(kind, was, now)
+           JOIN {schema}.kinds c ON c.kind = o.kind),
+         p AS (SELECT r.kind, bool_and(s.was AND o.was) AS was, bool_and(s.now AND o.now) AS now FROM {schema}.records r
+           JOIN o ON o.kind = r.kind CROSS JOIN unnest(r.above || r.entity_key) AS e(entity) JOIN s ON s.entity_key = e.entity
+           GROUP BY r.entity_key, r.kind)
          SELECT kind, count(*) FILTER (WHERE now AND NOT was), count(*) FILTER (WHERE was AND NOT now) FROM p GROUP BY kind"
     );
-    let rows = db.query(&sql, &[&entities, &shown, &open, &forms.left]).map_err(failure)?;
+    let rows = db.query(&sql, &[&entities, &shown, &kinds, &forms.left, &before, &after]).map_err(failure)?;
     Ok(rows.iter().map(|row| (row.get(0), row.get(1), row.get(2))).collect())
 }
 

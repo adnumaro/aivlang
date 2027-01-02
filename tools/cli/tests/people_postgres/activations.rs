@@ -1,5 +1,6 @@
 //! What the database keeps of each activation of the forms, and what an operator reads of it.
 use super::keys::{another_root, renew};
+use super::preview::{CALM, CLOSED, says};
 use super::service::App;
 use crate::projects;
 use postgres::{Client, NoTls};
@@ -30,8 +31,9 @@ fn the_database_says_since_when_somebody_could_read_a_field() {
     let mut app = App::new("none", "5", &[]);
     let folder = tempfile::tempdir().unwrap();
     let (key, trust) = approver(folder.path());
-    // Somebody approves the change of one field.
+    // Somebody approves the change of one field. The operator reads the same line before they activate it.
     projects::fill(app.project(), "access/task", &["notes=member"]);
+    says(&app, 1, &[CALM, "What changes in the forms since activation 1:", "  + access/task notes=member"]);
     let seal = |expect: &[&str]| {
         let mut kit = Command::new(env!("CARGO_BIN_EXE_aivk"));
         kit.args(["contract", "seal", "--key", &key]).args(expect).current_dir(app.project());
@@ -48,6 +50,7 @@ fn the_database_says_since_when_somebody_could_read_a_field() {
     assert_eq!((&disabled["epoch"], &disabled["enabled"]), (&3.into(), &false.into()));
     // The type of the record is no line of a form, and another one needs an activation too.
     projects::edit(app.project(), "src/domain.aivl", "notes String", "notes String, place Result(String, Nil)");
+    says(&app, 3, &[CLOSED, CALM, "The same forms, with another type of a record or of an operation."]);
     app.activate(3);
     app.activate(4);
     let (ok, whole, err) = history(&app);
@@ -107,6 +110,8 @@ fn the_database_says_since_when_somebody_could_read_a_field() {
     let (ok, told, err) = history(&app);
     assert!(!ok && told.starts_with("1 to 2 · No row is there. Somebody has removed it.\n3 · ") && told.contains("\n5 · No row is there. Somebody has removed it.\n"), "{told}");
     assert!(err.contains("epoch BETWEEN 1 AND 2") && err.contains("epoch='5'"), "{err}");
+    // Then nobody knows either whether everybody sees what they saw before.
+    says(&app, 5, &["Nobody can say here what changes, because the row with the lines of activation 5 is gone or does not open. aivk grants --history names it."]);
     app.space.run("DELETE FROM $S.activations WHERE epoch = 4; UPDATE $S.contract SET grant_epoch = 3");
     let (ok, told, err) = history(&app);
     assert!(!ok && told.contains("\nThe contract has other forms than the last row.") && err.contains("contract WHERE singleton"), "{told}{err}");

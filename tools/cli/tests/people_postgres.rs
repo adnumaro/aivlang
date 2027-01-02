@@ -18,6 +18,7 @@ mod people_postgres {
     mod numbers;
     mod pages;
     mod persons;
+    mod preview;
     mod rows;
     mod service;
     mod shown;

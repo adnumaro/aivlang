@@ -133,17 +133,17 @@ fn tea(name: &str, price: i64, sale: &str) -> Value {
     json!({"shop":"main","name":name,"price":price,"cost":1,"sale":sale})
 }
 
-fn shop(people: &[&str], change: impl FnOnce(&Path)) -> Site {
+pub(super) fn shop(people: &[&str], change: impl FnOnce(&Path)) -> Site {
     Site::new("shop", json!({"name":"Tea","open":true}), people, change)
 }
 
 impl Site {
-    fn product(&self, id: &str, price: i64) -> String {
+    pub(super) fn product(&self, id: &str, price: i64) -> String {
         self.done("editor", "POST", "/products", json!({"id":id,"value":tea(id, price, "Selling")}))
     }
 
     /// A cart of this person with two of each of these products.
-    fn cart(&self, name: &str, products: &[&str]) -> String {
+    pub(super) fn cart(&self, name: &str, products: &[&str]) -> String {
         let cart = self.done(name, "POST", "/carts", json!({"id":"cart","input":{"shop":"main"}}));
         for (at, product) in products.iter().enumerate() {
             let put = json!({"id":format!("put{at}"),"version":at + 1,"input":{"product":product,"count":2}});
@@ -1215,7 +1215,7 @@ fn other_forms_count_for_the_records_that_are_there() {
     site.app.space.run("UPDATE $S.kinds c SET said = k.said, sealed = k.sealed FROM public.kinds_$S k WHERE k.kind = c.kind; DROP TABLE public.kinds_$S");
     assert_eq!(sees(&site), [false, false]);
     audit(&site);
-    assert!(foresee(&site, "public.when=status.Published").contains("Nobody without a role sees another record than before."));
+    assert!(foresee(&site, "public.when=status.Published").contains(super::preview::CALM));
     assert_eq!(sees(&site), [false, false]);
     assert_eq!(site.ask("", "GET", "/posts?within=main&public=true", &NONE).1["items"], json!([]));
 
