@@ -226,6 +226,16 @@ fn check_names_a_declaration_that_chromium_leaves_out() {
     said.sort();
     let wrong = |when: &str| format!("Chromium does not understand \"{when}\" in When of the look Cover and leaves its styles out. Correct the condition.");
     assert_eq!(said, [wrong(":hover::befor"), wrong("@media not all and (max-widht: 40rem)")]);
+
+    projects::write(&root, "static/archivo.woff2", "no font");
+    let moves = |how: &str, weight: &str| projects::write(&root, "src/brand.aivl", format!("dress look = case look\n  Cover -> [Face(\"font-family: Archivo; src: url('/archivo.woff2'); {weight}: 400 900\"), Moves(\"{how}\", [#(\"from\", [Css(\"opacity: 0\")])])]\n"));
+    moves("200ms ease-out", "font-weight");
+    assert_eq!(check("--browser"), (true, json!([])));
+    moves("200mz ease-out", "font-wieght");
+    let (_, found) = check("--browser");
+    let mut said: Vec<_> = found.as_array().unwrap().iter().map(|one| one["message"].as_str().unwrap().split(" of the look").next().unwrap()).collect();
+    said.sort();
+    assert_eq!(said, ["Chromium does not understand \"animation: 200mz ease-out\" in Moves", "Chromium does not understand \"font-wieght: 400 900\" in Face"]);
 }
 
 /// One look changes with the browser preference. Its neighbour keeps its only pair in both drawings.

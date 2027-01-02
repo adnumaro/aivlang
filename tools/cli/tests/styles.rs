@@ -617,6 +617,13 @@ fn the_kit_checks_both_pairs_and_the_lengths_in_each_row() {
         (r#"Css("gap")"#, "\"gap\" is no declaration. Write a name, a colon and a value"),
         (r#"Css("color: red } p { color: blue")"#, "Css takes declarations alone"),
         (r#"Css("gap: 1px"), Css("margin: 0")"#, "Keep only one Css"),
+        (r#"Moves("200ms; color: red", [#("from", [Bold])])"#, "\"200ms; color: red\" says not how long something moves"),
+        (r#"Moves("200ms", [])"#, "Moves has no step"),
+        (r#"Moves("200ms", [#("start", [Bold])])"#, "\"start\" is no step of Moves"),
+        (r#"Moves("200ms", [#("101%", [Bold])])"#, "\"101%\" is no step of Moves"),
+        (r#"Moves("200ms", [#("from", [When(":hover", [Bold])])])"#, "The step \"from\" of Moves takes at least one style, and no When, Moves or Face"),
+        (r#"Moves("200ms", [#("0%, to", [Padding(9.0)])])"#, "Moves, 0%, to · Give Padding a length"),
+        (r#"Face("font-family: Archivo")"#, "Face names a font and its file"),
         (r#"When("hover", [Bold])"#, "\"hover\" is no condition of When. Write a state"),
         (r#"When(":hover a", [Bold])"#, "\":hover a\" is no condition of When"),
         (r#"When(":hover", [])"#, "When(\":hover\") has no style"),
@@ -689,6 +696,43 @@ mark = When("::before", [Css("content: '→'; color: #9fd8c6")])
   .aiv-look-action:hover { font-weight: bold; }
 }
 .aiv-look-action::before { content: '→'; color: #9fd8c6; }
+");
+}
+
+/// One rule for each font, and a movement that nobody gets who asks for less.
+#[test]
+fn a_look_has_a_font_and_an_animation() {
+    let dir = site("Page | Card", r##"dress look = case look
+  Page -> [letters, Css("font-family: Archivo, sans-serif")]
+  Card -> [Bold, letters, rises, When(":hover", [Moves("1s linear infinite", [#("50%", [Css("rotate: 1turn")])])])]
+letters = Face("font-family: Archivo; src: url('/archivo.woff2'); font-weight: 400 900")
+rises = Moves("200ms ease-out", [#("from, 20%", [Css("opacity: 0")]), #("to", [Padding(1.0)])])
+"##);
+    let root = dir.path();
+    let refused = check(root, false, false);
+    assert!(refused.starts_with("H008 · brand.dress · Page · No file is at \"/archivo.woff2\"."), "{refused}");
+    projects::write(root, "static/archivo.woff2", "no font");
+    let out = Command::new(projects::KIT).arg("build").current_dir(root).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(fs::read_to_string(root.join("build/main/look.css")).unwrap(), "\
+@font-face { font-family: Archivo; src: url('/archivo.woff2'); font-weight: 400 900; }
+:where(button, input, select, textarea):where(.aiv-look-page) { font: inherit; }
+.aiv-look-page { font-family: Archivo, sans-serif; }
+:where(button, input, select, textarea):where(.aiv-look-card) { font: inherit; }
+.aiv-look-card { font-weight: bold; }
+@keyframes aiv-moves-1 {
+  from, 20% { opacity: 0; }
+  to { padding: 1rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aiv-look-card { animation: 200ms ease-out aiv-moves-1; }
+}
+@keyframes aiv-moves-2 {
+  50% { rotate: 1turn; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aiv-look-card:hover { animation: 1s linear infinite aiv-moves-2; }
+}
 ");
 }
 

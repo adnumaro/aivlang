@@ -14,10 +14,19 @@ pub(crate) struct Design {
     /// The module of the dress and its place there, for a finding about one of its rows.
     #[cfg_attr(not(feature = "server"), allow(dead_code))]
     pub(crate) place: (String, u32),
-    /// The declarations of every Css, each with its look, its name and its value, and the condition
-    /// of every When, which has no value.
+    /// What only a browser can judge.
     #[cfg_attr(not(feature = "server"), allow(dead_code))]
-    pub(crate) own: Vec<(String, String, String)>,
+    pub(crate) own: Vec<Own>,
+}
+
+/// A declaration of a look as its author wrote it, or a condition, which has no value.
+#[derive(Clone, Serialize)]
+pub(crate) struct Own {
+    pub(crate) look: String,
+    /// The style that it stands in, such as Css.
+    pub(crate) style: &'static str,
+    pub(crate) name: String,
+    pub(crate) value: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -84,6 +93,8 @@ enum Style {
     Scroll,
     Css(String),
     When(String, Vec<Style>),
+    Moves(String, Vec<(String, Vec<Style>)>),
+    Face(String),
 }
 
 impl Style {
@@ -99,10 +110,25 @@ impl Style {
         matches!(self, Style::On(..)) || self.when().is_some_and(|(_, then)| then.iter().any(Style::paints))
     }
 
-    /// What a Css says, once the row has passed.
-    fn own(&self) -> Vec<(String, String)> {
+    /// The declarations that the author wrote, once the row has passed.
+    fn own(&self) -> Option<(&'static str, Vec<(String, String)>)> {
         match self {
-            Style::Css(text) => declarations(text).unwrap_or_default(),
+            Style::Css(text) => Some(("Css", declarations(text).ok()?)),
+            Style::Face(text) => Some(("Face", declarations(text).ok()?)),
+            Style::Moves(how, _) => Some(("Moves", vec![("animation".into(), how.clone())])),
+            _ => None,
+        }
+    }
+
+    fn written(&self) -> String {
+        self.own().into_iter().flat_map(|(_, all)| all).map(|(name, value)| format!(" {name}: {value};")).collect()
+    }
+
+    /// The rows inside this one.
+    fn inner(&self) -> Vec<&[Style]> {
+        match self {
+            Style::When(_, then) => vec![then],
+            Style::Moves(_, steps) => steps.iter().map(|(_, row)| &row[..]).collect(),
             _ => Vec::new(),
         }
     }
@@ -121,6 +147,7 @@ fn read(app: &Checked, design: &Design) -> Result<String, Diagnostic> {
                 #{{on => [F, T, Dark]}};
             Each({{grid, Least, Gap}}) -> #{{grid => [Least, Gap]}};
             Each({{'when', When, Row}}) -> #{{'when' => [When, [Each(S) || S <- Row]]}};
+            Each({{moves, How, Steps}}) -> #{{moves => [How, [[At, [Each(S) || S <- Row]] || {{At, Row}} <- Steps]]}};
             Each({{Kind, Value}}) -> #{{Kind => Value}};
             Each(bold) -> bold;
             Each(scroll) -> scroll
@@ -212,6 +239,34 @@ fn judge(look: &str, limits: &DesignLimits, row: &[Style], place: &Place, pairs:
                 }
                 "Css"
             }
+            Style::Moves(how, steps) => {
+                if !matches!(declarations(&format!("animation: {how}")).as_deref(), Ok([_])) {
+                    return Err(format!("{} says not how long something moves. Write it as in Moves(\"200ms ease-out\", [...]).", quote(how)));
+                }
+                if steps.is_empty() {
+                    return Err("Moves has no step. Give it one, as #(\"from\", [Css(\"opacity: 0\")]).".into());
+                }
+                for (at, then) in steps {
+                    let part = |one: &str| one.strip_suffix('%').and_then(|n| n.parse::<f64>().ok()).is_some_and(|n| (0.0..=100.0).contains(&n));
+                    if !at.split(',').map(str::trim).all(|one| matches!(one, "from" | "to") || part(one)) {
+                        return Err(format!("{} is no step of Moves. Write \"from\", \"to\" or a part as \"50%\".", quote(at)));
+                    }
+                    if then.is_empty() || then.iter().any(|choice| matches!(choice, Style::When(..) | Style::Moves(..) | Style::Face(_))) {
+                        return Err(format!("The step {} of Moves takes at least one style, and no When, Moves or Face.", quote(at)));
+                    }
+                    let inner = Place { when: format!("{} {at}", place.when).trim_start().to_owned(), painted, unused: place.unused };
+                    judge(look, limits, then, &inner, pairs).map_err(|why| format!("Moves, {at} · {why}"))?;
+                }
+                "Moves"
+            }
+            Style::Face(text) => {
+                let own = declarations(text)?;
+                let has = |name: &str| own.iter().any(|(own, _)| own.eq_ignore_ascii_case(name));
+                if !has("font-family") || !has("src") {
+                    return Err("Face names a font and its file, as \"font-family: Archivo; src: url('/archivo.woff2')\".".into());
+                }
+                continue;
+            }
             // They follow the rest of the row.
             Style::When(..) => continue,
         };
@@ -268,19 +323,26 @@ pub(crate) fn prepare_styles(app: &mut Checked, files: &mut super::Files, reuse:
         let mut open = vec![(String::new(), &row[..])];
         while let Some((part, row)) = open.pop() {
             for choice in row {
-                if let Style::Css(text) = choice
+                if let Style::Css(text) | Style::Face(text) | Style::Moves(text, _) = choice
                     && let Some((_, why)) = files.refused(SHEET, text)
                 {
                     return Err(Diagnostic::project("H008", shown![Name(&design.function), " · ", Name(look), " · ", why]));
                 }
-                own.extend(choice.own().into_iter().map(|(name, value)| (look.clone(), name, value)));
-                if let Some((when, then)) = choice.when() {
+                let mut note = |style, name, value| own.push(Own { look: look.clone(), style, name, value });
+                if let Some((style, all)) = choice.own() {
+                    all.into_iter().for_each(|(name, value)| note(style, name, value));
+                }
+                let mut part = part.clone();
+                if let Some((when, _)) = choice.when() {
                     // A browser takes a state only with the part before it.
                     let screen = when.starts_with("@media ");
                     let whole = if screen { when.to_owned() } else { format!("{part}{when}") };
-                    own.push((look.clone(), whole.clone(), String::new()));
-                    open.push((if screen { part.clone() } else { whole }, then));
+                    note("When", whole.clone(), String::new());
+                    if !screen {
+                        part = whole;
+                    }
                 }
+                open.extend(choice.inner().into_iter().map(|then| (part.clone(), then)));
             }
         }
     }
@@ -296,7 +358,17 @@ pub(crate) fn prepare_styles(app: &mut Checked, files: &mut super::Files, reuse:
 
 /// Keep all declarations scoped to their look.
 fn sheet(design: &Design, rows: &[Vec<Style>]) -> String {
-    let mut text = String::new();
+    // Several looks can name one font, and a browser needs each of them once.
+    let (mut text, mut open) = (String::new(), rows.iter().rev().map(|row| &row[..]).collect::<Vec<_>>());
+    let mut faces = BTreeSet::new();
+    while let Some(row) = open.pop() {
+        for choice in row {
+            open.extend(choice.inner());
+            if matches!(choice, Style::Face(_)) && faces.insert(choice.written()) {
+                writeln!(text, "@font-face {{{} }}", choice.written()).unwrap();
+            }
+        }
+    }
     for (name, row) in design.names.iter().zip(rows) {
         if row.is_empty() {
             continue;
@@ -313,10 +385,10 @@ fn sheet(design: &Design, rows: &[Vec<Style>]) -> String {
     text
 }
 
-/// The rule of this row, the one for its second pair and those of each When, in this order. So a
-/// condition wins over what it narrows, also in a dark theme.
+/// The rule of this row, the one for its second pair, the one for its steps and those of each
+/// When, in this order. So a condition wins over what it narrows, also in a dark theme.
 fn rules(text: &mut String, selector: &str, screens: &[&str], row: &[Style]) {
-    let mut block = |screens: &[&str], own: &str| {
+    let block = |text: &mut String, screens: &[&str], own: &str| {
         for screen in screens {
             writeln!(text, "@media {screen} {{").unwrap();
         }
@@ -324,31 +396,25 @@ fn rules(text: &mut String, selector: &str, screens: &[&str], row: &[Style]) {
         writeln!(text, "{indent}{selector} {{{own} }}").unwrap();
         text.extend(screens.iter().map(|_| "}\n"));
     };
-    let (mut own, mut dark) = (String::new(), None);
+    let own = said(row);
+    if !own.is_empty() {
+        block(text, screens, &own);
+    }
     for choice in row {
-        match choice {
-            Style::On(fill, ink, night) => {
-                write!(own, " background-color: {fill}; color: {ink};").unwrap();
-                dark = night.as_ref();
-            }
-            Style::Bold => own.push_str(" font-weight: bold;"),
-            Style::Scroll => own.push_str(" box-sizing: border-box; min-width: 0; max-width: 100%; overflow-x: auto;"),
-            Style::Padding(n) => write!(own, " padding: {n}rem;").unwrap(),
-            Style::Round(n) => write!(own, " border-radius: {n}rem;").unwrap(),
-            Style::Row(gap) => write!(own, " display: flex; flex-wrap: wrap; gap: {gap}rem;").unwrap(),
-            Style::Grid(least, gap) => write!(own, " display: grid; grid-template-columns: repeat(auto-fit, minmax(min({least}rem, 100%), 1fr)); gap: {gap}rem;").unwrap(),
-            Style::Css(_) | Style::When(..) => {}
+        if let Style::On(_, _, Some((fill, ink))) = choice {
+            block(text, &[screens, &["(prefers-color-scheme: dark)"]].concat(), &format!(" background-color: {fill}; color: {ink};"));
         }
     }
-    // What the author writes wins over what the Kit does, wherever it stands in the row.
-    for (name, value) in row.iter().flat_map(Style::own) {
-        write!(own, " {name}: {value};").unwrap();
-    }
-    if !own.is_empty() {
-        block(screens, &own);
-    }
-    if let Some((fill, ink)) = dark {
-        block(&[screens, &["(prefers-color-scheme: dark)"]].concat(), &format!(" background-color: {fill}; color: {ink};"));
+    for choice in row {
+        if let Style::Moves(how, steps) = choice {
+            let name = format!("aiv-moves-{}", text.matches("@keyframes ").count() + 1);
+            writeln!(text, "@keyframes {name} {{").unwrap();
+            for (at, then) in steps {
+                writeln!(text, "  {at} {{{} }}", said(then)).unwrap();
+            }
+            text.push_str("}\n");
+            block(text, &[screens, &["(prefers-reduced-motion: no-preference)"]].concat(), &format!(" animation: {how} {name};"));
+        }
     }
     for (when, then) in row.iter().filter_map(Style::when) {
         match when.strip_prefix("@media ") {
@@ -356,6 +422,26 @@ fn rules(text: &mut String, selector: &str, screens: &[&str], row: &[Style]) {
             None => rules(text, &format!("{selector}{when}"), screens, then),
         }
     }
+}
+
+/// The declarations of a row outside any condition.
+fn said(row: &[Style]) -> String {
+    let mut own = String::new();
+    for choice in row {
+        match choice {
+            Style::On(fill, ink, _) => write!(own, " background-color: {fill}; color: {ink};").unwrap(),
+            Style::Bold => own.push_str(" font-weight: bold;"),
+            Style::Scroll => own.push_str(" box-sizing: border-box; min-width: 0; max-width: 100%; overflow-x: auto;"),
+            Style::Padding(n) => write!(own, " padding: {n}rem;").unwrap(),
+            Style::Round(n) => write!(own, " border-radius: {n}rem;").unwrap(),
+            Style::Row(gap) => write!(own, " display: flex; flex-wrap: wrap; gap: {gap}rem;").unwrap(),
+            Style::Grid(least, gap) => write!(own, " display: grid; grid-template-columns: repeat(auto-fit, minmax(min({least}rem, 100%), 1fr)); gap: {gap}rem;").unwrap(),
+            Style::Css(_) | Style::When(..) | Style::Moves(..) | Style::Face(_) => {}
+        }
+    }
+    // What the author writes wins over what the Kit does, wherever it stands in the row.
+    own.extend(row.iter().filter(|choice| matches!(choice, Style::Css(_))).map(Style::written));
+    own
 }
 
 /// A ratio that is too low never looks like enough, as 4.499 would with rounding.

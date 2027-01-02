@@ -33,6 +33,11 @@ async (ask) => {
   // another browser begins with the word of that browser.
   if (ask.do === "unknown") {
     const other = /^(.*:)?-(moz|ms|o)-/i;
+    const names = (name, value) => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(`@font-face { ${name}: ${value} }`);
+      return sheet.cssRules[0]?.style.length > 0;
+    };
     // What a browser does not know about the screen is neither true nor false for it.
     const sees = (query) => matchMedia(query).matches || matchMedia("not " + query).matches;
     const holds = (when) => {
@@ -43,8 +48,9 @@ async (ask) => {
         return letter !== ")" || --open || sees([...when].slice(from, at + 1).join(""));
       });
     };
-    return ask.own.flatMap(([, name, value], at) => other.test(name) || other.test(value)
-      || (value ? CSS.supports(name, value.replace(/\s*!\s*important$/i, "")) : holds(name)) ? [] : [at]);
+    return ask.own.flatMap(({style, name, value}, at) => other.test(name) || other.test(value)
+      || (style === "When" ? holds(name) : style === "Face" ? names(name, value)
+        : CSS.supports(name, value.replace(/\s*!\s*important$/i, ""))) ? [] : [at]);
   }
 
   // Follow transparent boxes to the first solid fill. Do not guess at composited colors

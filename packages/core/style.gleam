@@ -15,4 +15,9 @@ pub type Style {
   /// These styles too while this holds, as a stylesheet says it: ":hover", "::before" or
   /// "@media (max-width: 40rem)".
   When(String, List(Style))
+  /// Steps of an animation: Moves("200ms ease-out", [#("from", [Css("opacity: 0")])]).
+  /// Whoever asks for less motion sees none.
+  Moves(String, List(#(String, List(Style))))
+  /// A font file of static/, for Css to name: "font-family: Archivo; src: url('/archivo.woff2')".
+  Face(String)
 }

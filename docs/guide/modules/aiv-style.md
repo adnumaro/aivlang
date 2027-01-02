@@ -202,8 +202,6 @@ Each `When` stands behind the rest of its row and behind the second pair of `On`
 - A condition with a space, a comma or a `>` outside its brackets gives `H015`, because a look says nothing about other elements. Give a part inside its own look.
 - If Chromium draws the pages, `aivk check` names a condition that it does not understand, such as `":hovr"` or `"@media (max-widht: 40rem)"`, with [`Y030`](diagnostics.md#y030).
 
-An animation with `@keyframes` and a font with `@font-face` still take a stylesheet of the site.
-
 ## The color of the page
 
 What stands in `before` of [`Html`](aiv-html.md#html-type) belongs to the `body`. So a look there is the one of the whole page, and its color reaches every edge of the screen:
@@ -225,6 +223,32 @@ Built · shop/build/main · 1 page · 1 other file
 <body class="aiv-look-card">
 ```
 
+## Fonts and movement
+
+`Face` names the file of a font in `static/`, with the same declarations as `@font-face` in a stylesheet. `Css` then uses the font by its name. Several looks can have the same `Face`, and the stylesheet holds it once:
+
+```aiv brand
+letters = Face("font-family: Archivo; src: url('/archivo.woff2'); font-weight: 400 900")
+appears = Moves("200ms ease-out", [#("from", [Css("opacity: 0; translate: 0 1rem")])])
+dress look = case look
+  Cover -> [letters, Css("font-family: Archivo, sans-serif")]
+  Card -> [appears, Padding(1.0)]
+```
+
+```run exit=1
+aivk check shop
+```
+
+```output
+H008 · brand.dress · Cover · No file is at "/archivo.woff2". Put one in static/, or correct the address.
+```
+
+We still have to put the file into `static/`. A page loads a font only from its own site.
+
+`Moves` takes what CSS says of an animation without its name, and then the steps. A step is `"from"`, `"to"` or a part such as `"50%"`, with the styles that the look has there. Without `"to"` it ends in the look itself. Whoever asks the browser for less motion sees no movement, so write nothing in a step that the page needs.
+
+For the movement from one state to another, such as a slower `:hover`, `Css("transition: background-color 200ms")` is enough.
+
 ## Types
 
 ### Style
@@ -242,6 +266,8 @@ One choice for a part of a page. All lengths are in rem, except in `Css`.
 | `Grid(least: 12.0, gap: 1.0)` | A grid with a minimum column width and a gap between cells |
 | `Css("margin: 0 auto")` | [Any other declarations](#any-other-declaration) of CSS |
 | `When(":hover", [Bold])` | More styles [in a state or on a screen](#states-and-screens) |
+| `Moves("200ms", [#("from", [Css("opacity: 0")])])` | [An animation](#fonts-and-movement) |
+| `Face("font-family: Archivo; src: url('/archivo.woff2')")` | [A font](#fonts-and-movement) of `static/` |
 
 In the dress of a site each choice can appear once in a row. A row can have `Row` or `Grid`. Padding and gaps range from 0 to 8 rem, the radius from 0 to 4 rem and the column width from 8 to 90 rem.
 
