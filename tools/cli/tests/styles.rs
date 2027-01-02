@@ -615,11 +615,35 @@ fn the_kit_checks_both_pairs_and_the_lengths_in_each_row() {
         ("Grid(least: 7.9, gap: 0.0)", "Give Grid least a length"),
         ("Round(0.5), Round(0.2)", "Keep only one Round"),
         ("Row(0.0), Grid(least: 12.0, gap: 1.0)", "Keep only one Row or Grid"),
+        (r#"Css("gap")"#, "\"gap\" is no declaration. Write a name, a colon and a value"),
+        (r#"Css("color: red } p { color: blue")"#, "Css takes declarations alone"),
+        (r#"Css("gap: 1px"), Css("margin: 0")"#, "Keep only one Css"),
+        (r##"Css("Color: red"), On(colors.pair("#ffffff", "#000000"))"##, "On gives this look its colors, and the Kit measures them. Take Color out of Css"),
     ] {
         let dir = site("Card", &format!("dress look = case look\n  Card -> [{choices}]\n"));
         let text = check(dir.path(), false, false);
         assert!(text.contains(&format!("H015 · brand.dress · Card · {issue}")), "{text}");
     }
+}
+
+/// Css says what the other styles do not, in the same rule and behind them.
+#[test]
+fn css_takes_any_declarations_of_a_look() {
+    let dir = site("Card | Aside", r#"dress look = case look
+  Card -> [Css("padding: 0 24px; background: url('/boat.svg') ;; transition: opacity .2s"), Bold, Padding(1.0)]
+  Aside -> [Css(quiet("0.8"))]
+quiet much = "opacity: " <> much
+"#);
+    let root = dir.path();
+    let refused = check(root, false, false);
+    assert!(refused.starts_with("H008 · brand.dress · Card · No file is at \"/boat.svg\"."), "{refused}");
+    projects::write(root, "static/boat.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+    check(root, false, true);
+    let out = Command::new(projects::KIT).arg("build").current_dir(root).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let css = fs::read_to_string(root.join("build/main/look.css")).unwrap();
+    assert!(css.contains("\n.aiv-look-card { font-weight: bold; padding: 1rem; padding: 0 24px; background: url('/boat.svg'); transition: opacity .2s; }\n"), "{css}");
+    assert!(css.ends_with("\n.aiv-look-aside { opacity: 0.8; }\n"), "{css}");
 }
 
 #[test]

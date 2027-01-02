@@ -10,4 +10,6 @@ pub type Style {
   Grid(least: Float, gap: Float)
   /// Scroll horizontally when the contents are wider than this part.
   Scroll
+  /// Any other declarations, as a stylesheet has them: "gap: 12px; padding: 0 24px".
+  Css(String)
 }

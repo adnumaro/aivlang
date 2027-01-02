@@ -133,12 +133,42 @@ Inside a part with `On`, links inherit the surrounding text color. A link can se
 
 A button with `html.look(Cover)` inherits the surrounding font just like a link with the same look. Then `Bold` sets the weight. The font rule applies only to a `button`, `input`, `select` or `textarea` whose look has at least one style.
 
+## Any other declaration
+
+The other styles say what most parts need. `Css` takes the rest as a stylesheet has it, with a name, a colon and a value for each declaration. We give `Card` another padding and some air between its letters:
+
+```aiv brand
+paper = colors.pair("#ffffff", "#767676")
+ink = "#000000", "#ffffff" |> colors.pair colors.dark("#111111", "#ffffff")
+dress look = case look
+  Cover -> [On(ink), Bold]
+  Card -> [On(paper), Css("padding: 12px 24px; letter-spacing: 0.02em")]
+```
+
+```run
+aivk build shop
+grep '^.aiv-look-card' shop/build/main/look.css
+```
+
+```output
+Built · shop/build/main · 1 page · 1 other file
+...
+.aiv-look-card { background-color: #ffffff; color: #767676; padding: 12px 24px; letter-spacing: 0.02em; }
+```
+
+The declarations stand behind those of the other styles in the same rule, so `Css("padding: 0 24px")` wins over `Padding(1.0)` in any order. Write a text inside them with single quotation marks, as in `Css("font-family: 'Fira Sans', sans-serif")`. An address names a file of `static/`, as in any other stylesheet.
+
+- `Css` takes nothing but declarations. A `{`, a `}`, an `@`, a comment, a bracket or a text without its end gives `H015`. So a look cannot change another one.
+- A row with `On` keeps `color` and `background` out of `Css`, because the Kit measures the pair of `On`. In a row without `On` they are allowed, and then only the [browser check](judging-a-page.md#text-and-background-colors) measures them.
+- A browser leaves out a declaration that it does not understand, such as `gpa: 12px`. If Chromium draws the pages, `aivk check` names it with [`Y030`](diagnostics.md#y030). A value with `var()` passes whatever it holds, and so does a declaration for another browser, such as `-moz-osx-font-smoothing`. Without Chromium nobody notices the slip.
+
+`Css` says nothing about a state such as `:hover`, about a narrow screen or about the parts inside. That still takes a stylesheet of the site.
 
 ## Types
 
 ### Style
 
-One choice for a part of a page. All lengths are in rem.
+One choice for a part of a page. All lengths are in rem, except in `Css`.
 
 | Value | Meaning |
 |---|---|
@@ -149,6 +179,7 @@ One choice for a part of a page. All lengths are in rem.
 | `Row(0.5)` | A row with a gap between items |
 | `Scroll` | Allow a block to scroll sideways when its contents are wider than the space available |
 | `Grid(least: 12.0, gap: 1.0)` | A grid with a minimum column width and a gap between cells |
+| `Css("margin: 0 auto")` | [Any other declarations](#any-other-declaration) of CSS |
 
 In the dress of a site each choice can appear once in a row. A row can have `Row` or `Grid`. Padding and gaps range from 0 to 8 rem, the radius from 0 to 4 rem and the column width from 8 to 90 rem.
 

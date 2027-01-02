@@ -29,6 +29,14 @@ async (ask) => {
     else e.removeAttribute("class");
   }
 
+  // A browser leaves out a declaration that it does not understand, and says nothing. One for
+  // another browser begins with the word of that browser.
+  if (ask.do === "unknown") {
+    const other = /^-(moz|ms|o)-/i;
+    return ask.own.flatMap(([, name, value], at) => other.test(name) || other.test(value)
+      || CSS.supports(name, value.replace(/\s*!\s*important$/i, "")) ? [] : [at]);
+  }
+
   // Follow transparent boxes to the first solid fill. Do not guess at composited colors
   // or whether a shadow or separate stroke makes the letters readable.
   if (ask.do === "contrast") {

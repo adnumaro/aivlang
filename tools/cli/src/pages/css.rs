@@ -30,6 +30,8 @@ pub struct Files {
     drawings: BTreeMap<String, Drawing>,
 }
 
+/// The stylesheet that the Kit writes for a dress.
+pub(super) const SHEET: &str = "look.css";
 /// The stylesheet for the drawings of the site.
 const DRAWN: &str = "drawing.css";
 
@@ -236,9 +238,8 @@ impl Files {
 
     /// The file that the Kit writes for a dress.
     pub(super) fn stylesheet(&mut self, text: String) -> Result<(), Diagnostic> {
-        const NAME: &str = "look.css";
-        self.written(NAME, "the looks", text)?;
-        self.generated = Some(NAME);
+        self.written(SHEET, "the looks", text)?;
+        self.generated = Some(SHEET);
         Ok(())
     }
 
@@ -384,20 +385,7 @@ impl Files {
             }
         }
         for (name, text) in &self.styles {
-            for (at, found) in Sheet::read(text).addresses {
-                let why = match found {
-                    Ok(address) if self.own(name, &address) => continue,
-                    Ok(address) if outside(&address) => shown![
-                        quote(&address),
-                        " is no file of static/. A stylesheet can name nothing else: a page loads no data:, and a rule could tell another site what a field holds. Put the file in static/ and write its address, as \"/image.svg\"."
-                    ],
-                    Ok(address) => shown![
-                        "No file is at ",
-                        quote(&address),
-                        ". Put one in static/, or correct the address."
-                    ],
-                    Err(why) => why,
-                };
+            if let Some((at, why)) = self.refused(name, text) {
                 let line = text[..at].matches('\n').count() + 1;
                 let place = quote(&format!("{DIR}/{name}"));
                 let message = shown![place, " · line ", line, " · ", why];
@@ -405,6 +393,28 @@ impl Files {
             }
         }
         Ok(())
+    }
+
+    /// The place of the first address in the text of this stylesheet that is no file of the
+    /// folder, and why it is refused.
+    pub(super) fn refused(&self, name: &str, text: &str) -> Option<(usize, Shown)> {
+        for (at, found) in Sheet::read(text).addresses {
+            let why = match found {
+                Ok(address) if self.own(name, &address) => continue,
+                Ok(address) if outside(&address) => shown![
+                    quote(&address),
+                    " is no file of static/. A stylesheet can name nothing else: a page loads no data:, and a rule could tell another site what a field holds. Put the file in static/ and write its address, as \"/image.svg\"."
+                ],
+                Ok(address) => shown![
+                    "No file is at ",
+                    quote(&address),
+                    ". Put one in static/, or correct the address."
+                ],
+                Err(why) => why,
+            };
+            return Some((at, why));
+        }
+        None
     }
 
     /// Whether an address of this stylesheet names a file of the folder.
@@ -635,6 +645,83 @@ impl Sheet {
     }
 }
 
+/// The declarations of this text, each with its name and its value, or why no rule can hold them.
+/// Nothing that stands in them may end the rule around them. So each bracket and each string has its
+/// end here, and where two browsers could read a text in two ways it is refused.
+pub(super) fn declarations(text: &str) -> Result<Vec<(String, String)>, String> {
+    if text.contains(|c: char| c.is_control() && !matches!(c, '\n' | '\t')) {
+        return Err("Take the control character out of Css.".into());
+    }
+    let bytes = text.as_bytes();
+    let (mut found, mut open) = (Vec::new(), Vec::new());
+    let (mut start, mut at) = (0, 0);
+    loop {
+        match bytes.get(at) {
+            None | Some(b';') if open.is_empty() => {
+                let own = text[start..at].trim_ascii();
+                let named = |name: &str| name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '-')
+                    && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'));
+                let parts = own.split_once(':').map(|(name, value)| (name.trim_ascii(), value.trim_ascii()));
+                match parts.filter(|(name, value)| named(name) && !value.is_empty() && !value.ends_with('\\')) {
+                    Some((name, value)) => found.push((name.to_owned(), value.to_owned())),
+                    None if own.is_empty() => {}
+                    None => return Err(format!("{} is no declaration. Write a name, a colon and a value, as \"gap: 12px\".", quote(own))),
+                }
+                if at == bytes.len() {
+                    break;
+                }
+                at += 1;
+                start = at;
+            }
+            None => return Err("A bracket in Css has no end. Close it.".into()),
+            Some(b'{' | b'}' | b'@') => return Err("Css takes declarations alone, as \"gap: 12px; padding: 0 24px\". Take {, } and @ out.".into()),
+            Some(b'/') if bytes.get(at + 1) == Some(&b'*') => return Err("Write a comment in Aiv, not in Css.".into()),
+            Some(quote @ (b'"' | b'\'')) => {
+                let end = char::from(*quote);
+                at = run(text, at + 1, |c| c == end || c == '\n').1;
+                if !text[at..].starts_with(end) {
+                    return Err("A text in Css has no end. Close its quotation mark.".into());
+                }
+                at += 1;
+            }
+            Some(b'(') => { open.push(b')'); at += 1 }
+            Some(b'[') => { open.push(b']'); at += 1 }
+            Some(end @ (b')' | b']')) => {
+                if open.pop() != Some(*end) {
+                    return Err("A bracket in Css closes none that is open. Take it out.".into());
+                }
+                at += 1;
+            }
+            // As above, a number has its unit with it, and a hash its name.
+            Some(b'0'..=b'9' | b'#') => at = name(text, at + 1).1,
+            Some(_) => {
+                let (Some(word), end) = name(text, at) else {
+                    at += 1;
+                    continue;
+                };
+                at = end;
+                let Some(within) = text[end..].strip_prefix('(') else { continue };
+                if !word.is_ascii() {
+                    return Err(format!("No browser has the function {} of Css.", quote(&word)));
+                }
+                // Without quotation marks an address is one token up to its ), and a " in it starts no text.
+                let within = within.trim_ascii_start();
+                if word.eq_ignore_ascii_case("url") && !within.starts_with(['"', '\'']) {
+                    at = run(text, text.len() - within.len(), |c| matches!(c, ')' | '(' | '"' | '\'')).1;
+                    if !text[at..].starts_with(')') {
+                        return Err("Write the address in Css as url('/image.svg').".into());
+                    }
+                    at += 1;
+                }
+            }
+        }
+    }
+    if found.is_empty() {
+        return Err("Css has no declaration. Write one, as \"gap: 12px\", or take it out of the row.".into());
+    }
+    Ok(found)
+}
+
 /// The text of a string and its end. As in a browser, a line break ends it too.
 fn string(text: &str, start: usize) -> (String, usize) {
     let quote = char::from(text.as_bytes()[start]);
@@ -759,6 +846,38 @@ mod tests {
                 .map(str::to_owned)
                 .into()
         );
+    }
+
+    /// What these leave open would end the rule, or hide the declaration behind them.
+    #[test]
+    fn a_declaration_never_ends_the_rule_around_it() {
+        let read = |text| declarations(text).map(|all| all.into_iter().map(|(name, value)| format!("{name}={value}")).collect::<Vec<_>>());
+        for (text, all) in [
+            ("gap: 12px; padding: 0 24px", &["gap=12px", "padding=0 24px"][..]),
+            (" ;GAP :1px;\n --pale: #eee !important ;; ", &["GAP=1px", "--pale=#eee !important"]),
+            ("content: \"a; } b\" / 'it\\'s'; color: red", &["content=\"a; } b\" / 'it\\'s'", "color=red"]),
+            ("background: url(a;b.png) no-repeat, url( 'c)d.png' )", &["background=url(a;b.png) no-repeat, url( 'c)d.png' )"]),
+            ("grid-template-columns: [a] repeat(2, minmax(0, 1fr)) [b]", &["grid-template-columns=[a] repeat(2, minmax(0, 1fr)) [b]"]),
+            // No address, because a number has its unit with it. So a text starts inside.
+            ("width: 1url(c'd) } e')", &["width=1url(c'd) } e')"]),
+            ("font-family: Café, \\31 a", &["font-family=Café, \\31 a"]),
+        ] {
+            assert_eq!(read(text).unwrap(), all, "{text}");
+        }
+        for (text, why) in [
+            ("", "no declaration"), (" ; ", "no declaration"), ("gap", "is no declaration"), ("gap:", "is no declaration"),
+            ("1gap: 2px", "is no declaration"), ("&:hover: red", "is no declaration"), ("color: red\\", "is no declaration"),
+            ("color: red } p { color: blue", "declarations alone"), ("@media print { color: red }", "declarations alone"),
+            ("color: red /* dark", "comment"), ("color: red /* dark */", "comment"),
+            ("content: \"a", "no end"), ("content: 'a\nb'", "no end"), ("content: 'a\\", "no end"),
+            ("width: calc(1px", "no end"), ("width: [1px)", "closes none"), ("width: 1px)", "closes none"),
+            ("background: url(a\"b)} p { x: y } c\")", "url('/image.svg')"), (r"background: \75 rl(a'b) } c')", "url('/image.svg')"),
+            ("background: url(a", "url('/image.svg')"), ("width: 1url(c) } e", "declarations alone"),
+            ("background: ×url(a'b) } c')", "No browser"), ("color: red\r", "control"), ("color: \0", "control"),
+        ] {
+            let said = read(text).expect_err(text);
+            assert!(said.contains(why), "{text:?}: {said}");
+        }
     }
 
     /// The addresses of a stylesheet, with a ? for one that the Kit cannot tell.

@@ -1,4 +1,5 @@
 //! A project names each look. The Kit asks its dress for every one, even one no page uses.
+use super::css::{SHEET, declarations};
 use crate::{Diagnostic, backend, project::Checked, runtime, web::exported};
 use aiv_core::{erlang::escape_erlang_existing_name, strings::to_snake_case, type_::collapse_links};
 use aiv_transition::{CONTRAST, DesignLimits, Looks, form, show::{Name, Shown}, shown};
@@ -10,6 +11,12 @@ pub(crate) struct Design {
     function: String,
     names: Vec<String>,
     pub(crate) pairs: Vec<Pair>,
+    /// The module of the dress and its place there, for a finding about one of its rows.
+    #[cfg_attr(not(feature = "server"), allow(dead_code))]
+    pub(crate) place: (String, u32),
+    /// The declarations of every Css, each with its look, its name and its value.
+    #[cfg_attr(not(feature = "server"), allow(dead_code))]
+    pub(crate) own: Vec<(String, String, String)>,
 }
 
 #[derive(Clone, Serialize)]
@@ -51,12 +58,12 @@ pub(super) fn check(app: &Checked, form: &Looks) -> Result<Design, Diagnostic> {
     let takes = matches!(&own.arguments[..], [arg] if arg.type_.named_type_name().is_some_and(|(m, t)| m == form.module && t == "Look"));
     let item = collapse_links(own.return_type.clone()).list_type();
     let gives = item.is_some_and(|item| item.named_type_name().is_some_and(|(m, t)| m == "aiv/style" && t == "Style"));
+    let at = own.name.as_ref().map_or(0, |(span, _)| span.start);
     if !takes || !gives || !app.effects.get(function).is_some_and(|row| row.is_empty()) {
-        let at = own.name.as_ref().map_or(0, |(span, _)| span.start);
         let why = format!("{function} must take the Look of {}, give a List(Style) of aiv/style and have no effects.", form.module);
         return Err(Diagnostic::at("H015", module, at, why));
     }
-    Ok(Design { function: function.clone(), names, pairs: Vec::new() })
+    Ok(Design { function: function.clone(), names, pairs: Vec::new(), place: (module.to_owned(), at), own: Vec::new() })
 }
 
 /// What OTP writes for each choice of aiv/style.
@@ -70,6 +77,17 @@ enum Style {
     Row(f64),
     Grid(f64, f64),
     Scroll,
+    Css(String),
+}
+
+impl Style {
+    /// What a Css says, once the row has passed.
+    fn own(&self) -> Vec<(String, String)> {
+        match self {
+            Style::Css(text) => declarations(text).unwrap_or_default(),
+            _ => Vec::new(),
+        }
+    }
 }
 
 /// Evaluate all the rows in one process with the time and memory limits of a view.
@@ -150,6 +168,17 @@ fn validate(design: &Design, limits: &DesignLimits, rows: &[Vec<Style>]) -> Resu
                     length("Grid gap", *gap, 0.0, 8.0)?;
                     "Row or Grid"
                 }
+                Style::Css(text) => {
+                    let own = declarations(text).map_err(fail)?;
+                    // The measured pair has to be the one that shows.
+                    let paint = |name: &String| ["color", "background", "background-color"].iter().any(|own| name.eq_ignore_ascii_case(own));
+                    if let Some((name, _)) = own.iter().find(|(name, _)| paint(name))
+                        && row.iter().any(|choice| matches!(choice, Style::On(..)))
+                    {
+                        return Err(fail(format!("On gives this look its colors, and the Kit measures them. Take {name} out of Css, or take On out of the row.")));
+                    }
+                    "Css"
+                }
             };
             if !seen.insert(field) {
                 return Err(fail(format!("Keep only one {field} in this row.")));
@@ -182,12 +211,24 @@ pub(crate) fn prepare_styles(app: &mut Checked, files: &mut super::Files, reuse:
         }
     };
     let pairs = validate(design, &app.design, &rows)?;
+    let mut own = Vec::new();
+    for (look, row) in design.names.iter().zip(&rows) {
+        for choice in row {
+            if let Style::Css(text) = choice
+                && let Some((_, why)) = files.refused(SHEET, text)
+            {
+                return Err(Diagnostic::project("H008", shown![Name(&design.function), " · ", Name(look), " · ", why]));
+            }
+            own.extend(choice.own().into_iter().map(|(name, value)| (look.clone(), name, value)));
+        }
+    }
     files.stylesheet(sheet(design, &rows))?;
     if let (Some(key), Some(text)) = (key, fresh) {
         crate::cache::save_record(&key, &text);
     }
     let design = app.pages.as_mut().and_then(|site| site.looks.as_mut()).expect("the design above");
     design.pairs = pairs;
+    design.own = own;
     Ok(())
 }
 
@@ -221,7 +262,12 @@ fn sheet(design: &Design, rows: &[Vec<Style>]) -> String {
                 Style::Round(n) => write!(text, " border-radius: {n}rem;").unwrap(),
                 Style::Row(gap) => write!(text, " display: flex; flex-wrap: wrap; gap: {gap}rem;").unwrap(),
                 Style::Grid(least, gap) => write!(text, " display: grid; grid-template-columns: repeat(auto-fit, minmax(min({least}rem, 100%), 1fr)); gap: {gap}rem;").unwrap(),
+                Style::Css(_) => {}
             }
+        }
+        // What the author writes wins over what the Kit does, wherever it stands in the row.
+        for (name, value) in row.iter().flat_map(Style::own) {
+            write!(text, " {name}: {value};").unwrap();
         }
         text.push_str(" }\n");
     }
@@ -319,6 +365,8 @@ mod tests {
             function: "brand.dress".into(),
             names: vec!["Frame".into(), "Title".into()],
             pairs: Vec::new(),
+            place: Default::default(),
+            own: Vec::new(),
         };
         let mut rows: Vec<Vec<Style>> =
             serde_json::from_str(r#"[[{"padding":1.0},"scroll"],["bold"]]"#).unwrap();

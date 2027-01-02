@@ -671,6 +671,23 @@ pub(super) fn contrast(
                 }
             }
         }
+        if let Some(design) = app.pages.as_ref().and_then(|site| site.looks.as_ref()).filter(|design| !design.own.is_empty()) {
+            let unknown = browser.tab().and_then(|tab| ask(&tab, json!({"do":"unknown", "own":design.own})))
+                .map_err(|why| fail(shown!["Chromium could not read the styles of the looks. ", Foreign(&why.why())]))?;
+            for at in unknown.as_array().into_iter().flatten().filter_map(Value::as_u64) {
+                let (look, name, value) = &design.own[at as usize];
+                looked.found.push(Defect {
+                    code: "Y030",
+                    rule: "unknown-style",
+                    place: Some(design.place.clone()),
+                    message: shown![
+                        "Chromium does not understand ", aiv_transition::form::quote(&format!("{name}: {value}")), " in Css of the look ", Name(look),
+                        " and leaves it out. Correct the name or the value."
+                    ].into(),
+                    pages: BTreeSet::new(),
+                });
+            }
+        }
         // One call builds the box of several pages, and a list with nothing to hide proves nothing.
         for (place, all) in boxes {
             let of = |own: Ticked| all.iter().filter(move |(does, _)| *does == own).map(|(_, name)| name.clone()).collect::<BTreeSet<_>>();

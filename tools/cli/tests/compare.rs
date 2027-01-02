@@ -174,6 +174,31 @@ fn check_measures_the_generated_stylesheet_in_chromium() {
     assert!(!root.join("static/look.css").exists());
 }
 
+/// A slip in a declaration changes nothing in a browser, and only a browser knows all of them.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn check_names_a_declaration_that_chromium_leaves_out() {
+    let dir = dressed();
+    let root = dir.path().join("site");
+    projects::edit(&root, "src/site.aivl", "/site.css", "/look.css");
+    let good = "letter-spacing: 0.02em; margin: 0 ! important; -moz-osx-font-smoothing: grayscale; width: -moz-fit-content; --gap: 2px; gap: var(--gap)";
+    projects::edit(&root, "src/brand.aivl", "Padding(1.0)", &format!("Padding(1.0), Css(\"{good}\")"));
+    let check = |how: &str| {
+        let out = Command::new(projects::KIT).args(["check", how, "--json"]).arg(&root).output().unwrap();
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
+        (out.status.success(), report["judged"]["findings"].clone())
+    };
+    assert_eq!(check("--browser"), (true, json!([])));
+    projects::edit(&root, "src/brand.aivl", "letter-spacing: 0.02em", "leter-spacing: 0.02em; gap: 2pz");
+    assert_eq!(check("--no-browser"), (true, json!([])));
+    let (passed, found) = check("--browser");
+    assert!(!passed && found.as_array().unwrap().len() == 2, "{found:#}");
+    for (one, slip) in found.as_array().unwrap().iter().zip(["leter-spacing: 0.02em", "gap: 2pz"]) {
+        assert_eq!((&one["code"], &one["file"], &one["line"]), (&json!("Y030"), &json!("src/brand.aivl"), &json!(1)), "{one:#}");
+        assert_eq!(one["message"], format!("Chromium does not understand \"{slip}\" in Css of the look Cover and leaves it out. Correct the name or the value."));
+    }
+}
+
 /// One look changes with the browser preference. Its neighbour keeps its only pair in both drawings.
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
