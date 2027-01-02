@@ -580,7 +580,10 @@ impl<'a> Reader<'a> {
                 return Err(self.error("P003", token.0, "Expected an effect name after !."));
             };
             // `who!Print Person` lacks a comma, or Person is the type of who.
-            let bare = matches!(others.last(), Some((_, Token::Name { .. }, _)));
+            let bare = matches!(
+                others.last(),
+                Some((_, Token::Name { .. } | Token::DiscardName { .. }, _))
+            );
             let next = list.windows(2).find(|pair| {
                 let after = matches!(pair[0].1, Token::UpName { .. } | Token::Greater);
                 after && matches!(pair[1].1, Token::UpName { .. })
