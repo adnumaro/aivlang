@@ -1,0 +1,31 @@
+docs/guide/modules/aiv-style.md
+  s_987f3e00666585::t_1d882633928f3d 162-163
+tools/cli/src/pages/style.rs
+  s_d2f5017c1b417b::t_7724395b63c6c4 209
+tools/cli/tests/styles.rs
+  s_d2f5017c1b417b::t_fbcb8bfcf1ad32 627-628
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ef72fd3c9dd6547d43432f8ca62123da7f35b5b5",
+  "prompts": {},
+  "sessions": {
+    "s_987f3e00666585": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a241cdea-d438-46f9-986e-dc6d18142e2b",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_d2f5017c1b417b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dad58c6b-d54f-4e9c-ab40-305efa49c6ea",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
