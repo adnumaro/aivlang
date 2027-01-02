@@ -112,7 +112,7 @@ A service has [random keys of its own](../guide/pages/storage-keys-and-audit.md#
 
 ## A key for each person
 
-With the people in the database, a person is a random number in the tables and has a key of their own. The form of each kind of record says [whom a record is about](../guide/pages/access-and-roles.md) in `about.whom`, what is about a person is encrypted with the key of that person, and whoever signs the forms reads what an erasure would take and what stays. An operator can [erase a person](../guide/pages/erasing-a-person.md), which destroys that key. `session_minutes` in the form of the pages says how long a browser stays signed in, and `aivk grants --history` says since when somebody could read a field and who approved it. A namespace that a version before 0.3.0-dev.49 deployed does not open, and no command brings its records over.
+With the people in the database, a person is a random number in the tables and has a key of their own. The form of each kind of record says [whom a record is about](../guide/pages/access-and-roles.md) in `about.whom`, what is about a person is encrypted with the key of that person, and whoever signs the forms reads what an erasure would take and what stays. An operator can [erase a person](../guide/pages/erasing-a-person.md), which destroys that key. `session_minutes` in the form of the pages says how long a browser stays signed in, and `aivk grants --history` says since when somebody could read a field and who approved it. Without `--expect` the command says before an activation what it would change. A namespace that a version before 0.3.0-dev.49 deployed does not open, and no command brings its records over.
 
 ## Icons, states and values
 

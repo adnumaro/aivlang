@@ -643,8 +643,9 @@ enum Action {
     Grants {
         #[command(flatten)]
         db: database::Target,
-        /// Current grant epoch. Without it nothing changes, and the command says which one it is and
-        /// how many records would become visible to everybody or stop being it.
+        /// Current grant epoch. Without it nothing changes, and the command says which one it is and which
+        /// lines of the forms change. With the people in the database it also says what everybody would
+        /// read or no longer read.
         #[arg(long, required_if_eq("disable", "true"))]
         expect: Option<i64>,
         /// Disable without reading the identity directory.

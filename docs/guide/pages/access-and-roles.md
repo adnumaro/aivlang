@@ -381,6 +381,8 @@ aivk grants shop --postgres shop --history
 
 For each activation it says the number, the time in UTC, whose [approvals of the forms](#signing-the-rules) counted, and the lines that changed, in the words of that review. So the number with the line `+ access/task notes=member` says since when members could read the notes. A line of `learns/` says since when [the program tells them a field](walking-through-a-site.md#it-stands-in-the-contracts) all the same. The history does not say whether anybody did, because Aiv keeps no log of what people read.
 
+Without `--expect` and without `--history`, `aivk grants` prints the lines that the next activation would change. So whoever activates the forms can read them before anybody gets a field. If the people are in the database, it also says [what everybody would see](several-kinds.md#when-the-forms-change).
+
 Closing the service with `--disable` has a number too. So has another file of the people: the history has the SHA-256 of the file and no name that stands in it.
 
 The row is written in the same step that activates the forms, and its time is the one of PostgreSQL right before that step. It is encrypted with the key of the service, and it opens only under its own number and time. The service has no access to the table, and no command deletes a row. If somebody has changed or removed one, the history says which.

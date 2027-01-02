@@ -213,6 +213,34 @@ pub fn between(before: &[String], now: &[String]) -> Vec<String> {
     own(now).changes(&own(before))
 }
 
+/// The fields of each kind of record that everybody reads by these lines. The name of every other value of a
+/// form of access has a dot.
+#[cfg(feature = "server")]
+pub fn public(lines: &[String]) -> BTreeMap<&str, BTreeSet<&str>> {
+    let mut all = BTreeMap::<_, BTreeSet<_>>::new();
+    for line in lines {
+        if let Some((kind, row)) = line.strip_prefix("access/").and_then(|line| line.split_once(' '))
+            && let Some(field) = row.strip_suffix("=public").filter(|field| !field.contains('.'))
+        {
+            all.entry(kind).or_default().insert(field);
+        }
+    }
+    all
+}
+
+/// The kinds of record that everybody can list by these lines. They read a part of it, and the form of its
+/// address has a list. That form names its kind if there is more than one.
+#[cfg(feature = "server")]
+pub fn open_lists(lines: &[String]) -> BTreeSet<&str> {
+    let open = public(lines);
+    let of = |form: &str| {
+        let named = lines.iter().find_map(|line| line.strip_prefix(form)?.strip_prefix(" record="));
+        let kind = named.or_else(|| open.keys().next().copied())?;
+        open.contains_key(kind).then_some(kind)
+    };
+    lines.iter().filter(|line| line.starts_with("web/")).filter_map(|line| of(line.strip_suffix(" list=true")?)).collect()
+}
+
 /// The seal of the forms as they are now, without a signature. None if the one that lies
 /// there is of the same forms.
 pub fn unsigned(root: &Path) -> Result<Option<String>, Diagnostic> {
@@ -333,4 +361,28 @@ pub fn seal(root: &Path, key: Option<&Path>, expect: Option<&str>) -> Result<(),
     held.put(&trust::sig(FILE, &holder.name), signature)?;
     say(format!("Signed {FILE} · {}", trust.approver(&holder.name)));
     Ok(())
+}
+
+#[cfg(all(test, feature = "server"))]
+mod tests {
+    use super::{open_lists, public};
+
+    /// A field can be called `public` itself, and then another value of the form can name it.
+    #[test]
+    fn everybody_reads_a_field_only_if_its_own_line_says_so() {
+        let lines = ["access/note", "access/post", "access/post name.field=public", "access/post public=member", "access/post title=public", "web/posts list=public"];
+        let all = public(&lines.map(str::to_owned)).into_iter().map(|(kind, fields)| (kind.to_owned(), fields.len())).collect::<Vec<_>>();
+        assert_eq!(all, [("post".to_owned(), 1)]);
+    }
+
+    /// Without a list somebody has to know the key of a record. A service with one kind names it nowhere.
+    #[test]
+    fn everybody_lists_a_kind_only_if_they_read_a_part_of_it() {
+        let all = |lines: &[&str]| open_lists(&lines.iter().map(|line| (*line).to_owned()).collect::<Vec<_>>()).into_iter().map(str::to_owned).collect::<Vec<_>>();
+        let one = ["access/task", "access/task title=public", "web/tasks"];
+        assert_eq!(all(&one), [""; 0]);
+        assert_eq!(all(&[&one[..], &["web/tasks list=true"]].concat()), ["task"]);
+        let many = ["access/note text=member", "access/post title=public", "access/shop name=public", "web/note list=true", "web/note record=note", "web/notes list=true", "web/notes record=post", "web/shops record=shop"];
+        assert_eq!(all(&many), ["post"]);
+    }
 }

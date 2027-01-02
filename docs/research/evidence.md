@@ -1917,6 +1917,7 @@ A service can keep [several kinds of record](../guide/pages/several-kinds.md) si
 - A copy of the tables is searched for every name, key and text of the test, and has none of them.
 - Somebody who writes the tables without the key changes each column by which PostgreSQL chooses rows: whether everybody may see a record, its name, and the kind and the place of a role. Nobody gets the record or the role, and `aivk audit --deep` names each row once. Another test does what the service cannot notice, such as putting an older role back. [The guide](../guide/pages/storage-keys-and-audit.md#somebody-who-writes-the-tables) lists both.
 - `aivk grants` without `--expect` says how many posts and comments a change would show to everybody, and changes nothing.
+- The forms of the shop give the orders to everybody, then the cost of a product, and then the carts while they take the orders back. Each time a visitor asks the service before and after, and finds what `aivk grants` had said. The same holds for a list of the blogs, and after `aivk migrate --about` with a looser rule.
 - One person places two orders, and an operation stores the reference to whoever acts in each. The two references differ.
 - One person sends two forms for a cart at once and gets one cart.
 - An editor loses the role while a new product is on its way, and the product is not stored.
