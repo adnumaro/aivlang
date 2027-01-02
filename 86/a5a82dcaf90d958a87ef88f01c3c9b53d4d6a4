@@ -1,0 +1,41 @@
+CHANGELOG.md
+  s_d2f5017c1b417b::t_ef49dad5660981 15
+docs/guide/modules/aiv-style.md
+  s_d2f5017c1b417b::t_1dee72db182a57 226-251,269-270
+docs/guide/pages/judging-a-page.md
+  s_d2f5017c1b417b::t_2b43769c9dfe67 291
+docs/research/current.md
+  s_d2f5017c1b417b::t_4ce915d4912182 5
+docs/research/roadmap.md
+  s_d2f5017c1b417b::t_35aa224c1c5cd7 45
+packages/core/style.gleam
+  s_d2f5017c1b417b::t_73ca19530ef60f 18-22
+tools/cli/src/judge/compare.rs
+  s_d2f5017c1b417b::t_23b48cba42974b 679,687
+tools/cli/src/judge/compare/page.mjs
+  s_d2f5017c1b417b::t_849c072a862495 36-40,51-53
+tools/cli/src/pages/style.rs
+  s_d2f5017c1b417b::t_7f020daf207966 17,19-29,96-97,113-128,130-131,150,242-269,326,331-336,340-343,345,361-371,388-389,391,399-402,404-413,415-432,439,443-444
+tools/cli/src/teach.rs
+  s_d2f5017c1b417b::t_f807123dba66a2 453,1339
+tools/cli/tests/compare.rs
+  s_d2f5017c1b417b::t_e83515fdd89746 229-238
+tools/cli/tests/styles.rs
+  s_d2f5017c1b417b::t_9919acb8246a1c 620-626,702-738
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "86a5a82dcaf90d958a87ef88f01c3c9b53d4d6a4",
+  "prompts": {},
+  "sessions": {
+    "s_d2f5017c1b417b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dad58c6b-d54f-4e9c-ab40-305efa49c6ea",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
