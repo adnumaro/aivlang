@@ -146,7 +146,7 @@ For opaque colors within the sRGB gamut, the check reads both `rgb(...)` and `co
 
 Black on white gives `21.00:1`. A text with less than `4.5:1` fails the check with [`Y025`](diagnostics.md#y025), whatever its size. The gray `#777777` on white has `4.478:1`, so it is refused, and the message names `#767676`, the nearest shade that passes. The check compares before it rounds any number. If a design that was made elsewhere has such a pair, [aiv.toml](aiv-toml.md#the-contrast-of-a-text) can name it.
 
-If a stylesheet says anything for a dark theme, the check draws each page a second time for somebody who asks for one. A finding there names the page with `[dark]` behind it.
+If a stylesheet says anything for a dark theme, the check draws each page a second time for somebody who asks for one. Both `@media (prefers-color-scheme: dark)` and `@media (PREFERS-COLOR-SCHEME: dark)` count. A finding there names the page with `[dark]` behind it.
 
 The check measures visible HTML elements with text directly inside them. Through transparent boxes it looks for the nearest solid background behind the text, including the page background. On a plain light canvas the default is white. It uses the [relative luminance](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance) of the two sRGB colors. Other states, other window sizes and the pages that only a service request produces stay outside the measurement.
 

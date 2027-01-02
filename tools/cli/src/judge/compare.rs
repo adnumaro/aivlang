@@ -431,12 +431,6 @@ fn previous(key: &str, expected: usize) -> Option<(Vec<Shown>, Value)> {
     Some((lines.iter().map(Shown::parts).collect(), detail))
 }
 
-/// Whether a stylesheet of the site says anything for a dark theme. Then the check draws it as well.
-fn darkens(app: &Checked) -> bool {
-    let says = |text: &String| ["prefers-color-scheme", "color-scheme:", "light-dark("].iter().any(|word| text.contains(word));
-    app.statics.as_ref().is_some_and(|files| files.read_from().1.values().any(says))
-}
-
 /// Measures the texts that the styles alone leave open. Keep the same media queries as the first
 /// pass, even for text below the fold.
 fn letters([tab, judge]: &[Tab; 2], dark: bool, address: &str, question: Value, colors: &mut Value) -> Result<(), Failure> {
@@ -526,6 +520,7 @@ pub(super) fn contrast(
     let mut offscreen = BTreeMap::new();
     let mut key_lines = BTreeMap::new();
     let mut boxes: BTreeMap<_, Vec<(Ticked, String)>> = BTreeMap::new();
+    let dark = app.statics.as_ref().is_some_and(pages::Files::mentions_scheme);
     let run = || -> Result<(), Diagnostic> {
         let browser = browser?;
         let looked = rendered.as_mut().expect("rendered pages");
@@ -537,7 +532,6 @@ pub(super) fn contrast(
         let initial = looked.names.iter().enumerate().map(|(at, name)| (at, name, false));
         let changed = looked.toggled.iter().map(|(at, name)| (*at, name, true));
         let mut pictures: Option<[Tab; 2]> = None;
-        let dark = darkens(app);
         for (at, name, toggle) in initial.chain(changed) {
             if !required && looked.styled.binary_search(&at).is_err() {
                 continue;
@@ -720,7 +714,6 @@ pub(super) fn contrast(
         "Contrast · Chromium drew ", drawn.len(), " of ", expected,
         " views · ", checked, " text elements checked · ", skipped, " skipped"
     ]];
-    let dark = darkens(app);
     if dark {
         line.push(" · also for a dark theme".into());
     }

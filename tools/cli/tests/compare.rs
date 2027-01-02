@@ -619,13 +619,13 @@ fn check_transparent_boxes_stop_at_an_uncertain_background() {
 fn check_reads_the_colors_of_a_dark_theme() {
     let site = plain();
     let root = site.path().join("site");
-    let check = |night: &str| {
-        projects::write(&root, "static/site.css", format!("{CSS}body {{ color: #123; background: white }} @media (prefers-color-scheme: dark) {{ {night} }}"));
+    let check = |feature: &str, night: &str| {
+        projects::write(&root, "static/site.css", format!("{CSS}body {{ color: #123; background: white }} @media ({feature}: dark) {{ {night} }}"));
         let out = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(&root).output().unwrap();
         let result: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
         (out.status.success(), result["judged"].clone())
     };
-    let (ok, report) = check("body { color: #151515; background: #101010 }");
+    let (ok, report) = check("prefers-color-scheme", "body { color: #151515; background: #101010 }");
     let findings = report["findings"].as_array().unwrap();
     assert!(!ok && findings.len() == 2, "{report:#}");
     for issue in findings {
@@ -633,10 +633,14 @@ fn check_reads_the_colors_of_a_dark_theme() {
         assert!(issue["message"].as_str().unwrap().contains("is #151515 on #101010"), "{issue}");
     }
     assert_eq!(report["browser"]["checked"], 4, "{report:#}");
+    // Media feature names are ASCII case-insensitive.
+    let (ok, upper) = check("PREFERS-COLOR-SCHEME", "body { color: #151515; background: #101010 }");
+    assert!(!ok, "{upper:#}");
+    assert_eq!(upper["findings"], report["findings"]);
     // A shadow needs the pictures, and those have to be dark too.
-    let (ok, report) = check("body { color: #151515; background: #101010 } h1, p { box-shadow: 0 0 1px black }");
+    let (ok, report) = check("prefers-color-scheme", "body { color: #151515; background: #101010 } h1, p { box-shadow: 0 0 1px black }");
     assert!(!ok && report["findings"].as_array().unwrap().len() == 2 && report["browser"]["skipped"] == 0, "{report:#}");
-    let (ok, report) = check("body { color: #eee; background: #101010 }");
+    let (ok, report) = check("prefers-color-scheme", "body { color: #eee; background: #101010 }");
     assert!(ok, "{report:#}");
 }
 
@@ -2132,7 +2136,7 @@ fn a_comparison_finds_a_dark_side_that_only_a_press_shows() {
         "view page = case page\n  Home(..) -> frame([html.h1(\"Boats\"), more])\nmore = html.summary(\"More\"), [html.p(\"Kept.\")] |> html.details\n",
         "",
     );
-    let night = "@media (prefers-color-scheme: dark) { details p { color: #eee; background: #101010 } }";
+    let night = "@media (PREFERS-COLOR-SCHEME: dark) { details p { color: #eee; background: #101010 } }";
     let body = "<main><h1>Boats</h1><details><summary>More</summary><p>Kept.</p></details></main>";
     for (design, page, same) in [(night, "", false), ("", night, false), (night, night, true)] {
         projects::write(dir.path(), "design/Main.html", html(design, body));

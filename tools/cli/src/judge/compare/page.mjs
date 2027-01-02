@@ -157,7 +157,7 @@ async (ask) => {
 
   // Whether the page says anything for a dark theme, also about a part that nobody sees yet.
   if (ask.do === "dark") {
-    const says = (text) => /prefers-color-scheme|light-dark\(|color-scheme:[^;}"]*dark/.test(text);
+    const says = (text) => /prefers-color-scheme|light-dark\(|color-scheme\s*:[^;}"]*dark/i.test(text);
     const read = (sheet) => {
       try {
         return says(sheet.media.mediaText) || [...sheet.cssRules].some((rule) => says(rule.cssText) || (rule.styleSheet && read(rule.styleSheet)));
