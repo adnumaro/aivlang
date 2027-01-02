@@ -1,6 +1,6 @@
 # Delivery status
 
-**Aiv 0.3.1-dev.7.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.1-dev.8.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 **Storage compatibility** · The Kit requires [storage format 1](../guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format) for PostgreSQL transaction namespaces. It leaves other formats and unnumbered namespaces intact, including those from 0.3.0 and 0.3.1-dev.4. Keep the matching Kit for each old database. There is no conversion or plaintext history import.
 
@@ -122,7 +122,15 @@ A page has [icons, states and values](../guide/pages/icons-and-states.md): `html
 
 The number of a version [counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version), in JSON, in lists, on pages, in forms and in receipts. A change of something hidden moves nobody else's number and is no reason to refuse another change. Where a form asks for approvals, editors have the number of the owner. Somebody whose token was removed, and whose browser still has the cookie, gets the pages of a visitor and 401 for every form. `just two-check` runs two services whose databases differ in one hidden datum and compares every answer.
 
-## New in 0.3.1-dev.7
+## New in 0.3.1-dev.8
+
+The [tests of a kind that comes back](../../tools/cli/tests/people_postgres/left.rs) leave a kind of record and bring it back with the same answers about whom it is about and with others. They cover an erasure and new keys in between, and a kind without its row in the database. `aivk audit --deep` names each version that lies under another answer.
+
+The [preview tests](../../tools/cli/tests/people_postgres/preview.rs) compare what `aivk grants` says before an activation with what a visitor gets before and after it. They cover records, fields, lists, a closed service, a migration with `--about` and a history with a missing row.
+
+The [corrections check](../../tools/cli/tests/corrected.rs) expects `P003` if a word after an effect could be the type of a parameter that nobody reads.
+
+## In 0.3.1-dev.7
 
 During the [history walk of an erasure](../guide/pages/erasing-a-person.md#the-end), an operator can close the service or activate forms. The [erasure tests](../../tools/cli/tests/people_postgres/erase.rs) pause that walk and verify which records remain visible when the rules change. Each short write batch checks the active forms.
 
