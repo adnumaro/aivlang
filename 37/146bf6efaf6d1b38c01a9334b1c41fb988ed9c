@@ -1,0 +1,47 @@
+CHANGELOG.md
+  s_1f216073481f8a::t_1923cc576ee424 5-11
+docs/guide/pages/several-kinds.md
+  s_1f216073481f8a::t_030cdb135757ae 311-313
+docs/guide/pages/storage-keys-and-audit.md
+  s_1f216073481f8a::t_449ae4a1644a12 24,178-179,220
+docs/research/current.md
+  s_1f216073481f8a::t_6cb3ce337077c4 5-6
+packages/postgres/src/policy.rs
+  s_1f216073481f8a::t_500720443c5062 661-662,989-990,1020-1021,1040-1041,1052-1056,1080-1081,1083-1094,1099-1100,1106-1108,1131,1140-1162,1166-1168,1175-1176,1180,1286-1287
+packages/server/erase.hrl
+  s_1f216073481f8a::t_2725ddfe898328 516-517,524-528
+packages/server/people.hrl
+  s_1f216073481f8a::t_df3f4d3739b18d 105,125-128,138-140,152,163,171-175,1551-1576,1978-1979,1981,1986-1987,2090
+packages/server/postgres.hrl
+  s_1f216073481f8a::t_762b5a2c8c6dd7 515,517,519,874,877-882,887,889,892,895
+tools/cli/src/database/live.rs
+  s_1f216073481f8a::t_e489fdcd3e50d5 307-310,355-360,363,389-392,431,477-487,490,493,1415,1489-1492,1496-1500,1505-1506,1509,1519-1528,1543-1544,1561-1562,1568,1575
+tools/cli/src/teach.rs
+  s_1f216073481f8a::t_1b04682e834c71 216,1493
+tools/cli/tests/people_postgres.rs
+  s_1f216073481f8a::t_dd824fc6307880 17
+tools/cli/tests/people_postgres/erase.rs
+  s_1f216073481f8a::t_efa4ed3265d5c1 139
+tools/cli/tests/people_postgres/left.rs
+  s_1f216073481f8a::t_1f12c122b7e982 1-342
+tools/cli/tests/people_postgres/rows.rs
+  s_1f216073481f8a::t_8d36157213bc1e 16-17,117,158,227-228,235-238,604,618,916,1370,1378,1388-1465
+tools/cli/tests/people_postgres/shown.rs
+  s_1f216073481f8a::t_2f2b3fc1fee576 50,62-66,68-69,73-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "37146bf6efaf6d1b38c01a9334b1c41fb988ed9c",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
