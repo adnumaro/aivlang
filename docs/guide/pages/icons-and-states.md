@@ -127,7 +127,7 @@ show words one now = html.path(["boats", one]), [html.current(one == now), html.
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Boats</title></head><body><main><section role="group" aria-label="Show"><a href="/boats/all">All</a><a href="/boats/late" aria-current="true">Late</a></section></main></body></html>
 ```
 
-A stylesheet finds them with `[aria-current]`, `[aria-pressed=true]` and `:disabled`.
+A stylesheet finds them with `[aria-current]`, `[aria-pressed=true]` and `:disabled`. A button that is out of use may be pale: [the browser check](judging-a-page.md#text-and-background-colors) asks for no contrast there. A pair of colors in a [dress](aiv-style.md#measure-every-pair) needs it in any case, because the Kit does not know where the look is used.
 
 A button of [an act](forms-and-acts.md) that is out of use keeps its words, and nothing of the act stays in the page. So the service has not offered the act, and `aivk walk` says so if no other page does. In an `html.form` only the button is out of use, and the form is still there. Neither keeps anybody from an act for good: if nobody may do it, that belongs in [the rule](transactions-and-votes.md).
 

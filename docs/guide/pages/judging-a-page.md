@@ -144,7 +144,9 @@ The line for each pair gives its [contrast ratio](https://www.w3.org/TR/WCAG22/#
 
 For opaque colors within the sRGB gamut, the check reads both `rgb(...)` and `color(srgb ...)` from Chromium and uses `#rrggbb` only when it preserves all three channels exactly.
 
-Black on white gives `21.00:1`. The gray `#777777` on white gives `4.48:1` and passes. Only identical opaque colors fail the check with [`Y025`](diagnostics.md#y025). It compares the colors themselves before rounding any number. Change the text or background color and check again.
+Black on white gives `21.00:1`. A text with less than `4.5:1` fails the check with [`Y025`](diagnostics.md#y025), whatever its size. The gray `#777777` on white has `4.478:1`, so it is refused, and the message names `#767676`, the nearest shade that passes. The check compares before it rounds any number. If a design that was made elsewhere has such a pair, [aiv.toml](aiv-toml.md#the-contrast-of-a-text) can name it.
+
+A button that is [out of use](icons-and-states.md#chosen-on-and-out-of-use) needs no contrast, as in [WCAG](https://www.w3.org/TR/WCAG22/#contrast-minimum), and browsers draw it pale by themselves. The check leaves its text out of both counts, so look yourself whether somebody can still read it.
 
 The check measures visible HTML elements with text directly inside them. Through transparent boxes it looks for the nearest solid background behind the text, including the page background. On a plain light canvas the default is white. It uses the [relative luminance](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance) of the two sRGB colors. Other states, other window sizes and the pages that only a service request produces stay outside the measurement.
 

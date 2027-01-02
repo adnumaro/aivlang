@@ -110,6 +110,8 @@ async (ask) => {
     let skipped = 0;
     for (const e of document.querySelectorAll("body *")) {
       if (!(e instanceof HTMLElement) || !seen(e)) continue;
+      // Whoever cannot press a control needs no contrast on it, https://www.w3.org/TR/WCAG22/#contrast-minimum
+      if (e.closest(":disabled")) continue;
       const texts = [...e.childNodes].filter((n) => n.nodeType === 3 && n.data.trim());
       if (!texts.length) continue;
       if (measured.length + skipped >= 6000) throw Error("The page has more than 6000 text elements.");
@@ -129,7 +131,7 @@ async (ask) => {
       }
       const ratio = (Math.max(ink.light, paper.light) + 0.05) / (Math.min(ink.light, paper.light) + 0.05);
       measured.push({color: ink.name, background: paper.name, ratio, place: globalThis.aivSource(e),
-        text: ink.name === paper.name ? flat(texts[0].data) : undefined});
+        text: ink.name === paper.name || ratio < ask.least ? flat(texts[0].data) : undefined});
     }
     return {measured, skipped};
   }

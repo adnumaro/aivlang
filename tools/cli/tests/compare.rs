@@ -49,6 +49,13 @@ const FRAME: &str = "frame parts = Html(lang: \"en\", title: \"Boats\", head: ht
 const CSS: &str =
     "body { margin: 0; font: 16px/1.5 Helvetica, Arial, sans-serif }\nbutton { font: inherit }\n";
 
+/// For a test of what is measured, and not of what is enough. Only equal colors are refused.
+fn any_contrast(site: &tempfile::TempDir) {
+    let file = site.path().join("site/aiv.toml");
+    let config = fs::read_to_string(&file).unwrap();
+    fs::write(file, format!("design = {{ contrast = 1 }}\n{config}")).unwrap();
+}
+
 /// A folder with a site in `site`, whose module `site` has these equations, and a design in
 /// `design`.
 fn folder(equations: &str, css: &str) -> TempDir {
@@ -494,7 +501,7 @@ fn check_reads_the_colors_of_the_text_that_the_browser_gets() {
     let said = String::from_utf8_lossy(&found.stderr);
     assert!(!found.status.success() && said.contains("Y025 · ") && said.contains("1:1") && said.contains("src/main.aivl:"), "{said}");
 
-    fs::write(&sheet, format!("{broken}\n.plain-gold {{ color: rgb(255 232 172) }}")).unwrap();
+    fs::write(&sheet, format!("{broken}\n.plain-gold {{ color: rgb(88 55 11) }}")).unwrap();
     let fixed = kit().args(["--browser", "--json"]).output().unwrap();
     let result: Value = serde_json::from_slice(&fixed.stdout).unwrap();
     assert!(fixed.status.success() && result["ok"] == true, "{result:#}");
@@ -584,6 +591,7 @@ fn check_transparent_boxes_stop_at_an_uncertain_background() {
         div:nth-of-type(6) { background: red; height: 1px }
         div:nth-of-type(7) { box-shadow: inset 0 0 2em black }",
     );
+    any_contrast(&site);
     let out = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(site.path().join("site")).output().unwrap();
     let result: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
     assert!(out.status.success(), "{result:#}");
@@ -611,6 +619,7 @@ fn check_compares_opaque_srgb_colors_without_rounding_to_bytes() {
         p:nth-of-type(6) { color: color(srgb 1.1 0 0) }
         p:nth-of-type(7) { background: color(srgb -.1 0 0) }",
     );
+    any_contrast(&site);
     let out = Command::new(projects::KIT)
         .args(["check", "--browser", "--json"])
         .arg(site.path().join("site"))
@@ -665,16 +674,70 @@ fn check_keeps_the_contrast_report_when_an_emoji_straddles_either_text_limit() {
 
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
-fn measured_ratios_are_grouped_without_imposing_a_cutoff() {
+fn measured_ratios_are_grouped_and_a_low_one_needs_the_word_of_the_project() {
     let site = folder(
         "view page = case page\n  Home(..) -> frame([html.h1(\"Boats\"), html.p(\"Wake\"), html.p(\"Sail\")])\n",
         "h1 {color:black; background:white} p { --ink: #777; color: var(--ink); background: white } [data-aiv-place] { color: white }",
     );
-    let checked = Command::new(projects::KIT).arg("check").arg(site.path().join("site")).output().unwrap();
-    let out = String::from_utf8_lossy(&checked.stdout);
-    assert!(checked.status.success() && out.contains("21.00:1 · #000000 on #ffffff"), "{checked:?}");
-    assert_eq!(out.matches("4.48:1 · #777777 on #ffffff · 2 ×").count(), 1, "{out}");
-    assert!(out.contains("src/site.aivl:") && out.contains(" on /"), "{out}");
+    let root = site.path().join("site");
+    let check = || Command::new(projects::KIT).arg("check").arg(&root).output().unwrap();
+    let refused = check();
+    let said = String::from_utf8_lossy(&refused.stderr);
+    assert!(!refused.status.success() && said.contains("Y025 · The text \"Wake\" is #777777 on #ffffff in Chromium. That is a contrast of 4.47:1, and a text needs 4.5:1. Write #767676, "), "{said}");
+    assert!(said.contains("Y025 · The text \"Sail\"") && said.contains("src/site.aivl:"), "{said}");
+
+    // A color between two that six digits can hold goes into aiv.toml as the message has it.
+    let config = fs::read_to_string(root.join("aiv.toml")).unwrap();
+    let sheet = fs::read_to_string(root.join("static/site.css")).unwrap();
+    projects::write(&root, "static/site.css", sheet.replace("--ink: #777", "--ink: color-mix(in srgb, #777 90%, white)"));
+    let refused = check();
+    let said = String::from_utf8_lossy(&refused.stderr);
+    let printed = said.split("\"Wake\" is ").nth(1).and_then(|rest| rest.split(" in Chromium").next()).unwrap();
+    assert!(printed.starts_with("color(srgb ") && printed.ends_with(") on #ffffff"), "{said}");
+    assert!(said.contains("Write #767676,"), "{said}");
+    fs::write(root.join("aiv.toml"), format!("{config}\n[design]\nlow_contrast = [\"{printed}\"]\n")).unwrap();
+    let checked = check();
+    assert!(checked.status.success(), "{checked:?}");
+    projects::write(&root, "static/site.css", sheet);
+
+    for (settings, word) in [("contrast = 4.4", "asks for 4.4:1 in place of 4.5:1"), ("low_contrast = [\"#777777 on #ffffff\"]", "accepts #777777 on #ffffff")] {
+        fs::write(root.join("aiv.toml"), format!("{config}\n[design]\n{settings}\n")).unwrap();
+        let checked = check();
+        let out = String::from_utf8_lossy(&checked.stdout);
+        assert!(checked.status.success() && out.contains("21.00:1 · #000000 on #ffffff"), "{checked:?}");
+        assert!(out.contains(&format!("Contrast · aiv.toml {word}")), "{out}");
+        assert_eq!(out.matches("4.48:1 · #777777 on #ffffff · 2 ×").count(), 1, "{out}");
+        assert!(out.contains("src/site.aivl:") && out.contains(" on /"), "{out}");
+    }
+}
+
+/// Designs draw a button that is out of use pale, and so does Chromium. The same colors on a button
+/// that somebody can press are a finding.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_button_out_of_use_needs_no_contrast() {
+    let site = folder(
+        "view page = case page\n  Home(..) -> frame([html.h1(\"Boats\"), html.local_form(Slip(_), filling)])\nSlip(name String)\nfilling name =\n  nobody = name, [html.class(\"error\"), html.text(\"Enter your name.\")] |> html.error_for\n  [html.label_for(name, []), html.input(name, \"Name\", []), nobody, html.submit(\"Check\"), html.submit([html.disabled(True), html.strong(\"Later\")])]\n",
+        ".error { display: none } input:user-invalid + .error { display: block }",
+    );
+    let root = site.path().join("site");
+    let sheet = fs::read_to_string(root.join("static/site.css")).unwrap();
+    for (rule, refused) in [
+        ("", false),
+        ("button:disabled { color: #999999; background: #eeeeee }", false),
+        ("button { color: #999999; background: #eeeeee }", true),
+    ] {
+        projects::write(&root, "static/site.css", format!("{sheet}{rule}"));
+        let out = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(&root).output().unwrap();
+        let result: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
+        let report = &result["judged"];
+        assert_eq!(out.status.success(), !refused, "{rule}: {report:#}");
+        // The heading, the label and the button that somebody can press.
+        assert_eq!((&report["browser"]["checked"], &report["browser"]["skipped"]), (&json!(3), &json!(0)), "{rule}: {report:#}");
+        let findings = report["findings"].as_array().unwrap();
+        assert_eq!(findings.len(), usize::from(refused), "{rule}: {report:#}");
+        assert!(findings.iter().all(|one| one["code"] == "Y025" && one["message"].as_str().unwrap().starts_with("The text \"Check\" is #999999 on #eeeeee")), "{report:#}");
+    }
 }
 
 #[test]

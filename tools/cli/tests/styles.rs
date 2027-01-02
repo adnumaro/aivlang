@@ -489,6 +489,7 @@ paper = colors.pair("#ffffff", "#777777")
 ink = colors.dark(colors.pair("#000000", "#FFFFFF"), "#111111", "#111112")
 "##);
     let root = dir.path();
+    fs::write(root.join("aiv.toml"), "entry = \"main\"\n[design]\ncontrast = 1\n").unwrap();
     let file = root.join("contracts/pages/sitemap.aivf");
     let before = fs::read(&file).unwrap();
     let text = check(root, false, true);
@@ -497,6 +498,7 @@ ink = colors.dark(colors.pair("#000000", "#FFFFFF"), "#111111", "#111112")
     assert!(text.contains("Contrast · Card · #777777 on #ffffff · 4.48:1"), "{text}");
     let info: serde_json::Value = serde_json::from_str(&check(root, true, true)).unwrap();
     let pairs = info["contrast"].as_array().unwrap();
+    assert_eq!(info["judged"]["design"]["contrast"], 1.0);
     assert_eq!(pairs.len(), 3);
     assert_eq!(pairs[0]["ratio"], 21.0);
     assert_eq!(pairs[1]["dark"], true);
@@ -509,6 +511,70 @@ ink = colors.dark(colors.pair("#000000", "#FFFFFF"), "#111111", "#111112")
     let out = Command::new(projects::KIT).args(["check", "--no-browser"]).current_dir(root).output().unwrap();
     let issue = String::from_utf8_lossy(&out.stderr);
     assert!(!out.status.success() && issue.contains("H015 · brand.dress · Cover · The dark text and fill are both #111111 (contrast 1:1). Change the text or fill color."), "{out:?}");
+}
+
+#[test]
+fn a_stricter_minimum_is_visible_even_when_the_site_passes() {
+    let dir = site("Cover | Card", r##"dress look = case look
+  Cover -> [On(colors.pair("#ffffff", "#000000"))]
+  Card -> []
+"##);
+    let root = dir.path();
+    fs::write(root.join("aiv.toml"), "entry = \"main\"\n[design]\ncontrast = 7\n").unwrap();
+    assert!(check(root, false, true).contains("Contrast · aiv.toml asks for 7:1 in place of 4.5:1"));
+    let info: serde_json::Value = serde_json::from_str(&check(root, true, true)).unwrap();
+    assert_eq!(info["judged"]["design"]["contrast"], 7.0);
+    assert_eq!(info["judged"]["design"]["low_contrast"], serde_json::json!([]));
+}
+
+#[test]
+fn a_declared_pair_needs_the_contrast_that_the_project_asks_for() {
+    let dir = site("Cover | Card", r##"dress look = case look
+  Cover -> [On(ink)]
+  Card -> [On(paper)]
+paper = colors.pair("#ffffff", "#767676")
+ink = colors.dark(colors.pair("#174c40", "#ffffff"), "#9fd8c6", "#9fd8c7")
+"##);
+    let root = dir.path();
+    let check = |success| {
+        let out = Command::new(projects::KIT).args(["check", "--no-browser"]).current_dir(root).output().unwrap();
+        assert_eq!(out.status.success(), success, "{out:?}");
+        String::from_utf8(if success { out.stdout } else { out.stderr }).unwrap()
+    };
+    let design = |settings: &str| fs::write(root.join("aiv.toml"), format!("entry = \"main\"\n{settings}")).unwrap();
+    // The dark side counts as much as the light one, and the repair passes as it is written.
+    let text = check(false);
+    assert!(text.contains("H015 · brand.dress · Cover · The dark text #9fd8c7 on #9fd8c6 has a contrast of 1.00:1, and a text needs 4.5:1. Write #"), "{text}");
+    let repair = text.split("Write ").nth(1).unwrap()[..7].to_owned();
+    projects::edit(root, "src/brand.aivl", "#9fd8c7", &repair);
+    let text = check(true);
+    assert!(text.contains("Contrast · Card · #767676 on #ffffff · 4.54:1") && !text.contains("aiv.toml"), "{text}");
+
+    // One step lighter is 4.48:1. Only this pair passes if the project names it, and the check says so.
+    projects::edit(root, "src/brand.aivl", "#767676", "#777777");
+    assert!(check(false).contains("The text #777777 on #ffffff has a contrast of 4.47:1"));
+    design("[design]\nlow_contrast = [\"#777777 on #FFFFFF\"]\n");
+    assert!(check(true).contains("Contrast · aiv.toml accepts #777777 on #FFFFFF"));
+    projects::edit(root, "src/brand.aivl", "#777777", "#787878");
+    assert!(check(false).contains("#787878"));
+    design("[design]\ncontrast = 3\n");
+    assert!(check(true).contains("Contrast · aiv.toml asks for 3:1 in place of 4.5:1"));
+    design("[design]\ncontrast = 7\n");
+    assert!(check(false).contains("needs 7:1"));
+    // A text with the color behind it says nothing to anybody, whatever the project accepts.
+    projects::edit(root, "src/brand.aivl", "#787878", "#ffffff");
+    design("[design]\ncontrast = 1\nlow_contrast = [\"#ffffff on #ffffff\"]\n");
+    assert!(check(false).contains("The text and fill are both #ffffff"));
+    for (settings, why) in [
+        ("[design]\ncontrast = 0.5\n", "from 1 to 21"),
+        ("[design]\nlow_contrast = [\"grey on white\"]\n", "as the Kit prints it"),
+        ("[design]\nlow_contrast = [\"color(srgb 0.5 2 0) on #ffffff\"]\n", "as the Kit prints it"),
+        ("[design]\ncontrasts = 3\n", "contrasts"),
+    ] {
+        design(settings);
+        let text = check(false);
+        assert!(text.contains("A000 · aiv.toml · ") && text.contains(why), "{text}");
+    }
 }
 
 #[test]
