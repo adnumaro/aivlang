@@ -1049,6 +1049,53 @@ fn a_person_has_another_reference_in_each_record() {
     }
 }
 
+/// An order records the second in which it was placed. The staff can send it only
+/// at a particular second, and the customer can cancel it later than its creation.
+#[test]
+fn the_database_dates_an_order_and_its_buttons() {
+    let mut site = shop(&["ana"], |root| {
+        for (file, from, to) in [
+            ("domain", "stage Stage)", "stage Stage, placed Int)"),
+            ("domain", "Acting(role Role)", "Acting(role Role, now Int)\nMoment(now Int, created Int)"),
+            ("order", "place input Place cart", "place ctx Moment input Place cart"),
+            ("order", "!shop.open ->", "ctx.created != ctx.now -> Error(\"clock\")\n  !shop.open ->"),
+            ("order", "stage: Placed))", "stage: Placed, placed: ctx.now))"),
+            ("order", "ctx.role == Editor", "ctx.now == 4102444800 && ctx.role == Editor"),
+            ("order", "cancel old Order =\n  old.stage == Placed ->", "cancel ctx Moment old Order =\n  ctx.created == old.placed && ctx.now > ctx.created && old.stage == Placed ->"),
+        ] {
+            projects::edit(root, &format!("src/{file}.aivl"), from, to);
+        }
+        projects::fill(root, "access/order", &["placed=editor"]);
+    });
+    let green = site.product("Green", 5);
+    let cart = site.cart("ana", &[&green]);
+    let order = |site: &Site, id: &str| site.done("ana", "POST", "/orders", json!({"id":id,"input":{"cart":cart}}));
+    let placed = |site: &Site, key: &str| site.read("ana", &format!("/orders/{key}")).unwrap()["placed"].as_i64().unwrap();
+    let clock = "SELECT floor(extract(epoch FROM clock_timestamp()))::bigint";
+    let before = site.app.space.one::<i64>(clock);
+    let first = order(&site, "first");
+    let after = site.app.space.one::<i64>(clock);
+    assert!((before..=after).contains(&placed(&site, &first)));
+    let path = format!("/order/{first}/");
+    assert!(!offers(&site.page("editor", &path), "send"));
+    site.denied("editor", "POST", &format!("/orders/{first}/send"), json!({"id":"early","version":1}));
+
+    // In this host alone PostgreSQL supplies a fixed instant. The database still
+    // converts it to seconds. Rounding up, milliseconds or a local clock all fail.
+    let query = "pg_cached({aiv_pg, Pool, Left}, Name, Sql, Params).";
+    let fixed = r#"binary:replace(Sql, <<"pg_catalog.statement_timestamp()">>, <<"pg_catalog.to_timestamp(4102444800.75)">>)"#;
+    let tools = crate::leaks::faulty(&site.app.project().join("tools"), &[(query, &query.replace("Sql", fixed))], "");
+    let mut command = site.app.kit("serve");
+    command.env("PATH", format!("{}:{}", tools.display(), std::env::var("PATH").unwrap()));
+    site.host = site.app.launch(command, &[]);
+    assert!(offers(&site.page("editor", &path), "send"));
+    let next = order(&site, "next");
+    assert_eq!(placed(&site, &next), 4_102_444_800);
+    assert_eq!(site.act("editor", &format!("/order/{next}/"), "send", &[]).0, 303);
+    // The creation second in the first receipt survives the change of host.
+    site.done("ana", "POST", &format!("/orders/{first}/cancel"), json!({"id":"cancel","version":1}));
+}
+
 /// The host leaves out only a button whose operation refuses it now. A form in which somebody
 /// still writes something is there for everybody with the rights, and the refusal has its words.
 #[test]

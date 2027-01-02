@@ -27,7 +27,68 @@
 %% Refuse a file, so that nobody believes that it says who may do what.
 gate_start({postgres, _, {<<"aiv_tx_", Ns/binary>>, _}} = Db) ->
     false = os:getenv("AIV_IDENTITY_FILE"),
+    ok = people_clock_start(),
     {people, Ns, Db}.
+
+%% Once per running service or operator command. All its connections share the latest
+%% accepted time. The first read checks the distance to this host, also after a restart.
+people_clock_start() ->
+    Timed = lists:any(fun(Name) -> maps:get(deadline, kind(Name), none) =/= none end, kinds()),
+    Clock = case Timed of true -> atomics:new(1, []); false -> none end,
+    persistent_term:put({?MODULE, people_clock}, Clock).
+
+%% One page or one attempt at a change uses one second, also for records that it
+%% discovers later. Each read still checks the clock. A retry gets a fresh scope.
+people_clock_scope(Do) ->
+    Previous = put(people_scope_second, first),
+    Read = erase(people_read_second),
+    try Do()
+    after
+        people_restore(people_scope_second, Previous),
+        people_restore(people_read_second, Read)
+    end.
+
+people_restore(Name, undefined) -> erase(Name);
+people_restore(Name, Value) -> put(Name, Value).
+
+people_second(Time) ->
+    case get(people_scope_second) of
+        undefined -> Time;
+        first -> put(people_scope_second, Time), Time;
+        Earlier -> Earlier
+    end.
+
+people_wall() -> erlang:system_time(microsecond).
+
+%% A result can arrive after that of a later statement. Compare with what was
+%% known before asking, and never let a slow reply lower what the next read sees.
+people_clock_before() ->
+    case persistent_term:get({?MODULE, people_clock}) of
+        none -> none;
+        Clock -> {Clock, atomics:get(Clock, 1), people_wall()}
+    end.
+
+people_clock_keep(_, Seen, At) when Seen >= At -> ok;
+people_clock_keep(Clock, Seen, At) ->
+    case atomics:compare_exchange(Clock, 1, Seen, At) of
+        ok -> ok;
+        Other -> people_clock_keep(Clock, Other, At)
+    end.
+
+%% PostgreSQL took the sample somewhere between these two readings on the host.
+%% Check microseconds before giving the program whole Unix seconds.
+people_clock_value({Clock, Seen, Start}, At) ->
+    Finish = people_wall(),
+    if
+        not is_integer(At) -> people_clock_bad(invalid);
+        Finish < Start orelse At < Start - 60000000 orelse At > Finish + 60000000 -> people_clock_bad(skew);
+        At < Seen -> people_clock_bad(backward);
+        true -> people_clock_keep(Clock, Seen, At), At div 1000000
+    end.
+
+people_clock_bad(Why) ->
+    request_event(#{event => database_clock, why => Why}),
+    error(aiv_database_clock).
 
 gate_authorized(Digest, Action, {people, Ns, Db}) -> Action(Ns, Digest, people_timed(Db)).
 
@@ -91,9 +152,16 @@ pg_requests({aiv_pg, First, _}, _) ->
 people_timed({postgres, Pool, Storage}) ->
     {postgres, {Pool, erlang:monotonic_time(millisecond) + ?PEOPLE_REQUEST}, Storage}.
 
-people_query({{aiv_pg, Pool, _}, Deadline}, Name, Sql, Params) ->
+people_left(Deadline) ->
     Left = Deadline - erlang:monotonic_time(millisecond),
     true = Left > ?PEOPLE_LIMIT,
+    Left.
+
+people_query({pg_lease, _, _, Deadline} = Conn, Name, Sql, Params) ->
+    _ = people_left(Deadline),
+    pg_cached(Conn, Name, Sql, Params);
+people_query({{aiv_pg, Pool, _}, Deadline}, Name, Sql, Params) ->
+    Left = people_left(Deadline),
     pg_cached({aiv_pg, Pool, Left}, Name, Sql, Params).
 
 %% The confirmation of the key, and the row of each kind for the operator to activate. The Kit looks
@@ -132,6 +200,7 @@ people_number(Seal, Tag) ->
 %% What the database has of the kinds that these forms do not have as they are: those without a
 %% form, and of the others what a value can no longer say. `gone` has the values that other answers
 %% would take from everybody (people_emptied/4). If a version does not open, nobody can count them.
+%% `ends` has the kinds whose records would lose their end (people_ends/3).
 people_kinds(Name) ->
     seal_admin(fun() ->
         Ns = pg_namespace(Name),
@@ -149,7 +218,7 @@ people_kinds(Name) ->
             Own = #{people_number(Seal, Tag) => people_typed(K) || Name0 <- kinds(), #{tag := Tag} = K <- [kind(Name0)]},
             Kinds = [people_versions(Conn, Schema, people_differs(Seal, Own, Row)) || Row <- Rows],
             Gone = try people_emptied(Conn, Schema, Seal, people_others(Conn, Schema, Seal)) catch throw:{aiv_unreadable, _} -> null end,
-            #{kinds => [One || One <- Kinds, One =/= same], gone => Gone}
+            #{kinds => [One || One <- Kinds, One =/= same], gone => Gone, ends => people_ends(Conn, Schema, Seal)}
         end, [{timeout, infinity}]),
         json:encode(Result)
     end).
@@ -506,19 +575,26 @@ people_select(Live, none, Name, Fields, Joins, Params) ->
     {nobody, Rows};
 people_select({postgres, _, {_, Seal}} = Live, Digest, Name, Fields, Joins, Params) ->
     Token = people_token(Seal, Digest),
-    {[Person, Sealed, Row], Rows} = people_ask(Live, Token, Name, Fields, Joins, Params),
+    {[Person, Sealed, Row, Time], Rows} = people_ask(Live, Token, Name, Fields, Joins, Params),
     gate_require(Person =/= nil),
     gate_require(people_token_open(Seal, crypto:hash(sha256, Token), Person, Sealed) =:= Digest),
-    {(people_somebody(Seal, Person, Row))#{sealed => Sealed, token => Token, row => Row}, Rows}.
+    {(people_somebody(Seal, Person, Row))#{sealed => Sealed, token => Token, row => Row, now => Time}, Rows}.
 
+%% The first read of each attempt gives the operation its time, also when a creation
+%% needs no records. Each row for a page carries the same second as the rest of that read.
 people_ask({postgres, Pool, {Schema, Seal}}, Token, Name, Fields, Joins, Params) ->
+    Before = people_clock_before(),
+    Moment = case Before of
+        none -> <<"pg_catalog.floor(extract(epoch FROM pg_catalog.statement_timestamp()))::bigint">>;
+        _ -> <<"(extract(epoch FROM pg_catalog.statement_timestamp())*1000000)::bigint">>
+    end,
     #{rows := [First | _] = Rows} = people_query(Pool, Name, <<
         "SELECT ", (pg_contract_fields())/binary,
-        ", pg_catalog.current_setting('statement_timeout'), grant_epoch, grant_digest, people, t.person, t.sealed, who.sealed",
+        ", pg_catalog.current_setting('statement_timeout'), grant_epoch, grant_digest, people, t.person, t.sealed, who.sealed, ", Moment/binary,
         Fields/binary, (people_from(Schema))/binary, Joins/binary
     >>, [Token | Params]),
     {_, Role} = aiv_storage(),
-    {Role, [Timeout, Epoch, Active, <<"rows">> | Asks]} =
+    {Role, [Timeout, Epoch, Active, <<"rows">>, Person, Sealed, Row, At | Data]} =
         pg_check_binding(Seal, <<"read committed">>, First),
     Timeout = <<(integer_to_binary(?PEOPLE_LIMIT))/binary, "ms">>,
     Policy = gate_digest(),
@@ -527,7 +603,13 @@ people_ask({postgres, Pool, {Schema, Seal}}, Token, Name, Fields, Joins, Params)
         Policy when Epoch > 0 -> ok;
         _ -> throw(aiv_stale_directory)
     end,
-    {lists:sublist(Asks, 3), [lists:nthtail(13, Row) || Row <- Rows]}.
+    Time = case Before of
+        none when is_integer(At) -> At;
+        _ -> people_second(people_clock_value(Before, At))
+    end,
+    put(people_read_second, Time),
+    Skip = length(First) - length(Data),
+    {[Person, Sealed, Row, Time], [lists:nthtail(Skip, One) || One <- Rows]}.
 
 %% The records with these names, as far as they are there, in one statement: the value, the role
 %% of this person and what a change needs. `Want` says how much of each value the answer needs:
@@ -569,7 +651,8 @@ people_opened({postgres, Pool, {Schema, Seal}} = Live, Self, Rows, Want) ->
             _ = people_select(Live, none, <<"aiv_people_who">>, <<>>, <<>>, []),
             [request_event(#{event => changed_row, row => people_where(<<"keys">>, [Holder])}) || Holder <- Lost]
     end,
-    lists:append([people_filled(Keyed, Record, Needs) || {Record, Needs} <- Headed]).
+    [people_effective(kind(Kind), Record) || {Head, Needs} <- Headed,
+        #{kind := Kind} = Record <- people_filled(Keyed, Head, Needs)].
 
 %% A row as a record of this kind, without its value. One whose seal does not open is not there.
 people_record(Seal, Self, #{name := Kind, tag := Tag, reads := Most} = K,
@@ -580,13 +663,14 @@ people_record(Seal, Self, #{name := Kind, tag := Tag, reads := Most} = K,
             [Tag, Key] = binary:split(Whole, <<0>>),
             {Version, Made, Seen, Parts} = people_head(Seal, K, Key, Frame),
             {Own, Given} = people_right(Seal, Self, Entity, Above, [Upper, Role, Of, Place, Grant]),
+            Time = case Self of nobody -> get(people_read_second); #{now := At} -> At end,
             %% Only somebody without a role depends on what everybody may see, and a change.
             {Clear, Now} = case Own =/= denied orelse Most =:= public of
                 true -> people_clear(Seal, Above, Names, Lines, Known);
                 false -> {false, Known}
             end,
             {[#{kind => Kind, key => Key, entity => Entity, above => Above, names => Names, version => Version, seen => Seen, shown => Shown,
-                made => Made, clear => Clear, role => Own, grant => Given, frame => Frame, parts => Parts}], Now};
+                made => Made, clear => Clear, role => Own, grant => Given, frame => Frame, parts => Parts, now => Time}], Now};
         invalid -> {[], Known}
     end.
 
@@ -605,7 +689,9 @@ people_needs(#{kind := Kind, role := Role, clear := Clear, parts := Parts}, Want
     Gets = case Role of denied -> Most =:= public andalso Clear; _ -> lists:member(Want, [whole, none, keys]) orelse people_height(Role) >= people_height(Most) end,
     Tries = Want =:= page andalso Operated andalso people_height(Role) >= Least,
     Reads = [Field || Field := Lowest <- Roles, people_field(Role, Lowest)],
-    Fields = [Field || Field := _ <- Roles, Want =:= whole orelse Tries orelse not lists:member(Want, [none, keys]) andalso lists:member(Field, Reads)
+    %% The rule must see the same value for every reader, including a list of keys.
+    Timed = maps:get(deadline, K, none) =/= none,
+    Fields = [Field || Field := _ <- Roles, Timed orelse Want =:= whole orelse Tries orelse not lists:member(Want, [none, keys]) andalso lists:member(Field, Reads)
                                             orelse Role =:= denied andalso is_map_key(Field, When)],
     %% The number of a record depends on whether somebody is closed about whom this person would read a field.
     Asks = Fields ++ people_going(K) ++ case Want of keys -> Reads; _ -> [] end,
@@ -749,11 +835,99 @@ people_counted(#{seen := Seen} = Old, New) -> gate_counted(Seen, people_gives(Ol
 people_gives(#{kind := Kind, value := Value} = Record) ->
     fun(Role) -> case people_reads(Record#{role => Role}) of true -> people_fields(Kind, Role, Value); false -> none end end.
 
-%% For a page: what the person reads, and for the host alone the role and the whole value, on
-%% which the forms of the page depend.
-people_raw(#{kind := Kind, key := Key, value := Value, role := Role} = Record) ->
+%% The approved end changes only the state and clears its time. Neither field
+%% controls the SQL visibility flag. A null time means the state has no end.
+people_until(#{deadline := {Field, Waiting, Ends, _}}, Value) ->
+    case Value of #{Field := Waiting, Ends := At} when is_integer(At) -> At; _ -> none end;
+people_until(_, _) -> none.
+
+%% The effective version has the same counters as a materialized one. Keep
+%% the revision read from the ledger separately for checking dependencies.
+%% If the rule refuses the end, the record keeps its stored value and is marked
+%% as overdue. The other records of the same answer are not affected.
+people_effective(#{deadline := {Field, _, Ends, After}} = K,
+                 #{key := Key, version := V, value := Old, now := Now} = Record) when V > 0, is_integer(Now) ->
+    case people_until(K, Old) of
+        none -> Record;
+        At when At > Now -> Record#{until => At};
+        At ->
+            Next = Old#{Field := After, Ends := null},
+            %% typed_invoke validates the envelope. The vote itself sees
+            %% only key, proposed value and previous value.
+            Command = #{<<"id">> => <<"deadline">>, <<"key">> => Key, <<"version">> => V, <<"value">> => Next},
+            try people_vote(K, Command, Old) of
+                ok ->
+                    New = Record#{version := V + 1, value := Next, elapsed => At, stored_revision => V},
+                    New#{seen := people_counted(Record, New)}
+            catch _:_ ->
+                request_event(#{event => deadline_refused, kind => maps:get(name, K)}),
+                Record#{overdue => At}
+            end
+    end;
+people_effective(_, Record) -> Record.
+
+%% Whether an answer can have this record. Whoever reads the state never gets one that should
+%% have ended. The end changes nothing that anybody else reads, so they get the record as it is.
+people_shows(Record) -> people_reads(Record) andalso people_settled(Record).
+
+people_settled(#{overdue := _, kind := Kind, role := Role}) ->
+    #{deadline := {Field, _, _, _}, roles := Roles} = kind(Kind),
+    not people_field(Role, map_get(Field, Roles));
+people_settled(_) -> true.
+
+%% A person can correct an overdue record only by ending it, with other fields that the rule
+%% accepts. Any other change would be a confirmation or a renewal after the end.
+people_ended(#{deadline := {Field, _, Ends, After}}, #{overdue := _}, Next) ->
+    gate_require(maps:with([Field, Ends], Next) =:= #{Field => After, Ends => null});
+people_ended(_, _, _) -> ok.
+
+%% A person who leaves the state cancels its end. Refuse a time in any
+%% other state, or an already ended hold. Check again after taking locks.
+people_next(#{deadline := {Field, Waiting, Ends, _}} = K, Old, Value, Time) ->
+    case {maps:get(Field, Old, none), maps:get(Field, Value, none), maps:get(Ends, Value, null)} of
+        {Waiting, Other, _} when Other =/= Waiting -> Value#{Ends => null};
+        {_, _, null} -> Value;
+        _ ->
+            At = people_until(K, Value),
+            gate_require(is_integer(At) andalso At > Time),
+            Value
+    end;
+people_next(_, _, Value, _) -> Value.
+
+%% All times stay in the host. A decision is valid over the intersection
+%% of the intervals of its target, the records it used and the next value.
+people_window(K, Value, Records) ->
+    From = [At || #{elapsed := At} <- Records] ++ [At || #{overdue := At} <- Records],
+    Ends = [At || #{until := At} <- Records] ++ [At || At <- [people_until(K, Value)], At =/= none],
+    {case From of [] -> none; _ -> lists:max(From) end, case Ends of [] -> none; _ -> lists:min(Ends) end}.
+
+%% Expiry has its own identity, disjoint from the actor and request domains
+%% for a person. Keep the creator and the existing eight-field header.
+people_expiry_frame(Seal, #{tag := Tag} = K, #{key := Key, made := Made, value := Value,
+                     stored_revision := V, seen := Seen}) ->
+    Policy = gate_digest(),
+    Actor = gate_named(Seal, [<<"deadline-rule">>, Policy]),
+    Request = gate_named(Seal, [<<"deadline-end">>, people_name(K, Key), <<V:64>>, Policy]),
+    Bound = #{<<"key">> => Key, <<"version">> => V, <<"value">> => Value,
+              <<"id">> => Request, <<"kind">> => Tag, <<"actor">> => Actor,
+              <<"made">> => Made, <<"seen">> => Seen, <<"asked">> => {deadline, Policy, V}},
+    seal_frame(Seal, 0, Bound, seal_texts(Bound, [{[], Value}])).
+
+%% When a person changes a record that has already ended, first store its
+%% end, in the same transaction and with the same set of record locks.
+people_first(_, _, #{twice := true}, _, _) -> none;
+people_first(K, #{elapsed := _, entity := Entity, grant := {Upper, Grant},
+                  above := Above, value := Value, shown := Shown} = Record, Seal, Rest, Read) ->
+    [Index, Entity, Revision, Frame] = people_expiry_frame(Seal, K, Record),
+    Label = people_label(Seal, K, people_parent(Above), Value),
+    {K, [Entity, Upper, Grant, Index, Revision, Frame, Shown, <<>>, Label, Rest, Read, [], [], [], []]};
+people_first(_, _, _, _, _) -> none.
+
+%% For a page: what the person reads, and for the host alone the role, the whole value
+%% and the time of the read, on which the forms of the page depend.
+people_raw(#{kind := Kind, key := Key, value := Value, role := Role, now := Time} = Record) ->
     #{<<"key">> => Key, <<"version">> => people_version(Record), <<"value">> => people_fields(Kind, Role, Value),
-      <<"role">> => Role, <<"open">> => true, <<"whole">> => Value}.
+      <<"role">> => Role, <<"open">> => true, <<"whole">> => Value, <<"now">> => Time}.
 
 -define(PEOPLE_AWAY, 1000000000).
 -define(PEOPLE_HALF, (?PEOPLE_AWAY div 2)).
@@ -817,16 +991,22 @@ people_get(Found, Name) ->
         _ -> throw(aiv_denied)
     end.
 
+%% The same for whoever decides with the whole record. Nobody decides with one that is overdue.
+people_current(Found, Name) ->
+    Record = people_get(Found, Name),
+    gate_require(not is_map_key(overdue, Record)),
+    Record.
+
 %% `held` is for a question about the record, which only people with a role ask.
 people_apply({What, Kind, Key}, _, Digest, Live) when What =:= read; What =:= held ->
     {_, Found} = people_load(Live, Digest, [{Kind, Key}], read),
     #{value := Value, role := Role} = Record = people_get(Found, {Kind, Key}),
-    gate_require(What =:= read orelse Role =/= denied),
+    gate_require(people_settled(Record) andalso (What =:= read orelse Role =/= denied)),
     {#{<<"key">> => Key, <<"version">> => people_version(Record), <<"value">> => people_fields(Kind, Role, Value)}, read};
 %% Several records for a view, each only if this person gets it.
 people_apply({get, Kind, Keys}, _, Digest, Live) ->
     {_, Found} = people_load(Live, Digest, [{Kind, Key} || Key <- Keys], page),
-    {[people_raw(Record) || Key <- Keys, #{{Kind, Key} := Record} <- [Found], people_reads(Record)], read};
+    {[people_raw(Record) || Key <- Keys, #{{Kind, Key} := Record} <- [Found], people_shows(Record)], read};
 %% The one with this name. PostgreSQL finds it by a digest, and the value that opens says whether
 %% it is the right one.
 people_apply({named, Kind, Place, Text}, _, Digest, {postgres, _, {Schema, Seal}} = Live) ->
@@ -841,15 +1021,17 @@ people_apply({named, Kind, Place, Text}, _, Digest, {postgres, _, {Schema, Seal}
           "WHERE r.name=$2 AND pg_catalog.octet_length(r.name)=32) AS m ON true", (people_whole(Schema, <<>>))/binary>>,
         [case Text of <<>> -> <<0:256>>; _ -> people_labelled(Seal, K, Parent, Text) end]),
     Records = [Record || Record <- people_opened(Live, Self, [{K, Row} || [Entity | _] = Row <- Rows, Entity =/= nil], page),
-                         people_reads(Record), maps:get(Field, maps:get(value, Record), none) =:= Text,
+                         people_shows(Record), maps:get(Field, maps:get(value, Record), none) =:= Text,
                          people_parent(maps:get(above, Record)) =:= Parent],
     {[people_raw(Record) || Record <- Records], read};
 people_apply({What, Kind, Place, After, Limit}, _, Digest, Live) when What =:= list; What =:= mine; What =:= public ->
     {Records, Next} = people_page(What, kind(Kind), Place, After, Limit, Digest, Live, page),
-    {#{<<"items">> => [people_raw(Record) || Record <- Records], <<"next">> => Next}, read};
+    {#{<<"items">> => [people_raw(Record) || Record <- Records, people_settled(Record)], <<"next">> => Next}, read};
+%% Whoever may write an overdue record finds it here, with the version that a correction has to send.
 people_apply({keys, What, Kind, Place, After, Limit}, _, Digest, Live) ->
     {Records, Next} = people_page(What, kind(Kind), Place, After, Limit, Digest, Live, keys),
-    Items = [#{<<"key">> => Key, <<"version">> => people_version(Record)} || #{key := Key} = Record <- Records],
+    Items = [#{<<"key">> => Key, <<"version">> => people_version(Record)}
+             || #{key := Key} = Record <- Records, people_settled(Record) orelse people_writes(Record)],
     {#{<<"items">> => Items, <<"next">> => Next}, read};
 %% Everybody whom the service knows may create a record of their own, in a record that they see.
 %% Whoever creates one in a record without owning it writes there. How many is no right.
@@ -860,7 +1042,7 @@ people_apply({may, {create, Kind, none}}, _, Digest, Live) ->
 people_apply({may, {create, Kind, Key}}, _, Digest, Live) ->
     #{within := {_, Above}} = K = kind(Kind),
     {_, Found} = people_load(Live, Digest, [{Above, Key}], none),
-    _ = people_under(K, people_get(Found, {Above, Key})),
+    _ = people_under(K, people_current(Found, {Above, Key})),
     {#{}, read};
 people_apply({create, Kind, Id, Given}, Ns, Digest, Live) ->
     people_create(kind(Kind), Id, Given, Ns, Digest, Live, ?PEOPLE_TRIES);
@@ -1031,7 +1213,10 @@ people_done(Id, Key, Seen, View) ->
 %% it rests on is still as it was. No lock waits for code of the program. If something has
 %% changed in between, all of it happens again. `V` is the number that this person has seen, so a
 %% change that they could not see is no reason to refuse theirs.
-people_changes(#{name := Kind, operated := Operated} = K, Key, Id, V, Ask, Ns, Digest, {postgres, _, {_, Seal}} = Live, Tries) ->
+people_changes(K, Key, Id, V, Ask, Ns, Digest, Live, Tries) ->
+    people_clock_scope(fun() -> people_attempt(K, Key, Id, V, Ask, Ns, Digest, Live, Tries) end).
+
+people_attempt(#{name := Kind, operated := Operated} = K, Key, Id, V, Ask, Ns, Digest, {postgres, _, {_, Seal}} = Live, Tries) ->
     case Ask of
         {operation, Name, _} -> kind_ask(Kind, Name) =/= none orelse throw(aiv_invalid);
         %% The owner of a record that an operator has started stores its first value.
@@ -1056,9 +1241,8 @@ people_changes(#{name := Kind, operated := Operated} = K, Key, Id, V, Ask, Ns, D
 %% What PostgreSQL answers to the next version of this record, with its counts, or with the digest of
 %% its name if that is the answer.
 people_changed(#{tag := Tag} = K, #{key := Key, version := Now, value := Old, role := Role, made := Made, entity := Entity, grant := {Upper, Grant}} = Record,
-               Request, Ask, Ns, Self, Found, Digest, {postgres, _, {_, Seal}} = Live) ->
+               Request, Ask, Ns, #{now := Time} = Self, Found, Digest, {postgres, _, {_, Seal}} = Live) ->
     Actor = people_ref(Seal, Ns, K, Key, Self),
-    Time = erlang:system_time(second),
     First = [Author, Created] = case Made of none -> [Actor, Time]; _ -> Made end,
     %% Whoever does not read a field sends the value without it.
     Hidden = people_hidden(K, Role),
@@ -1074,20 +1258,22 @@ people_changed(#{tag := Tag} = K, #{key := Key, version := Now, value := Old, ro
                     <<"now">> => Time, <<"created">> => Created, <<"key">> => Key},
             people_run(K, Run, Ctx, Input, Old, Found, Digest, Live)
     end,
-    Next = people_former(K, Old, Asked),
+    Next = people_next(K, Old, people_former(K, Old, Asked), Time),
+    ok = people_ended(K, Record, Next),
     Carried = people_carried(Seal, K, Record, Next),
     ok = people_fits(Hidden, people_merged(Carried), Next),
     Command = #{<<"id">> => Request, <<"key">> => Key, <<"version">> => Now, <<"value">> => Next},
     ok = people_vote(K, Command, Old),
     ok = people_stays(K, Now, Old, Next),
-    ok = people_refers(K, Old, Next, maps:merge(Found, Given), Digest, Live),
+    Referred = people_refers(K, Old, Next, maps:merge(Found, Given), Digest, Live),
     Seen = people_counted(Record, Record#{version := Now + 1, value := Next}),
     _ = people_version(Record#{seen := Seen}),
     Bound = Command#{<<"actor">> => Actor, <<"kind">> => Tag, <<"made">> => First, <<"asked">> => Ask, <<"seen">> => Seen},
     Known = maps:merge(people_same(K, Record, Next), case Role of owner -> #{owner => people_me(Self)}; _ -> #{} end),
     {Keyed, Values, Rests} = people_laid(Live, Self, K, Record#{whole => people_name(K, Key), carried => Carried}, Known, Next, Ask),
     [Index, Entity, Revision, Frame] = seal_frame(Keyed, 0, Bound, seal_texts(Bound, Values)),
-    {Rest, Read} = people_rests(maps:remove({maps:get(name, K), Key}, Given)),
+    Others = maps:remove({maps:get(name, K), Key}, people_dependencies(Given, Referred)),
+    {Rest, Read} = people_rests(Others),
     #{above := Above, names := Names, shown := Before} = Record,
     {Parent, Shown} = {people_parent(Above), people_shown(K, Next)},
     Label = people_label(Seal, K, Parent, Next),
@@ -1096,7 +1282,10 @@ people_changed(#{tag := Tag} = K, #{key := Key, version := Now, value := Old, ro
         Before -> <<>>;
         _ -> people_line_seal(Seal, Entity, people_number(Seal, Tag), Parent, Above, Shown, people_name(K, Key), Names)
     end,
-    Done = people_call(Live, Self, K, <<"write">>, [Entity, Upper, Grant, Index, Revision, Frame, Shown, Line, Label, Rest, Read | Rests]),
+    Prior = people_first(K, Record, Seal, Rest, Read),
+    {Lower, Limit} = people_window(K, Next, [Record | maps:values(Others)]),
+    Done = people_checked(Live, Self, K, <<"write">>,
+        [Entity, Upper, Grant, Index, Revision, Frame, Shown, Line, Label, Rest, Read | Rests], Prior, Lower, Limit),
     {Done, case Done of 3 -> Label; _ -> Seen end}.
 
 %% Whoever does not read a field could find its length, by filling up the others until nothing more
@@ -1253,8 +1442,7 @@ people_wished(Ask, Schema, #{people := Own} = Seal, Wishes) ->
 people_refers(#{shape := Shape}, Old, Next, Found, Digest, Live) ->
     Before = case map_size(Old) of 0 -> []; _ -> kind_keys(Shape, Old) end,
     New = lists:usort(kind_keys(Shape, Next)) -- Before,
-    _ = people_all(New, Found, Digest, Live, none),
-    ok.
+    maps:with(New, people_all(New, Found, Digest, Live, none)).
 
 %% These records, from what was read before and from one more statement.
 people_all(Names, Found, Digest, Live, Want) ->
@@ -1262,7 +1450,7 @@ people_all(Names, Found, Digest, Live, Want) ->
         [] -> Found;
         Missing -> {_, More} = people_load(Live, Digest, Missing, Want), maps:merge(Found, More)
     end,
-    [people_get(All, Name) || Name <- Names],
+    [people_current(All, Name) || Name <- Names],
     All.
 
 %% The records that a request names, which the host has to look at in any case.
@@ -1315,10 +1503,10 @@ people_run(#{name := Kind, shape := Shape}, Name, Ctx, Input, Old, Found, Digest
 %% the one of the operation itself. Without everything that it asks for there is none: another
 %% record, who asks and who made the record, and when. Then the button stays, and so it does if
 %% the operation fails.
-people_suits(Kind, Name, Input, #{role := Role, whole := Value, key := Key}) ->
+people_suits(Kind, Name, Input, #{role := Role, whole := Value, key := Key, now := Time}) ->
     {_, Loads, Asks} = kind_ask(Kind, Name),
     Loads =/= [] orelse Asks -- [<<"actor">>, <<"author">>, <<"created">>] =/= Asks orelse begin
-        Ctx = #{<<"role">> => people_word(Role), <<"now">> => erlang:system_time(second), <<"key">> => Key},
+        Ctx = #{<<"role">> => people_word(Role), <<"now">> => Time, <<"key">> => Key},
         false =/= people_alone(fun() ->
             case kind_run(Kind, Name, Ctx, Input, decode_record(maps:get(shape, kind(Kind)), Value), []) of {ok, _} -> true; _ -> false end
         end)
@@ -1359,8 +1547,15 @@ people_ready([First | Rest], Done) ->
     {[First | More], Later}.
 
 %% What the change rests on: the records that the operation was given, each as it was read.
+people_dependencies(Given, Others) ->
+    Timed = maps:filter(fun(_, R) -> is_map_key(elapsed, R) orelse is_map_key(until, R) end, Others),
+    All = maps:merge(Given, Timed),
+    map_size(All) =< ?PEOPLE_GIVEN orelse throw({aiv_many, map_size(All)}),
+    All.
+
 people_rests(Given) ->
-    lists:unzip([{Entity, Version} || #{entity := Entity, version := Version} <- maps:values(Given)]).
+    lists:unzip([{Entity, maps:get(stored_revision, Record, Version)}
+                 || #{entity := Entity, version := Version} = Record <- maps:values(Given)]).
 
 people_word(owner) -> <<"Owner">>;
 people_word(editor) -> <<"Editor">>;
@@ -1387,7 +1582,10 @@ people_alone(Fun) ->
 %% A new record: of a person, or in a record where the person writes. An accepted request keeps
 %% its receipt, also when the same one would be refused now.
 people_create(#{owned := 0, within := none}, _, _, _, _, _, _) -> throw(aiv_denied);
-people_create(#{name := Kind, created := Built} = K, Id, Ask, Ns, Digest, {postgres, _, {_, Seal}} = Live, Tries) ->
+people_create(K, Id, Ask, Ns, Digest, Live, Tries) ->
+    people_clock_scope(fun() -> people_creation(K, Id, Ask, Ns, Digest, Live, Tries) end).
+
+people_creation(#{name := Kind, created := Built} = K, Id, Ask, Ns, Digest, {postgres, _, {_, Seal}} = Live, Tries) ->
     Built =:= (element(1, Ask) =:= input) orelse throw(aiv_invalid),
     {#{refers := Refers} = Self, Found} = people_load(Live, Digest, lists:usort(people_named(Ask, Kind)), whole),
     Request = gate_named(Seal, [<<"create">>, maps:get(tag, K), Refers, Id]),
@@ -1401,13 +1599,12 @@ people_create(#{name := Kind, created := Built} = K, Id, Ask, Ns, Digest, {postg
         {0, _} -> Again(aiv_denied)
     catch throw:Refusal -> Again(Refusal) end.
 
-people_made(#{tag := Tag, within := Within, owned := Most} = K, Id, Ask, Ns, #{refers := Refers, person := Person} = Self,
+people_made(#{tag := Tag, within := Within, owned := Most} = K, Id, Ask, Ns, #{refers := Refers, person := Person, now := Time} = Self,
             Found, Request, Digest, {postgres, _, {_, Seal}} = Live) ->
     <<Made:16/binary, _/binary>> = seal_index(Seal, <<"made">>, [Tag, Refers, Id]),
     Key = binary:encode_hex(Made, lowercase),
     Actor = people_ref(Seal, Ns, K, Key, Self),
-    Time = erlang:system_time(second),
-    {Value, Given} = case Ask of
+    {Built, Given} = case Ask of
         {value, Own} -> {Own, #{}};
         {input, Input} ->
             Role = case Most of 0 -> <<"Editor">>; _ -> <<"Owner">> end,
@@ -1415,6 +1612,7 @@ people_made(#{tag := Tag, within := Within, owned := Most} = K, Id, Ask, Ns, #{r
                     <<"now">> => Time, <<"created">> => Time, <<"key">> => Key},
             people_run(K, <<"create">>, Ctx, Input, none, Found, Digest, Live)
     end,
+    Value = people_next(K, #{}, Built, Time),
     Command = #{<<"id">> => Id, <<"key">> => Key, <<"version">> => 0},
     ok = people_vote(K, Command#{<<"value">> => Value}, #{}),
     All = people_all(kind_keys(maps:get(shape, K), Value), maps:merge(Found, Given), Digest, Live, none),
@@ -1433,13 +1631,15 @@ people_made(#{tag := Tag, within := Within, owned := Most} = K, Id, Ask, Ns, #{r
     {Known, Row} = people_standing(Seal, K, Name),
     {Keyed, Values, Rests} = people_laid(Live, Self, K, #{above => Above}, Known#{owner => people_me(Self)}, Value, Ask),
     [Index, Entity, 1, Frame] = seal_frame(Keyed, 0, Bound, seal_texts(Bound, Values)),
-    {Rest, Seen} = people_rests(Given),
+    Dependencies = people_dependencies(Given, All),
+    {Rest, Seen} = people_rests(Dependencies),
+    {Lower, Limit} = people_window(K, Value, maps:values(Dependencies)),
     {Shown, Label} = {people_shown(K, Value), people_label(Seal, K, Parent, Value)},
-    Done = people_call(Live, Self, K, <<"create_record">>,
+    Done = people_checked(Live, Self, K, <<"create_record">>,
         [Entity, Number, Parent, Above, people_line_seal(Seal, Entity, Number, Parent, Above, Shown, Name, Names),
          Shown, Label, Upper, Grant, Index, Frame, Rest, Seen,
          people_role_seal(Seal, [Entity, Person, 3, Number, Parent], Name)
-         | people_change(Seal, Name, Entity, Person, Person, 3)] ++ Rests ++ Row),
+         | people_change(Seal, Name, Entity, Person, Person, 3)] ++ Rests ++ Row, none, Lower, Limit),
     {Done, case Done of 3 -> Label; _ -> Command end}.
 
 people_me(#{person := Person, opens := Opens}) -> {seal_person(Person), Opens}.
@@ -1519,6 +1719,218 @@ people_call({postgres, Pool, {Schema, #{proof := Proof} = Seal}}, #{token := Tok
     #{rows := [[Done]]} = people_query(Pool, <<"aiv_people_", Function/binary>>, iolist_to_binary(
         [<<"SELECT ">>, Schema, $., Function, $(, Places, $)]), All),
     Done.
+
+%% A change may have to store an expiry first. Both writes use the same connection
+%% and token. Only after the last write holds its locks does the host ask for the
+%% time again. Neither bound leaves the host.
+people_checked(Live, Self, K, Function, Params, none, none, none) ->
+    people_call(Live, Self, K, Function, Params);
+people_checked({postgres, {Pool, Deadline}, Storage}, Self, K, Function, Params, First, Lower, Upper) ->
+    try pg_transaction(Pool, fun(Conn) ->
+        Live = {postgres, Conn, Storage},
+        case First of
+            none -> ok;
+            {FirstK, FirstParams} -> people_stored(people_call(Live, Self, FirstK, <<"write">>, FirstParams))
+        end,
+        people_stored(people_call(Live, Self, K, Function, Params)),
+        people_checked_time(Conn, Lower, Upper)
+    end, [{timeout, people_left(Deadline)}]) of
+        {ok, ok} -> 1
+    catch
+        throw:{people_not_stored, Done} -> Done;
+        throw:aiv_database_clock -> error(aiv_database_clock)
+    end.
+
+%% A refusal rolls back the transaction even when the first write succeeded.
+people_stored(1) -> ok;
+people_stored(Done) -> throw({people_not_stored, Done}).
+
+%% Always sample anew inside the transaction, including for an operator command.
+%% Throw here so pg_transaction rolls back before the caller reports the failure.
+people_clock_read(Conn) ->
+    Before = people_clock_before(),
+    #{rows := [[At]]} = pg_cached(Conn, <<"aiv_people_time">>,
+        <<"SELECT (extract(epoch FROM pg_catalog.clock_timestamp())*1000000)::bigint">>, []),
+    try people_clock_value(Before, At)
+    catch error:aiv_database_clock -> throw(aiv_database_clock) end.
+
+people_checked_time(Conn, Lower, Upper) ->
+    Time = people_clock_read(Conn),
+    case (Lower =:= none orelse Time >= Lower) andalso (Upper =:= none orelse Time < Upper) of
+        true -> ok;
+        false -> throw({people_not_stored, 2})
+    end.
+
+%% The operator requests one page of a kind. No person lends a token to the rule.
+%% Only an acknowledged commit gives the cursor for the next page.
+people_expire(Name, Kind, After, Limit) ->
+    seal_admin(fun() ->
+        seal_rows(fun() ->
+            From = list_to_integer(After),
+            Size = list_to_integer(Limit),
+            true = From >= 0 andalso From < (1 bsl 63) andalso Size > 0 andalso Size =< ?PEOPLE_GIVEN,
+            #{deadline := {_, _, _, _}} = K = kind(list_to_binary(Kind)),
+            ok = people_clock_start(),
+            try pg_migrate(pg_namespace(Name), fun(Conn, Ns, Schema) ->
+                people_expire_page(Conn, Ns, Schema, K, From, Size)
+            end)
+            catch
+                throw:aiv_database_clock -> throw({aiv_refused, database_clock});
+                throw:{people_not_stored, 2} -> throw({aiv_refused, database_clock})
+            end
+        end)
+    end).
+
+%% The namespace lock of pg_migrate keeps operators from changing the policy.
+%% Ordinary requests can run. Check the last sealed activation and the exact
+%% form of this kind without walking the history. In a closed service the forms
+%% that were active before still say what has ended.
+people_expire_policy(Conn, Schema, Seal, Number, #{tag := Tag, least := Least, share := Share, owned := Owned} = K) ->
+    #{rows := [Row]} = pg_query(Conn, <<
+        "SELECT ", (pg_contract_fields())/binary, ", grant_epoch, grant_digest, people FROM ", Schema/binary, ".contract WHERE singleton"
+    >>, []),
+    #{rows := Last} = pg_query(Conn, <<
+        "SELECT epoch, pg_catalog.timestamptz_send(at), sealed FROM ", Schema/binary, ".activations ORDER BY epoch DESC LIMIT 1"
+    >>, []),
+    #{rows := Forms} = pg_query(Conn, <<
+        "SELECT parent, lowest, share, owned, said, sealed FROM ", Schema/binary, ".kinds WHERE kind=$1"
+    >>, [Number]),
+    try
+        Digest = gate_digest(),
+        {_, [Epoch, Active, <<"rows">>]} = pg_check_binding(Seal, <<"read committed">>, Row),
+        true = is_integer(Epoch) andalso Epoch > 0,
+        [[Epoch, _, _] = Activation] = Last,
+        #{<<"digest">> := Active} = activation_read(activation_text(Seal, Activation)),
+        Digest = case Active of <<>> -> people_closed(Conn, Schema, Seal, Epoch - 1); _ -> Active end,
+        Parent = people_upper(Seal, K),
+        Given = atom_to_binary(Share),
+        Said = people_says(Seal, K),
+        Typed = people_typed(K),
+        [[Parent, Least, Given, Owned, Said, Sealed]] = Forms,
+        {Tag, Typed} = people_unseal(Seal, <<"kind">>, [<<Number:64>>], Sealed),
+        ok
+    catch error:_ -> throw({aiv_refused, policy}) end.
+
+%% The digest of the forms before the service was closed. Every number has its row.
+people_closed(Conn, Schema, Seal, Epoch) when Epoch > 0 ->
+    #{rows := [Row]} = pg_query(Conn, <<
+        "SELECT epoch, pg_catalog.timestamptz_send(at), sealed FROM ", Schema/binary, ".activations WHERE epoch=$1"
+    >>, [Epoch]),
+    case activation_read(activation_text(Seal, Row)) of
+        #{<<"digest">> := <<>>} -> people_closed(Conn, Schema, Seal, Epoch - 1);
+        #{<<"digest">> := Digest} -> Digest
+    end.
+
+%% The kinds that have another deadline than in the forms that were active last. `ended` counts the
+%% records whose end somebody can have read already although nobody has stored it: other forms would
+%% put them back into the state before. `waiting` counts those whose time is still to come and would
+%% not count any more.
+people_ends(Conn, Schema, Seal) ->
+    Was = #{Name => {Field, From, Ends, To}
+        || <<"access/", Line/binary>> <- activation_lines(Conn, Schema, Seal), [Name, Said] <- [binary:split(Line, <<" deadline.at=">>)],
+           [Field, From, Ends, To] <- [binary:split(Said, [<<".">>, <<",">>], [global])]},
+    #{rows := [[Now]]} = pg_query(Conn, <<"SELECT pg_catalog.floor(extract(epoch FROM pg_catalog.clock_timestamp()))::bigint">>, []),
+    [begin
+        {Ended, Waiting} = people_ends(Conn, Schema, Seal, K, Before, Now),
+        #{name => Name, ended => Ended, waiting => Waiting}
+     end || Name <- kinds(), #{Name := Before} <- [Was], #{deadline := Is} = K <- [kind(Name)], Is =/= Before].
+
+people_ends(Conn, Schema, Seal, #{tag := Tag} = K, Before, Now) ->
+    people_walk(Conn, 16, {<<
+        "l.* FROM ", Schema/binary, ".records AS r CROSS JOIN LATERAL (SELECT " ?AIV_COLUMNS " FROM ", Schema/binary,
+        ".ledger WHERE entity_key=r.entity_key ORDER BY revision DESC LIMIT 1) AS l WHERE r.kind=$1"
+    >>, [people_number(Seal, Tag)]}, fun(Rows, Known) ->
+        Keyed = (people_batch(Conn, Schema, Seal))(Rows),
+        lists:foldl(fun(Row, {Ended, Waiting} = Same) ->
+            %% Nobody gets a record that does not open, and the audit names it.
+            try pg_auth_frame(Keyed, Row) of
+                {#{<<"value">> := Value}, _} ->
+                    case people_until(#{deadline => Before}, Value) of
+                        none -> Same;
+                        At when At =< Now -> {Ended + 1, Waiting};
+                        At -> case people_until(K, Value) of At -> Same; _ -> {Ended, Waiting + 1} end
+                    end
+            catch _:_ -> Same end
+        end, Known, Rows)
+    end, {0, 0}).
+
+%% The same while the Kit holds the lock of an activation. Nobody reads an end after this.
+people_ends_told(Name, Pid) ->
+    seal_admin(fun() ->
+        Ns = pg_namespace(Name),
+        {ok, {ends, Ends}} = pg_transaction(pg_connect("AIV_ADMIN_DATABASE_URL"), fun(Conn) ->
+            pg_query(Conn, <<"SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY">>, []),
+            people_format(Conn, Ns, list_to_integer(Pid)),
+            {Schema, Seal} = pg_storage(Conn, Ns),
+            {ends, people_ends(Conn, Schema, Seal)}
+        end, [{timeout, infinity}]),
+        json:encode(Ends)
+    end).
+
+people_expire_page(Conn, Ns, Schema, #{tag := Tag} = K, From, Size) ->
+    pg_query(Conn, <<"LOCK TABLE ONLY ", Schema/binary, ".contract, ONLY ", Schema/binary, ".ledger IN ACCESS SHARE MODE">>, []),
+    ok = pg_audit(Conn, Ns),
+    {Schema, Seal} = pg_storage(Conn, Ns),
+    Number = people_number(Seal, Tag),
+    ok = people_expire_policy(Conn, Schema, Seal, Number, K),
+    _ = people_clock_read(Conn),
+    #{rows := Rows} = pg_query(Conn, <<
+        "SELECT seq, entity_key FROM ", Schema/binary, ".records WHERE kind=$1 AND seq>$2 ORDER BY seq LIMIT $3"
+    >>, [Number, From, Size + 1]),
+    Positions = [Seq || [Seq, _] <- Rows],
+    case Positions =:= lists:usort(Positions) of false -> throw({aiv_refused, unreadable}); true -> ok end,
+    {Page, Next} = people_page(Rows, Size, fun hd/1),
+    %% Use the same signed prefix, lock class and order as the service. Only
+    %% read the latest versions after waiting, in fresh READ COMMITTED snapshots.
+    Locks = lists:usort(lists:map(fun([_, <<Lock:32/signed, _:28/binary>>]) -> Lock end, Page)),
+    #{num_rows := Taken} = pg_query(Conn, <<
+        "SELECT pg_catalog.pg_advisory_xact_lock(1095325202, n) FROM pg_catalog.unnest($1::integer[]) AS item(n) ORDER BY n"
+    >>, [Locks]),
+    Taken = length(Locks),
+    Now = people_clock_read(Conn),
+    Count = lists:sum([people_expire_one(Conn, Schema, Seal, K, Number, Row, Now) || Row <- Page]),
+    ok = people_checked_time(Conn, Now, none),
+    #{checked => length(Page), expired => Count, next => Next}.
+
+%% Open one latest frame at a time. Check its record, identity and fields
+%% before asking exactly the same rule as a read or a change.
+people_expire_one(Conn, Schema, Seal, K, Number, [Seq, Entity], Now) ->
+    #{rows := Rows} = pg_cached(Conn, <<"aiv_expire_head">>, <<
+        "SELECT m.name, " ?PEOPLE_WHOLE " FROM (SELECT entity_key AS entity, name FROM ", Schema/binary,
+        ".records WHERE entity_key=$1 AND kind=$2 AND seq=$3) AS m CROSS JOIN (SELECT NULL::bytea AS person) AS t",
+        (people_whole(Schema, <<>>))/binary
+    >>, [Entity, Number, Seq]),
+    try
+        [[Name | Row]] = Rows,
+        {[#{entity := Entity, key := Key} = Head], _} = people_record(Seal, #{now => Now}, K, Row, #{}),
+        Entity = people_entity(Seal, K, Key),
+        people_expire_head(Seal, K, Name, Head)
+    of
+        #{elapsed := _} = Record ->
+            [_, Entity, _, _] = Params = people_expiry_frame(Seal, K, Record),
+            #{num_rows := 1} = pg_cached(Conn, <<"aiv_expire_write">>, <<
+                "INSERT INTO ", Schema/binary, ".ledger(" ?AIV_COLUMNS ") " ?AIV_VALUES
+            >>, Params),
+            1;
+        #{overdue := _} -> throw({aiv_refused, deadline_refused});
+        _ -> 0
+    catch
+        error:_ -> throw({aiv_refused, unreadable})
+    end.
+
+%% A root that the operator started may have no value yet. An operation with
+%% input can leave a salt for its caller even on a kind about nobody. Only
+%% a repeat needs that part. Refuse any personal part that names a field.
+people_expire_head(_, #{within := none}, <<>>, #{version := 0, shown := false}) -> none;
+people_expire_head(Seal, #{shape := {record, _, _, Typed}} = K, Name, #{frame := Frame, shown := Shown, above := Above} = Head) ->
+    Wanted = fun([], _) -> true; ([_], []) -> false; (_, _) -> error(seal) end,
+    {#{<<"value">> := Old}, [_, Fields]} = open_frame(Seal, 0, Frame, Wanted),
+    true = is_binary(Fields),
+    Later = #{Field => null || {Field, {nullable, _}} <- Typed},
+    Value = maps:merge(Later, Old),
+    Shown = people_shown(K, Value),
+    Name = people_label(Seal, K, people_parent(Above), Value),
+    people_effective(K, Head#{value => Value}).
 
 people_page([[nil | _]], _, _) -> {[], null};
 people_page(Rows, Limit, Position) when length(Rows) > Limit ->

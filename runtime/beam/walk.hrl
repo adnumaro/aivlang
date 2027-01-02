@@ -246,7 +246,7 @@ walk_within(Kind) -> case kind(Kind) of #{within := {Field, Above}} -> {Field, A
 
 walk_service({get, Kind, Keys}, _, {Records, Person}) ->
     [walk_read({Kind, Key}, get) || Key <- Keys],
-    {[people_raw(Record) || Key <- Keys, Record <- walk_record(Records, Person, Kind, Key), people_reads(Record)], read};
+    {[people_raw(Record) || Key <- Keys, Record <- walk_record(Records, Person, Kind, Key), people_shows(Record)], read};
 walk_service({named, Kind, Place, Name}, _, {Records, Person}) ->
     #{key := Field} = K = kind(Kind),
     All = [Key || {Key, {#{Field := Text} = Value, _}} <- walk_those(Records, Kind), Text =:= Name, walk_lies(K, Value, list, Place)],
@@ -255,7 +255,7 @@ walk_service({What, Kind, Place, After, Limit}, _, {Records, Person}) when What 
     #{newest := Newest} = K = kind(Kind),
     Held = walk_held(Records, Person, Kind),
     All = [{Key, Record} || {Key, {Value, _}} <- walk_those(Records, Kind), walk_lies(K, Value, What, Place),
-                            Record <- walk_record(Records, Person, Kind, Key), people_reads(Record),
+                            Record <- walk_record(Records, Person, Kind, Key), people_shows(Record),
                             What =:= public orelse maps:get(role, Record) =/= owner orelse lists:member(Key, Held),
                             case What of
                                 list -> maps:get(role, Record) =/= denied;
@@ -292,8 +292,8 @@ walk_record(Records, Person, Kind, Key) ->
             end,
             Own = walk_role(K, Whose, Person),
             Best = case people_height(Own) >= people_height(Upper) of true -> Own; false -> Upper end,
-            [#{kind => Kind, key => Key, entity => people_name(K, Key), above => Above, names => Names, version => 1, seen => [1, 1, 1, 1],
-               value => Value, made => none, clear => Clear, role => Best, grant => none}];
+            [people_effective(K, #{kind => Kind, key => Key, entity => people_name(K, Key), above => Above, names => Names, version => 1, seen => [1, 1, 1, 1],
+               value => Value, made => none, clear => Clear, role => Best, grant => none, now => walk_time()})];
         _ -> []
     end.
 
@@ -318,10 +318,17 @@ walk_role(#{name := Kind, within := Within}, _, Person) ->
 walk_right(Records, Person, Kind, Key) ->
     case walk_record(Records, Person, Kind, Key) of [Record] -> people_reads(Record) andalso people_writes(Record); [] -> false end.
 
-walk_stores(Records, Person, Kind, Key, Previous, Next) ->
-    walk_right(Records, Person, Kind, Key) andalso walk_accepts(Kind, Next, Previous) andalso
-        (try ok =:= people_stays(kind(Kind), 1, Previous, Next) catch throw:_ -> false end) andalso
-        walk_nameless(Records, kind(Kind), Key, Next).
+walk_stores(Records, Person, Kind, Key, _, Asked) ->
+    case walk_record(Records, Person, Kind, Key) of
+        [#{value := Previous, now := Time} = Record] ->
+            try
+                Next = people_next(kind(Kind), Previous, Asked, Time),
+                ok = people_ended(kind(Kind), Record, Next),
+                people_reads(Record) andalso people_writes(Record) andalso walk_accepts(Kind, Next, Previous) andalso
+                    ok =:= people_stays(kind(Kind), 1, Previous, Next) andalso walk_nameless(Records, kind(Kind), Key, Next)
+            catch throw:_ -> false end;
+        [] -> false
+    end.
 
 %% Whether no other record in the same one has this name.
 walk_nameless(_, #{key := none}, _, _) -> true;
@@ -337,9 +344,9 @@ walk_changes(Records, Person, Kind, Key, Previous, Next) ->
         andalso walk_stores(Records, Person, Kind, Key, Previous, Next).
 
 %% What an operation makes of a record for this person, with the records that it asks for.
-walk_operation(Records, Person, Kind, Name, Key, Previous, Input) ->
+walk_operation(Records, Person, Kind, Name, Key, _, Input) ->
     case walk_record(Records, Person, Kind, Key) of
-        [#{role := Role}] when Role =/= denied -> walk_run(Records, Person, Kind, Name, Role, Key, Previous, Input);
+        [#{role := Role, value := Previous}] when Role =/= denied -> walk_run(Records, Person, Kind, Name, Role, Key, Previous, Input);
         _ -> refused
     end.
 
@@ -360,8 +367,10 @@ walk_run(Records, Person, Kind, Name, Role, Key, Previous, Input, Left) ->
             <<"author">> => case Role of owner -> Me; _ -> Other end, <<"key">> => Key},
     Live = {walk, {Records, Person}},
     try
-        {Next, _} = people_run(kind(Kind), Name, Ctx, Input, Previous, #{}, <<"walk">>, Live),
-        ok = people_refers(kind(Kind), case Previous of none -> #{}; _ -> Previous end, Next, #{}, <<"walk">>, Live),
+        {Asked, _} = people_run(kind(Kind), Name, Ctx, Input, Previous, #{}, <<"walk">>, Live),
+        Old = case Previous of none -> #{}; _ -> Previous end,
+        Next = people_next(kind(Kind), Old, Asked, walk_time()),
+        _ = people_refers(kind(Kind), Old, Next, #{}, <<"walk">>, Live),
         {ok, Next}
     catch
         error:operation_failed ->

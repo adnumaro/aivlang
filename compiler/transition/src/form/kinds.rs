@@ -30,6 +30,16 @@ fn state(text: &str) -> bool {
 pub const WHOM: &str = "about.whom";
 const ABOUT: &str = "Write one of the words, or a field with the key of a record that stands for a person, as client.";
 
+/// One optional line. It is absent from the file and the approval until somebody sets it.
+pub const DEADLINE: &str = "deadline.at";
+
+pub fn deadline(text: &str) -> Option<[&str; 4]> {
+    let (field, rest) = text.split_once('.')?;
+    let (from, rest) = rest.split_once(',')?;
+    let (ends, to) = rest.split_once(',')?;
+    (own_name(field) && nominal(from) && own_name(ends) && nominal(to)).then_some([field, from, ends, to])
+}
+
 /// Who may read each field of the record that a program decides about.
 pub static ACCESS: Kind = Kind {
     folder: "access",
@@ -111,16 +121,28 @@ pub static ACCESS: Kind = Kind {
             "The same for one field, if it differs from about.whom. The field can go while the record stays, so its type is Result(T, Nil).",
             "owner",
         ),
+        field(
+            DEADLINE,
+            "field.State,ends,Next | none",
+            NONE,
+            Take::One(|text| deadline(text).is_some()),
+            "Give the state, the field of type Result(Int, Nil) and the next state, as state.Held,ends,Available.",
+        )
+        .told(
+            "When the time in the field is reached, the state changes and the field clears. Without a time the state lasts until somebody changes it.",
+            "state.Held,ends,Available",
+        ),
     ],
     placed: |name| match name.split_once('.') {
         None => own_name(name).then_some(0),
         Some(("about", "whom")) => Some(1),
+        Some(("deadline", "at")) => Some(3),
         Some((field, "about")) => own_name(field).then_some(2),
         _ => None,
     },
     said: |sheet, name| match name {
         // Without a line nobody has said it.
-        WHOM => Some(NONE.into()),
+        WHOM | DEADLINE => Some(NONE.into()),
         name if name.contains('.') => sheet.get(WHOM).map(str::to_owned),
         _ => Some("owner".into()),
     },

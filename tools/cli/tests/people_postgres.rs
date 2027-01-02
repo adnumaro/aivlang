@@ -11,6 +11,7 @@ mod startup;
 mod people_postgres {
     mod about;
     mod activations;
+    mod deadlines;
     mod erase;
     mod keys;
     mod kinds;

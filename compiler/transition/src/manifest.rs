@@ -113,6 +113,9 @@ pub struct KindForms {
     /// What each of these fields says in a record that everybody may see.
     #[serde(default)]
     pub when: BTreeMap<String, String>,
+    /// The one state that can end at a time named in the record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deadline: Option<String>,
     /// About whom a record is, and each field that is about somebody else.
     pub whom: String,
     #[serde(default)]

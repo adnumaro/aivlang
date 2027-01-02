@@ -28,6 +28,8 @@ This page lists every command of the Kit that `just build` makes. The Kit for [L
 
 These commands need a Kit that was built for services, which is what `just build` does. The address of the database, the authority of its certificate and [the key exchange](deployment.md#the-connection-to-the-database) are not among their options. They come in the environment.
 
+For a kind with a [state that ends](several-kinds.md#when-a-state-ends), `aivk people expire` stores a page of ends under the active rules.
+
 @commands dev serve bundle deploy audit migrate grants people provision dispatch evidence
 
 ## Several databases

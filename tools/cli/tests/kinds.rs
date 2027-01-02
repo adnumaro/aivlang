@@ -37,6 +37,58 @@ fn the_examples_are_right() {
     }
 }
 
+#[test]
+fn a_deadline_belongs_to_one_state_and_one_optional_time() {
+    let dir = projects::example("shop");
+    let root = dir.path();
+    projects::seats(root);
+    let inspect = || {
+        let out = Command::new(projects::KIT).args(["inspect", "--json"]).arg(root).output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        serde_json::from_slice::<serde_json::Value>(&out.stdout).unwrap()
+    };
+    let timed = inspect();
+    let kinds = timed["records"]["kinds"].as_array().unwrap();
+    let seat = kinds.iter().find(|item| item["kind"] == "seat").unwrap();
+    assert_eq!(seat["deadline"], serde_json::json!({"field":"state","from":"Held","ends":"ends","to":"Available"}));
+    assert_eq!(timed["records"]["deadline_rules_sha256"].as_str().unwrap().len(), 64);
+    assert_eq!(timed["required_storage_format"], 1);
+    let form = "access/seat";
+    let original = fs::read(root.join("contracts/access/seat.aivf")).unwrap();
+    for malformed in ["state.Held,ends", "state.Held,ends,available", "state.Held,ends,Available,Confirmed"] {
+        let out = Command::new(projects::KIT).args(["form", form, &format!("deadline.at={malformed}")])
+            .current_dir(root).output().unwrap();
+        assert!(!out.status.success() && String::from_utf8_lossy(&out.stderr).contains("U003"), "{out:?}");
+        assert_eq!(fs::read(root.join("contracts/access/seat.aivf")).unwrap(), original);
+    }
+    for (name, value, why) in [
+        (form, "deadline.at=state.Held,ends,Held", "two different states"),
+        (form, "deadline.at=state.Held,ends,Expired", "two different states"),
+        (form, "deadline.at=note.Held,ends,Available", "two different states"),
+        (form, "deadline.at=state.Held,note,Available", "Result(Int, Nil)"),
+        (form, "ends=public", "same readers"),
+        (form, "public.when=state.Available", "public.when"),
+        (form, "about.whom=above", "about.whom=nobody"),
+        (form, "ends.about=above", "about.whom=nobody"),
+        (form, "share.by=editor", "share.by"),
+        ("web/seats", "owned=1", "owned"),
+    ] {
+        let copy = projects::example(root.to_str().unwrap());
+        projects::fill(copy.path(), name, &[value]);
+        let (good, told) = check(copy.path());
+        assert!(!good && told.starts_with("H014 · contracts/access/seat.aivf · deadline.at") && told.contains(why), "{value} · {told}");
+    }
+    projects::fill(root, form, &["deadline.at=none"]);
+    let plain = inspect();
+    assert!(plain["records"].get("deadline_rules_sha256").is_none());
+    assert_ne!(timed["records"]["policy"], plain["records"]["policy"]);
+    projects::edit(root, "src/seat.aivl", "not_held", "already_free");
+    assert_eq!(inspect()["records"], plain["records"]);
+    projects::fill(root, form, &["deadline.at=state.Held,ends,Available"]);
+    assert_eq!(fs::read(root.join("contracts/access/seat.aivf")).unwrap(), original);
+    assert_ne!(inspect()["records"]["policy"], timed["records"]["policy"]);
+}
+
 /// A key belongs to one kind, also where the record stands that names it.
 #[test]
 fn a_key_of_another_kind_does_not_compile() {

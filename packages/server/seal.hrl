@@ -514,14 +514,17 @@ open_value(Parts) ->
             maps:merge(Value, Own)
     end, #{}, Parts).
 
-open_frame(Seal, Position, [Request, Entity, Revision, Frame] = Version) when byte_size(Frame) =< ?MAX_SEALED ->
+open_frame(Seal, Position, Version) ->
+    open_frame(Seal, Position, Version, fun(_, _) -> true end).
+
+open_frame(Seal, Position, [Request, Entity, Revision, Frame] = Version, Wanted) when byte_size(Frame) =< ?MAX_SEALED ->
     {Parts, About} = open_head(Seal, Position, [Request, Entity, Revision, byte_size(Frame), Frame]),
-    Opened = open_parts(Seal, Position, Version, Parts, fun(_, _) -> true end),
+    Opened = open_parts(Seal, Position, Version, Parts, Wanted),
     Command = (json:decode(About))#{<<"value">> => open_value(Opened)},
     ok = ?STORED(Command),
     [Request, Entity, Revision] = seal_metadata(Seal, Command),
     {Command, seal_told([About | Opened])};
-open_frame(_, _, _) -> error(seal).
+open_frame(_, _, _, _) -> error(seal).
 
 %% A version whose fields are all about nobody has their text alone.
 seal_told([About, {[], _, Fields}]) when is_binary(Fields) -> [About, Fields];

@@ -358,6 +358,13 @@ page_reported(Name, Why, Place) ->
         _ -> Event#{at => Place}
     end).
 
+%% The host reads for this view alone. The connection can serve another person next.
+-ifdef(AIV_KINDS).
+-define(PAGE_TIME(Run), people_clock_scope(fun() -> Run end)).
+-else.
+-define(PAGE_TIME(Run), Run).
+-endif.
+
 %% A view runs alone, with the limits of a query. It gets no socket, header or address of a
 %% person, and what it leaves behind goes with its process.
 %% Reader answers what it reads, and Offer gives the hidden values of a form that it shows. The
@@ -374,7 +381,7 @@ page_run(View, Reader, Offer) ->
         put(aiv_host, Host),
         exit({page, try View() catch _:Reason:Stack -> {failed, error, page_place(Reason, Stack)} end})
     end, [monitor, {max_heap_size, #{size => ?VIEW_HEAP, kill => true, error_logger => false}}]),
-    page_wait(Pid, Ref, Reader, Offer, ?VIEW_TIME).
+    ?PAGE_TIME(page_wait(Pid, Ref, Reader, Offer, ?VIEW_TIME)).
 
 %% The time of a view is its own. The time of its questions belongs to the database, which has
 %% limits for each of them.

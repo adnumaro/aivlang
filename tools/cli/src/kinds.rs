@@ -14,7 +14,7 @@ use crate::{
     web::{exported, fields},
 };
 use aiv_core::type_::PRELUDE_MODULE_NAME;
-use aiv_transition::{KindForms, Served, form::text_of};
+use aiv_transition::{KindForms, Served, form::{self, text_of}};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 #[cfg(feature = "server")]
@@ -57,6 +57,8 @@ pub(crate) struct Kind {
     pub(crate) write: String,
     share: Option<String>,
     when: BTreeMap<String, String>,
+    /// State field, current state, optional time field and final state.
+    pub(crate) deadline: Option<[String; 4]>,
     /// Whose the record is, and whose each field, as the form says it and what that means here.
     said: (String, BTreeMap<String, String>),
     whom: Whose,
@@ -105,6 +107,8 @@ enum From {
 pub(crate) struct Rows {
     /// Of every form that says who may do what. An operator activates it.
     pub(crate) digest: String,
+    /// What an approver signs for kinds with a deadline, including their helpers.
+    pub(crate) deadline_rules: Option<String>,
     /// What an erasure takes and leaves, in words that an operator signs.
     pub(crate) leaves: Vec<String>,
     /// For how many days it can be undone, and how many the last backup lives, if somebody has said it.
@@ -196,6 +200,7 @@ pub(crate) fn of_file(app: &Checked) -> Option<Kind> {
         write: "owner".into(),
         share: None,
         when: BTreeMap::new(),
+        deadline: None,
         said: Default::default(),
         whom: Whose::Nobody,
         whose: BTreeMap::new(),
@@ -353,6 +358,34 @@ fn kind(
     if let Some(role) = roles.values().find(|role| !READERS.contains(&role.as_str())) {
         return Err(wrong(format!("{role} is no reader. Use owner, editor, member or public.")));
     }
+    let deadline = form.deadline.as_deref().map(|value| {
+        let bad = |why: &str| wrong(format!("deadline.at · {why}"));
+        let [field, from, ends, to] = form::deadline(value)
+            .ok_or_else(|| bad("Write a state, a time field and a next state, as state.Held,ends,Available."))?;
+        let names = fields.get(field).and_then(|ty| states(app, ty)).unwrap_or_default();
+        if from == to || !names.iter().any(|s| s == from) || !names.iter().any(|s| s == to) {
+            return Err(bad(&format!("Name two different states of {field} whose constructors have no fields.")));
+        }
+        let time = matches!(fields.get(ends), Some(Ty::Named(_, module, name, args))
+            if module == PRELUDE_MODULE_NAME && name == "Result"
+                && matches!(&args[..], [ok, error] if plain(ok, "Int") && plain(error, "Nil")));
+        if !time {
+            return Err(bad(&format!("Give {ends} the type Result(Int, Nil).")));
+        }
+        if roles[field] != roles[ends] {
+            return Err(bad(&format!("Give {field} and {ends} the same readers.")));
+        }
+        if form.when.contains_key(field) || form.when.contains_key(ends) {
+            return Err(bad("Neither the state nor its time can decide public.when."));
+        }
+        if form.whom != "nobody" || form.about.values().any(|who| who != "nobody") {
+            return Err(bad("The record and every field must have about.whom=nobody."));
+        }
+        if form.access.share.is_some() || form.web.as_ref().is_some_and(|web| web.owned.is_some()) {
+            return Err(bad("Use neither share.by nor owned on this kind. Share the record around it."));
+        }
+        Ok([field, from, ends, to].map(str::to_owned))
+    }).transpose()?;
     let within = form.within.as_ref().map(|field| {
         let kind = key_of(&fields[field]).filter(|kind| forms.contains_key(*kind));
         let others: Vec<_> = forms.keys().filter(|own| *own != name).map(String::as_str).collect();
@@ -439,6 +472,7 @@ fn kind(
         write: form.write.clone(),
         share: form.access.share.clone(),
         when: form.when.clone(),
+        deadline,
         said: (form.whom.clone(), form.about.clone()),
         whom: Whose::Nobody,
         whose: BTreeMap::new(),
@@ -826,6 +860,9 @@ impl Kind {
         if !self.when.is_empty() {
             own["public_when"] = json!(self.when);
         }
+        if let Some([field, from, ends, to]) = &self.deadline {
+            own["deadline"] = json!({"field":field, "from":from, "ends":ends, "to":to});
+        }
         if let Some(web) = &self.served {
             own["address"] = json!(web.base);
             own["list"] = json!(web.list);
@@ -909,6 +946,7 @@ fn rows(app: &Checked, kinds: &[Kind], leaves: Vec<String>, days: (u32, Option<u
     });
     Ok(Rows {
         digest,
+        deadline_rules: None,
         leaves,
         days,
         report,
@@ -916,6 +954,51 @@ fn rows(app: &Checked, kinds: &[Kind], leaves: Vec<String>, days: (u32, Option<u
         #[cfg(feature = "server")]
         dispatch: dispatch(app, kinds)?,
     })
+}
+
+/// The rule and operations of each timed kind, including all their imports. Use the
+/// digests of the files as read, before lowering or repairs. A page alone is no rule.
+pub(crate) fn deadline_rules(config: &str, files: &BTreeMap<String, String>) -> Result<String, Diagnostic> {
+    let spec = aiv_transition::manifest(config)?;
+    let mut pending = Vec::new();
+    for (name, kind) in spec.kinds.iter().filter(|(_, kind)| kind.deadline.is_some()) {
+        pending.push(name.as_str());
+        if let Some(web) = &kind.web {
+            let operations = web.create.iter().chain(web.update.values()).chain(web.post.values());
+            pending.extend(operations.filter_map(|operation| Some(operation.split_once('.')?.0)));
+        }
+    }
+    let mut modules = BTreeMap::new();
+    while let Some(name) = pending.pop() {
+        if !modules.contains_key(name)
+            && let Some(policy) = spec.modules.get(name)
+        {
+            let file = crate::project::file(name);
+            let source = files.get(&file).ok_or_else(|| Diagnostic::project(
+                "A005", format!("Cannot approve the deadline rule without {file}.")
+            ))?;
+            modules.insert(name, (policy, source));
+            pending.extend(policy.imports.iter().map(String::as_str));
+        }
+    }
+    let kept = |operation: &str| operation.split_once('.').is_some_and(|(module, _)| modules.contains_key(module));
+    let inputs: BTreeMap<_, _> = spec.inputs.iter().filter(|(name, _)| kept(name)).collect();
+    let generated: BTreeMap<_, _> = spec.transitions.iter().filter(|(name, _)| kept(name)).collect();
+    Ok(runtime::shape_id(&json!(["aiv/deadline rules v1", modules, inputs, generated]).to_string()))
+}
+
+/// Keep the grant identity separate from the type and storage identities.
+pub(crate) fn bind_deadlines(app: &mut Checked, config: &str) -> Result<(), Diagnostic> {
+    if let Some(rows) = &mut app.rows
+        && app.kinds.iter().any(|kind| kind.deadline.is_some())
+    {
+        let rules = deadline_rules(config, &app.files)?;
+        rows.digest = runtime::shape_id(&json!(["aiv/kinds deadlines v1", rows.digest, rules]).to_string());
+        rows.report["policy"] = json!(rows.digest);
+        rows.report["deadline_rules_sha256"] = json!(rules);
+        rows.deadline_rules = Some(rules);
+    }
+    Ok(())
 }
 
 /// The functions of the program for the host, and what it has to know about each kind.
@@ -955,12 +1038,15 @@ fn dispatch(app: &Checked, kinds: &[Kind]) -> Result<String, Diagnostic> {
         let most = kind.roles.values().map(|role| reader(role)).max().unwrap_or(0);
         let web = kind.served.as_ref();
         let named = |value: Option<&str>| value.map_or("none".into(), word);
+        let deadline = kind.deadline.as_ref().map_or_else(|| "none".into(), |fields| {
+            format!("{{{}}}", fields.each_ref().map(|field| word(field)).join(","))
+        });
         let mut lines = BTreeSet::new();
         spelled(app, "", &kind.ty, &mut lines);
         let lines: Vec<_> = lines.into_iter().collect();
         writeln!(
             out,
-            "kind({}) -> #{{name => {0}, tag => {}, within => {}, least => {}, share => {}, owned => {}, list => {}, newest => {}, base => {}, key => {}, created => {}, operated => {}, reads => {}, says => {}, roles => {}, shown => {}, whom => {}, about => {}, stands => {}, answers => {}, type => {}, shape => {}}};",
+            "kind({}) -> #{{name => {0}, tag => {}, within => {}, least => {}, share => {}, owned => {}, list => {}, newest => {}, base => {}, key => {}, created => {}, operated => {}, reads => {}, says => {}, deadline => {deadline}, roles => {}, shown => {}, whom => {}, about => {}, stands => {}, answers => {}, type => {}, shape => {}}};",
             word(&kind.name),
             word(&kind.tag()),
             kind.within.as_ref().map_or("none".into(), |(field, above)| format!("{{{},{}}}", word(field), word(above))),

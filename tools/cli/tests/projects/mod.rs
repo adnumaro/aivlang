@@ -56,3 +56,45 @@ pub fn reuse_compiler(command: &mut std::process::Command) {
         aiv_test_support::reuse_compiler(command);
     }
 }
+
+// Neither the callbacks nor the booking rule check a deadline. The state the
+// host gives them must already account for it. No client can request expiry.
+pub fn seats(root: &Path) {
+    edit(root, "src/domain.aivl", "Acting(role Role)", r#"Acting(role Role)
+SeatState = Held | Available | Confirmed
+Seat(shop shop.Key, state SeatState, ends Result(Int, Nil), note String)
+Booking(until Int, note String)
+"#);
+    std::fs::write(root.join("src/seat.aivl"), r#"main next Seat = next.state == Held || next.ends == Error(Nil)
+
+confirm old Seat =
+  old.state == Held -> Ok(Seat(..old, state: Confirmed))
+  _ -> Error("not_held")
+
+refuse old Seat =
+  old.state == Held -> Ok(Seat(..old, state: Available, ends: Error(Nil)))
+  _ -> Error("not_held")
+
+book input Booking old Seat =
+  old.state == Available -> Ok(Seat(..old, state: Held, ends: Ok(input.until), note: input.note))
+  _ -> Error("not_available")
+
+renew input Booking old Seat =
+  old.state == Held -> Ok(Seat(..old, ends: Ok(input.until), note: input.note))
+  _ -> Error("not_held")
+"#).unwrap();
+    fill(root, "modules/seat", &[
+        "exports=main,book,confirm,refuse,renew", "imports=domain", "calls=none",
+        "grants=none", "advisories=strict",
+    ]);
+    fill(root, "access/seat", &[
+        "publish.field=none", "publish.minimum=none", "sql.plaintext=none",
+        "share.by=none", "within.field=shop", "name.field=none", "write.by=editor",
+        "public.when=none", "about.whom=nobody", "shop=editor", "state=editor",
+        "ends=editor", "note=editor", "deadline.at=state.Held,ends,Available",
+    ]);
+    fill(root, "web/seats", &[
+        "record=seat", "list=true", "first=oldest", "owned=none", "create=none",
+        "update=book seat.book, confirm seat.confirm, refuse seat.refuse, renew seat.renew",
+    ]);
+}

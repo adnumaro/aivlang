@@ -212,7 +212,10 @@ impl App {
     }
 
     fn serve_with(&self, more: &[&str]) -> Host {
-        let mut command = self.kit("serve");
+        self.launch(self.kit("serve"), more)
+    }
+
+    pub(super) fn launch(&self, mut command: Command, more: &[&str]) -> Host {
         command
             .args(["--port", "0"])
             .args(more)

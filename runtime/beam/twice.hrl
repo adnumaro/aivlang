@@ -344,14 +344,32 @@ twice_counts(_) -> false.
 twice_apply(World, Person, Intent) ->
     %% The same keys each time, because the program can store a reference that comes from them.
     Seal = (seal_keys(<<>>, <<>>, [{Use, 1, <<0:256>>} || Use <- [?SEALS, ?FINDS, ?REFERS, ?WRAPS]]))#{twice => true},
-    {_, commit} = people_apply(Intent, <<"walk">>, <<"walk">>, {postgres, {twice, World, Person}, {<<>>, Seal}}),
+    Asked = case Intent of
+        {operation, Kind, Op, Key, Id, _, Input} ->
+            {operation, Kind, Op, Key, Id, twice_version(World, Person, Kind, Key), Input};
+        {Action, Kind, Key, Id, _, Value} when Action =:= change; Action =:= write ->
+            {Action, Kind, Key, Id, twice_version(World, Person, Kind, Key), Value};
+        _ -> Intent
+    end,
+    {_, commit} = people_apply(Asked, <<"walk">>, <<"walk">>, {postgres, {twice, World, Person}, {<<>>, Seal}}),
     commit.
+
+%% The world has one stored version. A declared end can already have
+%% advanced the version that this particular person sees.
+twice_version(World, Person, Kind, Key) ->
+    case kind(Kind) of
+        #{deadline := none} -> 1;
+        _ -> case walk_record(World, Person, Kind, Key) of
+            [Record] -> people_version(Record);
+            [] -> 1
+        end
+    end.
 
 %% The answers of the database. A record comes with the role of this person on it.
 twice_load(World, Person, Wanted) ->
     length(Wanted) =< ?PEOPLE_GIVEN orelse throw({aiv_many, length(Wanted)}),
     put(twice_loaded, get(twice_loaded) ++ Wanted),
-    {#{name => <<"walk">>, person => <<1:128>>, refers => <<1:128>>, opens => none, sealed => <<>>, token => <<>>},
+    {#{name => <<"walk">>, person => <<1:128>>, refers => <<1:128>>, opens => none, sealed => <<>>, token => <<>>, now => walk_time()},
      #{Name => Record#{grant := {<<>>, <<>>}, shown => people_shown(kind(Kind), map_get(value, Record))}
        || {Kind, Key} = Name <- Wanted, Record <- walk_record(World, Person, Kind, Key)}}.
 twice_store(World, #{name := Kind} = K) ->
@@ -395,8 +413,9 @@ twice_item(World, Right, {Kind, Key} = Name) ->
         #{Name := {Value, _}} ->
             Role = twice_role(World, Right, Name),
             Clear = lists:all(fun({Of, _} = Upper) -> case World of #{Upper := {Around, _}} -> people_shown(kind(Of), Around); _ -> false end end, twice_above(World, Name)),
-            Record = #{kind => Kind, key => Key, version => 1, value => Value, clear => Clear, role => Role},
-            case people_reads(Record) of true -> people_fields(Kind, Role, Value); false -> none end;
+            Record = people_effective(kind(Kind), #{kind => Kind, key => Key, version => 1, value => Value,
+                seen => [1, 1, 1, 1], clear => Clear, role => Role, now => walk_time()}),
+            case people_shows(Record) of true -> people_fields(Kind, Role, maps:get(value, Record)); false -> none end;
         _ -> none
     end.
 
