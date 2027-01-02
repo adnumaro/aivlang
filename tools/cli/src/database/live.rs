@@ -8,7 +8,7 @@ use crate::{
 };
 use aiv_postgres::endpoint;
 use postgres::Client;
-use std::{fs, path::Path, process::Stdio, time::Duration};
+use std::{collections::BTreeSet, fs, path::Path, process::Stdio, time::Duration};
 
 mod erase;
 
@@ -353,7 +353,8 @@ fn confirm(app: &Checked, program: &Path, ns: &str, row: Option<Wrapped>, names:
     let kinds = all["kinds"].as_array().into_iter().flatten().map(kind);
     let kinds = kinds.collect::<Option<_>>().ok_or_else(bad)?;
     let called = all["kinds"].as_array().into_iter().flatten();
-    let called = called.filter_map(|row| Some((row["kind"].as_i64()?, row["name"].as_str()?.to_owned(), row["open"] == true))).collect();
+    let called: Vec<_> = called.filter_map(|row| Some((row["kind"].as_i64()?, row["name"].as_str()?.to_owned(), row["open"] == true))).collect();
+    debug_assert!(said_of_everybody(app, &called));
     let left = match app.rows {
         Some(_) => field("left")?.ok_or_else(bad)?,
         None => Vec::new(),
@@ -361,6 +362,16 @@ fn confirm(app: &Checked, program: &Path, ns: &str, row: Option<Wrapped>, names:
     let names = all["names"].as_array().into_iter().flatten().map(|name| unhex(name.as_str()?));
     let names = names.collect::<Option<_>>().ok_or_else(bad)?;
     Ok(Confirmed { proof, line, keys, kinds, called, left, names })
+}
+
+/// An operator hears from the lines of the forms what everybody reads and lists. Whether the host and the
+/// program know the same. A command that only looks or closes has no lines.
+fn said_of_everybody(app: &Checked, called: &[(i64, String, bool)]) -> bool {
+    let lines = &app.contracts.lines;
+    let (open, listed) = (crate::contract::public(lines), crate::contract::open_lists(lines));
+    let list = |name: &str| app.kinds.iter().any(|kind| kind.name == name && kind.served.as_ref().is_some_and(|web| web.list));
+    let same = |(_, name, own): &(i64, String, bool)| *own == open.contains_key(&**name) && (*own && list(name)) == listed.contains(&**name);
+    lines.is_empty() || called.iter().all(same)
 }
 
 fn other_root(variable: &str, ns: &str) -> String {
@@ -599,6 +610,13 @@ fn opens(app: &Checked, digest: &str) -> String {
     json!({"digest":digest,"approved_by":app.contracts.approved,"lines":app.contracts.lines}).to_string()
 }
 
+/// What the contract gets for the same forms, if it is not what it got before.
+const ANOTHER_TYPE: &str = "The same forms, with another type of a record or of an operation.";
+
+fn no_history() -> Diagnostic {
+    Diagnostic::project("P404", "The history is not complete. Check the key and the deployment login.")
+}
+
 /// The same for whoever closes the service.
 const CLOSES: &str = r#"{"digest":""}"#;
 
@@ -611,6 +629,140 @@ fn remembered(app: &Checked, program: &Path, ns: &str, expect: i64, given: &str)
         (Some(at), Some(sealed)) => Ok(db_policy::Activation { at, sealed }),
         _ => Err(bad()),
     }
+}
+
+/// The rows of `activations` up to one of them. A row has the lines of its forms only if the one before has
+/// other ones.
+#[derive(Default)]
+struct Past {
+    /// The number of the last row.
+    last: i64,
+    /// What the contract got with it: nothing if somebody closed the service. None if it does not open.
+    current: Option<String>,
+    /// The last forms: the number of their row, what the contract got and a digest of their lines.
+    since: i64,
+    digest: String,
+    forms: String,
+    /// The lines of the last row that has some.
+    lines: Vec<String>,
+    /// Whether the last forms have other ones, which stood in a row that does not open or is gone.
+    lost: bool,
+}
+
+/// What a row says next to the ones before.
+enum Row {
+    Broken,
+    Closed,
+    /// Forms, and whether the contract got another digest with them.
+    Forms(Lines, bool),
+}
+
+enum Lines {
+    /// With what has changed.
+    Other(Vec<String>),
+    Same,
+    Lost,
+}
+
+impl Past {
+    fn read(&mut self, row: &Value) -> Row {
+        let text = |name: &str| row[name].as_str().unwrap_or_default().to_owned();
+        self.last = row["epoch"].as_i64().unwrap_or_default();
+        self.current = row["digest"].as_str().map(str::to_owned);
+        let Some(digest) = self.current.clone() else { return Row::Broken };
+        let forms = text("forms");
+        let same = forms == self.forms;
+        if digest.is_empty() {
+            // It has the digest of the lines before it.
+            self.lost |= !same;
+            return Row::Closed;
+        }
+        let lines = match row["lines"].as_array() {
+            Some(lines) => {
+                let now: Vec<_> = lines.iter().filter_map(Value::as_str).map(str::to_owned).collect();
+                let changed = crate::contract::between(&self.lines, &now);
+                (self.lines, self.lost) = (now, false);
+                Lines::Other(changed)
+            }
+            None if same => Lines::Same,
+            None => {
+                self.lost = true;
+                Lines::Lost
+            }
+        };
+        let other = digest != self.digest;
+        (self.since, self.digest, self.forms) = (self.last, digest, forms);
+        Row::Forms(lines, other)
+    }
+
+    /// Whether the contract has what the last row says. Whoever also sets its number back cannot hide which
+    /// forms are active.
+    fn fits(&self, state: &db_policy::GrantState) -> bool {
+        self.current.as_ref().is_none_or(|own| if own.is_empty() { !state.enabled() } else { state.matches(own) })
+    }
+
+    /// Whether these are the lines of the forms that are active, or that were it before somebody closed the
+    /// service.
+    fn known(&self, state: &db_policy::GrantState) -> bool {
+        state.epoch == 0 || self.last == state.epoch && self.current.is_some() && self.fits(state) && !self.lost
+    }
+}
+
+/// What an activation changes for somebody without a role, as the operator hears it: the fields of each
+/// kind, the lists, the records, and the kinds in `left` that it gives up. `before` and `now` are the lines
+/// of the forms, and without any before nobody has read anything.
+fn everybody(
+    plan: &Plan<'_>, own: &Confirmed, db: &mut Client, forms: &db_policy::Forms<'_>, said: &[db_policy::Said],
+    (before, now): (&[String], &[String]), left: &[(i64, String, i64)],
+) -> Result<Vec<Shown>> {
+    let (was, will) = (crate::contract::public(before), crate::contract::public(now));
+    let mut lines = Vec::new();
+    let none = BTreeSet::new();
+    for kind in was.keys().chain(will.keys()).copied().collect::<BTreeSet<_>>() {
+        let (old, new) = (was.get(kind).unwrap_or(&none), will.get(kind).unwrap_or(&none));
+        for (start, fields, end) in [
+            ("Everybody reads ", new - old, " from then on."),
+            ("Nobody without a role reads ", old - new, " any more."),
+        ] {
+            if !fields.is_empty() {
+                let fields = fields.into_iter().collect::<Vec<_>>().join(", ");
+                lines.push(shown![start, Name(&fields), " of the kind ", Name(kind), end]);
+            }
+        }
+    }
+    // Without a list somebody has to know the key of a record.
+    let (had, has) = (crate::contract::open_lists(before), crate::contract::open_lists(now));
+    for kind in &had ^ &has {
+        let (start, end) = match has.contains(kind) {
+            true => ("Everybody can list the records of the kind ", " from then on."),
+            false => ("Nobody without a role can list the records of the kind ", " any more."),
+        };
+        lines.push(shown![start, Name(kind), end]);
+    }
+    let open = own.called.iter().map(|(kind, name, open)| (*kind, was.contains_key(name.as_str()), *open));
+    let open: Vec<_> = open.filter(|(_, before, after)| *before || *after).collect();
+    let name = |kind| own.called.iter().find(|(own, ..)| *own == kind).map_or("", |(_, name, _)| name);
+    // The database has the kinds in the order of their numbers, which are random.
+    let mut seen = db_policy::seen(db, plan, forms, said, &open).map_err(|e| Diagnostic::project("P404", e))?;
+    seen.sort_by_key(|(kind, ..)| name(*kind));
+    for (kind, more, less) in seen {
+        let name = name(kind);
+        for (count, one, many) in [(more, " becomes", " become"), (less, " is no longer", " are no longer")] {
+            let (records, does) = if count == 1 { (" record of the kind ", one) } else { (" records of the kind ", many) };
+            if count > 0 {
+                lines.push(shown![count, records, Name(name), does, " visible to everybody."]);
+            }
+        }
+    }
+    // No table says whether everybody could read a part of these.
+    for (_, name, records) in left.iter().filter(|(.., records)| *records > 0) {
+        let (what, stays) = match records {
+            1 => (" record of the kind ", " stays in the database, and nobody gets it any more."),
+            _ => (" records of the kind ", " stay in the database, and nobody gets them any more."),
+        };
+        lines.push(shown![*records, what, Name(name), stays]);
+    }
+    Ok(lines)
 }
 
 /// A row that opens for nobody. The database of `aivk dev` ends with the command, so no host has to
@@ -1268,9 +1420,7 @@ impl Target {
             let audit = db_policy::audit_state(db, plan).map_err(|e| Diagnostic::project("P404", e))?;
             reject(audit.issues)?;
             let state = audit.grants.ok_or_else(unconfirmed_directory)?;
-            let (now, mut last, mut lost) = (state.epoch, 0, Vec::new());
-            // The digest of the last row, if that one opens.
-            let mut current = None;
+            let (now, mut past, mut lost) = (state.epoch, Past::default(), Vec::new());
             // Every number has a row, so one that is gone is missed.
             let gone = |from: i64, to: i64, lost: &mut Vec<String>| {
                 let (rows, place) = match from == to {
@@ -1282,61 +1432,44 @@ impl Target {
                     lost.push(format!("activations WHERE epoch{place}"));
                 }
             };
-            let (mut digest, mut forms, mut lines) = (String::new(), String::new(), Vec::new());
-            let failed = || Diagnostic::project("P404", "The history is not complete. Check the key and the deployment login.");
-            let whole = each(app, program, &["--activations", plan.namespace], true, failed, |row| {
-                let text = |name: &str| row[name].as_str().unwrap_or_default().to_owned();
-                let all = |name: &str| row[name].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect::<Vec<_>>();
-                let epoch = row["epoch"].as_i64().unwrap_or_default();
-                gone(last + 1, now.min(epoch - 1), &mut lost);
-                (last, current) = (epoch, row["digest"].as_str().map(str::to_owned));
-                if current.is_none() {
-                    show::say(shown![epoch, " · This row does not open. Somebody has changed it."]);
-                    lost.push(format!("activations WHERE epoch='{epoch}'"));
-                    return;
-                }
-                let (own, by) = (text("digest"), all("approved_by").join(", "));
-                let who = match (own.is_empty(), by.is_empty()) {
-                    (true, _) => "Closed for everybody.".into(),
+            let whole = each(app, program, &["--activations", plan.namespace], true, no_history, |row| {
+                let (from, read) = (past.last + 1, past.read(&row));
+                let epoch = past.last;
+                gone(from, now.min(epoch - 1), &mut lost);
+                let by = row["approved_by"].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join(", ");
+                let who = match (&read, by.is_empty()) {
+                    (Row::Broken, _) => {
+                        show::say(shown![epoch, " · This row does not open. Somebody has changed it."]);
+                        lost.push(format!("activations WHERE epoch='{epoch}'"));
+                        return;
+                    }
+                    (Row::Closed, _) => "Closed for everybody.".into(),
                     (_, true) => "No approval was asked for.".into(),
                     _ => shown!["Approved by ", Name(&by)],
                 };
-                show::say(shown![epoch, " · ", Name(&text("at").replace('Z', " UTC")), " · ", who]);
-                if own.is_empty() {
-                    return;
-                }
-                let (same, other) = (text("forms") == forms, own != digest);
-                if row["lines"].is_array() {
-                    let new = all("lines");
-                    for line in crate::contract::between(&lines, &new) {
-                        show::say((&Message::from(line)).into());
-                    }
-                    lines = new;
-                } else {
-                    show::say(match (same, other && app.rows.is_some()) {
-                        (false, _) => "  The lines of its forms stood in a row that does not open or is gone.".into(),
-                        (_, true) => "  The same forms, with another type of a record or of an operation.".into(),
-                        _ => "  The same forms.".into(),
-                    });
+                show::say(shown![epoch, " · ", Name(&row["at"].as_str().unwrap_or_default().replace('Z', " UTC")), " · ", who]);
+                let Row::Forms(lines, other) = read else { return };
+                match lines {
+                    Lines::Other(changed) => changed.into_iter().for_each(|line| show::say((&Message::from(line)).into())),
+                    Lines::Lost => show::say("  The lines of its forms stood in a row that does not open or is gone.".into()),
+                    Lines::Same if other && app.rows.is_some() => show::say(shown!["  ", ANOTHER_TYPE]),
+                    Lines::Same => show::say("  The same forms.".into()),
                 }
                 if other && app.rows.is_none() {
-                    show::say(shown!["  The file of the people has the SHA-256 ", Name(&own)]);
+                    show::say(shown!["  The file of the people has the SHA-256 ", Name(&past.digest)]);
                 }
-                (digest, forms) = (own, text("forms"));
             })?;
             if !whole {
                 return Ok(());
             }
-            gone(last + 1, now, &mut lost);
-            // Whoever also sets the number back cannot hide which forms are active.
-            let fits = |own: String| if own.is_empty() { !state.enabled() } else { state.matches(&own) };
-            if last == now && !current.is_none_or(fits) {
+            gone(past.last + 1, now, &mut lost);
+            if past.last == now && !past.fits(&state) {
                 show::say("The contract has other forms than the last row. Somebody has changed it, or removed a row.".into());
                 lost.push("contract WHERE singleton".into());
             }
             if now == 0 {
                 show::say("Nobody has activated anything yet.".into());
-            } else if !lines.is_empty() {
+            } else if !past.lines.is_empty() {
                 show::say("A form that needs no activation, such as the one of a page, can have changed before the number that shows it.".into());
             }
             let lost: Vec<_> = lost.iter().map(String::as_str).collect();
@@ -1486,13 +1619,30 @@ impl Target {
         })
     }
 
-    /// What an activation that gives up the kinds in `left` would change, before anybody asks for one.
+    /// What an activation that gives up the kinds in `left` would change, before anybody asks for one: what
+    /// everybody sees, then what `--history` will say about it. Whatever stops an activation comes before the
+    /// first word.
     fn foresee(
         &self, app: &Checked, program: &Path, plan: &Plan<'_>, own: &Confirmed, db: &mut Client, left: &[(i64, String, i64)],
     ) -> Result<()> {
         let state = db_policy::audit_state(db, plan).map_err(|e| Diagnostic::project("P404", e))?;
         let grants = state.grants.ok_or_else(|| Diagnostic::project("P404", "Inspect the reported drift with aivk audit first."))?;
-        if app.rows.is_some() {
+        let mut past = Past::default();
+        each(app, program, &["--activations", plan.namespace], true, no_history, |row| {
+            // Somebody can activate other forms in between. Then `--expect` refuses.
+            if row["epoch"].as_i64().is_some_and(|epoch| epoch <= grants.epoch) {
+                past.read(&row);
+            }
+        })?;
+        let (known, first, now) = (past.known(&grants), past.since == 0, &app.contracts.lines[..]);
+        // Nobody reads anything from a closed service. `migrate --about` closes one and works the records out
+        // with forms that no row has, so the table does not say either what everybody read until then. Whoever
+        // cannot know that hears of everything that is open afterwards.
+        let before = if known && grants.enabled() { &past.lines[..] } else { &[] };
+        // What the contract gets. An activation needs the file of the people for it, and this does not.
+        let (mut digest, mut seen) = (None, Vec::new());
+        if let Some(rows) = &app.rows {
+            digest = Some(rows.digest.clone());
             let forms = activation(app, own)?;
             if let Some((kind, records)) = db_policy::unknown_kind(db, plan, &forms).map_err(|e| Diagnostic::project("P404", e))? {
                 return Err(unknown(own, kind, records));
@@ -1502,31 +1652,40 @@ impl Target {
                 true => Vec::new(),
                 false => told(host(app, program, contract(app)?.0, &["--people-told", plan.namespace, &numbers(&others)])).map_err(people_needed)?,
             };
-            let open: Vec<_> = own.called.iter().filter(|(.., open)| *open).map(|(kind, ..)| *kind).collect();
-            let mut seen = db_policy::seen(db, plan, &forms, &said, &open).map_err(|e| Diagnostic::project("P404", e))?;
-            seen.retain(|(_, more, less)| more + less > 0);
-            for (kind, more, less) in &seen {
-                let name = own.called.iter().find(|(own, ..)| own == kind).map_or("", |(_, name, _)| name);
-                let say = |count: i64, one: &'static str, many: &'static str| {
-                    let (records, does) = if count == 1 { (" record of the kind ", one) } else { (" records of the kind ", many) };
-                    if count > 0 {
-                        show::say(shown![count, records, Name(name), does, " visible to everybody."]);
-                    }
-                };
-                say(*more, " becomes", " become");
-                say(*less, " is no longer", " are no longer");
+            seen = everybody(plan, own, db, &forms, &said, (before, now), left)?;
+            if known && seen.is_empty() {
+                seen.push("Nobody without a role may read another record or field than before.".into());
             }
-            // No table says whether everybody could read a part of these.
-            let gone: Vec<_> = left.iter().filter(|(.., records)| *records > 0).collect();
-            for (_, name, records) in &gone {
-                let (what, stays) = match records {
-                    1 => (" record of the kind ", " stays in the database, and nobody gets it any more."),
-                    _ => (" records of the kind ", " stay in the database, and nobody gets them any more."),
-                };
-                show::say(shown![*records, what, Name(name), stays]);
-            }
-            if seen.is_empty() && gone.is_empty() {
-                show::say("Nobody without a role sees another record than before.".into());
+        } else if let Ok(own) = directory_fingerprint(program, contract(app)?.0, plan.namespace) {
+            digest = Some(own);
+        }
+        match (known, first) {
+            (false, _) => show::say(shown![
+                "Nobody can say here what changes, because the row with the lines of activation ", grants.epoch,
+                " is gone or does not open. aivk grants --history names it."
+            ]),
+            (_, true) => show::say("Nobody has activated anything yet.".into()),
+            _ if grants.enabled() => {}
+            _ => show::say(match app.rows {
+                Some(_) => "The service is closed, so nobody reads anything now. This says all that everybody may read when it opens. The lines compare with the forms that were active before.",
+                None => "The service is closed. This compares with the forms that were active before.",
+            }.into()),
+        }
+        seen.into_iter().for_each(show::say);
+        if known {
+            let changed = crate::contract::between(&past.lines, now);
+            let other = digest.as_ref().is_some_and(|own| *own != past.digest);
+            show::say(match (first, changed.is_empty(), other && app.rows.is_some()) {
+                (true, ..) => "Every line of the forms is new:".into(),
+                (_, false, _) => shown!["What changes in the forms since activation ", past.since, ":"],
+                (_, _, true) => ANOTHER_TYPE.into(),
+                _ => shown!["The forms are those of activation ", past.since, "."],
+            });
+            changed.into_iter().for_each(|line| show::say((&Message::from(line)).into()));
+            match (&app.rows, &digest) {
+                (None, None) => show::say("The file of the people cannot be read here or does not fit these forms. An activation needs one that does, and this does not say whether it is another one.".into()),
+                (None, Some(own)) if other => show::say(shown!["The file of the people has the SHA-256 ", Name(own)]),
+                _ => {}
             }
         }
         // All that there are, because whoever activates the forms decides about each of them. `--history`

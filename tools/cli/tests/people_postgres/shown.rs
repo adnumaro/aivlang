@@ -7,7 +7,7 @@ use serde_json::json;
 use std::{fs, path::PathBuf};
 
 /// A blog with a draft and a comment on it. `when` says who sees a post.
-fn blog(when: &str) -> (Site, PathBuf, String, String) {
+pub(super) fn blog(when: &str) -> (Site, PathBuf, String, String) {
     let site = Site::new("blog", json!({"name":"Notes"}), &[], |root| projects::fill(root, "access/post", &[when]));
     let root = site.app.project().to_owned();
     let value = json!({"blog":"main","slug":"one","title":"First","body":"Hello","status":"Draft"});
@@ -17,7 +17,7 @@ fn blog(when: &str) -> (Site, PathBuf, String, String) {
 }
 
 /// What a visitor sees: the post and the comment on it.
-fn sees(site: &Site, post: &str, said: &str) -> [bool; 2] {
+pub(super) fn sees(site: &Site, post: &str, said: &str) -> [bool; 2] {
     [format!("/posts/{post}"), format!("/comments/{said}")].map(|path| site.read("", &path).is_some())
 }
 
@@ -71,8 +71,8 @@ fn a_kind_that_comes_back_follows_its_new_rule() {
         projects::edit(&root, &format!("src/{file}.aivl"), to, from);
     }
     for (rule, says, not) in [
-        (loose, "1 record of the kind post becomes visible to everybody.", "kind comment"),
-        (strict, "1 record of the kind comment is no longer visible to everybody.", "kind post"),
+        (loose, "1 record of the kind post becomes visible to everybody.", "record of the kind comment"),
+        (strict, "1 record of the kind comment is no longer visible to everybody.", "record of the kind post"),
     ] {
         fs::write(&form, rule).unwrap();
         let (ok, out, err) = site.app.told(&mut site.app.kit("grants"), None);

@@ -316,13 +316,17 @@ If the forms have that kind again, with the type that it had, its records are ba
 
 Another `public.when` or `name.field` counts for the records that are there already, also for those of a kind that you had left and that comes back. `aivk grants` reads the last version of each of them and corrects what the database says about it. Another answer to [whom something is about](access-and-roles.md#another-answer) needs a command of its own before that. No other change of the forms reads the records again.
 
-Without `--expect` the command changes nothing. It says what everybody would see, and which number to give:
+Without `--expect` the command changes nothing. It says what the activation would change, and which number to give:
 
 ```sh
 aivk grants blog --postgres blog
 ```
 
-For a blog with one draft that has one comment, a change to `public.when=none` prints `1 record of the kind post becomes visible to everybody.` and the same for the comment. The last line has the whole command with the number for `--expect`.
+First it names the fields that everybody would read or no longer read, also of a kind that has no record yet. A product with `cost=public` gives `Everybody reads cost of the kind product from then on.` It also names each kind whose records everybody can list from then on, because without `list=true` somebody has to know the key of a record. Then it counts the records. For a blog with one draft that has one comment, a change to `public.when=none` prints `1 record of the kind post becomes visible to everybody.` and the same for the comment. If nothing of that changes, it says so. How much of it a page shows is up to the program and needs no activation.
+
+After that it prints each line of the forms that changes, as [the history](access-and-roles.md#since-when-somebody-could-read-a-field) has it afterwards. The last line has the whole command with the number for `--expect`.
+
+The command compares with the last activation. If the service is closed, nobody reads anything now. So it says all that everybody may read when it opens, and only the lines compare with the forms of before. If somebody has changed or removed the row of that activation in the database, nobody knows what everybody could read before. Then it says that, and counts every record that everybody would see.
 
 With that number it reads the records and activates the forms in one step. If two posts in one blog would get the same name, the command stops and names one of them, and the version before goes on.
 

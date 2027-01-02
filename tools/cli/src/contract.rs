@@ -41,7 +41,7 @@ use seal::{Row, Seal};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 #[cfg(feature = "server")]
-pub use {approve::{between, unseen}, learns::{Learned, learns}};
+pub use {approve::{between, open_lists, public, unseen}, learns::{Learned, learns}};
 pub use merge::merge;
 pub use sheet::{beside, overview, sheet, shown, update, usage};
 use std::{
