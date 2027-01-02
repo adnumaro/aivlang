@@ -1,14 +1,14 @@
 # Aiv today
 
-**0.3.1-dev.6 · 1 January 2027**
+**0.3.1-dev.7 · 2 January 2027**
 
-**Unreleased work** · `aivk people erase`, `aivk grants` and `aivk migrate --about` go by the active forms when they work out who may see a record. Another `public.when` also counts for the records of a kind that [comes back](../guide/pages/several-kinds.md#when-the-forms-change). During the long part of an [erasure](../guide/pages/erasing-a-person.md#the-end) an operator can close the service or activate other forms.
+**Unreleased work** · The Kit [asks what a header means](../guide/pages/effects.md) when a word after an effect could be the type of an unread parameter. A build in dev.6 and dev.7 could drop that word.
 
-The Kit [asks what a header means](../guide/pages/effects.md) when a word after an effect could be the type of an unread parameter. A build in dev.6 could drop that word.
+**New in this build** · `aivk people erase` checks each batch against the active forms. `aivk grants` recalculates visibility after a migration with `--about` or when a kind of record [comes back](../guide/pages/several-kinds.md#when-the-forms-change) with different rules. Follow the [upgrade checks](../../CHANGELOG.md#upgrading-an-existing-service) for existing records, including kinds the audit skips. During the long part of an [erasure](../guide/pages/erasing-a-person.md#the-end) an operator can close the service or activate other forms.
 
-**Changed syntax** · Write [effects](../guide/pages/effects.md) immediately after the function name, as in `greeting!Print name = print(f"Hello, $name!")`. Keep calls such as `greeting("Ada")` as they are. The Kit accepts the list in any other place of the header, and `aivk build` moves it to the name.
+**Syntax in dev.6** · Write [effects](../guide/pages/effects.md) immediately after the function name, as in `greeting!Print name = print(f"Hello, $name!")`. Keep calls such as `greeting("Ada")` as they are. The Kit accepts the list in any other place of the header, and `aivk build` moves it to the name.
 
-**New in this build** · A site can copy a [theme written in Aiv](../guide/pages/a-base-theme.md) and change its colors and layout without editing the view. The navigation bar marks the open page with a word the application supplies. A table can display named rows or an empty message. `Scroll` lets a wide table move sideways inside its block. A status label gives the result in words. The [ferry](../../bench/pages/ferry) changes brand without changing either view.
+**Also in dev.6** · A site can copy a [theme written in Aiv](../guide/pages/a-base-theme.md) and change its colors and layout without editing the view. The navigation bar marks the open page with a word the application supplies. A table can display named rows or an empty message. `Scroll` lets a wide table move sideways inside its block. A status label gives the result in words. The [ferry](../../bench/pages/ferry) changes brand without changing either view.
 
 **In dev.5** · Each new PostgreSQL transaction namespace declares [Kit storage format 1](../guide/pages/storage-keys-and-audit.md#inspecting-the-storage-format). This number describes the Kit's tables. The application defines the shape of its records separately. Run `aivk audit PROJECT --postgres NAME --format-only --json` with the service login to read the declaration without using the root key or opening any records.
 
