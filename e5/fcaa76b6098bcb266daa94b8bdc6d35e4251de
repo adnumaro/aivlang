@@ -1,0 +1,61 @@
+CHANGELOG.md
+  s_987f3e00666585::t_48fb44ac201c0b 7-11
+docs/guide/pages/aiv-toml.md
+  s_987f3e00666585::t_c916d0ab0e2477 58
+docs/guide/pages/icons-and-states.md
+  s_987f3e00666585::t_b10b9a55d8f075 130
+docs/guide/pages/several-kinds.md
+  s_987f3e00666585::t_438bbe4e70dbd6 311-313
+docs/guide/pages/storage-keys-and-audit.md
+  s_987f3e00666585::t_73bb58067f73a8 24,178-179,220
+docs/research/current.md
+  s_987f3e00666585::t_2437a90453be7d 5
+packages/postgres/src/policy.rs
+  s_987f3e00666585::t_547183402a0dbc 661-662,989-990,1020-1021,1040-1041,1052-1056,1080-1081,1083-1094,1099-1100,1106-1108,1131,1140-1162,1166-1168,1175-1176,1180,1286-1287
+packages/server/erase.hrl
+  s_987f3e00666585::t_1341b9569ff450 516-517,524-528
+packages/server/people.hrl
+  s_987f3e00666585::t_1d230b2cdd9477 105,125-128,138-140,152,163,171-175,1551-1576,1978-1979,1981,1986-1987,2090
+packages/server/postgres.hrl
+  s_987f3e00666585::t_86af27d79c4842 515,517,519,874,877-882,887,889,892,895
+pages/browser-check.js
+  s_987f3e00666585::t_6152606ee9236c 42-43
+pages/home.css
+  s_987f3e00666585::t_b97c80eba98dcf 1-3,13
+tools/cli/src/database/live.rs
+  s_987f3e00666585::t_43cf18616b3d40 307-310,355-360,363,389-392,431,477-487,490,493,1415,1489-1492,1496-1500,1505-1506,1509,1519-1528,1543-1544,1561-1562,1568,1575
+tools/cli/src/judge/compare/page.mjs
+  s_987f3e00666585::t_2f3eb22dd48035 115-116
+tools/cli/src/teach.rs
+  s_987f3e00666585::t_beef36f6dca3bb 216,1493
+tools/cli/tests/compare.rs
+  s_987f3e00666585::t_eaabaff91a0165 866-894
+tools/cli/tests/people_postgres.rs
+  s_987f3e00666585::t_b4c24648b0ef7d 17
+tools/cli/tests/people_postgres/erase.rs
+  s_987f3e00666585::t_681128d0336529 139
+tools/cli/tests/people_postgres/left.rs
+  s_987f3e00666585::t_b4c0403bd3a351 1-342
+tools/cli/tests/people_postgres/rows.rs
+  s_987f3e00666585::t_d4e7c48ef7637f 16-17,117,158,227-228,235-238,604,618,916,1370,1378,1388-1465
+tools/cli/tests/people_postgres/shown.rs
+  s_987f3e00666585::t_2d193d6d899aca 50,62-66,68-69,73-79
+tools/round-browser.sh
+  s_987f3e00666585::t_fa8be52c4b4759 51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e5fcaa76b6098bcb266daa94b8bdc6d35e4251de",
+  "prompts": {},
+  "sessions": {
+    "s_987f3e00666585": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a241cdea-d438-46f9-986e-dc6d18142e2b",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
