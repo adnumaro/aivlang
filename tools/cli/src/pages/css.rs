@@ -191,6 +191,12 @@ impl Files {
         (&self.names, &self.styles)
     }
 
+    /// Ask for both drawings if any sheet names a color scheme, even inside a nested rule.
+    #[cfg(feature = "server")]
+    pub(crate) fn mentions_scheme(&self) -> bool {
+        self.styles.values().any(|text| Sheet::read(text).scheme)
+    }
+
     fn walk(&mut self, dir: &Path, start: &str) -> Result<(), Diagnostic> {
         for item in fs::read_dir(dir)? {
             let item = item?;
@@ -460,6 +466,7 @@ fn decoded(text: &str) -> Option<String> {
 /// selector and nowhere else, so a value such as `.5s` or `url(a.png)` is no class.
 #[derive(Default)]
 struct Sheet {
+    scheme: bool,
     classes: BTreeSet<String>,
     empty: BTreeSet<String>,
     /// The names of the values that it reads or looks for, without `data-`.
@@ -587,6 +594,8 @@ impl Sheet {
                         continue;
                     };
                     if !text[end..].starts_with('(') {
+                        sheet.scheme |= word.eq_ignore_ascii_case("prefers-color-scheme")
+                            || word.eq_ignore_ascii_case("color-scheme");
                         // In brackets it is an attribute, for attr() or for a selector.
                         let value = word.strip_prefix("data-").filter(|_| !inside.is_empty());
                         sheet.data.extend(value.map(str::to_owned));
@@ -594,6 +603,7 @@ impl Sheet {
                         continue;
                     }
                     let (word, within) = (word.to_ascii_lowercase(), &text[end + 1..]);
+                    sheet.scheme |= word == "light-dark";
                     let first = text.len() - within.trim_ascii_start().len();
                     if word == "url" && !text[first..].starts_with(['"', '\'']) {
                         // Up to its ) this is one token, whatever stands in it.
@@ -697,6 +707,14 @@ pub(crate) fn output(entry: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_color_scheme_is_a_css_name_not_a_piece_of_text() {
+        assert!(Sheet::read(r"@media (Prefers-Color-\53 cheme: dark) { }").scheme);
+        assert!(Sheet::read(":root { COLOR-SCHEME /**/ : light dark }").scheme);
+        assert!(Sheet::read("p { color: LIGHT-DARK(black, white) }").scheme);
+        assert!(!Sheet::read(r#"/* prefers-color-scheme */ .color-scheme { content: "light-dark(" }"#).scheme);
+    }
 
     #[test]
     fn a_stylesheet_names_its_classes_and_nothing_else() {

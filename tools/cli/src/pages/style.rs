@@ -1,7 +1,7 @@
 //! A project names each look. The Kit asks its dress for every one, even one no page uses.
 use crate::{Diagnostic, backend, project::Checked, runtime, web::exported};
 use aiv_core::{erlang::escape_erlang_existing_name, strings::to_snake_case, type_::collapse_links};
-use aiv_transition::{Looks, form, show::{Name, Shown}, shown};
+use aiv_transition::{CONTRAST, DesignLimits, Looks, form, show::{Name, Shown}, shown};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, fs};
 
@@ -103,7 +103,7 @@ fn read(app: &Checked, design: &Design) -> Result<String, Diagnostic> {
 }
 
 /// Check the values, including those for a dark theme, before using any of them.
-fn validate(design: &Design, rows: &[Vec<Style>]) -> Result<Vec<Pair>, Diagnostic> {
+fn validate(design: &Design, limits: &DesignLimits, rows: &[Vec<Style>]) -> Result<Vec<Pair>, Diagnostic> {
     if design.names.len() != rows.len() {
         return Err(Diagnostic::project("H015", "The Kit did not read a row for every Look. Report this with the project."));
     }
@@ -124,6 +124,10 @@ fn validate(design: &Design, rows: &[Vec<Style>]) -> Result<Vec<Pair>, Diagnosti
                 return Err(fail(format!("The {side}text and fill are both {fill} (contrast 1:1). Change the text or fill color.")));
             }
             let ratio = (a.max(b) + 0.05) / (a.min(b) + 0.05);
+            if !limits.allow(text, fill, ratio) {
+                let repair = repair(text, fill, limits.contrast);
+                return Err(fail(format!("The {side}text {text} on {fill} has a contrast of {}:1, and a text needs {}:1. {repair}", cut(ratio), limits.contrast)));
+            }
             Ok::<_, Diagnostic>(Pair { look: look.clone(), dark, fill: fill.to_owned(), text: text.to_owned(), ratio })
         };
         let mut seen = BTreeSet::new();
@@ -177,7 +181,7 @@ pub(crate) fn prepare_styles(app: &mut Checked, files: &mut super::Files, reuse:
             rows
         }
     };
-    let pairs = validate(design, &rows)?;
+    let pairs = validate(design, &app.design, &rows)?;
     files.stylesheet(sheet(design, &rows))?;
     if let (Some(key), Some(text)) = (key, fresh) {
         crate::cache::save_record(&key, &text);
@@ -227,22 +231,87 @@ fn sheet(design: &Design, rows: &[Vec<Style>]) -> String {
     text
 }
 
-/// Relative luminance of an opaque sRGB color, after undoing the transfer function.
+/// A ratio that is too low never looks like enough, as 4.499 would with rounding.
+pub(crate) fn cut(ratio: f64) -> String {
+    format!("{:.2}", (ratio * 100.0).floor() / 100.0)
+}
+
+/// What to write in place of a text that is too close to the color behind it: the same color with
+/// as little black or white in it as reaches the contrast.
+pub(crate) fn repair(text: &str, fill: &str, least: f64) -> String {
+    let other = || "No text has that on this color. Change the color behind it.".to_owned();
+    let (Some(paper), Some(ink)) = (measured_rgb(fill), measured_rgb(text)) else { return "Change the text or the color behind it.".into() };
+    let behind = relative_light(paper);
+    let ink = ink.map(|v| v * 255.0);
+    let toward = |end: f64, step: u16| {
+        let [r, g, b] = ink.map(|own| (own + (end - own) * f64::from(step) / 255.0).round() as u8);
+        format!("#{r:02x}{g:02x}{b:02x}")
+    };
+    let enough = |color: &String| {
+        let own = luminance(color).expect("a color of six digits");
+        (own.max(behind) + 0.05) / (own.min(behind) + 0.05) >= least
+    };
+    (1..=255).find_map(|step| [0.0, 255.0].map(|end| toward(end, step)).into_iter().find(enough))
+        .map_or_else(other, |color| format!("Write {color}, the nearest shade of this text that has it, or change the color behind it."))
+}
+
+/// Report a project's stricter minimum as well as any exceptions.
+pub(crate) fn contrast_settings(limits: &DesignLimits) -> Vec<Shown> {
+    let mut lines = Vec::new();
+    if limits.contrast != CONTRAST {
+        lines.push(shown!["Contrast · aiv.toml asks for ", Name(&limits.contrast.to_string()), ":1 in place of ", Name(&CONTRAST.to_string()), ":1"]);
+    }
+    lines.extend(limits.low_contrast.iter().map(|pair| shown!["Contrast · aiv.toml accepts ", Name(pair)]));
+    lines
+}
+
+/// A declared color must still be six hexadecimal digits.
 fn luminance(color: &str) -> Option<f64> {
+    hex_rgb(color).map(relative_light)
+}
+
+fn hex_rgb(color: &str) -> Option<[f64; 3]> {
     let hex = color.strip_prefix('#')?;
     if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
-    let channel = |at| {
-        let n = f64::from(u8::from_str_radix(&hex[at..at + 2], 16).expect("two hex digits")) / 255.0;
+    Some([0, 2, 4].map(|at| {
+        f64::from(u8::from_str_radix(&hex[at..at + 2], 16).expect("two hex digits")) / 255.0
+    }))
+}
+
+/// Chromium can report fractional channels. Keep them until choosing a replacement.
+fn measured_rgb(color: &str) -> Option<[f64; 3]> {
+    if let Some(rgb) = hex_rgb(color) { return Some(rgb); }
+    let mut parts = color.strip_prefix("color(srgb ")?.strip_suffix(')')?.split_whitespace();
+    let mut rgb = [0.0; 3];
+    for channel in &mut rgb {
+        *channel = parts.next()?.parse().ok()?;
+        if !(0.0..=1.0).contains(channel) { return None; }
+    }
+    parts.next().is_none().then_some(rgb)
+}
+
+/// Relative luminance of an opaque sRGB color, after undoing the transfer function.
+fn relative_light(rgb: [f64; 3]) -> f64 {
+    let [red, green, blue] = rgb.map(|n| {
         if n <= 0.04045 { n / 12.92 } else { ((n + 0.055) / 1.055).powf(2.4) }
-    };
-    Some(0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4))
+    });
+    0.2126 * red + 0.7152 * green + 0.0722 * blue
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fractional_colors_are_for_browser_repairs_only() {
+        let gray = "color(srgb 0.5 0.5 0.5)";
+        assert!(luminance(gray).is_none());
+        assert!(repair(gray, "#ffffff", 4.5).starts_with("Write #767676,"));
+        assert!(repair("#ffffff", gray, 4.5).starts_with("Write #"));
+        assert!(repair("#ffffff", gray, 21.0).starts_with("No text"));
+    }
 
     #[test]
     fn only_the_look_with_scroll_contains_horizontal_overflow() {
@@ -253,7 +322,7 @@ mod tests {
         };
         let mut rows: Vec<Vec<Style>> =
             serde_json::from_str(r#"[[{"padding":1.0},"scroll"],["bold"]]"#).unwrap();
-        assert!(validate(&design, &rows).unwrap().is_empty());
+        assert!(validate(&design, &Default::default(), &rows).unwrap().is_empty());
         let css = sheet(&design, &rows);
         assert!(css.contains(concat!(
             ".aiv-look-frame { padding: 1rem; box-sizing: border-box; ",
@@ -262,7 +331,7 @@ mod tests {
         assert_eq!(css.matches("overflow").count(), 1);
 
         rows[0].push(Style::Scroll);
-        let Err(error) = validate(&design, &rows) else { panic!("accepted duplicate Scroll") };
+        let Err(error) = validate(&design, &Default::default(), &rows) else { panic!("accepted duplicate Scroll") };
         assert_eq!(error.code, "H015");
         assert!(error.message.contains("Keep only one Scroll"));
     }

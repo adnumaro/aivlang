@@ -127,7 +127,7 @@ Contrast · Destination · #ffffff on #174c40 · 9.79:1
 
 Both pages use `Columns` to lay out the fares and sailing times. Each pair fits side by side when there is room for two columns of 20 rem and the gap between them. On a screen narrower than one column, the column takes the available width.
 
-The ratios describe the [pairs of colors](aiv-colors.md) in the rows that have them. The Kit rejects equal colors. Two nearly identical colors can pass, so check the ratios when you change the brand.
+The ratios describe the [pairs of colors](aiv-colors.md) in the rows that have them. The Kit refuses a pair with less than 4.5:1 and names the nearest shade that has it, so a new brand can be read too.
 
 See how [html.current](aiv-html.md#current) and the visible words move together. Each link keeps its address, including the link to the page that is open.
 
@@ -196,7 +196,7 @@ Contrast · Destination · #ffffff on #682449 · 10.84:1
 
 The heading and the links now have a plum background. Both pages need wider columns. The fare panels have square corners and keep their original colors.
 
-The other fields you can set are `canvas`, `paper` and `space`. The base theme has one pair per color field. For a second pair use [colors.dark](aiv-colors.md#dark).
+The other fields you can set are `canvas`, `paper` and `space`. The base theme has one pair per color field, so a site looks the same for somebody who asks for a dark theme. Use [colors.dark](aiv-colors.md#dark) on the fields you want to change. For example, give `accent` a second pair and keep `canvas` and `paper` the same in both themes. The page around them keeps the color of the browser.
 
 The [limits on styles](aiv-style.md#style-type) apply to the theme too. Try a column of 7 rem in the copy.
 
