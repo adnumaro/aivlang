@@ -55,7 +55,7 @@ P401 · Transactions and protected replies require [encryption] cipher, key_id, 
 
 ### The contrast of a text
 
-Every text of a site needs a contrast of 4.5:1 with the color behind it. `aivk check` refuses less, in a [pair of colors](aiv-style.md#measure-every-pair) with `H015` and [in Chromium](judging-a-page.md#text-and-background-colors) with `Y025`. The table `design` changes that for a project:
+Every text of a site needs a contrast of 4.5:1 with the color behind it, except on a button that is [out of use](icons-and-states.md#chosen-on-and-out-of-use). `aivk check` refuses less, in a [pair of colors](aiv-style.md#measure-every-pair) with `H015` and [in Chromium](judging-a-page.md#text-and-background-colors) with `Y025`. The table `design` changes that for a project:
 
 | Name | Says |
 |---|---|

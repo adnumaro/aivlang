@@ -304,8 +304,10 @@ struct Confirmed {
     /// New keys, if there is no namespace yet.
     keys: Option<Wrapped>,
     kinds: Vec<KindRow>,
-    /// The kinds of which everybody reads a part, with their names.
-    open: Vec<(i64, String)>,
+    /// The names of the kinds, and whether everybody reads a part of one.
+    called: Vec<(i64, String, bool)>,
+    /// What the row of a kind says from the day on which an operator gives it up.
+    left: Vec<u8>,
     /// The digests by which the table finds the people whom the command names, in their order.
     names: Vec<Vec<u8>>,
 }
@@ -350,11 +352,15 @@ fn confirm(app: &Checked, program: &Path, ns: &str, row: Option<Wrapped>, names:
     };
     let kinds = all["kinds"].as_array().into_iter().flatten().map(kind);
     let kinds = kinds.collect::<Option<_>>().ok_or_else(bad)?;
-    let open = all["kinds"].as_array().into_iter().flatten().filter(|row| row["open"] == true);
-    let open = open.filter_map(|row| Some((row["kind"].as_i64()?, row["name"].as_str()?.to_owned()))).collect();
+    let called = all["kinds"].as_array().into_iter().flatten();
+    let called = called.filter_map(|row| Some((row["kind"].as_i64()?, row["name"].as_str()?.to_owned(), row["open"] == true))).collect();
+    let left = match app.rows {
+        Some(_) => field("left")?.ok_or_else(bad)?,
+        None => Vec::new(),
+    };
     let names = all["names"].as_array().into_iter().flatten().map(|name| unhex(name.as_str()?));
     let names = names.collect::<Option<_>>().ok_or_else(bad)?;
-    Ok(Confirmed { proof, line, keys, kinds, open, names })
+    Ok(Confirmed { proof, line, keys, kinds, called, left, names })
 }
 
 fn other_root(variable: &str, ns: &str) -> String {
@@ -380,9 +386,10 @@ fn unhex(text: &str) -> Option<Vec<u8>> {
     text.as_bytes().chunks(2).map(pair).collect()
 }
 
-/// The kinds that the operator gives up. A kind that has records and that the forms do not have
-/// any more, or not with this type, stops the command until somebody names it.
-fn left_kinds(app: &Checked, program: &Path, plan: &Plan<'_>, leave: &[String]) -> Result<Vec<i64>> {
+/// The kinds that the operator gives up, each with its name and its number of records. A kind that has
+/// records and that the forms do not have any more, or not with this type, stops the command until
+/// somebody names it.
+fn left_kinds(app: &Checked, program: &Path, plan: &Plan<'_>, leave: &[String]) -> Result<Vec<(i64, String, i64)>> {
     let bytes = host(app, program, contract(app)?.0, &["--people-kinds", plan.namespace])?;
     let bad = || Diagnostic::project("P404", "The kinds of record of this namespace do not open. Check the key and the deployment login.");
     let told: Value = serde_json::from_slice(&bytes).map_err(|_| bad())?;
@@ -421,7 +428,7 @@ fn left_kinds(app: &Checked, program: &Path, plan: &Plan<'_>, leave: &[String]) 
                 )));
             }
         } else if leave.iter().any(|own| own == name) {
-            left.push(kind);
+            left.push((kind, name.to_owned(), records));
         } else if records > 0 {
             let why = match app.kinds.iter().any(|own| own.name == name) {
                 true => format!("The namespace has {many} of the kind {name} with another type. These forms cannot open them, and would begin without any. The other kinds stay as they are. Undo the change of the type"),
@@ -467,12 +474,23 @@ fn emptied(gone: &Value, ns: &str) -> Option<(i64, String)> {
 /// What an operator activates.
 fn activation<'a>(app: &'a Checked, own: &'a Confirmed) -> Result<db_policy::Forms<'a>> {
     let rows = app.rows.as_ref().ok_or_else(unconfirmed_directory)?;
-    Ok(db_policy::Forms { digest: &rows.digest, kinds: &own.kinds })
+    Ok(db_policy::Forms { digest: &rows.digest, kinds: &own.kinds, left: &own.left })
 }
 
-fn unchanged(why: db_policy::Unchanged) -> Diagnostic {
+/// A kind of these forms has records, and no row that says under which answers their versions lie.
+fn unknown(own: &Confirmed, kind: i64, records: i64) -> Diagnostic {
+    let name = own.called.iter().find(|(number, ..)| *number == kind).map_or("", |(_, name, _)| name);
+    let about = if records == 1 { "it is" } else { "they are" };
+    Diagnostic::project("P460", format!(
+        "Nothing was activated. The namespace has {} of the kind {name} that an earlier version of Aiv left, and it did not note whom {about} about. An erasure could miss {}. Give the kind another name.",
+        many(records, "record"), if records == 1 { "it" } else { "them" }
+    ))
+}
+
+fn unchanged(own: &Confirmed, why: db_policy::Unchanged) -> Diagnostic {
     match why {
         db_policy::Unchanged::Refused(why) => people_needed(why),
+        db_policy::Unchanged::Unknown(kind, records) => unknown(own, kind, records),
         db_policy::Unchanged::Failed(_) => Diagnostic::project(
             "P421",
             "Grant change unconfirmed. Audit the binding and epoch before retrying.",
@@ -1394,7 +1412,7 @@ impl Target {
                 told(host_input(program, seal, &["--people-told", &self.postgres, &numbers(kinds), &backend], mode, None))
             };
             db_policy::activate_people(&mut client, &plan, current.epoch, &forms, &forgotten(), &[], again)
-                .map_err(unchanged)?;
+                .map_err(|why| unchanged(&own, why))?;
         }
         let active = dev_grants(&mut service, &plan)?;
         if !active.matches(forms.digest) || !active.keeps(&forms) {
@@ -1468,21 +1486,27 @@ impl Target {
         })
     }
 
-    /// What an activation would change, before anybody asks for one.
-    fn foresee(&self, app: &Checked, program: &Path, plan: &Plan<'_>, own: &Confirmed, db: &mut Client) -> Result<()> {
+    /// What an activation that gives up the kinds in `left` would change, before anybody asks for one.
+    fn foresee(
+        &self, app: &Checked, program: &Path, plan: &Plan<'_>, own: &Confirmed, db: &mut Client, left: &[(i64, String, i64)],
+    ) -> Result<()> {
         let state = db_policy::audit_state(db, plan).map_err(|e| Diagnostic::project("P404", e))?;
         let grants = state.grants.ok_or_else(|| Diagnostic::project("P404", "Inspect the reported drift with aivk audit first."))?;
         if app.rows.is_some() {
-            let others = grants.others(db, plan, &activation(app, own)?).map_err(|e| Diagnostic::project("P404", e))?;
+            let forms = activation(app, own)?;
+            if let Some((kind, records)) = db_policy::unknown_kind(db, plan, &forms).map_err(|e| Diagnostic::project("P404", e))? {
+                return Err(unknown(own, kind, records));
+            }
+            let others = grants.others(&forms);
             let said = match others.is_empty() {
                 true => Vec::new(),
                 false => told(host(app, program, contract(app)?.0, &["--people-told", plan.namespace, &numbers(&others)])).map_err(people_needed)?,
             };
-            let open: Vec<_> = own.open.iter().map(|(kind, _)| *kind).collect();
-            let mut seen = db_policy::seen(db, plan, &said, &open).map_err(|e| Diagnostic::project("P404", e))?;
+            let open: Vec<_> = own.called.iter().filter(|(.., open)| *open).map(|(kind, ..)| *kind).collect();
+            let mut seen = db_policy::seen(db, plan, &forms, &said, &open).map_err(|e| Diagnostic::project("P404", e))?;
             seen.retain(|(_, more, less)| more + less > 0);
             for (kind, more, less) in &seen {
-                let name = own.open.iter().find(|(own, _)| own == kind).map_or("", |(_, name)| name);
+                let name = own.called.iter().find(|(own, ..)| own == kind).map_or("", |(_, name, _)| name);
                 let say = |count: i64, one: &'static str, many: &'static str| {
                     let (records, does) = if count == 1 { (" record of the kind ", one) } else { (" records of the kind ", many) };
                     if count > 0 {
@@ -1492,7 +1516,16 @@ impl Target {
                 say(*more, " becomes", " become");
                 say(*less, " is no longer", " are no longer");
             }
-            if seen.is_empty() {
+            // No table says whether everybody could read a part of these.
+            let gone: Vec<_> = left.iter().filter(|(.., records)| *records > 0).collect();
+            for (_, name, records) in &gone {
+                let (what, stays) = match records {
+                    1 => (" record of the kind ", " stays in the database, and nobody gets it any more."),
+                    _ => (" records of the kind ", " stay in the database, and nobody gets them any more."),
+                };
+                show::say(shown![*records, what, Name(name), stays]);
+            }
+            if seen.is_empty() && gone.is_empty() {
                 show::say("Nobody without a role sees another record than before.".into());
             }
         }
@@ -1507,7 +1540,8 @@ impl Target {
                 }
             }
         }
-        show::say(shown!["Nothing has changed yet. To activate these forms: aivk grants PROJECT --postgres ", Name(plan.namespace), " --expect ", grants.epoch]);
+        let leave = show::Shown::join(left.iter().map(|(_, name, _)| shown![" --leave ", Name(name)]));
+        show::say(shown!["Nothing has changed yet. To activate these forms: aivk grants PROJECT --postgres ", Name(plan.namespace), " --expect ", grants.epoch, leave]);
         Ok(())
     }
 
@@ -1524,23 +1558,21 @@ impl Target {
         }
         self.execute(app, true, |program, plan, own, db| {
             let Some(expect) = expect else {
-                if people {
-                    left_kinds(app, program, plan, leave)?;
-                }
-                return self.foresee(app, program, plan, own, db);
+                let left = if people { left_kinds(app, program, plan, leave)? } else { Vec::new() };
+                return self.foresee(app, program, plan, own, db, &left);
             };
             if people && !disable {
                 if !db_policy::namespace_people(db, &self.postgres).map_err(invalid)? {
                     return Err(Diagnostic::project("P407", db_policy::elsewhere(true)));
                 }
-                let left = left_kinds(app, program, plan, leave)?;
+                let left: Vec<_> = left_kinds(app, program, plan, leave)?.into_iter().map(|(kind, ..)| kind).collect();
                 let seal = contract(app)?.0;
                 let backend = activation_backend(db)?;
                 let again = |kinds: &[i64]| told(host(app, program, seal, &["--people-told", plan.namespace, &numbers(kinds), &backend]));
                 let forms = activation(app, own)?;
                 let row = remembered(app, program, plan.namespace, expect, &opens(app, forms.digest))?;
                 let epoch = db_policy::activate_people(db, plan, expect, &forms, &row, &left, again)
-                    .map_err(unchanged)?;
+                    .map_err(|why| unchanged(own, why))?;
                 show::json(&json!({"ok":true,"namespace":plan.namespace,"epoch":epoch,"enabled":true}));
                 return Ok(());
             }

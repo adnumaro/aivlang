@@ -658,8 +658,8 @@ impl GrantState {
     }
 
     /// The kinds with records that these forms show to others or name in another way.
-    pub fn others(&self, db: &mut Client, plan: &Plan<'_>, forms: &Forms<'_>) -> Result<Vec<i64>, String> {
-        said_otherwise(db, &plan.schema()?, self.rules.as_deref().unwrap_or_default(), forms)
+    pub fn others(&self, forms: &Forms<'_>) -> Vec<i64> {
+        said_otherwise(self.rules.as_deref().unwrap_or_default(), forms)
     }
 
     pub fn matches(&self, fingerprint: &str) -> bool {
@@ -986,7 +986,8 @@ pub struct KindRow {
     pub lowest: i16,
     pub share: String,
     pub owned: i32,
-    /// Empty if no value says who may see a record or what its name is.
+    /// Empty if no value says who may see a record or what its name is. A kind that an operator has
+    /// given up has the mark of that here.
     pub said: Vec<u8>,
     pub sealed: Vec<u8>,
 }
@@ -1016,6 +1017,8 @@ fn kind_rows(tx: &mut Transaction<'_>, schema: &str) -> Result<Vec<KindRow>, Str
 pub struct Forms<'a> {
     pub digest: &'a str,
     pub kinds: &'a [KindRow],
+    /// What `said` has for a kind that is given up. Only the host can make it.
+    pub left: &'a [u8],
 }
 
 /// What these forms say about a record that the table has in another way: whether everybody may
@@ -1034,6 +1037,8 @@ pub struct Said {
 pub enum Unchanged {
     /// The operator can do something about it.
     Refused(String),
+    /// A kind of the forms has so many records and no row, so nobody knows whom they are about.
+    Unknown(i64, i64),
     Failed(String),
 }
 
@@ -1044,10 +1049,11 @@ impl<T: Into<String>> From<T> for Unchanged {
 }
 
 /// Open the service for exactly these forms. Every request waits for the change. `leave` has the
-/// kinds that the operator gives up: their records stay, and nobody reaches them. A kind that
-/// has records and is neither in the forms nor given up stops the change. Other forms can say
-/// another thing about a record that is there. `said` reads that from the values of these kinds,
-/// which only the host opens, while nobody can write.
+/// kinds that the operator gives up: their records stay, and nobody reaches them. Their row stays
+/// too, and says under which answers the versions lie. A kind that has records and is neither in
+/// the forms nor given up, now or before, stops the change. Other forms can say another thing about
+/// a record that is there. `said` reads that from the values of these kinds, which only the host
+/// opens, while nobody can write.
 pub fn activate_people(
     db: &mut Client,
     plan: &Plan<'_>,
@@ -1071,20 +1077,34 @@ pub fn activate_people(
     }
     tx.execute(
         &format!(
-            "DELETE FROM {schema}.kinds c WHERE c.kind <> ALL ($1::bigint[]) AND (c.kind = ANY ($2::bigint[])
-               OR NOT EXISTS (SELECT FROM {schema}.records r WHERE r.kind = c.kind))"
+            "DELETE FROM {schema}.kinds c WHERE c.kind <> ALL ($1::bigint[])
+               AND NOT EXISTS (SELECT FROM {schema}.records r WHERE r.kind = c.kind)"
         ),
-        &[&kinds, &leave],
+        &[&kinds],
+    )
+    .map_err(failure)?;
+    // No forms can have these rules, because no kind lies in itself. So a service that names the rules of
+    // its forms changes no such record, as if the row were not there. For whoever reads these ones
+    // here nobody creates or shares anything by them.
+    tx.execute(
+        &format!(
+            "UPDATE {schema}.kinds c SET parent = c.kind, lowest = 3, share = 'none', owned = 0, said = $3
+             WHERE c.kind <> ALL ($1::bigint[]) AND c.kind = ANY ($2::bigint[])"
+        ),
+        &[&kinds, &leave, &forms.left],
     )
     .map_err(failure)?;
     let others = tx
         .query_one(
-            &format!("SELECT EXISTS (SELECT FROM {schema}.kinds c WHERE c.kind <> ALL ($1::bigint[]))"),
-            &[&kinds],
+            &format!("SELECT EXISTS (SELECT FROM {schema}.kinds c WHERE c.kind <> ALL ($1::bigint[]) AND c.said <> $2)"),
+            &[&kinds, &forms.left],
         )
         .map_err(failure)?;
     if others.get(0) {
         return Err("A kind of record without a form has got records. Look again.".into());
+    }
+    if let Some((kind, records)) = unknown(&mut tx, &schema, &kinds)? {
+        return Err(Unchanged::Unknown(kind, records));
     }
     let before = kind_rows(&mut tx, &schema)?;
     for kind in forms.kinds {
@@ -1108,7 +1128,7 @@ pub fn activate_people(
         )
         .map_err(failure)?
         .ok_or("Grant epoch changed. Audit before retrying.")?;
-    let others = said_otherwise(&mut tx, &schema, &before, forms)?;
+    let others = said_otherwise(&before, forms);
     if !others.is_empty() {
         say_again(&mut tx, &schema, &said(&others)?)?;
     }
@@ -1117,31 +1137,47 @@ pub fn activate_people(
     Ok(row.get(0))
 }
 
-/// Reading every record takes time, and most changes of the forms are about something else. A kind
-/// that was given up has no row any more. If it comes back, nobody knows what its records go by.
-fn said_otherwise(db: &mut impl GenericClient, schema: &str, before: &[KindRow], forms: &Forms<'_>) -> Result<Vec<i64>, String> {
-    let same = |kind: &KindRow| before.iter().any(|old| old.kind == kind.kind && old.said == kind.said);
-    let others: Vec<_> = forms.kinds.iter().filter(|kind| !same(kind)).map(|kind| kind.kind).collect();
-    // A new kind has no row either, and no records.
-    let sql = format!("SELECT x.kind FROM unnest($1::bigint[]) AS x(kind) WHERE EXISTS (SELECT FROM {schema}.records r WHERE r.kind = x.kind)");
-    Ok(db.query(&sql, &[&others]).map_err(failure)?.iter().map(|row| row.get(0)).collect())
+/// Reading every record takes time, and most changes of the forms are about something else.
+fn said_otherwise(before: &[KindRow], forms: &Forms<'_>) -> Vec<i64> {
+    let other = |kind: &&KindRow| before.iter().any(|old| old.kind == kind.kind && old.said != kind.said);
+    forms.kinds.iter().filter(other).map(|kind| kind.kind).collect()
+}
+
+/// The first of these kinds that has records and no row, and how many. Only the row says under which
+/// answers their versions lie, and earlier versions of Aiv deleted the one of a kind that was given up.
+/// Nobody counts the records of the others, because every request waits for an activation.
+fn unknown(db: &mut impl GenericClient, schema: &str, kinds: &[i64]) -> Result<Option<(i64, i64)>, String> {
+    let sql = format!(
+        "SELECT x.kind, (SELECT count(*) FROM {schema}.records r WHERE r.kind = x.kind) FROM unnest($1::bigint[]) AS x(kind)
+         WHERE NOT EXISTS (SELECT FROM {schema}.kinds c WHERE c.kind = x.kind)
+           AND EXISTS (SELECT FROM {schema}.records r WHERE r.kind = x.kind) ORDER BY x.kind LIMIT 1"
+    );
+    let row = db.query_opt(&sql, &[&kinds]).map_err(failure)?;
+    Ok(row.map(|row| (row.get(0), row.get(1))))
+}
+
+/// The same before anybody asks for an activation.
+pub fn unknown_kind(db: &mut Client, plan: &Plan<'_>, forms: &Forms<'_>) -> Result<Option<(i64, i64)>, String> {
+    let kinds: Vec<_> = forms.kinds.iter().map(|kind| kind.kind).collect();
+    unknown(db, &plan.schema()?, &kinds)
 }
 
 /// How many records of each of these kinds everybody would see after a change that nobody could
-/// see before, and how many no longer. What lies in a record that comes or goes is among them.
-pub fn seen(db: &mut Client, plan: &Plan<'_>, said: &[Said], open: &[i64]) -> Result<Vec<(i64, i64, i64)>, String> {
+/// see before, and how many no longer. What lies in a record that comes or goes is among them. Nobody
+/// sees a record as long as its own kind is given up. One around it that is given up hides nothing.
+pub fn seen(db: &mut Client, plan: &Plan<'_>, forms: &Forms<'_>, said: &[Said], open: &[i64]) -> Result<Vec<(i64, i64, i64)>, String> {
     let schema = plan.schema()?;
     let entities: Vec<_> = said.iter().map(|one| one.entity.clone()).collect();
     let shown: Vec<_> = said.iter().map(|one| one.shown).collect();
     let sql = format!(
         "WITH s AS (SELECT r.entity_key, r.shown AS was, coalesce(x.shown, r.shown) AS now FROM {schema}.records r
            LEFT JOIN unnest($1::bytea[], $2::boolean[]) AS x(entity, shown) ON x.entity = r.entity_key),
-         p AS (SELECT r.kind, bool_and(s.was) AS was, bool_and(s.now) AS now FROM {schema}.records r
-           CROSS JOIN unnest(r.above || r.entity_key) AS e(entity) JOIN s ON s.entity_key = e.entity
+         p AS (SELECT r.kind, bool_and(s.was AND c.said <> $4) AS was, bool_and(s.now) AS now FROM {schema}.records r
+           JOIN {schema}.kinds c ON c.kind = r.kind CROSS JOIN unnest(r.above || r.entity_key) AS e(entity) JOIN s ON s.entity_key = e.entity
            WHERE r.kind = ANY ($3::bigint[]) GROUP BY r.entity_key, r.kind)
          SELECT kind, count(*) FILTER (WHERE now AND NOT was), count(*) FILTER (WHERE was AND NOT now) FROM p GROUP BY kind"
     );
-    let rows = db.query(&sql, &[&entities, &shown, &open]).map_err(failure)?;
+    let rows = db.query(&sql, &[&entities, &shown, &open, &forms.left]).map_err(failure)?;
     Ok(rows.iter().map(|row| (row.get(0), row.get(1), row.get(2))).collect())
 }
 
@@ -1247,7 +1283,8 @@ pub fn own_record(db: &mut Client, plan: &Plan<'_>, start: &Start<'_>) -> Result
     let mut tx = change_people(db, plan, &schema)?;
     let rules = tx
         .query_opt(
-            &format!("SELECT parent, owned FROM {schema}.kinds WHERE kind = $1"),
+            // A kind that an operator has given up lies in itself.
+            &format!("SELECT parent, owned FROM {schema}.kinds WHERE kind = $1 AND parent <> kind"),
             &[&start.kind],
         )
         .map_err(failure)?

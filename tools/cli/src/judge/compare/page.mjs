@@ -112,6 +112,8 @@ async (ask) => {
     let skipped = 0;
     for (const e of document.querySelectorAll("body *")) {
       if (!(e instanceof HTMLElement) || !seen(e)) continue;
+      // Whoever cannot press a control needs no contrast on it, https://www.w3.org/TR/WCAG22/#contrast-minimum
+      if (e.closest(":disabled")) continue;
       const texts = [...e.childNodes].filter((n) => n.nodeType === 3 && n.data.trim());
       if (!texts.length) continue;
       if (measured.length + skipped >= 6000) throw Error("The page has more than 6000 text elements.");

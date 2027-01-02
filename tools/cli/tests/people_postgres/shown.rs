@@ -47,7 +47,7 @@ fn a_kind_that_comes_back_follows_its_new_rule() {
     let loose = fs::read(&form).unwrap();
     projects::fill(&root, "access/post", &["public.when=status.Published"]);
     let strict = fs::read(&form).unwrap();
-    fs::write(&form, loose).unwrap();
+    fs::write(&form, &loose).unwrap();
     // Another type for the posts, which the records that are there do not have.
     let wider = [
         ("domain", "status Status)", "status Status, size Int)"),
@@ -59,16 +59,24 @@ fn a_kind_that_comes_back_follows_its_new_rule() {
         projects::edit(&root, &format!("src/{file}.aivl"), from, to);
     }
     projects::fill(&root, "access/post", &["size=public"]);
+    // Nobody gets a post that is given up. The comment in it is of another kind and stays what it was. The
+    // operator hears that first.
+    let (ok, out, err) = site.app.told(site.app.kit("grants").args(["--leave", "post"]), None);
+    assert!(ok && out.contains("1 record of the kind post stays in the database, and nobody gets it any more."), "{out}{err}");
+    assert!(!out.contains("to everybody") && !out.contains("Nobody without a role") && out.contains("--expect 1 --leave post"), "{out}");
     site.app.ok(site.app.kit("grants").args(["--expect", "1", "--leave", "post"]), None);
+    site.host = site.app.serve();
+    assert_eq!(sees(&site, &post, &said), [false, true]);
     for (file, from, to) in wider {
         projects::edit(&root, &format!("src/{file}.aivl"), to, from);
     }
-    fs::write(&form, strict).unwrap();
-    // The operator hears first what nobody sees any more.
-    let (ok, out, err) = site.app.told(&mut site.app.kit("grants"), None);
-    assert!(ok, "{err}");
-    for kind in ["post", "comment"] {
-        assert!(out.contains(&format!("1 record of the kind {kind} is no longer visible to everybody.")), "{out}");
+    for (rule, says, not) in [
+        (loose, "1 record of the kind post becomes visible to everybody.", "kind comment"),
+        (strict, "1 record of the kind comment is no longer visible to everybody.", "kind post"),
+    ] {
+        fs::write(&form, rule).unwrap();
+        let (ok, out, err) = site.app.told(&mut site.app.kit("grants"), None);
+        assert!(ok && out.contains(says) && !out.contains(not), "{out}{err}");
     }
     site.app.activate(2);
     site.host = site.app.serve();

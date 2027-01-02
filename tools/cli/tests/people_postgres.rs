@@ -14,6 +14,7 @@ mod people_postgres {
     mod erase;
     mod keys;
     mod kinds;
+    mod left;
     mod numbers;
     mod pages;
     mod persons;

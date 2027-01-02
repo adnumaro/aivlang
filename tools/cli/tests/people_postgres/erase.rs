@@ -136,7 +136,7 @@ fn unmarked(answer: Value) -> Value {
     }
 }
 
-fn hexed(text: &str) -> String {
+pub(super) fn hexed(text: &str) -> String {
     text.bytes().map(|byte| format!("{byte:02x}")).collect()
 }
 
