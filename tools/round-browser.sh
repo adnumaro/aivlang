@@ -40,6 +40,7 @@ set -- \
     check_keeps_the_contrast_report_when_an_emoji_straddles_either_text_limit \
     measured_ratios_are_grouped_and_a_low_one_needs_the_word_of_the_project \
     a_rule_alone_does_not_prove_that_text_has_the_color_of_its_background \
+    a_button_out_of_use_needs_no_contrast \
     the_focus_follows_the_message_inside_the_disclosure_that_opens \
     the_focus_follows_the_message_inside_the_menu_that_sent_the_form
 output=$("${CARGO:-cargo}" test -p aivlang --locked --features javascript \

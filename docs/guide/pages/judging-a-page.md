@@ -146,6 +146,8 @@ For opaque colors within the sRGB gamut, the check reads both `rgb(...)` and `co
 
 Black on white gives `21.00:1`. A text with less than `4.5:1` fails the check with [`Y025`](diagnostics.md#y025), whatever its size. The gray `#777777` on white has `4.478:1`, so it is refused, and the message names `#767676`, the nearest shade that passes. The check compares before it rounds any number. If a design that was made elsewhere has such a pair, [aiv.toml](aiv-toml.md#the-contrast-of-a-text) can name it.
 
+A button that is [out of use](icons-and-states.md#chosen-on-and-out-of-use) needs no contrast, as in [WCAG](https://www.w3.org/TR/WCAG22/#contrast-minimum), and browsers draw it pale by themselves. The check leaves its text out of both counts, so look yourself whether somebody can still read it.
+
 The check measures visible HTML elements with text directly inside them. Through transparent boxes it looks for the nearest solid background behind the text, including the page background. On a plain light canvas the default is white. It uses the [relative luminance](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance) of the two sRGB colors. Other states, other window sizes and the pages that only a service request produces stay outside the measurement.
 
 The check counts elements it skips. Gradients, translucent fills, shadows, transforms and some positioned elements can prevent a measurement. It also skips an element if any rectangle that Chromium reports for its text extends outside the element's box. A small `line-height` can cause this even when both colors are identical. Overlapping content can change what a reader sees. Inspect the skipped count before relying on the result.

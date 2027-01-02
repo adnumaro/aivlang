@@ -711,6 +711,35 @@ fn measured_ratios_are_grouped_and_a_low_one_needs_the_word_of_the_project() {
     }
 }
 
+/// Designs draw a button that is out of use pale, and so does Chromium. The same colors on a button
+/// that somebody can press are a finding.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_button_out_of_use_needs_no_contrast() {
+    let site = folder(
+        "view page = case page\n  Home(..) -> frame([html.h1(\"Boats\"), html.local_form(Slip(_), filling)])\nSlip(name String)\nfilling name =\n  nobody = name, [html.class(\"error\"), html.text(\"Enter your name.\")] |> html.error_for\n  [html.label_for(name, []), html.input(name, \"Name\", []), nobody, html.submit(\"Check\"), html.submit([html.disabled(True), html.strong(\"Later\")])]\n",
+        ".error { display: none } input:user-invalid + .error { display: block }",
+    );
+    let root = site.path().join("site");
+    let sheet = fs::read_to_string(root.join("static/site.css")).unwrap();
+    for (rule, refused) in [
+        ("", false),
+        ("button:disabled { color: #999999; background: #eeeeee }", false),
+        ("button { color: #999999; background: #eeeeee }", true),
+    ] {
+        projects::write(&root, "static/site.css", format!("{sheet}{rule}"));
+        let out = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(&root).output().unwrap();
+        let result: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
+        let report = &result["judged"];
+        assert_eq!(out.status.success(), !refused, "{rule}: {report:#}");
+        // The heading, the label and the button that somebody can press.
+        assert_eq!((&report["browser"]["checked"], &report["browser"]["skipped"]), (&json!(3), &json!(0)), "{rule}: {report:#}");
+        let findings = report["findings"].as_array().unwrap();
+        assert_eq!(findings.len(), usize::from(refused), "{rule}: {report:#}");
+        assert!(findings.iter().all(|one| one["code"] == "Y025" && one["message"].as_str().unwrap().starts_with("The text \"Check\" is #999999 on #eeeeee")), "{report:#}");
+    }
+}
+
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
 fn a_rule_alone_does_not_prove_that_text_has_the_color_of_its_background() {
