@@ -1,0 +1,39 @@
+docs/research/roadmap.md
+  s_1f216073481f8a::t_4eacb2bd402306 7,45,56
+docs/guide/modules/aiv-colors.md
+  s_1f216073481f8a::t_4eacb2bd402306 20
+docs/research/status.md
+  s_1f216073481f8a::t_4eacb2bd402306 47
+tools/cli/tests/styles.rs
+  s_1f216073481f8a::t_46a18073bc9d5c 201,207,491,505,539
+  s_1f216073481f8a::t_128de643b385c5 208-210,506
+docs/guide/modules/aiv-style.md
+  s_1f216073481f8a::t_4eacb2bd402306 103
+  s_1f216073481f8a::t_46a18073bc9d5c 81,109
+CHANGELOG.md
+  s_1f216073481f8a::t_4eacb2bd402306 8
+docs/research/current.md
+  s_1f216073481f8a::t_4eacb2bd402306 5
+tools/cli/tests/compare.rs
+  s_1f216073481f8a::t_128de643b385c5 177-202
+docs/guide/pages/a-base-theme.md
+  s_1f216073481f8a::t_4eacb2bd402306 199
+tools/round-browser.sh
+  s_1f216073481f8a::t_128de643b385c5 43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "030d66713e2ed3a563866bd5f59c9e8364277874",
+  "prompts": {},
+  "sessions": {
+    "s_1f216073481f8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0d0-6e21-7651-b833-7e4c3f7b8201",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
