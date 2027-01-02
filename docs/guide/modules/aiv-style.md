@@ -78,28 +78,10 @@ aivk check shop
 H015 · brand.dress · Card · The text #777777 on #ffffff has a contrast of 4.47:1, and a text needs 4.5:1. Write #767676, the nearest shade of this text that has it, or change the color behind it.
 ```
 
-The gray of `Card` is too light to read on white. We write the shade that the message names and check again:
+The gray of `Card` is too light to read on white. We write the shade that the message names:
 
 ```aiv brand
 paper = colors.pair("#ffffff", "#767676")
-ink = "#000000", "#ffffff" |> colors.pair colors.dark("#111111", "#ffffff")
-dress look = case look
-  Cover -> [On(ink), Bold]
-  Card -> [On(paper), Padding(1.0)]
-```
-
-```run exit=1
-aivk check shop
-```
-
-```output
-H015 · brand.dress · Card · It has no pair for a dark theme, and Cover has one. Add it with colors.dark, also if it is the same pair, or take the dark pairs out.
-```
-
-Somebody who asks for a dark theme would get a dark heading beside a white card. A dress has a dark side for every pair or for none. The Kit never makes one up:
-
-```aiv brand
-paper = "#ffffff", "#767676" |> colors.pair colors.dark("#222222", "#eeeeee")
 ink = "#000000", "#ffffff" |> colors.pair colors.dark("#111111", "#ffffff")
 dress look = case look
   Cover -> [On(ink), Bold]
@@ -116,16 +98,15 @@ aivk check shop | grep -E '^Contrast · (Cover|Card) '
 Contrast · Cover · #ffffff on #000000 · 21.00:1
 Contrast · Cover (dark) · #ffffff on #111111 · 18.88:1
 Contrast · Card · #767676 on #ffffff · 4.54:1
-Contrast · Card (dark) · #eeeeee on #222222 · 13.71:1
 ```
 
-Each ratio compares the relative luminance of the two sRGB colors in `On`. Each color needs a `#` and six hexadecimal digits. The `contrast` list of `aivk check shop --json` gives the ratios before rounding.
+Each ratio compares the relative luminance of the two sRGB colors in `On`. Each color needs a `#` and six hexadecimal digits. Only `Cover` asks for a second pair. When the browser asks for a dark theme, the heading changes and `Card` keeps its gray text on white. The `contrast` list of `aivk check shop --json` gives the ratios before rounding.
 
 The measurement describes the declared pair, even when no page uses it. Each pair needs a contrast of 4.5:1, also the one for a dark theme, large letters and a pair that no page uses. This check needs no browser. A design that was made elsewhere can have less, and then [aiv.toml](aiv-toml.md#the-contrast-of-a-text) names its pair. The [browser check](judging-a-page.md#text-and-background-colors) samples the colors that reach the page after the browser applies the stylesheets.
 
 ## The stylesheet
 
-The Kit writes `look.css` for the whole site from the same lists. Only pages with `html.stylesheet("/look.css")` in the head load it directly. The second pairs give the stylesheet its rules for a dark theme.
+The Kit writes `look.css` for the whole site from the same lists. Only pages with `html.stylesheet("/look.css")` in the head load it directly. The second pair of `Cover` gives the stylesheet its rule for a dark theme.
 
 ```run
 aivk build shop

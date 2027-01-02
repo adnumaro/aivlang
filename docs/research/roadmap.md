@@ -4,7 +4,7 @@
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit. Test whether [generating information on demand](principles.md#5-generate-information-on-demand) reduces total work without hiding a changed obligation.
 
-The Kit reports [classes with only empty rules](../guide/pages/html-pages.md#attributes). A [browser check](../guide/pages/judging-a-page.md#text-and-background-colors) measures opaque text and background pairs. A general threshold remains open.
+The Kit reports [classes with only empty rules](../guide/pages/html-pages.md#attributes). A [browser check](../guide/pages/judging-a-page.md#text-and-background-colors) measures text against its background in the available themes. The default minimum is 4.5:1. The project can set a different minimum or name an exception for a supplied pair.
 
 Track the wall time of [local and database checks](workspace.md#running-tests) separately from compiler build time. Keep real concurrent writers, interrupted connections and recovery in the acceptance criteria when tuning those checks.
 
@@ -42,7 +42,7 @@ The style of a page is a stylesheet of the application. The compiler understands
 
 ## 0.3.1 Interface and local interaction
 
-The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Kit can [write a stylesheet](../guide/modules/aiv-style.md) from sets of colors and styles in Aiv and report contrast for every pair. A text needs a contrast of 4.5:1, and [aiv.toml](../guide/pages/aiv-toml.md#the-contrast-of-a-text) can ask for another one or name a pair of a supplied design. A site has a dark side only if its design has one, and then it has all of it. The check and the comparison draw it too. An application can still bring its own CSS with `html.class` and `html.stylesheet`. By default it will take only the unchanged stylesheet of a supplied design, once `aiv/style` can say what such a design writes, and aiv.toml will be able to allow more.
+The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Kit can [write a stylesheet](../guide/modules/aiv-style.md) from sets of colors and styles in Aiv and report contrast for every pair. A text needs a contrast of 4.5:1, and [aiv.toml](../guide/pages/aiv-toml.md#the-contrast-of-a-text) can ask for another one or name a pair of a supplied design. The Kit writes a dark rule only for a look that supplies a second pair. The check and the comparison also draw this theme. An application can still bring its own CSS with `html.class` and `html.stylesheet`. Any further conditions on custom CSS remain open.
 
 **Exit test.** Independently verify that the implementation preserves the supplied design and its later change, including the interactions, without handwritten application JavaScript. Keep the references, the designer's brief, model and prompt, and the measurements. Both applications must pass `aivk check`. The second must change its appearance through generated styles alone, with its page structure unchanged.
 
@@ -53,7 +53,7 @@ The [plain example](../guide/pages/typed-styles.md) uses handwritten CSS. The Ki
 Each development build carries one checked piece and the small corrections that belong to the same code. Review the release separately, record an independent audit and ask the owner before publishing it.
 
 1. **The root key.** Finish the independent review of the file that replaces the [environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys). Run the full database suite without competing builds for each change to what deployment accepts.
-2. **The style library.** The [base theme](../guide/pages/a-base-theme.md) is available as Aiv source. The theme supplies navigation, tables and [status labels](../guide/pages/a-base-theme.md#show-a-result-in-words). The [ferry](../../bench/pages/ferry) uses all three. Independent acceptance of both brands remains open. An author without a supplied design must be able to build a second application and change its brand without editing the view or writing CSS. The Kit generates the stylesheet. A color for the page itself and the limit on custom CSS remain to be built.
+2. **The style library.** The [base theme](../guide/pages/a-base-theme.md) is available as Aiv source. The theme supplies navigation, tables and [status labels](../guide/pages/a-base-theme.md#show-a-result-in-words). The [ferry](../../bench/pages/ferry) uses all three. Independent acceptance of both brands remains open. An author without a supplied design must be able to build a second application and change its brand without editing the view or writing CSS. The Kit generates the stylesheet. A color for the page itself remains to be built.
 3. **0.3.1-rc.1, independent acceptance.** Run the [complete audit](#the-complete-audit) and independently check both applications against their requirements before the stable release.
 
 ### Available in 0.3.1-dev.7

@@ -44,7 +44,7 @@ Use [`html.look`](../guide/modules/aiv-html.md#look) for a look of the site. An 
 
 The Kit writes [a stylesheet from the looks](../guide/modules/aiv-style.md). Its generated file has the same versioned address in a build and in the local server.
 
-When a site declares its looks, the Kit checks the [values of every look](../guide/modules/aiv-style.md) and asks for a [contrast of 4.5:1](../guide/pages/aiv-toml.md#the-contrast-of-a-text) in each pair, including unused choices. `aiv.toml` can change that.
+When a site declares its looks, the Kit checks the [values of every look](../guide/modules/aiv-style.md) and asks for a [contrast of 4.5:1](../guide/pages/aiv-toml.md#the-contrast-of-a-text) in each pair, including unused choices. `aiv.toml` can change that. The Kit measures each declared pair once. When a design supplies a dark theme, Chromium also checks the looks that keep their colors in both themes.
 
 The [colors](../guide/modules/aiv-colors.md) of text and its background travel together in a [style](../guide/modules/aiv-style.md). A second pair is optional.
 

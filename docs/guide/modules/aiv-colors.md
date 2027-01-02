@@ -17,7 +17,7 @@ main!Print =
 #ffffff with #17324d
 ```
 
-The two colors are strings. When a site's [dress](aiv-style.md#measure-every-pair) uses them in `On`, the Kit checks their spelling and measures their contrast. The minimum is 4.5:1 unless [the project sets another limit or names an exception](aiv-toml.md#the-contrast-of-a-text). Identical colors always fail. If one look has a pair for a dark theme, every look with colors needs one.
+The two colors are strings. When a site's [dress](aiv-style.md#measure-every-pair) uses them in `On`, the Kit checks their spelling and measures their contrast. The minimum is 4.5:1 unless [the project sets another limit or names an exception](aiv-toml.md#the-contrast-of-a-text). Identical colors always fail. Give a look a second pair with `colors.dark` when you want its colors to change. Other looks keep their own colors.
 
 ## Types
 

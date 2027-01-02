@@ -174,6 +174,32 @@ fn check_measures_the_generated_stylesheet_in_chromium() {
     assert!(!root.join("static/look.css").exists());
 }
 
+/// One look changes with the browser preference. Its neighbour keeps its only pair in both drawings.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn check_draws_a_mixed_theme_with_the_same_card_on_both_sides() {
+    let dir = dressed();
+    let root = dir.path().join("site");
+    projects::edit(&root, "src/site.aivl", "/site.css", "/look.css");
+    projects::edit(&root, "src/site.aivl", r#"html.p("Kept.")"#, r#"html.p([html.look(Card), html.text("Kept.")])"#);
+    projects::edit(&root, "src/looks.aivl", "Look = Cover", "Look = Cover | Card");
+    projects::write(&root, "src/brand.aivl", r##"dress look = case look
+  Cover -> [On(colors.dark(colors.pair("#f6eecc", "#17324d"), "#17324d", "#f6eecc"))]
+  Card -> [On(colors.pair("#ffffff", "#333333"))]
+"##);
+    let out = Command::new(projects::KIT).args(["check", "--browser", "--json"]).arg(&root).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let browser = &report["judged"]["browser"];
+    assert_eq!(browser["dark"], true, "{report:#}");
+    assert_eq!(browser["checked"], 4, "{report:#}");
+    let pairs = browser["pairs"].as_array().unwrap();
+    assert_eq!(pairs.len(), 3, "{pairs:?}");
+    for (ink, paper, count) in [("#17324d", "#f6eecc", 1), ("#f6eecc", "#17324d", 1), ("#333333", "#ffffff", 2)] {
+        assert!(pairs.iter().any(|p| p["color"] == ink && p["background"] == paper && p["count"] == count), "{pairs:?}");
+    }
+}
+
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
 fn tab_reaches_each_walk_in_the_theme_navigation() {
